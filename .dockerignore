@@ -1,0 +1,11 @@
+.git
+.github
+.idea
+.vscode
+backend/target
+frontend/dist
+frontend/node_modules
+frontend/playwright-report
+frontend/test-results
+frontend/src/assets/hero.png
+*.zip

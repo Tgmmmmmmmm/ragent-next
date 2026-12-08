@@ -2,7 +2,7 @@
 
 本地优先的 Chat、知识工程（RAG）与 Agent 平台，同时作为 AI 辅助软件研发的研究项目。
 
-**当前状态：F-01 最小初始化候选。** Java 后端和 React 前端可独立构建；Fake Chat 纵向切片尚未实现。旧项目 `ragent-next-legacy` 独立保留，本项目不继承其代码、配置、历史或通过记录。
+**当前状态：F-02 Fake Chat 候选。** 浏览器、Spring MVC API、确定性 Fake 和 SSE 已形成完整纵向切片。当前仅允许本地合成数据，不调用真实模型或外部服务。旧项目 `ragent-next-legacy` 独立保留，本项目不继承其代码、配置、历史或通过记录。
 
 ## 固定工具链
 
@@ -18,10 +18,47 @@
 | TypeScript | 7.0.2 |
 | Vite | 8.4.1 |
 | Vitest | 5.1.2 |
+| Playwright | 1.65.2 |
+| Spring Security | 7.2.0 |
+| Nginx（非特权入口） | 1.30.6 |
 
 直接 npm 依赖使用精确版本，传递依赖由 `package-lock.json` 锁定。Maven Wrapper 固定 Maven 发行包及 SHA-256。CI 使用完整 SHA 固定 GitHub Actions。
 
-## 本地命令
+## 本地 Fake Chat
+
+构建并启动同源应用：
+
+```powershell
+docker compose up --build --detach --wait
+```
+
+打开 `http://127.0.0.1:8080`。宿主端口只绑定 loopback；应用容器仅位于 internal
+网络，由 `cap_drop: ALL`、只读根文件系统、非 root 用户和
+`no-new-privileges` 约束。
+
+验证外部 canary 被拒绝且本地 nonce endpoint 可用：
+
+```powershell
+docker compose --profile verify run --rm isolation-check
+```
+
+停止应用：
+
+```powershell
+docker compose down
+```
+
+## API 与上限
+
+- `GET /api/chat/nonce` 返回 Spring Security CSRF header、参数名和 token。
+- `POST /api/chat` 接收 `{"message":"..."}`，返回 `text/event-stream`。
+- SSE 事件为 `chunk`、`done`、`error`。
+- 输入 trim 后最多 500 个 Unicode code point；请求体边界为 16 KiB。
+- Fake 输出最多 2,000 个 Unicode code point，最多 2 个并发流。
+- 应用 deadline 为 10 秒；SSE emitter 和浏览器超时为 15 秒。
+- 浏览器不自动重试；缺少 `done`、超时、空输出和协议错误均显示为不完整或失败。
+
+## 测试命令
 
 后端测试与构建（PowerShell）：
 
@@ -40,20 +77,28 @@ npm test
 npm run build
 ```
 
-前端开发服务器：
+Fake Chat 运行后执行 Playwright 浏览器 E2E：
+
+```powershell
+cd frontend
+npm run e2e
+```
+
+仅前端开发服务器（通过 Vite loopback proxy 转发 `/api`）：
 
 ```powershell
 cd frontend
 npm run dev
 ```
 
-仓库秘密扫描由 CI 使用固定版本的 Gitleaks 对完整 Git 历史执行。当前没有模型调用、数据库、Docker/Compose 运行、真实凭据或外部服务依赖。
+仓库秘密扫描由 CI 使用固定版本的 Gitleaks 对完整 Git 历史执行。容器镜像和
+GitHub Actions 均以 digest/完整 SHA 固定。
 
 ## 当前边界
 
-- F-01 只建立构建、测试、锁文件、秘密扫描基线，不实现用户功能。
-- Fake Chat、SSE、本地访问防护和浏览器 E2E 属于 F-02，尚未开始。
-- 未建立数据库、模型 SDK、Run 引擎、RAG 或 Agent 等未来模块。
+- F-02 仅提供一个浏览器一问一答的确定性 Fake Chat。
+- 多轮、独立取消、持久历史和 Run/事件模型属于后续版本。
+- 未建立数据库、真实模型 SDK、RAG 或 Agent 等未来模块。
 - 未创建发布、Tag、部署或生产运行承诺。
 
 | 文档 | 权威职责 |

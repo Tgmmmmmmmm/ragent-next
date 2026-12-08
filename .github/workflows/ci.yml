@@ -89,3 +89,42 @@ jobs:
       - name: Build frontend
         working-directory: frontend
         run: npm run build
+
+  fake-chat-e2e:
+    name: Fake Chat E2E
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24.22.3
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Build and start isolated Fake Chat
+        run: docker compose up --detach --wait --build
+
+      - name: Verify Fake-only network isolation
+        run: docker compose --profile verify run --rm isolation-check
+
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: npm ci
+
+      - name: Run browser E2E
+        working-directory: frontend
+        run: npm run e2e
+
+      - name: Show service logs on failure
+        if: failure()
+        run: docker compose logs --no-color
+
+      - name: Stop isolated Fake Chat
+        if: always()
+        run: docker compose down
