@@ -1,0 +1,15 @@
+FROM eclipse-temurin:21.0.13.1_2-jdk-jammy@sha256:d8f38a1b0dd10ea48bfdd161614157d29ef6154ca86371446dcd54cadcda8faf
+
+RUN apt-get update \
+    && apt-get install --yes --no-install-recommends ca-certificates curl unzip \
+    && rm -rf /var/lib/apt/lists/* \
+    && groupadd --gid 10001 app \
+    && useradd --uid 10001 --gid app --create-home --shell /usr/sbin/nologin app
+
+USER app
+WORKDIR /workspace/backend
+COPY --chown=app:app backend/ ./
+RUN chmod +x mvnw \
+    && ./mvnw --batch-mode --no-transfer-progress -DskipTests test
+
+CMD ["./mvnw", "--offline", "--batch-mode", "--no-transfer-progress", "test"]

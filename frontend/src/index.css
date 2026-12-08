@@ -3,9 +3,11 @@
 }
 
 :root {
+  color: #17201c;
+  background:
+    radial-gradient(circle at 20% 0%, rgba(15, 118, 110, 0.13), transparent 35%),
+    #f4f6f2;
   font-family: system-ui, 'Segoe UI', Roboto, sans-serif;
-  color: #1f2937;
-  background: #f6f7f9;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
@@ -18,30 +20,24 @@ body {
   min-height: 100vh;
 }
 
+button,
+textarea {
+  font: inherit;
+}
+
 main {
-  width: min(42rem, calc(100% - 2rem));
+  width: min(52rem, calc(100% - 2rem));
   margin: 0 auto;
-  padding: 8rem 0;
+  padding: clamp(2rem, 7vw, 6rem) 0;
 }
 
 h1 {
-  margin: 0 0 1.5rem;
-  font-size: clamp(2.25rem, 8vw, 4.5rem);
-  line-height: 1;
-  letter-spacing: -0.04em;
+  margin: 0.25rem 0 1rem;
+  font-size: clamp(2.75rem, 8vw, 5.5rem);
+  line-height: 0.95;
+  letter-spacing: -0.06em;
 }
 
 p {
-  color: #4b5563;
-  font-size: 1.125rem;
   line-height: 1.7;
-}
-
-.eyebrow {
-  margin: 0 0 1rem;
-  color: #0f766e;
-  font-size: 0.875rem;
-  font-weight: 700;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
 }

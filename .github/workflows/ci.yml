@@ -55,24 +55,12 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Set up Java
-        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
-        with:
-          distribution: temurin
-          java-version: "21"
-          cache: maven
-          cache-dependency-path: backend/pom.xml
-
       - name: Set up Node
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24.22.3
           cache: npm
           cache-dependency-path: frontend/package-lock.json
-
-      - name: Test backend
-        working-directory: backend
-        run: ./mvnw --batch-mode --no-transfer-progress verify
 
       - name: Install frontend dependencies
         working-directory: frontend
@@ -89,3 +77,42 @@ jobs:
       - name: Build frontend
         working-directory: frontend
         run: npm run build
+
+  fake-chat-e2e:
+    name: Fake Chat E2E
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Build and start isolated Fake Chat
+        run: docker compose up --detach --wait --build
+
+      - name: Start controlled canary
+        run: docker compose --profile verify up --detach --wait canary-target
+
+      - name: Verify control network can reach canary
+        run: docker compose --profile verify run --rm canary-control
+
+      - name: Verify isolated process is denied and local Fake is reachable
+        run: docker compose --profile verify run --rm isolation-check
+
+      - name: Build isolated test runners
+        run: docker compose --profile verify build backend-test e2e
+
+      - name: Run backend tests in isolated network
+        run: docker compose --profile verify run --rm backend-test
+
+      - name: Run Playwright Node and browser in isolated network
+        run: docker compose --profile verify run --rm e2e
+
+      - name: Show service logs on failure
+        if: failure()
+        run: docker compose --profile verify logs --no-color
+
+      - name: Stop isolated Fake Chat
+        if: always()
+        run: docker compose --profile verify down
