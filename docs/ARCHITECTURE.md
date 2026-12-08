@@ -6,7 +6,7 @@
 
 v0.0.1 已发布切片为单 Maven 后端、独立前端工程，按实际业务分包；Chat 包含应用装配、用例、最小 Fake 模型边界和 HTTP 适配。没有 DB、独立 Run 平台、Agent、RAG 或多模块。采用框架成熟 SSE/异步支持，不编写通用并发或网络框架。
 
-v0.0.2 Local Chat 已批准设计但尚未实现。它继续使用同一 MVC 应用和同源 UI/API，在内存中增加 Conversation、成功 Turn、最小 Run 和有序 Event；Conversation 保存活动时间、成功历史、当前 Run 与幂等记录。状态由 JDK 内存结构及短临界区保护，TTL 由 Spring 调度和可控 Clock 驱动。
+v0.0.2 Local Chat 的 F-04 候选已实现核心设计；F-05 取消生命周期仍未实现。它继续使用同一 MVC 应用和同源 UI/API，在内存中增加 Conversation、成功 Turn、最小 Run 和有序 Event；Conversation 保存活动时间、成功历史、当前 Run 与幂等记录。状态由 JDK 内存结构及短临界区保护，TTL 由 Spring 调度和可控 Clock 驱动。
 
 执行侧使用固定 worker 池、每会话一个执行槽和零等待队列；SSE 网络发送、等待 Future 与 sleep 不持有业务锁。Run 只有 RUNNING 和 SUCCEEDED/CANCELLED/FAILED 三类唯一终态，成功终态与完整 Turn 原子提交；终态、事件送达和物理 worker 退出是不同事实，容量只能在 worker 实际退出或确定从未启动后归还。浏览器生成会话/Run UUID，使用 fetch/AbortController 和严格 SSE 解析；页面刷新或 New Chat 不恢复旧会话。
 

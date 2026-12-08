@@ -1,6 +1,18 @@
 package dev.ragent.next.chat;
 
-import jakarta.validation.constraints.NotBlank;
+import java.util.UUID;
 
-public record ChatRequest(@NotBlank String message) {
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+
+public record ChatRequest(
+		@NotNull UUID conversationId,
+		@NotNull UUID runId,
+		@NotNull Boolean newConversation,
+		@NotBlank String message) {
+
+	public boolean startsConversation() {
+		return Boolean.TRUE.equals(newConversation);
+	}
+
 }

@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { randomUUID } from 'node:crypto'
 
 const chatOrigin = new URL(
   process.env.PLAYWRIGHT_BASE_URL ?? 'http://127.0.0.1:8080',
@@ -7,8 +8,9 @@ const chatOrigin = new URL(
 test('streams a synthetic answer through the real Fake Chat app', async ({
   page,
 }) => {
-  const syntheticQuestion =
+  const firstQuestion =
     'Synthetic manual question <b>not html</b> ' + 'x'.repeat(160)
+  const secondQuestion = 'Synthetic follow-up question'
 
   const pageResponse = await page.goto('/')
   expect(pageResponse?.headers()['server']).toBe('nginx')
@@ -36,10 +38,10 @@ test('streams a synthetic answer through the real Fake Chat app', async ({
     inspect()
   })
 
-  await page.getByLabel('Message').fill(syntheticQuestion)
+  await page.getByLabel('Message').fill(firstQuestion)
   await page.getByRole('button', { name: 'Send' }).click()
 
-  await expect(page.getByTestId('assistant-message')).toContainText(
+  await expect(page.getByTestId('assistant-message').last()).toContainText(
     'Fake response to:',
   )
   await expect(page.getByTestId('chat-status')).toHaveText('Complete')
@@ -49,11 +51,34 @@ test('streams a synthetic answer through the real Fake Chat app', async ({
   }))
   expect(streamOrder.firstChunkStatus).toBe('Streaming')
   expect(streamOrder.completed).toBe('true')
-  await expect(page.getByTestId('assistant-message')).toContainText(
-    syntheticQuestion,
+  await expect(page.getByTestId('assistant-message').last()).toContainText(
+    firstQuestion,
   )
-  await expect(page.getByTestId('assistant-message').locator('b')).toHaveCount(
-    0,
+  await expect(
+    page.getByTestId('assistant-message').last().locator('b'),
+  ).toHaveCount(0)
+
+  await page.getByLabel('Message').fill(secondQuestion)
+  await page.getByRole('button', { name: 'Send' }).click()
+  await expect(page.getByTestId('assistant-message')).toHaveCount(2)
+  await expect(page.getByTestId('chat-status')).toHaveText('Complete')
+  await expect(page.getByTestId('assistant-message').last()).toContainText(
+    'history=1',
+  )
+  await expect(page.getByTestId('assistant-message').last()).toContainText(
+    'latest=Synthetic manual question',
+  )
+
+  await page.getByRole('button', { name: 'New chat' }).click()
+  await expect(page.getByTestId('assistant-message')).toHaveCount(0)
+  await expect(page.getByTestId('chat-status')).toHaveText('Ready')
+
+  await page.getByLabel('Message').fill('Synthetic isolated question')
+  await page.getByRole('button', { name: 'Send' }).click()
+  await expect(page.getByTestId('assistant-message')).toHaveCount(1)
+  await expect(page.getByTestId('chat-status')).toHaveText('Complete')
+  await expect(page.getByTestId('assistant-message')).not.toContainText(
+    'history=',
   )
 })
 
@@ -65,7 +90,12 @@ test('rejects a state-changing request without a nonce', async ({
       Origin: chatOrigin,
       'Content-Type': 'application/json',
     },
-    data: { message: 'Synthetic negative case' },
+    data: {
+      conversationId: randomUUID(),
+      runId: randomUUID(),
+      newConversation: true,
+      message: 'Synthetic negative case',
+    },
   })
 
   expect(response.status()).toBe(403)
@@ -77,7 +107,12 @@ test('rejects a request body above the ingress limit', async ({ page }) => {
       Origin: chatOrigin,
       'Content-Type': 'application/json',
     },
-    data: { message: 'x'.repeat(20 * 1024) },
+    data: {
+      conversationId: randomUUID(),
+      runId: randomUUID(),
+      newConversation: true,
+      message: 'x'.repeat(20 * 1024),
+    },
   })
 
   expect(response.status()).toBe(413)

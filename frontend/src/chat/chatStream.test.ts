@@ -1,7 +1,24 @@
 import { describe, expect, it, vi } from 'vitest'
-import { ChatStreamError, consumeChatStream } from './chatStream'
+import {
+  boundedErrorText,
+  ChatStreamError,
+  consumeChatStream,
+} from './chatStream'
 
+const runId = '22222222-2222-4222-8222-222222222222'
 const encoder = new TextEncoder()
+
+function started(sequence = 1) {
+  return `event: started\ndata: ${JSON.stringify({ runId, sequence })}\n\n`
+}
+
+function chunk(sequence: number, text: string) {
+  return `event: chunk\ndata: ${JSON.stringify({ runId, sequence, text })}\n\n`
+}
+
+function done(sequence: number, chunks: number) {
+  return `event: done\ndata: ${JSON.stringify({ runId, sequence, chunks })}\n\n`
+}
 
 function streamOf(...parts: string[]): ReadableStream<Uint8Array> {
   return new ReadableStream<Uint8Array>({
@@ -15,68 +32,154 @@ function streamOf(...parts: string[]): ReadableStream<Uint8Array> {
 }
 
 describe('consumeChatStream', () => {
-  it('rejects a done event with no output', async () => {
-    await expect(
-      consumeChatStream(streamOf('event: done\ndata: {}\n\n'), {
-        onChunk: vi.fn(),
-        onDone: vi.fn(),
-      }),
-    ).rejects.toMatchObject<Partial<ChatStreamError>>({
-      code: 'empty_output',
-    })
-  })
-
-  it('rejects an error event and preserves partial status', async () => {
-    const onChunk = vi.fn()
-    await expect(
-      consumeChatStream(
-        streamOf(
-          'event: chunk\ndata: {"text":"partial"}\n\n',
-          'event: error\ndata: {"code":"internal_error","message":"failed","partial":true}\n\n',
-        ),
-        { onChunk, onDone: vi.fn() },
-      ),
-    ).rejects.toMatchObject<Partial<ChatStreamError>>({
-      code: 'internal_error',
-      partial: true,
-    })
-    expect(onChunk).toHaveBeenCalledWith('partial')
-  })
-
-  it('cancels the underlying stream when an error event ends consumption', async () => {
-    let cancelled = false
+  it('accepts strict sequence while preserving UTF-8 and CRLF split boundaries', async () => {
+    const raw = `event: started\r\ndata: ${JSON.stringify({ runId, sequence: 1 })}\r\n\r\n${chunk(2, 'Synthetic 😀 text').replaceAll('\n', '\r\n')}${done(3, 1).replaceAll('\n', '\r\n')}`
+    const bytes = encoder.encode(raw)
+    const carriageReturn = bytes.findIndex((value) => value === 13)
     const stream = new ReadableStream<Uint8Array>({
       start(controller) {
-        controller.enqueue(
-          encoder.encode(
-            'event: error\ndata: {"code":"internal_error","message":"failed"}\n\n',
-          ),
-        )
-      },
-      cancel() {
-        cancelled = true
+        controller.enqueue(bytes.slice(0, carriageReturn + 1))
+        controller.enqueue(bytes.slice(carriageReturn + 1))
+        controller.close()
       },
     })
+    const onChunk = vi.fn()
+    const onDone = vi.fn()
 
-    await expect(
-      consumeChatStream(stream, {
-        onChunk: vi.fn(),
-        onDone: vi.fn(),
-      }),
-    ).rejects.toMatchObject<Partial<ChatStreamError>>({
-      code: 'internal_error',
-    })
-    expect(cancelled).toBe(true)
+    await consumeChatStream(stream, runId, { onChunk, onDone })
+
+    expect(onChunk).toHaveBeenCalledWith('Synthetic 😀 text')
+    expect(onDone).toHaveBeenCalledOnce()
   })
 
-  it('rejects unknown events instead of silently succeeding', async () => {
+  it('requires started before any chunk', async () => {
     await expect(
-      consumeChatStream(streamOf('event: mystery\ndata: {}\n\n'), {
+      consumeChatStream(streamOf(chunk(1, 'partial')), runId, {
         onChunk: vi.fn(),
         onDone: vi.fn(),
       }),
     ).rejects.toMatchObject<Partial<ChatStreamError>>({
       code: 'protocol_error',
+      kind: 'unknown',
     })
+  })
+
+  it('rejects a done event with no output', async () => {
+    await expect(
+      consumeChatStream(streamOf(started(), done(2, 0)), runId, {
+        onChunk: vi.fn(),
+        onDone: vi.fn(),
+      }),
+    ).rejects.toMatchObject<Partial<ChatStreamError>>({
+      code: 'protocol_error',
+      kind: 'unknown',
+    })
+  })
+
+  it('rejects Run identity, sequence and chunk-count mismatches', async () => {
+    await expect(
+      consumeChatStream(
+        streamOf(
+          started(),
+          `event: chunk\ndata: ${JSON.stringify({ runId, sequence: 9, text: 'bad' })}\n\n`,
+        ),
+        runId,
+        { onChunk: vi.fn(), onDone: vi.fn() },
+      ),
+    ).rejects.toMatchObject<Partial<ChatStreamError>>({
+      code: 'protocol_error',
+      kind: 'unknown',
+    })
+
+    await expect(
+      consumeChatStream(
+        streamOf(started(), chunk(2, 'valid'), done(3, 9)),
+        runId,
+        { onChunk: vi.fn(), onDone: vi.fn() },
+      ),
+    ).rejects.toMatchObject<Partial<ChatStreamError>>({
+      code: 'protocol_error',
+      kind: 'unknown',
+    })
+  })
+
+  it('rejects chunks beyond the fixed 32 code point boundary', async () => {
+    await expect(
+      consumeChatStream(
+        streamOf(started(), chunk(2, 'x'.repeat(33))),
+        runId,
+        { onChunk: vi.fn(), onDone: vi.fn() },
+      ),
+    ).rejects.toMatchObject<Partial<ChatStreamError>>({
+      code: 'protocol_error',
+      kind: 'unknown',
+    })
+  })
+
+  it('accepts the 65-event boundary and rejects a 66th business event', async () => {
+    const maximumChunks = Array.from({ length: 63 }, (_, index) =>
+      chunk(index + 2, 'x'),
+    ).join('')
+    const onDone = vi.fn()
+    await consumeChatStream(
+      streamOf(started(), maximumChunks, done(65, 63)),
+      runId,
+      { onChunk: vi.fn(), onDone },
+    )
+    expect(onDone).toHaveBeenCalledOnce()
+
+    const tooManyChunks = Array.from({ length: 64 }, (_, index) =>
+      chunk(index + 2, 'x'),
+    ).join('')
+    await expect(
+      consumeChatStream(
+        streamOf(started(), tooManyChunks, done(66, 64)),
+        runId,
+        { onChunk: vi.fn(), onDone: vi.fn() },
+      ),
+    ).rejects.toMatchObject<Partial<ChatStreamError>>({
+      code: 'protocol_error',
+      kind: 'unknown',
+    })
+  })
+
+  it('treats a server error event as a failed terminal state', async () => {
+    const onChunk = vi.fn()
+    await expect(
+      consumeChatStream(
+        streamOf(
+          started(),
+          chunk(2, 'partial'),
+          `event: error\ndata: ${JSON.stringify({ runId, sequence: 3, code: 'internal_error' })}\n\n`,
+        ),
+        runId,
+        { onChunk, onDone: vi.fn() },
+      ),
+    ).rejects.toMatchObject<Partial<ChatStreamError>>({
+      code: 'internal_error',
+      kind: 'failed',
+      partial: true,
+    })
+    expect(onChunk).toHaveBeenCalledWith('partial')
+  })
+
+  it('treats EOF without a terminal event as unknown', async () => {
+    await expect(
+      consumeChatStream(
+        streamOf(started(), chunk(2, 'partial')),
+        runId,
+        { onChunk: vi.fn(), onDone: vi.fn() },
+      ),
+    ).rejects.toMatchObject<Partial<ChatStreamError>>({
+      code: 'incomplete_stream',
+      kind: 'unknown',
+      partial: true,
+    })
+  })
+
+  it('caps error display text at 200 code points', () => {
+    const bounded = boundedErrorText('😀'.repeat(500))
+    expect(Array.from(bounded)).toHaveLength(200)
+    expect(bounded.endsWith('…')).toBe(true)
   })
 })

@@ -10,19 +10,25 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 @RestControllerAdvice
 public class ApiExceptionHandler {
 
-	@ExceptionHandler(ChatValidationException.class)
-	ProblemDetail invalidChat(ChatValidationException exception) {
-		return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, exception.getMessage());
+	@ExceptionHandler(ChatApiException.class)
+	ProblemDetail chatError(ChatApiException exception) {
+		ProblemDetail problem = ProblemDetail.forStatusAndDetail(exception.status(), exception.getMessage());
+		problem.setProperty("code", exception.code());
+		if (exception.runId() != null) {
+			problem.setProperty("runId", exception.runId());
+		}
+		if (exception.runStatus() != null) {
+			problem.setProperty("runStatus", exception.runStatus());
+		}
+		return problem;
 	}
 
 	@ExceptionHandler({ MethodArgumentNotValidException.class, HttpMessageNotReadableException.class })
 	ProblemDetail invalidRequest(Exception exception) {
-		return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, "Request body must contain only a non-blank message.");
-	}
-
-	@ExceptionHandler(TooManyChatStreamsException.class)
-	ProblemDetail tooManyStreams(TooManyChatStreamsException exception) {
-		return ProblemDetail.forStatusAndDetail(HttpStatus.TOO_MANY_REQUESTS, exception.getMessage());
+		ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST,
+				"Request must contain valid conversationId, runId, newConversation and message fields.");
+		problem.setProperty("code", "invalid_request");
+		return problem;
 	}
 
 }

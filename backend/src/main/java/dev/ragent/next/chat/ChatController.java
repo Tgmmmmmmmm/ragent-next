@@ -28,7 +28,7 @@ public class ChatController {
 
 	@PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.TEXT_EVENT_STREAM_VALUE)
 	SseEmitter chat(@Valid @RequestBody ChatRequest request) {
-		return fakeChatService.start(request.message());
+		return fakeChatService.start(request);
 	}
 
 }
