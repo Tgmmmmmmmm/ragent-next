@@ -8,8 +8,12 @@ RUN apt-get update \
 
 USER app
 WORKDIR /workspace/backend
-COPY --chown=app:app backend/ ./
+COPY --chown=app:app backend/pom.xml backend/mvnw backend/mvnw.cmd ./
+COPY --chown=app:app backend/.mvn .mvn
 RUN chmod +x mvnw \
     && ./mvnw --batch-mode --no-transfer-progress -DskipTests test
+
+COPY --chown=app:app backend/src ./src
+RUN ./mvnw --offline --batch-mode --no-transfer-progress -DskipTests test
 
 CMD ["./mvnw", "--offline", "--batch-mode", "--no-transfer-progress", "test"]
