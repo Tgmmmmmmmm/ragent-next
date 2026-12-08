@@ -2,7 +2,10 @@
 
 本地优先的 Chat、知识工程（RAG）与 Agent 平台，同时作为 AI 辅助软件研发的研究项目。
 
-**当前状态：F-02 Fake Chat 候选。** 浏览器、Spring MVC API、确定性 Fake 和 SSE 已形成完整纵向切片。当前仅允许本地合成数据，不调用真实模型或外部服务。旧项目 `ragent-next-legacy` 独立保留，本项目不继承其代码、配置、历史或通过记录。
+**当前状态：F-03 v0.0.1 发布准备候选。** F-02 Fake Chat 已在 main 验收：
+浏览器、Spring MVC API、确定性 Fake 和 SSE 形成完整纵向切片。当前仅允许本地合成
+数据，不调用真实模型或外部服务；尚未创建 Tag、Release 或部署。旧项目
+`ragent-next-legacy` 独立保留，本项目不继承其代码、配置、历史或通过记录。
 
 ## 固定工具链
 
@@ -22,6 +25,7 @@
 | Playwright container Node | 26.14.0（官方镜像内置，仅测试 runner） |
 | Spring Security | 7.2.0 |
 | Nginx（非特权入口） | 1.30.6 |
+| OSV-Scanner（CI 依赖漏洞检查） | 2.7.1 |
 
 直接 npm 依赖使用精确版本，传递依赖由 `package-lock.json` 锁定。Maven Wrapper 固定 Maven 发行包及 SHA-256。CI 使用完整 SHA 固定 GitHub Actions。
 
@@ -54,6 +58,13 @@ docker compose --profile verify build backend-test e2e
 docker compose --profile verify run --rm backend-test
 docker compose --profile verify run --rm e2e
 ```
+
+依赖漏洞与许可检查由 CI 自动执行：OSV-Scanner 扫描 Maven POM 和 npm lockfile，
+`npm audit --audit-level=high` 检查当前 npm 漏洞。MojoHaus
+`license-maven-plugin` 2.10.1 解析 Maven 传递依赖许可，随后
+`scripts/check-licenses.mjs` 用同一许可允许列表检查 npm lockfile 和 Maven 清单；
+缺失许可、未知许可或不在允许列表的结果均使 CI 失败。依赖清单或扫描门禁变化时
+必须重新运行，不沿用旧候选结果。
 
 停止应用：
 
@@ -106,12 +117,48 @@ npm run dev
 仓库秘密扫描由 CI 使用固定版本的 Gitleaks 对完整 Git 历史执行。容器镜像和
 GitHub Actions 均以 digest/完整 SHA 固定。
 
+## v0.0.1 可运行发布包方案
+
+发布包由同一已验 app 镜像、固定 digest 的 Nginx 镜像、`compose.yaml`、
+`proxy/nginx.conf`、README/LICENSE 和 SHA-256 清单组成；不包含源码构建或发布服务。
+候选阶段可按以下标准 Docker 命令生成并实际运行验证：
+
+```powershell
+$version = '0.0.1'
+$release = Join-Path $PWD "release/ragent-next-$version"
+$env:RAGENT_VERSION = $version
+docker compose build app
+New-Item -ItemType Directory -Force $release | Out-Null
+docker image save --output (Join-Path $release 'images.tar') `
+  "ragent-next:$version" `
+  'nginxinc/nginx-unprivileged@sha256:f5116ed4606f3eb015dd4a8e28cb9b351476dc0ad4bc6e9f93b19cec130cdf03'
+Copy-Item compose.yaml, README.md, LICENSE -Destination $release
+New-Item -ItemType Directory -Force (Join-Path $release 'proxy') | Out-Null
+Copy-Item proxy/nginx.conf -Destination (Join-Path $release 'proxy')
+$hash = (Get-FileHash (Join-Path $release 'images.tar') -Algorithm SHA256).Hash.ToLowerInvariant()
+"$hash  images.tar" | Set-Content -Encoding ascii (Join-Path $release 'SHA256SUMS')
+```
+
+从发布包启动并停止：
+
+```powershell
+Set-Location release/ragent-next-0.0.1
+docker load --input images.tar
+$env:RAGENT_VERSION = '0.0.1'
+docker compose up --pull never --no-build --detach --wait
+docker compose down
+```
+
+启动后打开 `http://127.0.0.1:8080`，发送一条合成问题确认首段和完成状态。
+Tag/Release 必须由维护者另行批准；发布时应上传同一镜像制品及其 SHA-256，不用
+重新构建的不透明副本替代已验制品。
+
 ## 当前边界
 
 - F-02 仅提供一个浏览器一问一答的确定性 Fake Chat。
 - 多轮、独立取消、持久历史和 Run/事件模型属于后续版本。
 - 未建立数据库、真实模型 SDK、RAG 或 Agent 等未来模块。
-- 未创建发布、Tag、部署或生产运行承诺。
+- 发布准备不等于发布；未创建 Tag、Release、部署或生产运行承诺。
 
 | 文档 | 权威职责 |
 | --- | --- |

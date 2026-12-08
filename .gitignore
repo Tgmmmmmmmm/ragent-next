@@ -21,6 +21,7 @@ secrets/
 # Local data and exports
 /data/
 /backups/
+/release/
 *.bundle
 *.zip
 # IDE/OS

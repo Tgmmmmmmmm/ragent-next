@@ -2,7 +2,7 @@ FROM node:24.22.3-bookworm-slim@sha256:873f586f3794f52281bd039bf02c048a0be08fde6
 
 WORKDIR /workspace/frontend
 COPY frontend/package.json frontend/package-lock.json frontend/.npmrc ./
-RUN npm ci --no-audit --no-fund
+RUN --mount=type=cache,target=/root/.npm npm ci --no-audit --no-fund
 COPY frontend/ ./
 RUN npm run build
 
@@ -16,7 +16,8 @@ RUN apt-get update \
 WORKDIR /workspace/backend
 COPY backend/ ./
 COPY --from=frontend /workspace/frontend/dist ./src/main/resources/static
-RUN chmod +x mvnw \
+RUN --mount=type=cache,id=maven,target=/root/.m2,sharing=locked \
+    chmod +x mvnw \
     && ./mvnw --batch-mode --no-transfer-progress -DskipTests package
 
 

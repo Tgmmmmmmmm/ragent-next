@@ -55,6 +55,13 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Scan dependencies with OSV
+        uses: google/osv-scanner-action/osv-scanner-action@375a0e8ebdc98e99b02ac4338a724f5750f21213 # v2.7.1
+        with:
+          scan-args: |-
+            --recursive
+            ./
+
       - name: Set up Node
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -65,6 +72,29 @@ jobs:
       - name: Install frontend dependencies
         working-directory: frontend
         run: npm ci
+
+      - name: Set up Java
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: maven
+          cache-dependency-path: backend/pom.xml
+
+      - name: Generate Maven dependency license inventory
+        working-directory: backend
+        run: >-
+          ./mvnw --batch-mode --no-transfer-progress
+          org.codehaus.mojo:license-maven-plugin:2.10.1:add-third-party
+          '-Dlicense.outputDirectory=target/licenses'
+          '-Dlicense.includeTransitiveDependencies=true'
+
+      - name: Check dependency license allowlist
+        run: node scripts/check-licenses.mjs
+
+      - name: Audit frontend dependencies
+        working-directory: frontend
+        run: npm audit --audit-level=high
 
       - name: Lint frontend
         working-directory: frontend
