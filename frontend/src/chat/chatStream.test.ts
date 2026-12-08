@@ -43,6 +43,32 @@ describe('consumeChatStream', () => {
     expect(onChunk).toHaveBeenCalledWith('partial')
   })
 
+  it('cancels the underlying stream when an error event ends consumption', async () => {
+    let cancelled = false
+    const stream = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(
+          encoder.encode(
+            'event: error\ndata: {"code":"internal_error","message":"failed"}\n\n',
+          ),
+        )
+      },
+      cancel() {
+        cancelled = true
+      },
+    })
+
+    await expect(
+      consumeChatStream(stream, {
+        onChunk: vi.fn(),
+        onDone: vi.fn(),
+      }),
+    ).rejects.toMatchObject<Partial<ChatStreamError>>({
+      code: 'internal_error',
+    })
+    expect(cancelled).toBe(true)
+  })
+
   it('rejects unknown events instead of silently succeeding', async () => {
     await expect(
       consumeChatStream(streamOf('event: mystery\ndata: {}\n\n'), {

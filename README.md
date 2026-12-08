@@ -46,7 +46,8 @@ docker compose --profile verify run --rm canary-control
 docker compose --profile verify run --rm isolation-check
 ```
 
-构建并在 internal 网络中运行完整后端测试、Playwright Node 和浏览器：
+构建并在 internal 网络中运行完整后端测试、Playwright Node 和浏览器。浏览器
+页面和 API 经实际 Nginx 入口 `proxy:8080`，不绕过 Nginx 直达应用：
 
 ```powershell
 docker compose --profile verify build backend-test e2e
@@ -72,11 +73,11 @@ docker compose --profile verify down
 
 ## 测试命令
 
-后端测试与构建（PowerShell）：
+后端构建（PowerShell，不执行需要隔离网络的 JUnit）：
 
 ```powershell
 cd backend
-.\mvnw.cmd --batch-mode --no-transfer-progress verify
+.\mvnw.cmd --batch-mode --no-transfer-progress -DskipTests package
 ```
 
 前端依赖、检查与构建：
@@ -89,10 +90,11 @@ npm test
 npm run build
 ```
 
-F-02 验收使用 Compose `e2e` 服务执行 Playwright。官方 Playwright 镜像内置
-Node 26.14.0 作为测试 runner；产品构建继续锁定 Node 24.22.3。Node runner、浏览器
-和测试代码都只连接 internal 网络；控制 canary 位于独立 edge 网络并使用固定 IP，
-避免把 DNS 失败误判为网络隔离。
+F-02 验收使用 Compose `e2e` 服务执行 Playwright，页面和 API 都经过实际 Nginx
+入口。官方 Playwright 镜像内置 Node 26.14.0 作为测试 runner；产品构建继续锁定
+Node 24.22.3。Node runner、浏览器和测试代码都只连接 internal 网络；控制 canary
+位于独立 edge 网络并使用固定 IP，避免把 DNS 失败误判为网络隔离。后端 JUnit 仅在
+隔离 `backend-test` 服务中执行；纯前端 lint、Vitest 和构建按普通命令执行。
 
 仅前端开发服务器（通过 Vite loopback proxy 转发 `/api`）：
 

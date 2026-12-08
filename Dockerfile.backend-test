@@ -10,6 +10,6 @@ USER app
 WORKDIR /workspace/backend
 COPY --chown=app:app backend/ ./
 RUN chmod +x mvnw \
-    && ./mvnw --batch-mode --no-transfer-progress test
+    && ./mvnw --batch-mode --no-transfer-progress -DskipTests test
 
 CMD ["./mvnw", "--offline", "--batch-mode", "--no-transfer-progress", "test"]

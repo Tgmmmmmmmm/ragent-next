@@ -7,8 +7,8 @@ services:
       dockerfile: Dockerfile
     environment:
       SERVER_ADDRESS: 0.0.0.0
-      APP_SECURITY_ALLOWEDHOSTS: "127.0.0.1:8080,localhost:8080,app:8080,172.28.0.2:8080"
-      APP_SECURITY_ALLOWEDORIGINS: "http://127.0.0.1:8080,http://localhost:8080,http://172.28.0.2:8080"
+      APP_SECURITY_ALLOWEDHOSTS: "127.0.0.1:8080,localhost:8080,app:8080,proxy:8080,172.28.0.2:8080"
+      APP_SECURITY_ALLOWEDORIGINS: "http://127.0.0.1:8080,http://localhost:8080,http://proxy:8080,http://172.28.0.2:8080"
     read_only: true
     tmpfs:
       - /tmp:size=32m,mode=1777
@@ -159,12 +159,11 @@ services:
       context: .
       dockerfile: Dockerfile.e2e
     environment:
-      PLAYWRIGHT_BASE_URL: http://172.28.0.2:8080
+      PLAYWRIGHT_BASE_URL: http://proxy:8080
       RAGENT_CANARY_URL: http://172.29.0.10:8080
-      RAGENT_PROXY_URL: http://proxy:8080
       PLAYWRIGHT_OUTPUT_DIR: /tmp/playwright-test-results
     depends_on:
-      app:
+      proxy:
         condition: service_healthy
       canary-target:
         condition: service_healthy

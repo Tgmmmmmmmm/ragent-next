@@ -1,20 +1,54 @@
 import { expect, test } from '@playwright/test'
 
+const chatOrigin = new URL(
+  process.env.PLAYWRIGHT_BASE_URL ?? 'http://127.0.0.1:8080',
+).origin
+
 test('streams a synthetic answer through the real Fake Chat app', async ({
   page,
 }) => {
   const syntheticQuestion =
     'Synthetic manual question <b>not html</b> ' + 'x'.repeat(160)
 
-  await page.goto('/')
+  const pageResponse = await page.goto('/')
+  expect(pageResponse?.headers()['server']).toBe('nginx')
+  await page.evaluate(() => {
+    let firstChunkStatus: string | null = null
+    const inspect = () => {
+      const answer = document.querySelector('[data-testid="assistant-message"]')
+      const status = document.querySelector('[data-testid="chat-status"]')
+      if (
+        firstChunkStatus === null &&
+        answer?.textContent?.includes('Fake response to:')
+      ) {
+        firstChunkStatus = status?.textContent ?? ''
+        document.documentElement.dataset.firstChunkStatus = firstChunkStatus
+      }
+      if (status?.textContent === 'Complete') {
+        document.documentElement.dataset.streamCompleted = 'true'
+      }
+    }
+    new MutationObserver(inspect).observe(document.body, {
+      childList: true,
+      characterData: true,
+      subtree: true,
+    })
+    inspect()
+  })
+
   await page.getByLabel('Message').fill(syntheticQuestion)
   await page.getByRole('button', { name: 'Send' }).click()
 
-  await expect(page.getByTestId('chat-status')).toHaveText('Streaming')
   await expect(page.getByTestId('assistant-message')).toContainText(
     'Fake response to:',
   )
   await expect(page.getByTestId('chat-status')).toHaveText('Complete')
+  const streamOrder = await page.evaluate(() => ({
+    firstChunkStatus: document.documentElement.dataset.firstChunkStatus,
+    completed: document.documentElement.dataset.streamCompleted,
+  }))
+  expect(streamOrder.firstChunkStatus).toBe('Streaming')
+  expect(streamOrder.completed).toBe('true')
   await expect(page.getByTestId('assistant-message')).toContainText(
     syntheticQuestion,
   )
@@ -28,7 +62,7 @@ test('rejects a state-changing request without a nonce', async ({
 }) => {
   const response = await page.request.post('/api/chat', {
     headers: {
-      Origin: 'http://127.0.0.1:8080',
+      Origin: chatOrigin,
       'Content-Type': 'application/json',
     },
     data: { message: 'Synthetic negative case' },
@@ -38,12 +72,9 @@ test('rejects a state-changing request without a nonce', async ({
 })
 
 test('rejects a request body above the ingress limit', async ({ page }) => {
-  const proxyUrl = process.env.RAGENT_PROXY_URL
-  expect(proxyUrl).toBe('http://proxy:8080')
-
-  const response = await page.request.post(`${proxyUrl}/api/chat`, {
+  const response = await page.request.post('/api/chat', {
     headers: {
-      Origin: 'http://127.0.0.1:8080',
+      Origin: chatOrigin,
       'Content-Type': 'application/json',
     },
     data: { message: 'x'.repeat(20 * 1024) },

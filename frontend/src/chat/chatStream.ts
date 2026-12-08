@@ -142,7 +142,6 @@ export async function consumeChatStream(
             )
           }
           callbacks.onDone()
-          await reader.cancel()
           return
         } else if (frame.event === 'error') {
           const error = parseData<{
@@ -175,6 +174,11 @@ export async function consumeChatStream(
       }
     }
   } finally {
+    try {
+      await reader.cancel()
+    } catch {
+      // The stream may already be closed or cancelled by the caller.
+    }
     reader.releaseLock()
   }
 

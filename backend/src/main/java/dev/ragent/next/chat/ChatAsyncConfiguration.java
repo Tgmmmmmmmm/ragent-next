@@ -1,11 +1,18 @@
 package dev.ragent.next.chat;
 
+import java.time.Clock;
+
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 
 @Configuration
 public class ChatAsyncConfiguration {
+
+	@Bean
+	Clock chatClock() {
+		return Clock.systemUTC();
+	}
 
 	@Bean(name = "fakeChatExecutor")
 	ThreadPoolTaskExecutor fakeChatExecutor(ChatProperties properties) {
