@@ -7,5 +7,6 @@ frontend/dist
 frontend/node_modules
 frontend/playwright-report
 frontend/test-results
+release
 frontend/src/assets/hero.png
 *.zip

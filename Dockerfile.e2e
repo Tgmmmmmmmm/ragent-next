@@ -3,7 +3,8 @@ FROM mcr.microsoft.com/playwright:v1.65.2-noble@sha256:d25b33f3d4d72b7cdc149823e
 USER root
 WORKDIR /workspace/frontend
 COPY frontend/package.json frontend/package-lock.json frontend/.npmrc ./
-RUN chown --recursive pwuser:pwuser /workspace \
+RUN --mount=type=cache,target=/root/.npm \
+    chown --recursive pwuser:pwuser /workspace \
     && npm ci --no-audit --no-fund \
     && chown --recursive pwuser:pwuser /workspace
 COPY --chown=pwuser:pwuser frontend/ ./
