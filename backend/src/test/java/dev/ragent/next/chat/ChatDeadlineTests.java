@@ -21,7 +21,7 @@ import tools.jackson.databind.ObjectMapper;
 import jakarta.servlet.http.Cookie;
 
 @SpringBootTest(properties = {
-		"app.chat.deadline=1ms",
+		"app.chat.deadline=-1ms",
 		"app.chat.chunk-delay=10ms"
 })
 @AutoConfigureMockMvc
@@ -34,7 +34,7 @@ class ChatDeadlineTests {
 	private ObjectMapper objectMapper;
 
 	@Test
-	void reportsDeadlineAsErrorInsteadOfDone() throws Exception {
+	void reportsExpiredDeadlineAsErrorInsteadOfDone() throws Exception {
 		MvcResult nonceResult = mockMvc.perform(get("/api/chat/nonce")
 				.header(HttpHeaders.HOST, "127.0.0.1:8080"))
 			.andExpect(status().isOk())
