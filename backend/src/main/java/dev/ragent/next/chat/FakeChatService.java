@@ -6,8 +6,12 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.FutureTask;
 import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.atomic.AtomicReference;
 
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.core.task.AsyncTaskExecutor;
@@ -24,6 +28,7 @@ public class FakeChatService {
 	private final ChatCapacityLimiter capacity;
 	private final ChatStore store;
 	private final Clock clock;
+	private final Map<RunKey, ChatExecutionTask> executions = new ConcurrentHashMap<>();
 
 	public FakeChatService(ChatProperties properties, DeterministicFakeResponder responder,
 			@Qualifier("fakeChatExecutor") AsyncTaskExecutor executor, ChatCapacityLimiter capacity, ChatStore store,
@@ -48,11 +53,21 @@ public class FakeChatService {
 		ChatExecutionTask execution = null;
 		try {
 			SseEmitter emitter = new SseEmitter(properties.emissionTimeout().toMillis());
+			RunKey runKey = new RunKey(acceptedRun.conversationId(), acceptedRun.runId());
+			AtomicReference<ChatExecutionTask> executionReference = new AtomicReference<>();
 			ChatExecutionTask task = new ChatExecutionTask(
 					() -> stream(acceptedRun, emitter),
-					() -> store.workerExited(acceptedRun.conversationId(), acceptedRun.runId()),
+					() -> {
+						ChatExecutionTask activeTask = executionReference.get();
+						if (activeTask != null) {
+							executions.remove(runKey, activeTask);
+						}
+						store.workerExited(acceptedRun.conversationId(), acceptedRun.runId());
+					},
 					capacity);
 			execution = task;
+			executionReference.set(task);
+			executions.put(runKey, task);
 			FutureTask<Void> future = new FutureTask<>(task, null);
 			task.submitted(future);
 			Runnable disconnect = () -> {
@@ -63,12 +78,15 @@ public class FakeChatService {
 			emitter.onCompletion(disconnect);
 			emitter.onTimeout(disconnect);
 			emitter.onError(error -> disconnect.run());
+			if (!store.isRunning(acceptedRun.conversationId(), acceptedRun.runId())) {
+				task.cancel();
+			}
 			executor.execute(future);
 			return emitter;
 		}
 		catch (RejectedExecutionException exception) {
 			if (execution != null) {
-				execution.cancel();
+				execution.abort();
 			}
 			else {
 				capacity.release();
@@ -78,7 +96,7 @@ public class FakeChatService {
 		}
 		catch (RuntimeException exception) {
 			if (execution != null) {
-				execution.cancel();
+				execution.abort();
 			}
 			else {
 				capacity.release();
@@ -86,6 +104,20 @@ public class FakeChatService {
 			store.rollback(acceptedRun);
 			throw exception;
 		}
+	}
+
+	public ChatCancelResponse cancel(ChatCancelRequest request) {
+		Optional<RunStatus> terminal = store.cancel(request.conversationId(), request.runId());
+		if (terminal.isEmpty()) {
+			throw ChatApiException.runNotFound(request.runId());
+		}
+		if (terminal.get() == RunStatus.CANCELLED) {
+			ChatExecutionTask execution = executions.get(new RunKey(request.conversationId(), request.runId()));
+			if (execution != null) {
+				execution.cancel();
+			}
+		}
+		return new ChatCancelResponse(request.conversationId(), request.runId(), terminal.get());
 	}
 
 	private String normalize(String rawMessage) {
@@ -110,10 +142,15 @@ public class FakeChatService {
 			send(emitter, "started", Map.of("runId", run.runId(), "sequence", sequence));
 			started = true;
 			sequence++;
+			if (!store.isRunning(run.conversationId(), run.runId())) {
+				reportTerminal(run, emitter, sequence);
+				return;
+			}
 			List<String> chunks = responder.chunks(run.message(), run.history());
 			StringBuilder output = new StringBuilder();
 			for (int index = 0; index < chunks.size(); index++) {
 				if (!store.isRunning(run.conversationId(), run.runId())) {
+					reportTerminal(run, emitter, sequence);
 					return;
 				}
 				if (expired(deadline)) {
@@ -124,6 +161,9 @@ public class FakeChatService {
 					if (!sleep(properties.chunkDelay())) {
 						if (store.isRunning(run.conversationId(), run.runId())) {
 							failAndReport(run, emitter, "internal_error", sequence);
+						}
+						else {
+							reportTerminal(run, emitter, sequence);
 						}
 						return;
 					}
@@ -139,6 +179,7 @@ public class FakeChatService {
 				sequence++;
 			}
 			if (!store.isRunning(run.conversationId(), run.runId())) {
+				reportTerminal(run, emitter, sequence);
 				return;
 			}
 			if (expired(deadline)) {
@@ -149,7 +190,12 @@ public class FakeChatService {
 			if (answer.isEmpty()
 					|| answer.codePointCount(0, answer.length()) > properties.maxOutputCodePoints()
 					|| !store.succeed(run, answer)) {
-				failAndReport(run, emitter, "internal_error", sequence);
+				if (!store.isRunning(run.conversationId(), run.runId())) {
+					reportTerminal(run, emitter, sequence);
+				}
+				else {
+					failAndReport(run, emitter, "internal_error", sequence);
+				}
 				return;
 			}
 			succeeded = true;
@@ -182,7 +228,12 @@ public class FakeChatService {
 
 	private void failAndReport(ChatStore.AcceptedRun run, SseEmitter emitter, String code, int sequence) {
 		if (!store.fail(run, code)) {
-			emitter.complete();
+			try {
+				reportTerminal(run, emitter, sequence);
+			}
+			catch (IOException | IllegalStateException exception) {
+				emitter.completeWithError(exception);
+			}
 			return;
 		}
 		try {
@@ -192,6 +243,26 @@ public class FakeChatService {
 		catch (IOException | IllegalStateException exception) {
 			emitter.completeWithError(exception);
 		}
+	}
+
+	private void reportTerminal(ChatStore.AcceptedRun run, SseEmitter emitter, int sequence) throws IOException {
+		Optional<ChatStore.RunTerminal> terminal = store.terminal(run.conversationId(), run.runId());
+		if (terminal.isEmpty()) {
+			emitter.complete();
+			return;
+		}
+		ChatStore.RunTerminal outcome = terminal.get();
+		switch (outcome.status()) {
+			case CANCELLED -> send(emitter, "cancelled",
+					Map.of("runId", run.runId(), "sequence", sequence));
+			case FAILED -> send(emitter, "error", Map.of("runId", run.runId(), "sequence", sequence,
+					"code", outcome.failureCode() == null ? "internal_error" : outcome.failureCode()));
+			case SUCCEEDED -> {
+				return;
+			}
+			case RUNNING -> throw new IllegalStateException("Running Run cannot be reported as terminal");
+		}
+		emitter.complete();
 	}
 
 	private void send(SseEmitter emitter, String event, Map<String, ?> data) throws IOException {
@@ -207,6 +278,9 @@ public class FakeChatService {
 			Thread.currentThread().interrupt();
 			return false;
 		}
+	}
+
+	private record RunKey(UUID conversationId, UUID runId) {
 	}
 
 }

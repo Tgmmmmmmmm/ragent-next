@@ -99,6 +99,80 @@ test('rejects a state-changing request without a nonce', async ({
   })
 
   expect(response.status()).toBe(403)
+
+  const cancelResponse = await page.request.post('/api/chat/cancel', {
+    headers: {
+      Origin: chatOrigin,
+      'Content-Type': 'application/json',
+    },
+    data: {
+      conversationId: randomUUID(),
+      runId: randomUUID(),
+    },
+  })
+
+  expect(cancelResponse.status()).toBe(403)
+})
+
+test('stops visible output, returns to capacity, and continues from prior successes', async ({
+  page,
+}) => {
+  await page.goto('/')
+  await page.evaluate(() => {
+    let stoppingSeen = false
+    const inspect = () => {
+      const status = document.querySelector('[data-testid="chat-status"]')
+      if (status?.textContent === 'Stopping') {
+        stoppingSeen = true
+      }
+      document.documentElement.dataset.stoppingSeen = String(stoppingSeen)
+    }
+    new MutationObserver(inspect).observe(document.body, {
+      childList: true,
+      characterData: true,
+      subtree: true,
+    })
+    inspect()
+  })
+
+  const successfulQuestion = 'Synthetic successful first message'
+  await page.getByLabel('Message').fill(successfulQuestion)
+  await page.getByRole('button', { name: 'Send' }).click()
+  await expect(page.getByTestId('chat-status')).toHaveText('Complete')
+
+  const stoppedQuestion =
+    'Synthetic response that should be stopped ' + 'x'.repeat(450)
+  await page.getByLabel('Message').fill(stoppedQuestion)
+  await page.getByRole('button', { name: 'Send' }).click()
+  await expect(page.getByTestId('assistant-message').last()).toContainText(
+    'Fake response to: Synthetic response that should be stopped',
+  )
+  await page.getByRole('button', { name: 'Stop' }).click()
+  await expect(page.getByTestId('chat-status')).toHaveText('Cancelled', {
+    timeout: 3_000,
+  })
+  await expect(page.getByTestId('assistant-message').last()).toContainText(
+    'cancelled',
+  )
+  expect(
+    await page.evaluate(
+      () => document.documentElement.dataset.stoppingSeen,
+    ),
+  ).toBe('true')
+
+  const continuationQuestion = 'Synthetic continuation after cancel'
+  await page.getByLabel('Message').fill(continuationQuestion)
+  await page.getByRole('button', { name: 'Send' }).click()
+  await expect(page.getByTestId('chat-status')).toHaveText('Complete')
+  await expect(page.getByTestId('assistant-message').last()).toContainText(
+    'history=1',
+  )
+  await expect(page.getByTestId('assistant-message').last()).toContainText(
+    'latest=Synthetic successful first message',
+  )
+  await expect(page.getByTestId('assistant-message').last()).not.toContainText(
+    'Synthetic response that should be stopped',
+  )
 })
 
 test('rejects a request body above the ingress limit', async ({ page }) => {

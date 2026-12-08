@@ -14,7 +14,7 @@ import org.junit.jupiter.api.Test;
 class ChatExecutionTaskTests {
 
 	@Test
-	void cancellationBeforeStartReleasesCapacityExactlyOnce() {
+	void abortBeforeStartReleasesCapacityExactlyOnce() {
 		ChatCapacityLimiter capacity = new ChatCapacityLimiter();
 		assertThat(capacity.tryAcquire(1)).isTrue();
 		AtomicBoolean worked = new AtomicBoolean();
@@ -26,13 +26,45 @@ class ChatExecutionTaskTests {
 		FutureTask<Void> future = new FutureTask<>(task, null);
 		task.submitted(future);
 
-		task.cancel();
+		task.abort();
 
 		assertThat(future.isCancelled()).isTrue();
 		assertThat(worked).isFalse();
 		assertThat(exited).isTrue();
 		assertThat(capacity.tryAcquire(1)).isTrue();
 		capacity.release();
+	}
+
+	@Test
+	void cancellationBeforeStartKeepsTheLeaseUntilTheTaskActuallyExits() throws Exception {
+		ChatCapacityLimiter capacity = new ChatCapacityLimiter();
+		assertThat(capacity.tryAcquire(1)).isTrue();
+		CountDownLatch exited = new CountDownLatch(1);
+		ChatExecutionTask task = new ChatExecutionTask(() -> {
+			assertThat(Thread.currentThread().isInterrupted()).isFalse();
+		}, exited::countDown, capacity);
+		task.cancel();
+		FutureTask<Void> future = new FutureTask<>(task, null);
+		task.submitted(future);
+		assertThat(capacity.tryAcquire(1)).isFalse();
+		ExecutorService executor = Executors.newSingleThreadExecutor();
+		try {
+			executor.execute(future);
+			assertThat(exited.await(2, TimeUnit.SECONDS)).isTrue();
+			boolean reacquired = false;
+			long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(2);
+			while (!reacquired && System.nanoTime() < deadline) {
+				reacquired = capacity.tryAcquire(1);
+				if (!reacquired) {
+					Thread.sleep(5);
+				}
+			}
+			assertThat(reacquired).isTrue();
+			capacity.release();
+		}
+		finally {
+			executor.shutdownNow();
+		}
 	}
 
 	@Test

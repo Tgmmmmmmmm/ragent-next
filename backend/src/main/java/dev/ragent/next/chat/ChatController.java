@@ -31,4 +31,10 @@ public class ChatController {
 		return fakeChatService.start(request);
 	}
 
+	@PostMapping(path = "/cancel", consumes = MediaType.APPLICATION_JSON_VALUE,
+			produces = MediaType.APPLICATION_JSON_VALUE)
+	ChatCancelResponse cancel(@Valid @RequestBody ChatCancelRequest request) {
+		return fakeChatService.cancel(request);
+	}
+
 }

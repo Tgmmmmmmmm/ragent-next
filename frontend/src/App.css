@@ -159,6 +159,10 @@ button:disabled {
   border: 1px solid #b8c2bc;
 }
 
+.message-stopping {
+  border: 1px solid #9ec8bf;
+}
+
 .status-row {
   justify-content: flex-start;
   min-height: 1.75rem;
@@ -172,7 +176,8 @@ button:disabled {
 }
 
 .status-idle,
-.status-streaming {
+.status-streaming,
+.status-stopping {
   color: #115e59;
   background: #d8f3ec;
 }

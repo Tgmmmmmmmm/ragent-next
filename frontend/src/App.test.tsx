@@ -17,6 +17,11 @@ type RequestBody = {
   message: string
 }
 
+type CancelBody = {
+  conversationId: string
+  runId: string
+}
+
 function nonceResponse() {
   return new Response(
     JSON.stringify({
@@ -64,6 +69,26 @@ function done(runId: string, sequence = 3, chunks = 1) {
   )
 }
 
+function cancelled(runId: string, sequence = 3) {
+  return encoder.encode(
+    `event: cancelled\ndata: ${JSON.stringify({
+      runId,
+      sequence,
+    })}\n\n`,
+  )
+}
+
+function cancelResponse(
+  conversationId: string,
+  runId: string,
+  status: 'SUCCEEDED' | 'CANCELLED' | 'FAILED' = 'CANCELLED',
+) {
+  return new Response(JSON.stringify({ conversationId, runId, status }), {
+    status: 200,
+    headers: { 'Content-Type': 'application/json' },
+  })
+}
+
 function completedResponse(message: string, runId: string) {
   const response = `Fake response to: ${message}`
   const codePoints = Array.from(response)
@@ -94,6 +119,10 @@ async function submitSyntheticMessage(message = 'Synthetic question') {
 
 function requestBody(init: RequestInit | undefined): RequestBody {
   return JSON.parse(String(init?.body)) as RequestBody
+}
+
+function cancelBody(init: RequestInit | undefined): CancelBody {
+  return JSON.parse(String(init?.body)) as CancelBody
 }
 
 afterEach(() => {
@@ -286,6 +315,222 @@ describe('App', () => {
     await waitFor(() =>
       expect(screen.getByTestId('chat-status')).toHaveTextContent('Complete'),
     )
+  })
+
+  it('stops through an independent request and settles as cancelled', async () => {
+    let streamController:
+      | ReadableStreamDefaultController<Uint8Array>
+      | undefined
+    let chatRequest: RequestBody | undefined
+    let chatSignal: AbortSignal | null | undefined
+    let stopRequest: CancelBody | undefined
+    const stream = new ReadableStream<Uint8Array>({
+      start(controller) {
+        streamController = controller
+      },
+    })
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      if (String(input) === '/api/chat/nonce') {
+        return nonceResponse()
+      }
+      if (String(input) === '/api/chat/cancel') {
+        stopRequest = cancelBody(init)
+        return cancelResponse(
+          stopRequest.conversationId,
+          stopRequest.runId,
+          'CANCELLED',
+        )
+      }
+      chatRequest = requestBody(init)
+      chatSignal = init?.signal
+      return streamResponse(stream)
+    })
+
+    render(<App />)
+    await submitSyntheticMessage('Synthetic stop request')
+    await waitFor(() => expect(chatRequest).toBeDefined())
+    streamController?.enqueue(started(chatRequest!.runId))
+    streamController?.enqueue(chunk(chatRequest!.runId, 'Partial output'))
+    await waitFor(() =>
+      expect(screen.getByTestId('chat-status')).toHaveTextContent('Streaming'),
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: 'Stop' }))
+
+    expect(screen.getByTestId('chat-status')).toHaveTextContent('Stopping')
+    await waitFor(() => expect(stopRequest).toBeDefined())
+    expect(stopRequest).toEqual({
+      conversationId: chatRequest!.conversationId,
+      runId: chatRequest!.runId,
+    })
+    expect(chatSignal?.aborted).toBe(false)
+    await waitFor(() =>
+      expect(screen.getByTestId('chat-status')).toHaveTextContent('Cancelled'),
+    )
+    expect(screen.getByTestId('assistant-message')).toHaveTextContent(
+      'cancelled',
+    )
+
+    streamController?.enqueue(cancelled(chatRequest!.runId))
+    streamController?.close()
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: 'Stop' })).not.toBeInTheDocument(),
+    )
+    expect(screen.getByTestId('chat-status')).toHaveTextContent('Cancelled')
+  })
+
+  it('does not mark an output complete when Stop races with a server success', async () => {
+    let streamController:
+      | ReadableStreamDefaultController<Uint8Array>
+      | undefined
+    let request: RequestBody | undefined
+    const stream = new ReadableStream<Uint8Array>({
+      start(controller) {
+        streamController = controller
+      },
+    })
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      if (String(input) === '/api/chat/nonce') {
+        return nonceResponse()
+      }
+      if (String(input) === '/api/chat/cancel') {
+        const stop = cancelBody(init)
+        return cancelResponse(
+          stop.conversationId,
+          stop.runId,
+          'SUCCEEDED',
+        )
+      }
+      request = requestBody(init)
+      return streamResponse(stream)
+    })
+
+    render(<App />)
+    await submitSyntheticMessage('Synthetic completion race')
+    await waitFor(() => expect(request).toBeDefined())
+    streamController?.enqueue(started(request!.runId))
+    streamController?.enqueue(chunk(request!.runId, 'Complete first'))
+    await waitFor(() =>
+      expect(screen.getByTestId('chat-status')).toHaveTextContent('Streaming'),
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: 'Stop' }))
+    await waitFor(() =>
+      expect(
+        screen.getByText(
+          'Completion won the Stop race; waiting for the final output.',
+        ),
+      ).toBeVisible(),
+    )
+    expect(screen.getByTestId('chat-status')).toHaveTextContent('Stopping')
+
+    streamController?.enqueue(done(request!.runId))
+    streamController?.close()
+    await waitFor(() =>
+      expect(screen.getByTestId('chat-status')).toHaveTextContent('Complete'),
+    )
+  })
+
+  it('ignores a late Stop response after the user starts a new chat', async () => {
+    let streamController:
+      | ReadableStreamDefaultController<Uint8Array>
+      | undefined
+    let request: RequestBody | undefined
+    let resolveCancel: (() => void) | undefined
+    const stream = new ReadableStream<Uint8Array>({
+      start(controller) {
+        streamController = controller
+      },
+    })
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      if (String(input) === '/api/chat/nonce') {
+        return nonceResponse()
+      }
+      if (String(input) === '/api/chat/cancel') {
+        const stop = cancelBody(init)
+        return new Promise<Response>((resolve) => {
+          resolveCancel = () =>
+            resolve(
+              cancelResponse(
+                stop.conversationId,
+                stop.runId,
+                'CANCELLED',
+              ),
+            )
+        })
+      }
+      request = requestBody(init)
+      return streamResponse(stream)
+    })
+
+    render(<App />)
+    await submitSyntheticMessage('Synthetic late stop response')
+    await waitFor(() => expect(request).toBeDefined())
+    streamController?.enqueue(started(request!.runId))
+    streamController?.enqueue(chunk(request!.runId, 'Old output'))
+    await waitFor(() =>
+      expect(screen.getByTestId('chat-status')).toHaveTextContent('Streaming'),
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Stop' }))
+    await waitFor(() => expect(resolveCancel).toBeTypeOf('function'))
+
+    streamController?.enqueue(cancelled(request!.runId))
+    streamController?.close()
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: 'Stop' })).not.toBeInTheDocument(),
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'New chat' }))
+    expect(screen.getByTestId('chat-status')).toHaveTextContent('Ready')
+
+    resolveCancel?.()
+    await waitFor(() =>
+      expect(screen.getByTestId('chat-status')).toHaveTextContent('Ready'),
+    )
+    expect(screen.queryByTestId('assistant-message')).not.toBeInTheDocument()
+  })
+
+  it('aborts and flags an unknown result when Stop cannot identify the Run', async () => {
+    let chatSignal: AbortSignal | null | undefined
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      if (String(input) === '/api/chat/nonce') {
+        return nonceResponse()
+      }
+      if (String(input) === '/api/chat/cancel') {
+        return new Response(
+          JSON.stringify({
+            title: 'Not Found',
+            status: 404,
+            code: 'run_not_found',
+          }),
+          {
+            status: 404,
+            headers: { 'Content-Type': 'application/problem+json' },
+          },
+        )
+      }
+      chatSignal = init?.signal
+      return new Promise<Response>((_resolve, reject) => {
+        init?.signal?.addEventListener('abort', () => {
+          reject(new DOMException('Aborted', 'AbortError'))
+        })
+      })
+    })
+
+    render(<App />)
+    await submitSyntheticMessage('Synthetic unknown stop')
+    fireEvent.click(screen.getByRole('button', { name: 'Stop' }))
+
+    await waitFor(() =>
+      expect(screen.getByTestId('chat-status')).toHaveTextContent('Unknown'),
+    )
+    expect(chatSignal?.aborted).toBe(true)
+    expect(
+      screen.getByText(
+        'The Stop result is unknown. The response was aborted; start a new chat before continuing.',
+      ),
+    ).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Send' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'New chat' })).toBeEnabled()
   })
 
   it('treats timeout after POST dispatch but before Response as unknown', async () => {

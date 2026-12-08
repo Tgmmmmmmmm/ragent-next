@@ -18,6 +18,7 @@ final class ChatExecutionTask implements Runnable {
 	private State state = State.NEW;
 	private Future<?> future;
 	private boolean submitted;
+	private boolean exitHandled;
 
 	ChatExecutionTask(Runnable work, Runnable afterExit, ChatCapacityLimiter capacity) {
 		this.work = work;
@@ -50,43 +51,54 @@ final class ChatExecutionTask implements Runnable {
 			synchronized (lock) {
 				state = State.FINISHED;
 			}
-			try {
-				afterExit.run();
-			}
-			finally {
-				capacity.release();
-			}
+			finishExit();
 		}
 	}
 
 	void cancel() {
-		boolean cancelledBeforeStart = false;
 		boolean interruptRunning = false;
 		Future<?> activeFuture;
 		synchronized (lock) {
 			activeFuture = future;
-			if (submitted && state == State.NEW) {
-				state = State.CANCELLED;
-				cancelledBeforeStart = true;
-			}
-			else if (state == State.RUNNING) {
+			if (state == State.RUNNING) {
 				interruptRunning = true;
 			}
 		}
-		if (cancelledBeforeStart) {
-			if (activeFuture != null) {
-				activeFuture.cancel(false);
-			}
-			try {
-				afterExit.run();
-			}
-			finally {
-				capacity.release();
-			}
-			return;
-		}
 		if (interruptRunning && activeFuture != null) {
 			activeFuture.cancel(true);
+		}
+	}
+
+	void abort() {
+		Future<?> activeFuture;
+		boolean cancelBeforeStart = false;
+		synchronized (lock) {
+			activeFuture = future;
+			if (state == State.NEW) {
+				state = State.CANCELLED;
+				cancelBeforeStart = true;
+			}
+		}
+		if (activeFuture != null) {
+			activeFuture.cancel(false);
+		}
+		if (cancelBeforeStart) {
+			finishExit();
+		}
+	}
+
+	private void finishExit() {
+		synchronized (lock) {
+			if (exitHandled) {
+				return;
+			}
+			exitHandled = true;
+		}
+		try {
+			afterExit.run();
+		}
+		finally {
+			capacity.release();
 		}
 	}
 

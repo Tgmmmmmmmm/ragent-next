@@ -77,6 +77,26 @@ final class ChatTestSupport {
 				dispatched.getResponse().getContentAsByteArray());
 	}
 
+	static CancelResult cancel(MockMvc mockMvc, ObjectMapper objectMapper, CsrfProof csrf,
+			UUID conversationId, UUID runId) throws Exception {
+		MvcResult result = mockMvc.perform(cancelRequest(csrf, conversationId, runId, objectMapper))
+			.andExpect(status().isOk())
+			.andReturn();
+		String body = result.getResponse().getContentAsString(StandardCharsets.UTF_8);
+		return new CancelResult(objectMapper.readTree(body), body);
+	}
+
+	static MockHttpServletRequestBuilder cancelRequest(CsrfProof csrf, UUID conversationId, UUID runId,
+			ObjectMapper objectMapper) throws Exception {
+		return post("/api/chat/cancel")
+			.header(HttpHeaders.HOST, HOST)
+			.header(HttpHeaders.ORIGIN, ORIGIN)
+			.header(CSRF_HEADER, csrf.token())
+			.cookie(csrf.cookie())
+			.contentType(MediaType.APPLICATION_JSON)
+			.content(objectMapper.writeValueAsString(new ChatCancelRequest(conversationId, runId)));
+	}
+
 	static List<Event> events(String stream, ObjectMapper objectMapper) {
 		String normalized = stream.replace("\r\n", "\n").replace('\r', '\n');
 		List<Event> events = new ArrayList<>();
@@ -122,6 +142,9 @@ final class ChatTestSupport {
 	}
 
 	record StreamResult(String body, byte[] bytes) {
+	}
+
+	record CancelResult(JsonNode data, String body) {
 	}
 
 	record Event(String name, JsonNode data) {

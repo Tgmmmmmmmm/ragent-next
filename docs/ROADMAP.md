@@ -20,19 +20,20 @@
 
 ## 2. 版本状态与当前任务
 
-状态（2026-12-08）：v0.0.1 First Chat 已发布。F-01、F-02、F-03 DONE；发布基线
+状态（2026-12-09）：v0.0.1 First Chat 已发布。F-01、F-02、F-03 DONE；发布基线
 main 为 `842ee35587f90c179e7c2455a89ca66bb8657192`，对应 `v0.0.1` Tag 和 GitHub
-Release，该 SHA 的 main CI 已通过。v0.0.2 Local Chat 的 F-04 已获实现授权并进入候选
-审查，当前 F-04 适用子断言 PASS，F-05 子断言均为 NOT_RUN。任务和验收事实仍以实际
-Issue/PR、Git 与 CI 为准。
+Release，该 SHA 的 main CI 已通过。v0.0.2 的 F-04 DONE；BUILD-01 已合并，实际 main
+候选基线为 `ea00a7d46fb7c3542e35cb565ebaa0888288a6d3`，该 SHA 的 main CI 已通过。
+F-05 实现候选已提交独立审查，适用子断言为候选 PASS；尚未合并，F-06 子断言和正式
+版本验收仍为 NOT_RUN。任务和验收事实以实际 Issue/PR、Git 与 CI 为准。
 
 | ID | 状态 / 前置 | 任务与退出条件 |
 |---|---|---|
 | F-01 | DONE | 最小初始化：新独立仓库、固定工具链可构建、Wrapper/锁文件、基本测试与 CI 实际运行，README 记录命令。 |
 | F-02 | DONE | Fake Chat 首版纵向切片：按 [CHAT](design/CHAT.md) FIRST 契约实现 UI → API → Fake → SSE → UI，并完成本地防护、网络隔离和首个 Playwright E2E。 |
 | F-03 | DONE | v0.0.1 验收与发布：精确候选构建、依赖/秘密检查、浏览器与隔离回归、实际运行制品和启动/停止说明；Tag/Release 已单独批准。 |
-| F-04 | IN_REVIEW / v0.0.2 文档交接合并、F-03 DONE | 临时多轮与最小 Run：候选已实现内存 Conversation/Turn/Run、Fake 成功历史、幂等、TTL、资源边界和前端多轮/New Chat，并修复 D-01/D-02/D-05/D-06 及适用生命周期问题。F-04 子断言候选 PASS，F-05 专属子断言保持 NOT_RUN。独立审查、合并审批和 main CI 后才能进入 F-05。 |
-| F-05 | PLANNED / F-04 DONE | 独立取消与生命周期：新增 Cancel API、Stop/Stopping、完整终态竞争、物理 worker 退出和容量恢复、历史一致性、前端异步隔离、安全负例及真实 E2E。LOCAL-04 与 LOCAL-05/06/07/08/09/10/11 的 F-05 子断言通过。独立审查、合并审批和 main CI 后才能进入 F-06。 |
+| F-04 | DONE | 临时多轮与最小 Run：内存 Conversation/Turn/Run、Fake 成功历史、幂等、TTL、资源边界和前端多轮/New Chat 已合并；F-04 适用子断言通过，main CI 通过。 |
+| F-05 | IN_REVIEW / F-04 DONE | 独立取消与生命周期：候选新增 Cancel API、Stop/Stopping、完整终态竞争、物理 worker 退出和容量恢复、历史一致性、前端异步隔离、安全负例及真实 E2E。LOCAL-04 与 LOCAL-05/06/07/08/09/10/11 的 F-05 子断言候选 PASS；独立审查、合并审批和 main CI 后才能 DONE。 |
 | F-06 | PLANNED / F-05 DONE | 版本验收与发布准备：完整 LOCAL 与适用 FIRST 回归，依赖漏洞/许可/秘密门禁，精确源码与构建输入，实际制品、逐文件 SHA-256、独立加载和真实 Nginx 验证。核对 D-07/D-08；Tag/Release 另行授权。 |
 
 F-01 是短准备工作，不是 Bootstrap 版本。初始仓库尚未存在时允许经明确授权提交并推送基线；首个代码任务采用分支与 PR。没有远端/CI 时如实记录缺口并请求明确替代方案，不能以长期本地闭门开发代替计划。F-04 开工前必须先合并 v0.0.2 文档交接；文档合并只形成合同门禁，不构成代码实施、验收、合并或发布授权。

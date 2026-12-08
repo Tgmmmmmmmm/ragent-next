@@ -162,6 +162,22 @@ public class ChatStore {
 		}
 	}
 
+	public Optional<RunStatus> cancel(UUID conversationId, UUID runId) {
+		synchronized (lock) {
+			RunState run = findRun(conversationId, runId);
+			if (run == null) {
+				return Optional.empty();
+			}
+			if (run.status == RunStatus.RUNNING) {
+				run.status = RunStatus.CANCELLED;
+				run.failureCode = "client_cancelled";
+				run.endedAt = clock.instant();
+				conversations.get(conversationId).lastActivity = run.endedAt;
+			}
+			return Optional.of(run.status);
+		}
+	}
+
 	public boolean cancelForDisconnect(AcceptedRun acceptedRun) {
 		synchronized (lock) {
 			RunState run = runningRun(acceptedRun);
@@ -203,6 +219,14 @@ public class ChatStore {
 		synchronized (lock) {
 			RunState run = findRun(conversationId, runId);
 			return run == null ? Optional.empty() : Optional.of(run.status);
+		}
+	}
+
+	public Optional<RunTerminal> terminal(UUID conversationId, UUID runId) {
+		synchronized (lock) {
+			RunState run = findRun(conversationId, runId);
+			return run == null || run.status == RunStatus.RUNNING ? Optional.empty()
+					: Optional.of(new RunTerminal(run.status, run.failureCode));
 		}
 	}
 
@@ -267,6 +291,9 @@ public class ChatStore {
 
 	public record AcceptedRun(UUID conversationId, UUID runId, String message, List<TurnRecord> history,
 			Instant startedAt, boolean conversationCreated, Instant previousActivity) {
+	}
+
+	public record RunTerminal(RunStatus status, String failureCode) {
 	}
 
 	private static final class ConversationState {

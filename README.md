@@ -2,10 +2,12 @@
 
 本地优先的 Chat、知识工程（RAG）与 Agent 平台，同时作为 AI 辅助软件研发的研究项目。
 
-**当前状态：v0.0.1 First Chat 已发布；v0.0.2 F-04 Local Chat 候选正在审查。**
-v0.0.1 以 `v0.0.1` Tag 和 GitHub Release 发布。F-04 候选增加服务端内存多轮会话、
+**当前状态：v0.0.1 First Chat 已发布；v0.0.2 F-04 已合并，F-05 取消生命周期候选
+正在独立审查。**
+v0.0.1 以 `v0.0.1` Tag 和 GitHub Release 发布。F-04 增加服务端内存多轮会话、
 成功历史、最小 Run、幂等、TTL、有界执行和新会话 UI；仍仅允许本地合成数据，不调用
-真实模型或外部服务。独立 Cancel/Stop 属于 F-05，尚未实现。旧项目
+真实模型或外部服务。F-05 候选增加独立 Cancel、Stop/Stopping、唯一终态竞争和实际
+worker 退出后的容量恢复；尚未合并或发布。旧项目
 `ragent-next-legacy` 独立保留，本项目不继承其代码、配置、历史或通过记录。
 
 ## 固定工具链
@@ -79,8 +81,10 @@ docker compose --profile verify down
 - `POST /api/chat` 接收
   `{"conversationId":"UUID","runId":"UUID","newConversation":true,"message":"..."}`，
   返回 `text/event-stream`。
-- SSE 以 `started` 开始，随后为带连续序号的 `chunk`，最终为 `done` 或 `error`；
-  `cancelled` 协议留给 F-05，当前没有 Stop UI 或 Cancel API。
+- `POST /api/chat/cancel` 接收
+  `{"conversationId":"UUID","runId":"UUID"}`，返回取消竞争后的实际终态。
+- SSE 以 `started` 开始，随后为带连续序号的 `chunk`，最终为一个 `done`、
+  `cancelled` 或 `error`。Stop 使用独立请求，不先中止原流。
 - 输入 trim 后最多 500 个 Unicode code point；请求体边界为 16 KiB，Spring 应用入口
   与 Nginx 均拒绝超限请求。
 - Fake 输出最多 2,000 个 Unicode code point，并以最多 32 code point 的非空块传输；
@@ -164,11 +168,11 @@ Tag/Release 必须由维护者另行批准；发布时应上传同一镜像制�
 
 ## 当前边界
 
-- 当前分支提供浏览器临时多轮、成功历史、New Chat、幂等和内存 TTL；F-05 的独立
-  Cancel/Stop、完整取消竞争和容量恢复尚未实现。
+- F-04 已提供浏览器临时多轮、成功历史、New Chat、幂等和内存 TTL。F-05 候选提供
+  Stop/Stopping、Cancel API、唯一终态竞争和有界 worker 回收，正在独立审查。
 - 会话不跨刷新、新标签页或服务重启恢复，也不提供多用户隔离或认证。
 - 未建立数据库、真实模型 SDK、RAG 或 Agent 等未来模块。
-- v0.0.1 Tag/Release 已完成；F-04 尚未合并或发布。发布不等于部署，也不构成生产
+- v0.0.1 Tag/Release 已完成；F-05 尚未合并或发布。发布不等于部署，也不构成生产
   运行或 SLA 承诺。
 
 | 文档 | 权威职责 |

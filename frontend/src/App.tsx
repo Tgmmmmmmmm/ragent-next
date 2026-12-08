@@ -4,18 +4,34 @@ import {
   boundedErrorText,
   ChatStreamError,
   requestChat,
+  requestCancel,
+  type ChatCancelStatus,
 } from './chat/chatStream'
 
 type ChatStatus =
   | 'idle'
   | 'streaming'
+  | 'stopping'
   | 'complete'
   | 'failed'
   | 'cancelled'
   | 'rejected'
   | 'unknown'
 
-type MessageState = 'streaming' | 'complete' | 'failed' | 'cancelled' | 'unknown'
+type MessageState =
+  | 'streaming'
+  | 'stopping'
+  | 'complete'
+  | 'failed'
+  | 'cancelled'
+  | 'unknown'
+
+type CancelOutcome = ChatCancelStatus | 'UNKNOWN'
+
+type CancelOutcomeState = {
+  runId: string
+  outcome: CancelOutcome
+}
 
 type DisplayMessage = {
   id: string
@@ -31,6 +47,7 @@ type AppProps = {
 const STATUS_LABELS: Record<ChatStatus, string> = {
   idle: 'Ready',
   streaming: 'Streaming',
+  stopping: 'Stopping',
   complete: 'Complete',
   failed: 'Failed',
   cancelled: 'Cancelled',
@@ -63,9 +80,11 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
   const conversationIdRef = useRef(createUuid())
   const newConversationRef = useRef(true)
   const activeRunRef = useRef<string | null>(null)
+  const cancelRequestedRunRef = useRef<string | null>(null)
+  const cancelOutcomeRef = useRef<CancelOutcomeState | null>(null)
   const controllerRef = useRef<AbortController | null>(null)
   const timeoutRef = useRef<number | null>(null)
-  const isStreaming = status === 'streaming'
+  const isBusy = status === 'streaming' || status === 'stopping'
   const mustStartNewChat = status === 'unknown'
   const messageLength = Array.from(message).length
 
@@ -111,7 +130,7 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
     const trimmed = message.trim()
     if (
       trimmed.length === 0 ||
-      isStreaming ||
+      isBusy ||
       mustStartNewChat ||
       activeRunRef.current !== null
     ) {
@@ -123,6 +142,8 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
     const startsConversation = newConversationRef.current
     const controller = new AbortController()
     activeRunRef.current = runId
+    cancelRequestedRunRef.current = null
+    cancelOutcomeRef.current = null
     controllerRef.current = controller
     let accepted = false
     let postStarted = false
@@ -171,6 +192,13 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
             if (activeRunRef.current !== runId) {
               return
             }
+            const cancelOutcome = cancelOutcomeRef.current
+            if (
+              cancelOutcome?.runId === runId &&
+              cancelOutcome.outcome !== 'SUCCEEDED'
+            ) {
+              return
+            }
             setMessages((current) =>
               current.map((item) =>
                 item.id === `${runId}-assistant`
@@ -180,6 +208,13 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
             )
           },
           onDone: () => {
+            const cancelOutcome = cancelOutcomeRef.current
+            if (
+              cancelOutcome?.runId === runId &&
+              cancelOutcome.outcome !== 'SUCCEEDED'
+            ) {
+              return
+            }
             updateAssistant(runId, { state: 'complete' })
             if (activeRunRef.current === runId) {
               setStatus('complete')
@@ -195,6 +230,27 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
       )
     } catch (caught) {
       if (activeRunRef.current !== runId) {
+        return
+      }
+      const cancelOutcome =
+        cancelOutcomeRef.current as CancelOutcomeState | null
+      if (cancelOutcome?.runId === runId) {
+        if (cancelOutcome.outcome === 'CANCELLED') {
+          setStatus('cancelled')
+          updateAssistant(runId, { state: 'cancelled' })
+        } else if (cancelOutcome.outcome === 'FAILED') {
+          setStatus('failed')
+          updateAssistant(runId, { state: 'failed' })
+        } else if (cancelOutcome.outcome === 'SUCCEEDED') {
+          setStatus('unknown')
+          setError(
+            'The server completed this response, but the full output was not received.',
+          )
+          updateAssistant(runId, { state: 'unknown' })
+        } else {
+          setStatus('unknown')
+          updateAssistant(runId, { state: 'unknown' })
+        }
         return
       }
       if (caught instanceof DOMException && caught.name === 'AbortError') {
@@ -242,6 +298,14 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
       if (activeRunRef.current === runId) {
         activeRunRef.current = null
       }
+      if (cancelRequestedRunRef.current === runId) {
+        cancelRequestedRunRef.current = null
+      }
+      const finalCancelOutcome =
+        cancelOutcomeRef.current as CancelOutcomeState | null
+      if (finalCancelOutcome?.runId === runId) {
+        cancelOutcomeRef.current = null
+      }
       if (controllerRef.current === controller) {
         controllerRef.current = null
       }
@@ -252,13 +316,70 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
     }
   }
 
+  async function stop() {
+    const runId = activeRunRef.current
+    const controller = controllerRef.current
+    if (
+      runId === null ||
+      controller === null ||
+      status !== 'streaming' ||
+      cancelRequestedRunRef.current === runId
+    ) {
+      return
+    }
+
+    const requestConversationId = conversationIdRef.current
+    cancelRequestedRunRef.current = runId
+    setError('')
+    setStatus('stopping')
+    updateAssistant(runId, { state: 'stopping' })
+
+    try {
+      const canceled = await requestCancel(
+        {
+          conversationId: requestConversationId,
+          runId,
+        },
+        controller.signal,
+      )
+      if (activeRunRef.current !== runId) {
+        return
+      }
+
+      cancelOutcomeRef.current = { runId, outcome: canceled.status }
+      if (canceled.status === 'CANCELLED') {
+        setStatus('cancelled')
+        updateAssistant(runId, { state: 'cancelled' })
+      } else if (canceled.status === 'FAILED') {
+        setStatus('failed')
+        setError('The Fake response failed before completion.')
+        updateAssistant(runId, { state: 'failed' })
+      } else {
+        setError('Completion won the Stop race; waiting for the final output.')
+      }
+    } catch {
+      if (activeRunRef.current !== runId) {
+        return
+      }
+      cancelOutcomeRef.current = { runId, outcome: 'UNKNOWN' }
+      setError(
+        'The Stop result is unknown. The response was aborted; start a new chat before continuing.',
+      )
+      setStatus('unknown')
+      updateAssistant(runId, { state: 'unknown' })
+      controller.abort()
+    }
+  }
+
   function startNewChat() {
-    if (isStreaming) {
+    if (isBusy) {
       return
     }
     controllerRef.current?.abort()
     controllerRef.current = null
     activeRunRef.current = null
+    cancelRequestedRunRef.current = null
+    cancelOutcomeRef.current = null
     conversationIdRef.current = createUuid()
     newConversationRef.current = true
     setMessages([])
@@ -287,7 +408,7 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
             onChange={(event) => updateMessage(event.target.value)}
             placeholder="Try: Summarize the purpose of this project"
             rows={4}
-            disabled={isStreaming}
+            disabled={isBusy}
           />
           <div className="form-footer">
             <span className="character-count">{messageLength} / 500</span>
@@ -296,19 +417,33 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
                 type="button"
                 className="secondary-button"
                 onClick={startNewChat}
-                disabled={isStreaming}
+                disabled={isBusy}
               >
                 New chat
               </button>
+              {isBusy && (
+                <button
+                  type="button"
+                  className="secondary-button"
+                  onClick={stop}
+                  disabled={status === 'stopping'}
+                >
+                  {status === 'stopping' ? 'Stopping…' : 'Stop'}
+                </button>
+              )}
               <button
                 type="submit"
                 disabled={
-                  isStreaming ||
+                  isBusy ||
                   mustStartNewChat ||
                   message.trim() === ''
                 }
               >
-                {isStreaming ? 'Waiting…' : 'Send'}
+                {status === 'stopping'
+                  ? 'Stopping…'
+                  : status === 'streaming'
+                    ? 'Waiting…'
+                    : 'Send'}
               </button>
             </div>
           </div>

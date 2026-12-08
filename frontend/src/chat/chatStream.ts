@@ -11,6 +11,17 @@ export type ChatRequest = {
   message: string
 }
 
+export type ChatCancelRequest = {
+  conversationId: string
+  runId: string
+}
+
+export type ChatCancelStatus = 'SUCCEEDED' | 'CANCELLED' | 'FAILED'
+
+export type ChatCancelResponse = ChatCancelRequest & {
+  status: ChatCancelStatus
+}
+
 export type ChatStreamCallbacks = {
   onPostStarted?: () => void
   onAccepted?: () => void
@@ -414,23 +425,19 @@ async function responseProblem(response: Response): Promise<{
   }
 }
 
-export async function requestChat(
-  request: ChatRequest,
-  signal: AbortSignal,
-  callbacks: ChatStreamCallbacks,
-): Promise<void> {
-  const nonceResponse = await fetch('/api/chat/nonce', {
+async function requestNonce(signal: AbortSignal): Promise<ChatNonce> {
+  const response = await fetch('/api/chat/nonce', {
     cache: 'no-store',
     credentials: 'same-origin',
     headers: { Accept: 'application/json' },
     signal,
   })
-  if (!nonceResponse.ok) {
-    const problem = await responseProblem(nonceResponse)
+  if (!response.ok) {
+    const problem = await responseProblem(response)
     throw new ChatStreamError('nonce_failed', problem.message, 'rejected')
   }
 
-  const nonce = (await nonceResponse.json()) as Partial<ChatNonce>
+  const nonce = (await response.json()) as Partial<ChatNonce>
   if (
     typeof nonce.headerName !== 'string' ||
     typeof nonce.parameterName !== 'string' ||
@@ -442,6 +449,15 @@ export async function requestChat(
       'rejected',
     )
   }
+  return nonce as ChatNonce
+}
+
+export async function requestChat(
+  request: ChatRequest,
+  signal: AbortSignal,
+  callbacks: ChatStreamCallbacks,
+): Promise<void> {
+  const nonce = await requestNonce(signal)
 
   let postStarted = false
   let response: Response
@@ -489,4 +505,62 @@ export async function requestChat(
   }
 
   await consumeChatStream(response.body, request.runId, callbacks)
+}
+
+export async function requestCancel(
+  request: ChatCancelRequest,
+  signal: AbortSignal,
+): Promise<ChatCancelResponse> {
+  const nonce = await requestNonce(signal)
+  const response = await fetch('/api/chat/cancel', {
+    method: 'POST',
+    cache: 'no-store',
+    credentials: 'same-origin',
+    headers: {
+      Accept: 'application/json',
+      'Content-Type': 'application/json',
+      [nonce.headerName]: nonce.token,
+    },
+    body: JSON.stringify(request),
+    signal,
+  })
+  if (!response.ok) {
+    const problem = await responseProblem(response)
+    throw new ChatStreamError(
+      'cancel_rejected',
+      `The Stop request did not return a known result. ${problem.message}`,
+      'unknown',
+    )
+  }
+
+  const body = await response.text()
+  if (new TextEncoder().encode(body).byteLength > 2 * 1024) {
+    throw new ChatStreamError(
+      'cancel_protocol_error',
+      'The Stop response was too large.',
+      'unknown',
+    )
+  }
+  let canceled: Partial<ChatCancelResponse>
+  try {
+    canceled = JSON.parse(body) as Partial<ChatCancelResponse>
+  } catch {
+    throw new ChatStreamError(
+      'cancel_protocol_error',
+      'The Stop response was invalid.',
+      'unknown',
+    )
+  }
+  if (
+    canceled.conversationId !== request.conversationId ||
+    canceled.runId !== request.runId ||
+    !['SUCCEEDED', 'CANCELLED', 'FAILED'].includes(canceled.status ?? '')
+  ) {
+    throw new ChatStreamError(
+      'cancel_protocol_error',
+      'The Stop response had an invalid Run identity or status.',
+      'unknown',
+    )
+  }
+  return canceled as ChatCancelResponse
 }
