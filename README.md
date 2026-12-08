@@ -60,8 +60,10 @@ docker compose --profile verify run --rm e2e
 ```
 
 依赖漏洞与许可检查由 CI 自动执行：OSV-Scanner 扫描 Maven POM 和 npm lockfile，
-`npm audit --audit-level=high` 检查当前 npm 漏洞，GitHub Dependency Review 对 PR
-新增/变更依赖执行 high 阈值漏洞与许可证允许列表检查。依赖清单或扫描门禁变化时
+`npm audit --audit-level=high` 检查当前 npm 漏洞。MojoHaus
+`license-maven-plugin` 2.10.1 解析 Maven 传递依赖许可，随后
+`scripts/check-licenses.mjs` 用同一许可允许列表检查 npm lockfile 和 Maven 清单；
+缺失许可、未知许可或不在允许列表的结果均使 CI 失败。依赖清单或扫描门禁变化时
 必须重新运行，不沿用旧候选结果。
 
 停止应用：

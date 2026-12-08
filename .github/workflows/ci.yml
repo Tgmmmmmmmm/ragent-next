@@ -45,26 +45,6 @@ jobs:
             --redact \
             --no-banner
 
-  dependency-review:
-    name: Dependency Review
-    if: github.event_name == 'pull_request'
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: Review dependency vulnerabilities and licenses
-        uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
-        with:
-          fail-on-severity: high
-          fail-on-scopes: runtime,development
-          license-check: true
-          allow-licenses: 0BSD, Apache-2.0, BSD-2-Clause, BSD-3-Clause, BlueOak-1.0.0, EPL-2.0, ISC, MIT, MPL-2.0, Unicode-3.0
-          show-patched-versions: true
-
   build-and-test:
     name: Build & Test
     runs-on: ubuntu-latest
@@ -92,6 +72,25 @@ jobs:
       - name: Install frontend dependencies
         working-directory: frontend
         run: npm ci
+
+      - name: Set up Java
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: maven
+          cache-dependency-path: backend/pom.xml
+
+      - name: Generate Maven dependency license inventory
+        working-directory: backend
+        run: >-
+          ./mvnw --batch-mode --no-transfer-progress
+          org.codehaus.mojo:license-maven-plugin:2.10.1:add-third-party
+          '-Dlicense.outputDirectory=target/licenses'
+          '-Dlicense.includeTransitiveDependencies=true'
+
+      - name: Check dependency license allowlist
+        run: node scripts/check-licenses.mjs
 
       - name: Audit frontend dependencies
         working-directory: frontend
