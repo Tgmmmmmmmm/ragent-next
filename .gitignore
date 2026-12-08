@@ -29,3 +29,5 @@ secrets/
 *.iml
 .DS_Store
 Thumbs.db
+# Unused create-vite binary retained in local working directories only
+frontend/src/assets/hero.png
