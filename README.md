@@ -2,10 +2,12 @@
 
 本地优先的 Chat、知识工程（RAG）与 Agent 平台，同时作为 AI 辅助软件研发的研究项目。
 
-**当前状态：F-03 v0.0.1 发布准备候选。** F-02 Fake Chat 已在 main 验收：
-浏览器、Spring MVC API、确定性 Fake 和 SSE 形成完整纵向切片。当前仅允许本地合成
-数据，不调用真实模型或外部服务；尚未创建 Tag、Release 或部署。旧项目
-`ragent-next-legacy` 独立保留，本项目不继承其代码、配置、历史或通过记录。
+**当前状态：v0.0.1 First Chat 已发布；v0.0.2 Local Chat 设计已批准，尚未实现。**
+v0.0.1 以 `v0.0.1` Tag 和 GitHub Release 发布，源码基线为
+`842ee35587f90c179e7c2455a89ca66bb8657192`。当前可运行功能仍是浏览器、Spring MVC
+API、确定性 Fake 和 SSE 构成的一问一答纵向切片，仅允许本地合成数据，不调用真实
+模型或外部服务。v0.0.2 的内存多轮、Run、取消、TTL 和幂等仍处于已批准设计阶段。
+旧项目 `ragent-next-legacy` 独立保留，本项目不继承其代码、配置、历史或通过记录。
 
 ## 固定工具链
 
@@ -72,7 +74,9 @@ docker compose --profile verify run --rm e2e
 docker compose --profile verify down
 ```
 
-## API 与上限
+## v0.0.1 API 与上限
+
+以下仅描述当前已发布的 v0.0.1 一问一答接口；v0.0.2 已批准接口尚未实现。
 
 - `GET /api/chat/nonce` 返回 Spring Security CSRF header、参数名和 token。
 - `POST /api/chat` 接收 `{"message":"..."}`，返回 `text/event-stream`。
@@ -155,10 +159,12 @@ Tag/Release 必须由维护者另行批准；发布时应上传同一镜像制�
 
 ## 当前边界
 
-- F-02 仅提供一个浏览器一问一答的确定性 Fake Chat。
-- 多轮、独立取消、持久历史和 Run/事件模型属于后续版本。
+- 当前可运行版本仍只提供一个浏览器一问一答的确定性 Fake Chat。
+- v0.0.2 Local Chat 的完整行为、接口和验收合同已批准，但尚未实现；不能据此宣称
+  多轮、独立取消或 Run/事件能力可用。
 - 未建立数据库、真实模型 SDK、RAG 或 Agent 等未来模块。
-- 发布准备不等于发布；未创建 Tag、Release、部署或生产运行承诺。
+- v0.0.1 Tag/Release 已完成，但发布不等于部署，也不构成生产运行、多用户隔离或
+  SLA 承诺。
 
 | 文档 | 权威职责 |
 | --- | --- |
