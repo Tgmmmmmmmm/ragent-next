@@ -300,8 +300,16 @@ public class FakeChatService {
 			if (!store.isRunning(run.conversationId(), run.runId())) {
 				return false;
 			}
+			run.arbiter().beginSend();
+		}
+		try {
 			send(emitter, event, data);
 			return true;
+		}
+		finally {
+			synchronized (run.arbiter()) {
+				run.arbiter().finishSend();
+			}
 		}
 	}
 

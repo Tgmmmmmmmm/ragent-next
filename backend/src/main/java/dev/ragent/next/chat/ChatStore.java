@@ -170,37 +170,56 @@ public class ChatStore {
 		if (located == null) {
 			return Optional.empty();
 		}
+		Optional<RunStatus> terminal;
+		boolean interrupted = false;
 		synchronized (located.arbiter) {
+			interrupted = located.arbiter.awaitSendComplete();
 			synchronized (lock) {
 				RunState run = findRun(conversationId, runId);
 				if (run == null) {
-					return Optional.empty();
+					terminal = Optional.empty();
 				}
-				if (run.status == RunStatus.RUNNING) {
+				else if (run.status == RunStatus.RUNNING) {
 					run.status = RunStatus.CANCELLED;
 					run.failureCode = "client_cancelled";
 					run.endedAt = clock.instant();
 					conversations.get(conversationId).lastActivity = run.endedAt;
+					terminal = Optional.of(run.status);
 				}
-				return Optional.of(run.status);
+				else {
+					terminal = Optional.of(run.status);
+				}
 			}
 		}
+		if (interrupted) {
+			Thread.currentThread().interrupt();
+		}
+		return terminal;
 	}
 
 	public boolean cancelForDisconnect(AcceptedRun acceptedRun) {
+		boolean canceled = false;
+		boolean interrupted = false;
 		synchronized (acceptedRun.arbiter()) {
+			interrupted = acceptedRun.arbiter().awaitSendComplete();
 			synchronized (lock) {
 				RunState run = runningRun(acceptedRun);
 				if (run == null) {
-					return false;
+					canceled = false;
 				}
-				run.status = RunStatus.CANCELLED;
-				run.failureCode = "client_disconnected";
-				run.endedAt = clock.instant();
-				conversations.get(acceptedRun.conversationId()).lastActivity = run.endedAt;
-				return true;
+				else {
+					run.status = RunStatus.CANCELLED;
+					run.failureCode = "client_disconnected";
+					run.endedAt = clock.instant();
+					conversations.get(acceptedRun.conversationId()).lastActivity = run.endedAt;
+					canceled = true;
+				}
 			}
 		}
+		if (interrupted) {
+			Thread.currentThread().interrupt();
+		}
+		return canceled;
 	}
 
 	public boolean isRunning(UUID conversationId, UUID runId) {
@@ -309,7 +328,37 @@ public class ChatStore {
 
 	public static final class RunArbiter {
 
+		private boolean sending;
+		private Thread sendingThread;
+
 		private RunArbiter() {
+		}
+
+		boolean awaitSendComplete() {
+			boolean interrupted = false;
+			while (sending && sendingThread != Thread.currentThread()) {
+				try {
+					wait();
+				}
+				catch (InterruptedException exception) {
+					interrupted = true;
+				}
+			}
+			return interrupted;
+		}
+
+		void beginSend() {
+			if (sending) {
+				throw new IllegalStateException("A Run event send is already in flight");
+			}
+			sending = true;
+			sendingThread = Thread.currentThread();
+		}
+
+		void finishSend() {
+			sending = false;
+			sendingThread = null;
+			notifyAll();
 		}
 
 	}
