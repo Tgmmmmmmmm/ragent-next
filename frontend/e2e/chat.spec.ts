@@ -1,15 +1,5 @@
 import { expect, test } from '@playwright/test'
 
-test.beforeEach(async ({ context }) => {
-  await context.route('**/*', (route) => {
-    const url = new URL(route.request().url())
-    if (url.origin === 'http://127.0.0.1:8080') {
-      return route.continue()
-    }
-    return route.abort('blockedbyclient')
-  })
-})
-
 test('streams a synthetic answer through the real Fake Chat app', async ({
   page,
 }) => {
@@ -20,14 +10,6 @@ test('streams a synthetic answer through the real Fake Chat app', async ({
   await page.getByLabel('Message').fill(syntheticQuestion)
   await page.getByRole('button', { name: 'Send' }).click()
 
-  await expect(
-    page.evaluate(() =>
-      fetch('https://example.com').then(
-        () => false,
-        () => true,
-      ),
-    ),
-  ).resolves.toBe(true)
   await expect(page.getByTestId('chat-status')).toHaveText('Streaming')
   await expect(page.getByTestId('assistant-message')).toContainText(
     'Fake response to:',
@@ -56,7 +38,10 @@ test('rejects a state-changing request without a nonce', async ({
 })
 
 test('rejects a request body above the ingress limit', async ({ page }) => {
-  const response = await page.request.post('/api/chat', {
+  const proxyUrl = process.env.RAGENT_PROXY_URL
+  expect(proxyUrl).toBe('http://proxy:8080')
+
+  const response = await page.request.post(`${proxyUrl}/api/chat`, {
     headers: {
       Origin: 'http://127.0.0.1:8080',
       'Content-Type': 'application/json',
@@ -65,4 +50,29 @@ test('rejects a request body above the ingress limit', async ({ page }) => {
   })
 
   expect(response.status()).toBe(413)
+})
+
+test('isolated Playwright runner and browser cannot reach the control canary', async ({
+  page,
+  request,
+}) => {
+  const canaryUrl = process.env.RAGENT_CANARY_URL
+  expect(canaryUrl).toMatch(/^http:\/\/172\.29\.0\.10:8080$/)
+
+  const runnerReachedCanary = await request
+    .get(canaryUrl!, { timeout: 3_000 })
+    .then(
+      () => true,
+      () => false,
+    )
+  expect(runnerReachedCanary).toBe(false)
+
+  await page.goto('/')
+  const browserReachedCanary = await page
+    .goto(canaryUrl!, { timeout: 5_000, waitUntil: 'domcontentloaded' })
+    .then(
+      () => true,
+      () => false,
+    )
+  expect(browserReachedCanary).toBe(false)
 })

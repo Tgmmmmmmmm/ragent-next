@@ -7,7 +7,8 @@ services:
       dockerfile: Dockerfile
     environment:
       SERVER_ADDRESS: 0.0.0.0
-      APP_SECURITY_ALLOWEDHOSTS: "127.0.0.1:8080,localhost:8080,app:8080"
+      APP_SECURITY_ALLOWEDHOSTS: "127.0.0.1:8080,localhost:8080,app:8080,172.28.0.2:8080"
+      APP_SECURITY_ALLOWEDORIGINS: "http://127.0.0.1:8080,http://localhost:8080,http://172.28.0.2:8080"
     read_only: true
     tmpfs:
       - /tmp:size=32m,mode=1777
@@ -19,7 +20,8 @@ services:
     stop_grace_period: 10s
     restart: "no"
     networks:
-      - fake-only
+      fake-only:
+        ipv4_address: 172.28.0.2
 
   proxy:
     image: nginxinc/nginx-unprivileged:stable-alpine@sha256:f5116ed4606f3eb015dd4a8e28cb9b351476dc0ad4bc6e9f93b19cec130cdf03
@@ -48,6 +50,58 @@ services:
       - fake-only
       - edge
 
+  canary-target:
+    profiles:
+      - verify
+    image: busybox:1.37.0@sha256:a7dbc319b1438115a207e11930dc4bb3e643dcb3ec0bdd694bb36cd8fad289ec
+    command:
+      - sh
+      - -c
+      - |
+        set -eu
+        mkdir -p /tmp/www
+        echo controlled-canary > /tmp/www/index.html
+        exec httpd -f -p 8080 -h /tmp/www
+    user: "65534:65534"
+    read_only: true
+    tmpfs:
+      - /tmp:size=1m,mode=1777
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/"]
+      interval: 2s
+      timeout: 2s
+      retries: 15
+    networks:
+      edge:
+        ipv4_address: 172.29.0.10
+
+  canary-control:
+    profiles:
+      - verify
+    image: busybox:1.37.0@sha256:a7dbc319b1438115a207e11930dc4bb3e643dcb3ec0bdd694bb36cd8fad289ec
+    depends_on:
+      canary-target:
+        condition: service_healthy
+    command:
+      - sh
+      - -c
+      - |
+        set -eu
+        wget -q -T 5 -O - http://172.29.0.10:8080 | grep -q controlled-canary
+        echo "control-canary-reachable"
+    user: "65534:65534"
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    networks:
+      - edge
+
   isolation-check:
     profiles:
       - verify
@@ -57,21 +111,83 @@ services:
     depends_on:
       app:
         condition: service_healthy
+      canary-target:
+        condition: service_healthy
     command:
       - sh
       - -c
       - |
         set -eu
-        if wget -q -T 2 -O /dev/null http://example.com; then
-          echo "external egress unexpectedly available" >&2
+        if wget -q -T 2 -O /dev/null http://172.29.0.10:8080; then
+          echo "controlled canary unexpectedly reachable from isolated network" >&2
           exit 1
         fi
-        wget -q -T 5 -O - http://app:8080/api/chat/nonce | grep -q '"headerName"'
-        echo "isolation canary passed"
+        wget -q -T 5 -O - http://172.28.0.2:8080/api/chat/nonce | grep -q '"headerName"'
+        echo "isolated-canary-denied local-fake-reachable"
+    user: "65534:65534"
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+
+  backend-test:
+    profiles:
+      - verify
+    build:
+      context: .
+      dockerfile: Dockerfile.backend-test
+    environment:
+      RAGENT_CANARY_URL: http://172.29.0.10:8080
+      RAGENT_APP_URL: http://172.28.0.2:8080
+    depends_on:
+      app:
+        condition: service_healthy
+      canary-target:
+        condition: service_healthy
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    networks:
+      - fake-only
+
+  e2e:
+    profiles:
+      - verify
+    build:
+      context: .
+      dockerfile: Dockerfile.e2e
+    environment:
+      PLAYWRIGHT_BASE_URL: http://172.28.0.2:8080
+      RAGENT_CANARY_URL: http://172.29.0.10:8080
+      RAGENT_PROXY_URL: http://proxy:8080
+      PLAYWRIGHT_OUTPUT_DIR: /tmp/playwright-test-results
+    depends_on:
+      app:
+        condition: service_healthy
+      canary-target:
+        condition: service_healthy
+    read_only: true
+    tmpfs:
+      - /tmp:size=128m,mode=1777
+    shm_size: 512m
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    networks:
+      - fake-only
 
 networks:
   fake-only:
     internal: true
+    ipam:
+      config:
+        - subnet: 172.28.0.0/24
   edge:
     driver_opts:
       com.docker.network.bridge.enable_ip_masquerade: "false"
+    ipam:
+      config:
+        - subnet: 172.29.0.0/24
