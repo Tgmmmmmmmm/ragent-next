@@ -1,0 +1,31 @@
+# Local secrets / credentials
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+secrets/
+# Generated builds and dependencies
+**/target/
+**/node_modules/
+**/dist/
+**/coverage/
+**/playwright-report/
+**/test-results/
+**/runtime/
+**/logs/
+*.log
+# Local data and exports
+/data/
+/backups/
+*.bundle
+*.zip
+# IDE/OS
+.idea/
+.vscode/
+*.iml
+.DS_Store
+Thumbs.db
