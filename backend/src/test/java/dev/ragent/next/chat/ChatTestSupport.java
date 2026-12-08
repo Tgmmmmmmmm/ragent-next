@@ -48,7 +48,12 @@ final class ChatTestSupport {
 
 	static MockHttpServletRequestBuilder chatRequest(CsrfProof csrf, UUID conversationId, UUID runId,
 			boolean newConversation, String message, ObjectMapper objectMapper) throws Exception {
-		return post("/api/chat")
+		return chatRequest("/api/chat", csrf, conversationId, runId, newConversation, message, objectMapper);
+	}
+
+	static MockHttpServletRequestBuilder chatRequest(String path, CsrfProof csrf, UUID conversationId, UUID runId,
+			boolean newConversation, String message, ObjectMapper objectMapper) throws Exception {
+		return post(path)
 			.header(HttpHeaders.HOST, HOST)
 			.header(HttpHeaders.ORIGIN, ORIGIN)
 			.header(CSRF_HEADER, csrf.token())

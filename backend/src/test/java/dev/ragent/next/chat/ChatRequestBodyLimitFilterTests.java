@@ -18,7 +18,7 @@ class ChatRequestBodyLimitFilterTests {
 	void rejectsKnownOversizedContentBeforeTheController() throws Exception {
 		byte[] body = "x".repeat(ChatRequestBodyLimitFilter.MAX_REQUEST_BODY_BYTES + 1)
 			.getBytes(StandardCharsets.UTF_8);
-		MockHttpServletRequest request = request(body);
+		MockHttpServletRequest request = request("/api/chat", body);
 		MockHttpServletResponse response = new MockHttpServletResponse();
 		MockFilterChain chain = new MockFilterChain();
 
@@ -30,10 +30,78 @@ class ChatRequestBodyLimitFilterTests {
 	}
 
 	@Test
+	void rejectsAnOversizedEncodedPathAliasWithoutUriMatching() throws Exception {
+		byte[] body = "x".repeat(ChatRequestBodyLimitFilter.MAX_REQUEST_BODY_BYTES + 1)
+			.getBytes(StandardCharsets.UTF_8);
+		MockHttpServletRequest request = request("/api/%63hat", body);
+		MockHttpServletResponse response = new MockHttpServletResponse();
+		MockFilterChain chain = new MockFilterChain();
+
+		filter.doFilter(request, response, chain);
+
+		assertThat(response.getStatus()).isEqualTo(413);
+		assertThat(chain.getRequest()).isNull();
+	}
+
+	@Test
 	void rejectsChunkedBodyWithoutContentLengthAtTheBoundary() throws Exception {
 		byte[] body = "x".repeat(ChatRequestBodyLimitFilter.MAX_REQUEST_BODY_BYTES + 1)
 			.getBytes(StandardCharsets.UTF_8);
-		MockHttpServletRequest request = new MockHttpServletRequest("POST", "/api/chat") {
+		MockHttpServletRequest request = chunkedRequest("/api/chat", body);
+		MockHttpServletResponse response = new MockHttpServletResponse();
+		MockFilterChain chain = new MockFilterChain();
+
+		filter.doFilter(request, response, chain);
+
+		assertThat(response.getStatus()).isEqualTo(413);
+		assertThat(chain.getRequest()).isNull();
+	}
+
+	@Test
+	void passesTheExactBoundaryForKnownAndChunkedLengths() throws Exception {
+		byte[] body = "x".repeat(ChatRequestBodyLimitFilter.MAX_REQUEST_BODY_BYTES)
+			.getBytes(StandardCharsets.UTF_8);
+		MockHttpServletRequest knownLength = request("/api/chat", body);
+		MockHttpServletResponse response = new MockHttpServletResponse();
+		MockFilterChain chain = new MockFilterChain();
+
+		filter.doFilter(knownLength, response, chain);
+
+		assertThat(response.getStatus()).isEqualTo(200);
+		assertThat(chain.getRequest()).isNotNull();
+		assertThat(chain.getRequest().getInputStream().readAllBytes()).isEqualTo(body);
+
+		MockHttpServletRequest chunked = chunkedRequest("/api/chat", body);
+		MockFilterChain chunkedChain = new MockFilterChain();
+		filter.doFilter(chunked, new MockHttpServletResponse(), chunkedChain);
+		assertThat(chunkedChain.getRequest()).isNotNull();
+		assertThat(chunkedChain.getRequest().getInputStream().readAllBytes()).isEqualTo(body);
+	}
+
+	@Test
+	void doesNotApplyThePostLimitToOtherMethods() throws Exception {
+		MockHttpServletRequest request = new MockHttpServletRequest("GET", "/api/chat") {
+
+			@Override
+			public int getContentLength() {
+				return ChatRequestBodyLimitFilter.MAX_REQUEST_BODY_BYTES + 1;
+			}
+		};
+		MockFilterChain chain = new MockFilterChain();
+
+		filter.doFilter(request, new MockHttpServletResponse(), chain);
+
+		assertThat(chain.getRequest()).isNotNull();
+	}
+
+	private MockHttpServletRequest request(String path, byte[] body) {
+		MockHttpServletRequest request = new MockHttpServletRequest("POST", path);
+		request.setContent(body);
+		return request;
+	}
+
+	private MockHttpServletRequest chunkedRequest(String path, byte[] body) {
+		MockHttpServletRequest request = new MockHttpServletRequest("POST", path) {
 
 			@Override
 			public int getContentLength() {
@@ -47,37 +115,6 @@ class ChatRequestBodyLimitFilterTests {
 		};
 		request.setContent(body);
 		request.addHeader("Transfer-Encoding", "chunked");
-		MockHttpServletResponse response = new MockHttpServletResponse();
-		MockFilterChain chain = new MockFilterChain();
-
-		filter.doFilter(request, response, chain);
-
-		assertThat(response.getStatus()).isEqualTo(413);
-		assertThat(chain.getRequest()).isNull();
-	}
-
-	@Test
-	void passesABoundedBodyToTheControllerAndDoesNotLimitOtherPaths() throws Exception {
-		byte[] body = "{\"message\":\"synthetic\"}".getBytes(StandardCharsets.UTF_8);
-		MockHttpServletRequest request = request(body);
-		MockHttpServletResponse response = new MockHttpServletResponse();
-		MockFilterChain chain = new MockFilterChain();
-
-		filter.doFilter(request, response, chain);
-
-		assertThat(response.getStatus()).isEqualTo(200);
-		assertThat(chain.getRequest()).isNotNull();
-		assertThat(chain.getRequest().getInputStream().readAllBytes()).isEqualTo(body);
-
-		MockHttpServletRequest nonce = new MockHttpServletRequest("GET", "/api/chat/nonce");
-		MockFilterChain nonceChain = new MockFilterChain();
-		filter.doFilter(nonce, new MockHttpServletResponse(), nonceChain);
-		assertThat(nonceChain.getRequest()).isNotNull();
-	}
-
-	private MockHttpServletRequest request(byte[] body) {
-		MockHttpServletRequest request = new MockHttpServletRequest("POST", "/api/chat");
-		request.setContent(body);
 		return request;
 	}
 

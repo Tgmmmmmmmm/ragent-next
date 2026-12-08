@@ -30,7 +30,9 @@ public class ChatRequestBodyLimitFilter extends OncePerRequestFilter {
 	@Override
 	protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain filterChain)
 			throws ServletException, IOException {
-		if (!isChatSubmission(request)) {
+		// MVC may match decoded or normalized paths differently from getRequestURI().
+		// Apply the same bounded read to every POST before route selection.
+		if (!"POST".equalsIgnoreCase(request.getMethod())) {
 			filterChain.doFilter(request, response);
 			return;
 		}
@@ -45,10 +47,6 @@ public class ChatRequestBodyLimitFilter extends OncePerRequestFilter {
 			return;
 		}
 		filterChain.doFilter(new LimitedBodyRequest(request, body), response);
-	}
-
-	private boolean isChatSubmission(HttpServletRequest request) {
-		return "POST".equalsIgnoreCase(request.getMethod()) && "/api/chat".equals(request.getRequestURI());
 	}
 
 	private void reject(HttpServletResponse response) throws IOException {
