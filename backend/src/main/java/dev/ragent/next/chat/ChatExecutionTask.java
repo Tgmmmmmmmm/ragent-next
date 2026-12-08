@@ -18,6 +18,7 @@ final class ChatExecutionTask implements Runnable {
 	private State state = State.NEW;
 	private Future<?> future;
 	private boolean submitted;
+	private boolean cancellationRequested;
 	private boolean exitHandled;
 
 	ChatExecutionTask(Runnable work, Runnable afterExit, ChatCapacityLimiter capacity) {
@@ -27,12 +28,21 @@ final class ChatExecutionTask implements Runnable {
 	}
 
 	void submitted(Future<?> submittedFuture) {
+		boolean cancelBeforeStart = false;
 		synchronized (lock) {
 			if (submitted) {
 				throw new IllegalStateException("Chat task was submitted more than once");
 			}
 			future = submittedFuture;
 			submitted = true;
+			if (cancellationRequested && state == State.NEW) {
+				state = State.CANCELLED;
+				cancelBeforeStart = true;
+			}
+		}
+		if (cancelBeforeStart) {
+			submittedFuture.cancel(false);
+			finishExit();
 		}
 	}
 
@@ -56,15 +66,25 @@ final class ChatExecutionTask implements Runnable {
 	}
 
 	void cancel() {
+		boolean cancelBeforeStart = false;
 		boolean interruptRunning = false;
 		Future<?> activeFuture;
 		synchronized (lock) {
+			cancellationRequested = true;
 			activeFuture = future;
-			if (state == State.RUNNING) {
+			if (submitted && state == State.NEW) {
+				state = State.CANCELLED;
+				cancelBeforeStart = true;
+			}
+			else if (state == State.RUNNING) {
 				interruptRunning = true;
 			}
 		}
-		if (interruptRunning && activeFuture != null) {
+		if (cancelBeforeStart && activeFuture != null) {
+			activeFuture.cancel(false);
+			finishExit();
+		}
+		else if (interruptRunning && activeFuture != null) {
 			activeFuture.cancel(true);
 		}
 	}

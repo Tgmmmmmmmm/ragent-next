@@ -11,6 +11,7 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.FutureTask;
 import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -55,14 +56,26 @@ public class FakeChatService {
 			SseEmitter emitter = new SseEmitter(properties.emissionTimeout().toMillis());
 			RunKey runKey = new RunKey(acceptedRun.conversationId(), acceptedRun.runId());
 			AtomicReference<ChatExecutionTask> executionReference = new AtomicReference<>();
+			AtomicBoolean streamEntered = new AtomicBoolean();
 			ChatExecutionTask task = new ChatExecutionTask(
-					() -> stream(acceptedRun, emitter),
+					() -> {
+						streamEntered.set(true);
+						stream(acceptedRun, emitter);
+					},
 					() -> {
 						ChatExecutionTask activeTask = executionReference.get();
 						if (activeTask != null) {
 							executions.remove(runKey, activeTask);
 						}
 						store.workerExited(acceptedRun.conversationId(), acceptedRun.runId());
+						if (!streamEntered.get()) {
+							try {
+								emitter.complete();
+							}
+							catch (RuntimeException exception) {
+								// The HTTP request may already be completed or rejected.
+							}
+						}
 					},
 					capacity);
 			execution = task;
@@ -139,7 +152,11 @@ public class FakeChatService {
 		boolean started = false;
 		boolean succeeded = false;
 		try {
-			send(emitter, "started", Map.of("runId", run.runId(), "sequence", sequence));
+			if (!sendWhileRunning(run, emitter, "started",
+					Map.of("runId", run.runId(), "sequence", sequence))) {
+				emitter.complete();
+				return;
+			}
 			started = true;
 			sequence++;
 			if (!store.isRunning(run.conversationId(), run.runId())) {
@@ -173,8 +190,10 @@ public class FakeChatService {
 					}
 				}
 				String chunk = chunks.get(index);
-				send(emitter, "chunk",
-						Map.of("runId", run.runId(), "sequence", sequence, "text", chunk));
+				if (!sendChunkIfRunning(run, emitter, sequence, chunk)) {
+					reportTerminal(run, emitter, sequence);
+					return;
+				}
 				output.append(chunk);
 				sequence++;
 			}
@@ -267,6 +286,23 @@ public class FakeChatService {
 
 	private void send(SseEmitter emitter, String event, Map<String, ?> data) throws IOException {
 		emitter.send(SseEmitter.event().name(event).data(data, MediaType.APPLICATION_JSON));
+	}
+
+	boolean sendChunkIfRunning(ChatStore.AcceptedRun run, SseEmitter emitter, int sequence, String chunk)
+			throws IOException {
+		return sendWhileRunning(run, emitter, "chunk",
+				Map.of("runId", run.runId(), "sequence", sequence, "text", chunk));
+	}
+
+	private boolean sendWhileRunning(ChatStore.AcceptedRun run, SseEmitter emitter, String event,
+			Map<String, ?> data) throws IOException {
+		synchronized (run.arbiter()) {
+			if (!store.isRunning(run.conversationId(), run.runId())) {
+				return false;
+			}
+			send(emitter, event, data);
+			return true;
+		}
 	}
 
 	private boolean sleep(Duration duration) {

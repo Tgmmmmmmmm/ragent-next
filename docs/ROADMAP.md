@@ -24,8 +24,9 @@
 main 为 `842ee35587f90c179e7c2455a89ca66bb8657192`，对应 `v0.0.1` Tag 和 GitHub
 Release，该 SHA 的 main CI 已通过。v0.0.2 的 F-04 DONE；BUILD-01 已合并，实际 main
 候选基线为 `ea00a7d46fb7c3542e35cb565ebaa0888288a6d3`，该 SHA 的 main CI 已通过。
-F-05 实现候选已提交独立审查，适用子断言为候选 PASS；尚未合并，F-06 子断言和正式
-版本验收仍为 NOT_RUN。任务和验收事实以实际 Issue/PR、Git 与 CI 为准。
+F-05 独立审查提出 R1 迟到输出竞争；对应修复候选已提交复审，适用子断言等待新 Head
+CI 确认。F-05 尚未合并，F-06 子断言和正式版本验收仍为 NOT_RUN。任务和验收事实以
+实际 Issue/PR、Git 与 CI 为准。
 
 | ID | 状态 / 前置 | 任务与退出条件 |
 |---|---|---|

@@ -100,7 +100,7 @@ public class ChatStore {
 			globalRunCount++;
 
 			return new AcceptedRun(conversationId, runId, message, List.copyOf(conversation.history), now,
-					createdConversation, previousActivity);
+					createdConversation, previousActivity, run.arbiter);
 		}
 	}
 
@@ -163,32 +163,43 @@ public class ChatStore {
 	}
 
 	public Optional<RunStatus> cancel(UUID conversationId, UUID runId) {
+		RunState located;
 		synchronized (lock) {
-			RunState run = findRun(conversationId, runId);
-			if (run == null) {
-				return Optional.empty();
+			located = findRun(conversationId, runId);
+		}
+		if (located == null) {
+			return Optional.empty();
+		}
+		synchronized (located.arbiter) {
+			synchronized (lock) {
+				RunState run = findRun(conversationId, runId);
+				if (run == null) {
+					return Optional.empty();
+				}
+				if (run.status == RunStatus.RUNNING) {
+					run.status = RunStatus.CANCELLED;
+					run.failureCode = "client_cancelled";
+					run.endedAt = clock.instant();
+					conversations.get(conversationId).lastActivity = run.endedAt;
+				}
+				return Optional.of(run.status);
 			}
-			if (run.status == RunStatus.RUNNING) {
-				run.status = RunStatus.CANCELLED;
-				run.failureCode = "client_cancelled";
-				run.endedAt = clock.instant();
-				conversations.get(conversationId).lastActivity = run.endedAt;
-			}
-			return Optional.of(run.status);
 		}
 	}
 
 	public boolean cancelForDisconnect(AcceptedRun acceptedRun) {
-		synchronized (lock) {
-			RunState run = runningRun(acceptedRun);
-			if (run == null) {
-				return false;
+		synchronized (acceptedRun.arbiter()) {
+			synchronized (lock) {
+				RunState run = runningRun(acceptedRun);
+				if (run == null) {
+					return false;
+				}
+				run.status = RunStatus.CANCELLED;
+				run.failureCode = "client_disconnected";
+				run.endedAt = clock.instant();
+				conversations.get(acceptedRun.conversationId()).lastActivity = run.endedAt;
+				return true;
 			}
-			run.status = RunStatus.CANCELLED;
-			run.failureCode = "client_disconnected";
-			run.endedAt = clock.instant();
-			conversations.get(acceptedRun.conversationId()).lastActivity = run.endedAt;
-			return true;
 		}
 	}
 
@@ -290,10 +301,17 @@ public class ChatStore {
 	}
 
 	public record AcceptedRun(UUID conversationId, UUID runId, String message, List<TurnRecord> history,
-			Instant startedAt, boolean conversationCreated, Instant previousActivity) {
+			Instant startedAt, boolean conversationCreated, Instant previousActivity, RunArbiter arbiter) {
 	}
 
 	public record RunTerminal(RunStatus status, String failureCode) {
+	}
+
+	public static final class RunArbiter {
+
+		private RunArbiter() {
+		}
+
 	}
 
 	private static final class ConversationState {
@@ -319,6 +337,7 @@ public class ChatStore {
 		private final String message;
 		private final boolean newConversation;
 		private final Instant startedAt;
+		private final RunArbiter arbiter = new RunArbiter();
 		private RunStatus status = RunStatus.RUNNING;
 		private Instant endedAt;
 		private String failureCode;
