@@ -26,7 +26,7 @@ public class ApiExceptionHandler {
 	@ExceptionHandler({ MethodArgumentNotValidException.class, HttpMessageNotReadableException.class })
 	ProblemDetail invalidRequest(Exception exception) {
 		ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST,
-				"Request must contain valid conversationId, runId, newConversation and message fields.");
+				"Request fields are invalid.");
 		problem.setProperty("code", "invalid_request");
 		return problem;
 	}

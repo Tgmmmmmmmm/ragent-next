@@ -6,11 +6,11 @@
 
 v0.0.1 已发布切片为单 Maven 后端、独立前端工程，按实际业务分包；Chat 包含应用装配、用例、最小 Fake 模型边界和 HTTP 适配。没有 DB、独立 Run 平台、Agent、RAG 或多模块。采用框架成熟 SSE/异步支持，不编写通用并发或网络框架。
 
-v0.0.2 Local Chat 的 F-04 候选已实现核心设计；F-05 取消生命周期仍未实现。它继续使用同一 MVC 应用和同源 UI/API，在内存中增加 Conversation、成功 Turn、最小 Run 和有序 Event；Conversation 保存活动时间、成功历史、当前 Run 与幂等记录。状态由 JDK 内存结构及短临界区保护，TTL 由 Spring 调度和可控 Clock 驱动。
+v0.0.2 Local Chat 的 F-04 已合并，F-05 取消生命周期候选已实现并待独立审查。它继续使用同一 MVC 应用和同源 UI/API，在内存中增加 Conversation、成功 Turn、最小 Run 和有序 Event；Conversation 保存活动时间、成功历史、当前 Run 与幂等记录。状态由 JDK 内存结构及短临界区保护，TTL 由 Spring 调度和可控 Clock 驱动。F-05 只在应用层增加 Run 到执行任务的短生命周期注册与独立 Cancel 适配，不建设通用调度或进程监管。
 
 执行侧使用固定 worker 池、每会话一个执行槽和零等待队列；SSE 网络发送、等待 Future 与 sleep 不持有业务锁。Run 只有 RUNNING 和 SUCCEEDED/CANCELLED/FAILED 三类唯一终态，成功终态与完整 Turn 原子提交；终态、事件送达和物理 worker 退出是不同事实，容量只能在 worker 实际退出或确定从未启动后归还。浏览器生成会话/Run UUID，使用 fetch/AbortController 和严格 SSE 解析；页面刷新或 New Chat 不恢复旧会话。
 
-本版不引入持久化、Provider SPI、Attempt、Event Store、事件重放、断线恢复、分布式调度或空领域模块。独立 Cancel 与完整 Stop 生命周期属于 F-05，但 F-04 已必须正确处理断开、超时、异常和内部清理。
+本版不引入持久化、Provider SPI、Attempt、Event Store、事件重放、断线恢复、分布式调度或空领域模块。F-05 的 Cancel 先原子竞争终态，再通知已注册执行任务；终态事件仍由该 Run 的唯一流发送路径产生。业务终态后容量不立即归还，只有任务实际退出才释放。F-06 负责版本验收，不因 F-05 候选通过而自动通过。
 
 开发可使用 IDE/前台 Maven 与 Vite 命令（模型相关运行须满足隔离）；受控集成和首版交付优先 Compose + 同源 UI/API（Spring Boot 提供 React 静态资源）。宿主端口只绑定 loopback；容器网络按实际隔离验证。Compose/框架负责生命周期，必要包装保持薄；不继承 Win32/C# 启动器，不自建 PID/锁/进程身份系统。使用独立 Compose 项目和资源名，不操作旧项目。
 

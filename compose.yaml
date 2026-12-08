@@ -10,6 +10,7 @@ services:
       SERVER_ADDRESS: 0.0.0.0
       APP_SECURITY_ALLOWEDHOSTS: "127.0.0.1:8080,localhost:8080,app:8080,proxy:8080,172.28.0.2:8080"
       APP_SECURITY_ALLOWEDORIGINS: "http://127.0.0.1:8080,http://localhost:8080,http://proxy:8080,http://172.28.0.2:8080"
+      APP_CHAT_CHUNKDELAY: 150ms
     read_only: true
     tmpfs:
       - /tmp:size=32m,mode=1777

@@ -18,6 +18,8 @@ final class ChatExecutionTask implements Runnable {
 	private State state = State.NEW;
 	private Future<?> future;
 	private boolean submitted;
+	private boolean cancellationRequested;
+	private boolean exitHandled;
 
 	ChatExecutionTask(Runnable work, Runnable afterExit, ChatCapacityLimiter capacity) {
 		this.work = work;
@@ -26,12 +28,21 @@ final class ChatExecutionTask implements Runnable {
 	}
 
 	void submitted(Future<?> submittedFuture) {
+		boolean cancelBeforeStart = false;
 		synchronized (lock) {
 			if (submitted) {
 				throw new IllegalStateException("Chat task was submitted more than once");
 			}
 			future = submittedFuture;
 			submitted = true;
+			if (cancellationRequested && state == State.NEW) {
+				state = State.CANCELLED;
+				cancelBeforeStart = true;
+			}
+		}
+		if (cancelBeforeStart) {
+			submittedFuture.cancel(false);
+			finishExit();
 		}
 	}
 
@@ -50,43 +61,64 @@ final class ChatExecutionTask implements Runnable {
 			synchronized (lock) {
 				state = State.FINISHED;
 			}
-			try {
-				afterExit.run();
-			}
-			finally {
-				capacity.release();
-			}
+			finishExit();
 		}
 	}
 
 	void cancel() {
-		boolean cancelledBeforeStart = false;
+		boolean cancelBeforeStart = false;
 		boolean interruptRunning = false;
 		Future<?> activeFuture;
 		synchronized (lock) {
+			cancellationRequested = true;
 			activeFuture = future;
 			if (submitted && state == State.NEW) {
 				state = State.CANCELLED;
-				cancelledBeforeStart = true;
+				cancelBeforeStart = true;
 			}
 			else if (state == State.RUNNING) {
 				interruptRunning = true;
 			}
 		}
-		if (cancelledBeforeStart) {
-			if (activeFuture != null) {
-				activeFuture.cancel(false);
-			}
-			try {
-				afterExit.run();
-			}
-			finally {
-				capacity.release();
-			}
-			return;
+		if (cancelBeforeStart && activeFuture != null) {
+			activeFuture.cancel(false);
+			finishExit();
 		}
-		if (interruptRunning && activeFuture != null) {
+		else if (interruptRunning && activeFuture != null) {
 			activeFuture.cancel(true);
+		}
+	}
+
+	void abort() {
+		Future<?> activeFuture;
+		boolean cancelBeforeStart = false;
+		synchronized (lock) {
+			activeFuture = future;
+			if (state == State.NEW) {
+				state = State.CANCELLED;
+				cancelBeforeStart = true;
+			}
+		}
+		if (activeFuture != null) {
+			activeFuture.cancel(false);
+		}
+		if (cancelBeforeStart) {
+			finishExit();
+		}
+	}
+
+	private void finishExit() {
+		synchronized (lock) {
+			if (exitHandled) {
+				return;
+			}
+			exitHandled = true;
+		}
+		try {
+			afterExit.run();
+		}
+		finally {
+			capacity.release();
 		}
 	}
 

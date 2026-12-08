@@ -8,13 +8,14 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import org.junit.jupiter.api.Test;
 
 class ChatExecutionTaskTests {
 
 	@Test
-	void cancellationBeforeStartReleasesCapacityExactlyOnce() {
+	void abortBeforeStartReleasesCapacityExactlyOnce() {
 		ChatCapacityLimiter capacity = new ChatCapacityLimiter();
 		assertThat(capacity.tryAcquire(1)).isTrue();
 		AtomicBoolean worked = new AtomicBoolean();
@@ -26,11 +27,30 @@ class ChatExecutionTaskTests {
 		FutureTask<Void> future = new FutureTask<>(task, null);
 		task.submitted(future);
 
-		task.cancel();
+		task.abort();
 
 		assertThat(future.isCancelled()).isTrue();
 		assertThat(worked).isFalse();
 		assertThat(exited).isTrue();
+		assertThat(capacity.tryAcquire(1)).isTrue();
+		capacity.release();
+	}
+
+	@Test
+	void cancellationBeforeFutureRegistrationSkipsWorkAndReleasesCapacityExactlyOnce() {
+		ChatCapacityLimiter capacity = new ChatCapacityLimiter();
+		assertThat(capacity.tryAcquire(1)).isTrue();
+		AtomicBoolean worked = new AtomicBoolean();
+		AtomicInteger exits = new AtomicInteger();
+		ChatExecutionTask task = new ChatExecutionTask(() -> worked.set(true), exits::incrementAndGet, capacity);
+		task.cancel();
+		task.cancel();
+		FutureTask<Void> future = new FutureTask<>(task, null);
+		task.submitted(future);
+
+		assertThat(future.isCancelled()).isTrue();
+		assertThat(worked).isFalse();
+		assertThat(exits).hasValue(1);
 		assertThat(capacity.tryAcquire(1)).isTrue();
 		capacity.release();
 	}

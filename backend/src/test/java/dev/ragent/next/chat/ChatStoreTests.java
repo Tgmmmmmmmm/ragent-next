@@ -108,6 +108,49 @@ class ChatStoreTests {
 	}
 
 	@Test
+	void cancellationAndCompletionCompeteForOneTerminalStateInBothOrders() {
+		ChatStore canceledFirst = new ChatStore(properties(32, 20, 40, 640, 1280), new MutableClock());
+		UUID canceledConversation = UUID.randomUUID();
+		UUID canceledRun = UUID.randomUUID();
+		ChatStore.AcceptedRun canceled = canceledFirst.accept(canceledConversation, canceledRun, true,
+				"Synthetic canceled first");
+
+		assertThat(canceledFirst.cancel(canceledConversation, canceledRun)).contains(RunStatus.CANCELLED);
+		assertThat(canceledFirst.succeed(canceled, "Late success")).isFalse();
+		assertThat(canceledFirst.fail(canceled, "late_failure")).isFalse();
+		assertThat(canceledFirst.cancel(canceledConversation, canceledRun)).contains(RunStatus.CANCELLED);
+		assertThat(canceledFirst.history(canceledConversation))
+			.hasValueSatisfying(history -> assertThat(history).isEmpty());
+
+		ChatStore succeededFirst = new ChatStore(properties(32, 20, 40, 640, 1280), new MutableClock());
+		UUID succeededConversation = UUID.randomUUID();
+		UUID succeededRun = UUID.randomUUID();
+		ChatStore.AcceptedRun succeeded = succeededFirst.accept(succeededConversation, succeededRun, true,
+				"Synthetic success first");
+
+		assertThat(succeededFirst.succeed(succeeded, "Committed success")).isTrue();
+		assertThat(succeededFirst.cancel(succeededConversation, succeededRun)).contains(RunStatus.SUCCEEDED);
+		assertThat(succeededFirst.status(succeededConversation, succeededRun)).contains(RunStatus.SUCCEEDED);
+		assertThat(succeededFirst.history(succeededConversation)).hasValueSatisfying(history -> {
+			assertThat(history).containsExactly(
+					new ChatStore.TurnRecord("Synthetic success first", "Committed success"));
+		});
+	}
+
+	@Test
+	void cancellationOfAFinishedFailureReturnsTheActualTerminalState() {
+		ChatStore store = new ChatStore(properties(32, 20, 40, 640, 1280), new MutableClock());
+		UUID conversationId = UUID.randomUUID();
+		UUID runId = UUID.randomUUID();
+		ChatStore.AcceptedRun run = store.accept(conversationId, runId, true, "Synthetic failure first");
+
+		assertThat(store.fail(run, "internal_error")).isTrue();
+		assertThat(store.cancel(conversationId, runId)).contains(RunStatus.FAILED);
+		assertThat(store.terminal(conversationId, runId))
+			.contains(new ChatStore.RunTerminal(RunStatus.FAILED, "internal_error"));
+	}
+
+	@Test
 	void expiresIdleConversationsImmediatelyAndProtectsActiveWorkers() {
 		MutableClock clock = new MutableClock();
 		ChatStore store = new ChatStore(properties(32, 20, 40, 640, 1280), clock);
@@ -126,6 +169,24 @@ class ChatStoreTests {
 		assertThatThrownBy(() -> store.accept(conversationId, UUID.randomUUID(), false, "Synthetic expired"))
 			.isInstanceOfSatisfying(ChatApiException.class,
 					exception -> assertThat(exception.code()).isEqualTo("conversation_not_found"));
+	}
+
+	@Test
+	void canceledRunsStillProtectTheirConversationUntilTheWorkerExits() {
+		MutableClock clock = new MutableClock();
+		ChatStore store = new ChatStore(properties(32, 20, 40, 640, 1280), clock);
+		UUID conversationId = UUID.randomUUID();
+		UUID runId = UUID.randomUUID();
+		store.accept(conversationId, runId, true, "Synthetic canceled worker");
+		assertThat(store.cancel(conversationId, runId)).contains(RunStatus.CANCELLED);
+
+		clock.advance(Duration.ofMinutes(30));
+		store.cleanupExpired();
+		assertThat(store.conversationCount()).isEqualTo(1);
+
+		store.workerExited(conversationId, runId);
+		store.cleanupExpired();
+		assertThat(store.conversationCount()).isZero();
 	}
 
 	@Test
