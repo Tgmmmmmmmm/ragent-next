@@ -19,7 +19,11 @@ public class ChatCapacityLimiter {
 	}
 
 	public void release() {
-		activeStreams.updateAndGet(active -> Math.max(0, active - 1));
+		int remaining = activeStreams.decrementAndGet();
+		if (remaining < 0) {
+			activeStreams.incrementAndGet();
+			throw new IllegalStateException("Chat capacity was released without an active lease");
+		}
 	}
 
 }

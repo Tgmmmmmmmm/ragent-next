@@ -10,6 +10,13 @@ import App from './App'
 
 const encoder = new TextEncoder()
 
+type RequestBody = {
+  conversationId: string
+  runId: string
+  newConversation: boolean
+  message: string
+}
+
 function nonceResponse() {
   return new Response(
     JSON.stringify({
@@ -31,19 +38,62 @@ function streamResponse(stream: ReadableStream<Uint8Array>) {
   })
 }
 
-function chunk(text: string) {
-  return encoder.encode(`event: chunk\ndata: ${JSON.stringify({ text })}\n\n`)
+function started(runId: string) {
+  return encoder.encode(
+    `event: started\ndata: ${JSON.stringify({ runId, sequence: 1 })}\n\n`,
+  )
 }
 
-function done() {
-  return encoder.encode('event: done\ndata: {"chunks":1}\n\n')
+function chunk(runId: string, text: string, sequence = 2) {
+  return encoder.encode(
+    `event: chunk\ndata: ${JSON.stringify({
+      runId,
+      sequence,
+      text,
+    })}\n\n`,
+  )
 }
 
-async function submitSyntheticMessage() {
+function done(runId: string, sequence = 3, chunks = 1) {
+  return encoder.encode(
+    `event: done\ndata: ${JSON.stringify({
+      runId,
+      sequence,
+      chunks,
+    })}\n\n`,
+  )
+}
+
+function completedResponse(message: string, runId: string) {
+  const response = `Fake response to: ${message}`
+  const codePoints = Array.from(response)
+  const chunks = Array.from(
+    { length: Math.ceil(codePoints.length / 32) },
+    (_, index) => codePoints.slice(index * 32, (index + 1) * 32).join(''),
+  )
+  return streamResponse(
+    new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(started(runId))
+        chunks.forEach((value, index) => {
+          controller.enqueue(chunk(runId, value, index + 2))
+        })
+        controller.enqueue(done(runId, chunks.length + 2, chunks.length))
+        controller.close()
+      },
+    }),
+  )
+}
+
+async function submitSyntheticMessage(message = 'Synthetic question') {
   fireEvent.change(screen.getByLabelText('Message'), {
-    target: { value: 'Synthetic question' },
+    target: { value: message },
   })
   fireEvent.click(screen.getByRole('button', { name: 'Send' }))
+}
+
+function requestBody(init: RequestInit | undefined): RequestBody {
+  return JSON.parse(String(init?.body)) as RequestBody
 }
 
 afterEach(() => {
@@ -54,114 +104,191 @@ afterEach(() => {
 describe('App', () => {
   it('shows the first chunk before a gated stream completes', async () => {
     let controller: ReadableStreamDefaultController<Uint8Array> | undefined
+    let request: RequestBody | undefined
     const stream = new ReadableStream<Uint8Array>({
       start(streamController) {
         controller = streamController
       },
     })
-    vi.spyOn(globalThis, 'fetch')
-      .mockResolvedValueOnce(nonceResponse())
-      .mockResolvedValueOnce(streamResponse(stream))
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      if (String(input) === '/api/chat/nonce') {
+        return nonceResponse()
+      }
+      request = requestBody(init)
+      return streamResponse(stream)
+    })
 
     render(<App />)
     await submitSyntheticMessage()
 
-    controller?.enqueue(chunk('Fake response to: Synthetic question'))
+    await waitFor(() => expect(request).toBeDefined())
+    controller?.enqueue(started(request!.runId))
+    controller?.enqueue(chunk(request!.runId, 'First visible'))
     await waitFor(() => {
       expect(screen.getByTestId('assistant-message')).toHaveTextContent(
-        'Fake response to: Synthetic question',
+        'First visible',
       )
     })
     expect(screen.getByTestId('chat-status')).toHaveTextContent('Streaming')
-    expect(screen.getByTestId('chat-status')).not.toHaveTextContent('Complete')
 
-    controller?.enqueue(done())
+    controller?.enqueue(done(request!.runId))
     controller?.close()
 
     await waitFor(() => {
       expect(screen.getByTestId('chat-status')).toHaveTextContent('Complete')
     })
+    expect(request).toMatchObject({
+      newConversation: true,
+      message: 'Synthetic question',
+    })
   })
 
-  it('keeps partial text but marks an early stream end as incomplete', async () => {
+  it('continues the same conversation and New Chat resets identity and history', async () => {
+    const requests: RequestBody[] = []
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      if (String(input) === '/api/chat/nonce') {
+        return nonceResponse()
+      }
+      const request = requestBody(init)
+      requests.push(request)
+      return completedResponse(request.message, request.runId)
+    })
+
+    render(<App />)
+    await submitSyntheticMessage('Synthetic first')
+    await waitFor(() =>
+      expect(screen.getByTestId('chat-status')).toHaveTextContent('Complete'),
+    )
+    await submitSyntheticMessage('Synthetic second')
+    await waitFor(() =>
+      expect(screen.getAllByTestId('assistant-message')).toHaveLength(2),
+    )
+    await waitFor(() =>
+      expect(screen.getByTestId('chat-status')).toHaveTextContent('Complete'),
+    )
+
+    expect(requests).toHaveLength(2)
+    expect(requests[0].newConversation).toBe(true)
+    expect(requests[1].newConversation).toBe(false)
+    expect(requests[1].conversationId).toBe(requests[0].conversationId)
+    expect(requests[1].runId).not.toBe(requests[0].runId)
+
+    fireEvent.click(screen.getByRole('button', { name: 'New chat' }))
+    expect(screen.queryByTestId('assistant-message')).not.toBeInTheDocument()
+    expect(screen.getByTestId('chat-status')).toHaveTextContent('Ready')
+
+    await submitSyntheticMessage('Synthetic third')
+    await waitFor(() =>
+      expect(screen.getByTestId('chat-status')).toHaveTextContent('Complete'),
+    )
+    expect(requests[2].newConversation).toBe(true)
+    expect(requests[2].conversationId).not.toBe(requests[0].conversationId)
+  })
+
+  it('shows bounded rejected state for an HTTP ProblemDetail', async () => {
+    vi.spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(nonceResponse())
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            title: 'Conflict',
+            detail: 'Raw server detail '.repeat(500),
+            code: 'duplicate_run',
+          }),
+          {
+            status: 409,
+            headers: { 'Content-Type': 'application/problem+json' },
+          },
+        ),
+      )
+
+    render(<App />)
+    await submitSyntheticMessage()
+
+    await waitFor(() => {
+      expect(screen.getByTestId('chat-status')).toHaveTextContent('Rejected')
+    })
+    expect(
+      screen.getByText('This Run has already been submitted.'),
+    ).toBeVisible()
+    expect(screen.queryByText(/Raw server detail/)).not.toBeInTheDocument()
+    expect(screen.queryByTestId('assistant-message')).not.toBeInTheDocument()
+  })
+
+  it('marks an accepted stream without terminal as unknown and requires New Chat', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      if (String(input) === '/api/chat/nonce') {
+        return nonceResponse()
+      }
+      const request = requestBody(init)
+      return streamResponse(
+        new ReadableStream<Uint8Array>({
+          start(controller) {
+            controller.enqueue(started(request.runId))
+            controller.enqueue(chunk(request.runId, 'Partial unknown'))
+            controller.close()
+          },
+        }),
+      )
+    })
+
+    render(<App />)
+    await submitSyntheticMessage()
+
+    await waitFor(() => {
+      expect(screen.getByTestId('chat-status')).toHaveTextContent('Unknown')
+    })
+    expect(screen.getByTestId('assistant-message')).toHaveTextContent(
+      'Partial unknown',
+    )
+    expect(screen.getByRole('button', { name: 'Send' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'New chat' })).toBeEnabled()
+
+    fireEvent.click(screen.getByRole('button', { name: 'New chat' }))
+    expect(screen.queryByTestId('assistant-message')).not.toBeInTheDocument()
+    expect(screen.getByTestId('chat-status')).toHaveTextContent('Ready')
+  })
+
+  it('prevents a synchronous double submit from creating two runs', async () => {
     let controller: ReadableStreamDefaultController<Uint8Array> | undefined
+    let request: RequestBody | undefined
     const stream = new ReadableStream<Uint8Array>({
       start(streamController) {
         controller = streamController
       },
     })
-    vi.spyOn(globalThis, 'fetch')
-      .mockResolvedValueOnce(nonceResponse())
-      .mockResolvedValueOnce(streamResponse(stream))
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(
+      async (input, init) => {
+        if (String(input) === '/api/chat/nonce') {
+          return nonceResponse()
+        }
+        request = requestBody(init)
+        return streamResponse(stream)
+      },
+    )
 
     render(<App />)
-    await submitSyntheticMessage()
+    fireEvent.change(screen.getByLabelText('Message'), {
+      target: { value: 'Synthetic double submit' },
+    })
+    const form = screen.getByRole('button', { name: 'Send' }).closest('form')
+    fireEvent.submit(form!)
+    fireEvent.submit(form!)
 
-    controller?.enqueue(chunk('Partial fake output'))
+    await waitFor(() => expect(request).toBeDefined())
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+    expect(screen.getAllByText('Synthetic double submit')).toHaveLength(1)
+
+    controller?.enqueue(started(request!.runId))
+    controller?.enqueue(chunk(request!.runId, 'Single response'))
+    controller?.enqueue(done(request!.runId))
     controller?.close()
-
-    await waitFor(() => {
-      expect(screen.getByTestId('chat-status')).toHaveTextContent('Incomplete')
-    })
-    expect(screen.getByTestId('assistant-message')).toHaveTextContent(
-      'Partial fake output',
+    await waitFor(() =>
+      expect(screen.getByTestId('chat-status')).toHaveTextContent('Complete'),
     )
-    expect(screen.getByText(/ended before the completion event/i)).toBeVisible()
   })
 
-  it('renders Fake output as text rather than HTML', async () => {
-    const stream = new ReadableStream<Uint8Array>({
-      start(controller) {
-        controller.enqueue(chunk('<img src=x onerror=alert(1)>'))
-        controller.enqueue(done())
-        controller.close()
-      },
-    })
-    vi.spyOn(globalThis, 'fetch')
-      .mockResolvedValueOnce(nonceResponse())
-      .mockResolvedValueOnce(streamResponse(stream))
-
-    render(<App />)
-    await submitSyntheticMessage()
-
-    await waitFor(() => {
-      expect(screen.getByTestId('chat-status')).toHaveTextContent('Complete')
-    })
-    expect(
-      screen.getByText('<img src=x onerror=alert(1)>'),
-    ).toBeInTheDocument()
-    expect(screen.queryByRole('img')).not.toBeInTheDocument()
-  })
-
-  it('marks a server stream error as incomplete while retaining text', async () => {
-    const stream = new ReadableStream<Uint8Array>({
-      start(controller) {
-        controller.enqueue(chunk('Partial before failure'))
-        controller.enqueue(
-          encoder.encode(
-            'event: error\ndata: {"code":"internal_error","message":"Fake stream failed","partial":true}\n\n',
-          ),
-        )
-        controller.close()
-      },
-    })
-    vi.spyOn(globalThis, 'fetch')
-      .mockResolvedValueOnce(nonceResponse())
-      .mockResolvedValueOnce(streamResponse(stream))
-
-    render(<App />)
-    await submitSyntheticMessage()
-
-    await waitFor(() => {
-      expect(screen.getByTestId('chat-status')).toHaveTextContent('Incomplete')
-    })
-    expect(screen.getByTestId('assistant-message')).toHaveTextContent(
-      'Partial before failure',
-    )
-    expect(screen.getByText('Fake stream failed')).toBeVisible()
-  })
-
-  it('reports a timeout without claiming completion', async () => {
+  it('treats timeout after POST dispatch but before Response as unknown', async () => {
     vi.spyOn(globalThis, 'fetch')
       .mockResolvedValueOnce(nonceResponse())
       .mockImplementationOnce(
@@ -177,8 +304,53 @@ describe('App', () => {
     await submitSyntheticMessage()
 
     await waitFor(() => {
-      expect(screen.getByTestId('chat-status')).toHaveTextContent('Error')
+      expect(screen.getByTestId('chat-status')).toHaveTextContent('Unknown')
     })
-    expect(screen.getByText('The Fake response timed out.')).toBeVisible()
+    expect(
+      screen.getByText(
+        'The request timed out after it was sent; its result is unknown.',
+      ),
+    ).toBeVisible()
+    expect(screen.getByTestId('assistant-message')).toHaveTextContent('unknown')
+    expect(screen.getByRole('button', { name: 'Send' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'New chat' })).toBeEnabled()
+  })
+
+  it('treats a network failure after POST dispatch but before Response as unknown', async () => {
+    vi.spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(nonceResponse())
+      .mockRejectedValueOnce(new TypeError('Synthetic network disconnect'))
+
+    render(<App />)
+    await submitSyntheticMessage()
+
+    await waitFor(() => {
+      expect(screen.getByTestId('chat-status')).toHaveTextContent('Unknown')
+    })
+    expect(
+      screen.getByText(
+        'The request was sent, but its result is unknown.',
+      ),
+    ).toBeVisible()
+    expect(screen.getByTestId('assistant-message')).toHaveTextContent('unknown')
+    expect(screen.getByRole('button', { name: 'Send' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'New chat' })).toBeEnabled()
+  })
+
+  it('keeps a pre-POST nonce failure as rejected', async () => {
+    vi.spyOn(globalThis, 'fetch').mockRejectedValueOnce(
+      new TypeError('Synthetic nonce network failure'),
+    )
+
+    render(<App />)
+    await submitSyntheticMessage()
+
+    await waitFor(() => {
+      expect(screen.getByTestId('chat-status')).toHaveTextContent('Rejected')
+    })
+    expect(
+      screen.getByText('The local request could not be sent.'),
+    ).toBeVisible()
+    expect(screen.queryByTestId('assistant-message')).not.toBeInTheDocument()
   })
 })

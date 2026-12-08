@@ -6,10 +6,8 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.Future;
+import java.util.concurrent.FutureTask;
 import java.util.concurrent.RejectedExecutionException;
-import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.concurrent.atomic.AtomicReference;
 
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.core.task.AsyncTaskExecutor;
@@ -24,142 +22,180 @@ public class FakeChatService {
 	private final DeterministicFakeResponder responder;
 	private final AsyncTaskExecutor executor;
 	private final ChatCapacityLimiter capacity;
+	private final ChatStore store;
 	private final Clock clock;
 
 	public FakeChatService(ChatProperties properties, DeterministicFakeResponder responder,
-			@Qualifier("fakeChatExecutor") AsyncTaskExecutor executor, ChatCapacityLimiter capacity, Clock clock) {
+			@Qualifier("fakeChatExecutor") AsyncTaskExecutor executor, ChatCapacityLimiter capacity, ChatStore store,
+			Clock clock) {
 		this.properties = properties;
 		this.responder = responder;
 		this.executor = executor;
 		this.capacity = capacity;
+		this.store = store;
 		this.clock = clock;
 	}
 
-	public SseEmitter start(String rawMessage) {
-		String message = normalize(rawMessage);
-		List<String> chunks = responder.chunks(message);
+	public SseEmitter start(ChatRequest request) {
+		String message = normalize(request.message());
+		ChatStore.AcceptedRun acceptedRun = store.accept(request.conversationId(), request.runId(),
+				request.startsConversation(), message);
 		if (!capacity.tryAcquire(properties.maxConcurrent())) {
-			throw new TooManyChatStreamsException();
+			store.rollback(acceptedRun);
+			throw ChatApiException.capacity("The local Fake chat execution capacity is exhausted.", request.runId());
 		}
 
-		SseEmitter emitter = new SseEmitter(properties.emissionTimeout().toMillis());
-		AtomicBoolean released = new AtomicBoolean();
-		AtomicBoolean terminalEventSent = new AtomicBoolean();
-		AtomicReference<Future<?>> future = new AtomicReference<>();
-		Runnable cancel = () -> release(released, future, true);
-		emitter.onCompletion(() -> release(released, future, !terminalEventSent.get()));
-		emitter.onTimeout(cancel);
-		emitter.onError(error -> cancel.run());
-
+		ChatExecutionTask execution = null;
 		try {
-			future.set(executor.submit(() -> {
-				try {
-					stream(emitter, chunks, terminalEventSent);
+			SseEmitter emitter = new SseEmitter(properties.emissionTimeout().toMillis());
+			ChatExecutionTask task = new ChatExecutionTask(
+					() -> stream(acceptedRun, emitter),
+					() -> store.workerExited(acceptedRun.conversationId(), acceptedRun.runId()),
+					capacity);
+			execution = task;
+			FutureTask<Void> future = new FutureTask<>(task, null);
+			task.submitted(future);
+			Runnable disconnect = () -> {
+				if (store.cancelForDisconnect(acceptedRun)) {
+					task.cancel();
 				}
-				finally {
-					release(released, future, false);
-				}
-			}));
+			};
+			emitter.onCompletion(disconnect);
+			emitter.onTimeout(disconnect);
+			emitter.onError(error -> disconnect.run());
+			executor.execute(future);
+			return emitter;
 		}
 		catch (RejectedExecutionException exception) {
-			cancel.run();
-			throw new IllegalStateException("Fake chat executor is unavailable", exception);
-		}
-		return emitter;
-	}
-
-	private void release(AtomicBoolean released, AtomicReference<Future<?>> future, boolean cancelTask) {
-		if (!released.compareAndSet(false, true)) {
-			return;
-		}
-		if (cancelTask) {
-			Future<?> task = future.get();
-			if (task != null) {
-				task.cancel(true);
+			if (execution != null) {
+				execution.cancel();
 			}
+			else {
+				capacity.release();
+			}
+			store.rollback(acceptedRun);
+			throw ChatApiException.executorUnavailable(request.runId());
 		}
-		capacity.release();
+		catch (RuntimeException exception) {
+			if (execution != null) {
+				execution.cancel();
+			}
+			else {
+				capacity.release();
+			}
+			store.rollback(acceptedRun);
+			throw exception;
+		}
 	}
 
 	private String normalize(String rawMessage) {
 		if (rawMessage == null || rawMessage.isBlank()) {
-			throw new ChatValidationException("Message must not be blank.");
+			throw ChatApiException.badRequest("invalid_message", "Message must not be blank.");
 		}
 		String message = rawMessage.strip();
 		int length = message.codePointCount(0, message.length());
 		if (length > properties.maxInputCodePoints()) {
-			throw new ChatValidationException(
+			throw ChatApiException.badRequest("invalid_message",
 					"Message must be at most " + properties.maxInputCodePoints() + " Unicode characters.");
 		}
 		return message;
 	}
 
-	private void stream(SseEmitter emitter, List<String> chunks, AtomicBoolean terminalEventSent) {
-		Instant deadline = clock.instant().plus(properties.deadline());
-		int emitted = 0;
+	private void stream(ChatStore.AcceptedRun run, SseEmitter emitter) {
+		Instant deadline = run.startedAt().plus(properties.deadline());
+		int sequence = 1;
+		boolean started = false;
+		boolean succeeded = false;
 		try {
+			send(emitter, "started", Map.of("runId", run.runId(), "sequence", sequence));
+			started = true;
+			sequence++;
+			List<String> chunks = responder.chunks(run.message(), run.history());
+			StringBuilder output = new StringBuilder();
 			for (int index = 0; index < chunks.size(); index++) {
-				if (Thread.currentThread().isInterrupted()) {
+				if (!store.isRunning(run.conversationId(), run.runId())) {
 					return;
 				}
-				if (rejectIfExpired(emitter, deadline, emitted, terminalEventSent)) {
+				if (expired(deadline)) {
+					failAndReport(run, emitter, "deadline_exceeded", sequence);
 					return;
 				}
 				if (index > 0) {
 					if (!sleep(properties.chunkDelay())) {
+						if (store.isRunning(run.conversationId(), run.runId())) {
+							failAndReport(run, emitter, "internal_error", sequence);
+						}
 						return;
 					}
-					if (rejectIfExpired(emitter, deadline, emitted, terminalEventSent)) {
+					if (expired(deadline)) {
+						failAndReport(run, emitter, "deadline_exceeded", sequence);
 						return;
 					}
 				}
-				emitter.send(SseEmitter.event()
-					.name("chunk")
-					.data(Map.of("sequence", index + 1, "text", chunks.get(index)), MediaType.APPLICATION_JSON));
-				emitted++;
+				String chunk = chunks.get(index);
+				send(emitter, "chunk",
+						Map.of("runId", run.runId(), "sequence", sequence, "text", chunk));
+				output.append(chunk);
+				sequence++;
 			}
-			if (Thread.currentThread().isInterrupted()) {
+			if (!store.isRunning(run.conversationId(), run.runId())) {
 				return;
 			}
-			if (rejectIfExpired(emitter, deadline, emitted, terminalEventSent)) {
+			if (expired(deadline)) {
+				failAndReport(run, emitter, "deadline_exceeded", sequence);
 				return;
 			}
-			emitter.send(SseEmitter.event()
-				.name("done")
-				.data(Map.of("chunks", chunks.size()), MediaType.APPLICATION_JSON));
-			terminalEventSent.set(true);
+			String answer = output.toString();
+			if (answer.isEmpty()
+					|| answer.codePointCount(0, answer.length()) > properties.maxOutputCodePoints()
+					|| !store.succeed(run, answer)) {
+				failAndReport(run, emitter, "internal_error", sequence);
+				return;
+			}
+			succeeded = true;
+			send(emitter, "done",
+					Map.of("runId", run.runId(), "sequence", sequence, "chunks", chunks.size()));
 			emitter.complete();
 		}
 		catch (IOException exception) {
-			// Client disconnects are bounded by the MVC emitter lifecycle and release below.
+			if (!succeeded) {
+				store.cancelForDisconnect(run);
+			}
+			emitter.completeWithError(exception);
 		}
 		catch (RuntimeException exception) {
-			try {
-				sendError(emitter, "internal_error", "Fake response could not be completed.", emitted > 0);
-				terminalEventSent.set(true);
-				emitter.complete();
-			}
-			catch (IOException | IllegalStateException ignored) {
-				// The emitter is already closed or the client has disconnected.
+			if (!succeeded) {
+				if (started) {
+					failAndReport(run, emitter, "internal_error", sequence);
+				}
+				else {
+					store.fail(run, "start_failed");
+					emitter.completeWithError(exception);
+				}
 			}
 		}
 	}
 
-	private boolean rejectIfExpired(SseEmitter emitter, Instant deadline, int emitted,
-			AtomicBoolean terminalEventSent) throws IOException {
-		if (clock.instant().isBefore(deadline)) {
-			return false;
-		}
-		sendError(emitter, "deadline_exceeded", "Fake response exceeded its execution deadline.", emitted > 0);
-		terminalEventSent.set(true);
-		emitter.complete();
-		return true;
+	private boolean expired(Instant deadline) {
+		return !clock.instant().isBefore(deadline);
 	}
 
-	private void sendError(SseEmitter emitter, String code, String message, boolean partial) throws IOException {
-		emitter.send(SseEmitter.event()
-			.name("error")
-			.data(Map.of("code", code, "message", message, "partial", partial), MediaType.APPLICATION_JSON));
+	private void failAndReport(ChatStore.AcceptedRun run, SseEmitter emitter, String code, int sequence) {
+		if (!store.fail(run, code)) {
+			emitter.complete();
+			return;
+		}
+		try {
+			send(emitter, "error", Map.of("runId", run.runId(), "sequence", sequence, "code", code));
+			emitter.complete();
+		}
+		catch (IOException | IllegalStateException exception) {
+			emitter.completeWithError(exception);
+		}
+	}
+
+	private void send(SseEmitter emitter, String event, Map<String, ?> data) throws IOException {
+		emitter.send(SseEmitter.event().name(event).data(data, MediaType.APPLICATION_JSON));
 	}
 
 	private boolean sleep(Duration duration) {

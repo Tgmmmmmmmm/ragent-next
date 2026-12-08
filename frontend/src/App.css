@@ -87,6 +87,22 @@ button:disabled {
   opacity: 0.52;
 }
 
+.button-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.6rem;
+}
+
+.secondary-button {
+  color: #115e59;
+  background: #e3f2ee;
+}
+
+.secondary-button:hover:not(:disabled) {
+  background: #d1e9e2;
+}
+
 .conversation {
   display: grid;
   gap: 0.85rem;
@@ -115,6 +131,15 @@ button:disabled {
   text-transform: uppercase;
 }
 
+.message-state {
+  display: inline-block;
+  margin-top: 0.65rem;
+  color: #536159;
+  font-size: 0.76rem;
+  font-weight: 700;
+  text-transform: capitalize;
+}
+
 .user-message {
   justify-self: end;
   background: #e3f2ee;
@@ -123,6 +148,15 @@ button:disabled {
 .assistant-message {
   justify-self: start;
   background: #f0f2ed;
+}
+
+.message-failed,
+.message-unknown {
+  border: 1px solid #f3d08b;
+}
+
+.message-cancelled {
+  border: 1px solid #b8c2bc;
 }
 
 .status-row {
@@ -148,12 +182,14 @@ button:disabled {
   background: #dcfce7;
 }
 
-.status-incomplete {
+.status-cancelled,
+.status-unknown {
   color: #854d0e;
   background: #fef3c7;
 }
 
-.status-error {
+.status-failed,
+.status-rejected {
   color: #991b1b;
   background: #fee2e2;
 }

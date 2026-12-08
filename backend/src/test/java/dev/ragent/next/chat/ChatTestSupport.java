@@ -1,0 +1,130 @@
+package dev.ragent.next.chat;
+
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.asyncDispatch;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.request;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+import java.util.function.BooleanSupplier;
+
+import jakarta.servlet.http.Cookie;
+
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+
+final class ChatTestSupport {
+
+	static final String HOST = "127.0.0.1:8080";
+	static final String ORIGIN = "http://127.0.0.1:8080";
+	static final String CSRF_HEADER = "X-XSRF-TOKEN";
+
+	private ChatTestSupport() {
+	}
+
+	static CsrfProof nonce(MockMvc mockMvc, ObjectMapper objectMapper) throws Exception {
+		MvcResult result = mockMvc.perform(get("/api/chat/nonce").header(HttpHeaders.HOST, HOST))
+			.andExpect(status().isOk())
+			.andReturn();
+		String token = objectMapper.readTree(result.getResponse().getContentAsString(StandardCharsets.UTF_8))
+			.path("token")
+			.asText();
+		return new CsrfProof(token, result.getResponse().getCookie("XSRF-TOKEN"));
+	}
+
+	static MockHttpServletRequestBuilder chatRequest(MockMvc mockMvc, ObjectMapper objectMapper, CsrfProof csrf,
+			UUID conversationId, UUID runId, boolean newConversation, String message) throws Exception {
+		return chatRequest(csrf, conversationId, runId, newConversation, message, objectMapper);
+	}
+
+	static MockHttpServletRequestBuilder chatRequest(CsrfProof csrf, UUID conversationId, UUID runId,
+			boolean newConversation, String message, ObjectMapper objectMapper) throws Exception {
+		return chatRequest("/api/chat", csrf, conversationId, runId, newConversation, message, objectMapper);
+	}
+
+	static MockHttpServletRequestBuilder chatRequest(String path, CsrfProof csrf, UUID conversationId, UUID runId,
+			boolean newConversation, String message, ObjectMapper objectMapper) throws Exception {
+		return post(path)
+			.header(HttpHeaders.HOST, HOST)
+			.header(HttpHeaders.ORIGIN, ORIGIN)
+			.header(CSRF_HEADER, csrf.token())
+			.cookie(csrf.cookie())
+			.contentType(MediaType.APPLICATION_JSON)
+			.content(objectMapper.writeValueAsString(
+					new ChatRequest(conversationId, runId, newConversation, message)));
+	}
+
+	static StreamResult stream(MockMvc mockMvc, ObjectMapper objectMapper, CsrfProof csrf,
+			UUID conversationId, UUID runId, boolean newConversation, String message) throws Exception {
+		MvcResult result = mockMvc
+			.perform(chatRequest(csrf, conversationId, runId, newConversation, message, objectMapper))
+			.andExpect(request().asyncStarted())
+			.andReturn();
+		result.getAsyncResult(5_000);
+		MvcResult dispatched = mockMvc.perform(asyncDispatch(result))
+			.andExpect(status().isOk())
+			.andReturn();
+		return new StreamResult(dispatched.getResponse().getContentAsString(StandardCharsets.UTF_8),
+				dispatched.getResponse().getContentAsByteArray());
+	}
+
+	static List<Event> events(String stream, ObjectMapper objectMapper) {
+		String normalized = stream.replace("\r\n", "\n").replace('\r', '\n');
+		List<Event> events = new ArrayList<>();
+		for (String frame : normalized.split("\n\n")) {
+			if (frame.isBlank()) {
+				continue;
+			}
+			String name = "message";
+			List<String> data = new ArrayList<>();
+			for (String line : frame.split("\n")) {
+				if (line.startsWith("event:")) {
+					name = line.substring("event:".length()).strip();
+				}
+				else if (line.startsWith("data:")) {
+					data.add(line.substring("data:".length()).stripLeading());
+				}
+			}
+			if (!data.isEmpty()) {
+				events.add(new Event(name, objectMapper.readTree(String.join("\n", data))));
+			}
+		}
+		return events;
+	}
+
+	static String streamText(List<Event> events) {
+		return events.stream()
+			.filter(event -> event.name().equals("chunk"))
+			.map(event -> event.data().path("text").asText())
+			.reduce("", String::concat);
+	}
+
+	static void await(BooleanSupplier condition) throws InterruptedException {
+		long deadline = System.nanoTime() + 2_000_000_000L;
+		while (!condition.getAsBoolean()) {
+			if (System.nanoTime() >= deadline) {
+				throw new AssertionError("Condition was not met within two seconds");
+			}
+			Thread.sleep(10);
+		}
+	}
+
+	record CsrfProof(String token, Cookie cookie) {
+	}
+
+	record StreamResult(String body, byte[] bytes) {
+	}
+
+	record Event(String name, JsonNode data) {
+	}
+
+}

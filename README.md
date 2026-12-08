@@ -2,12 +2,11 @@
 
 本地优先的 Chat、知识工程（RAG）与 Agent 平台，同时作为 AI 辅助软件研发的研究项目。
 
-**当前状态：v0.0.1 First Chat 已发布；v0.0.2 Local Chat 设计已批准，尚未实现。**
-v0.0.1 以 `v0.0.1` Tag 和 GitHub Release 发布，源码基线为
-`842ee35587f90c179e7c2455a89ca66bb8657192`。当前可运行功能仍是浏览器、Spring MVC
-API、确定性 Fake 和 SSE 构成的一问一答纵向切片，仅允许本地合成数据，不调用真实
-模型或外部服务。v0.0.2 的内存多轮、Run、取消、TTL 和幂等仍处于已批准设计阶段。
-旧项目 `ragent-next-legacy` 独立保留，本项目不继承其代码、配置、历史或通过记录。
+**当前状态：v0.0.1 First Chat 已发布；v0.0.2 F-04 Local Chat 候选正在审查。**
+v0.0.1 以 `v0.0.1` Tag 和 GitHub Release 发布。F-04 候选增加服务端内存多轮会话、
+成功历史、最小 Run、幂等、TTL、有界执行和新会话 UI；仍仅允许本地合成数据，不调用
+真实模型或外部服务。独立 Cancel/Stop 属于 F-05，尚未实现。旧项目
+`ragent-next-legacy` 独立保留，本项目不继承其代码、配置、历史或通过记录。
 
 ## 固定工具链
 
@@ -74,15 +73,21 @@ docker compose --profile verify run --rm e2e
 docker compose --profile verify down
 ```
 
-## v0.0.1 API 与上限
-
-以下仅描述当前已发布的 v0.0.1 一问一答接口；v0.0.2 已批准接口尚未实现。
+## Local Chat API 与上限
 
 - `GET /api/chat/nonce` 返回 Spring Security CSRF header、参数名和 token。
-- `POST /api/chat` 接收 `{"message":"..."}`，返回 `text/event-stream`。
-- SSE 事件为 `chunk`、`done`、`error`。
-- 输入 trim 后最多 500 个 Unicode code point；请求体边界为 16 KiB。
-- Fake 输出最多 2,000 个 Unicode code point，最多 2 个并发流。
+- `POST /api/chat` 接收
+  `{"conversationId":"UUID","runId":"UUID","newConversation":true,"message":"..."}`，
+  返回 `text/event-stream`。
+- SSE 以 `started` 开始，随后为带连续序号的 `chunk`，最终为 `done` 或 `error`；
+  `cancelled` 协议留给 F-05，当前没有 Stop UI 或 Cancel API。
+- 输入 trim 后最多 500 个 Unicode code point；请求体边界为 16 KiB，Spring 应用入口
+  与 Nginx 均拒绝超限请求。
+- Fake 输出最多 2,000 个 Unicode code point，并以最多 32 code point 的非空块传输；
+  客户端累计最多读取 32 KiB。
+- 服务端最多保存 32 个临时会话、每会话 20 个成功 Turn 和 40 个 Run；空闲 30 分钟
+  后清理，最多 2 个全局 Fake worker，每会话 1 个执行槽且无等待队列。
+- 页面刷新、新标签页或 New Chat 创建新会话；服务重启丢失全部聊天状态。
 - 应用 deadline 为 10 秒；SSE emitter 和浏览器超时为 15 秒。
 - 浏览器不自动重试；缺少 `done`、超时、空输出和协议错误均显示为不完整或失败。
 
@@ -105,7 +110,7 @@ npm test
 npm run build
 ```
 
-F-02 验收使用 Compose `e2e` 服务执行 Playwright，页面和 API 都经过实际 Nginx
+Local Chat 候选验收使用 Compose `e2e` 服务执行 Playwright，页面和 API 都经过实际 Nginx
 入口。官方 Playwright 镜像内置 Node 26.14.0 作为测试 runner；产品构建继续锁定
 Node 24.22.3。Node runner、浏览器和测试代码都只连接 internal 网络；控制 canary
 位于独立 edge 网络并使用固定 IP，避免把 DNS 失败误判为网络隔离。后端 JUnit 仅在
@@ -159,12 +164,12 @@ Tag/Release 必须由维护者另行批准；发布时应上传同一镜像制�
 
 ## 当前边界
 
-- 当前可运行版本仍只提供一个浏览器一问一答的确定性 Fake Chat。
-- v0.0.2 Local Chat 的完整行为、接口和验收合同已批准，但尚未实现；不能据此宣称
-  多轮、独立取消或 Run/事件能力可用。
+- 当前分支提供浏览器临时多轮、成功历史、New Chat、幂等和内存 TTL；F-05 的独立
+  Cancel/Stop、完整取消竞争和容量恢复尚未实现。
+- 会话不跨刷新、新标签页或服务重启恢复，也不提供多用户隔离或认证。
 - 未建立数据库、真实模型 SDK、RAG 或 Agent 等未来模块。
-- v0.0.1 Tag/Release 已完成，但发布不等于部署，也不构成生产运行、多用户隔离或
-  SLA 承诺。
+- v0.0.1 Tag/Release 已完成；F-04 尚未合并或发布。发布不等于部署，也不构成生产
+  运行或 SLA 承诺。
 
 | 文档 | 权威职责 |
 | --- | --- |

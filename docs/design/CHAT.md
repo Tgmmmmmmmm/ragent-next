@@ -1,8 +1,8 @@
 # Chat — v0.0.1 基线与 v0.0.2 已批准设计
 
 v0.0.1 First Chat 已发布，其合同由 FIRST-01–07 保留并继续用于适用回归。v0.0.2
-Local Chat 的 A–H 设计已经维护者批准，但实现尚未授权或开始；LOCAL-01–12 当前全部
-NOT_RUN。任务和验收事实以实际 Issue/PR、Git 与 CI 为准，设计批准不等于实现或发布。
+Local Chat 的 A–H 设计已经维护者批准；F-04 候选已实现并完成适用子断言，F-05 子断言
+仍为 NOT_RUN。任务和验收事实以实际 Issue/PR、Git 与 CI 为准，设计批准不等于合并或发布。
 
 ## v0.0.1 First Chat（RELEASED）
 
@@ -219,22 +219,23 @@ Stop、断开与完成、同 Run 并发、同会话不同 Run、TTL 与准入、
 
 ### LOCAL 验收矩阵
 
-LOCAL 编号保持不变。F-04 只关闭列出的 F-04 子断言；F-05 专属子断言尚未实施，全部
-NOT_RUN。F-06 独立版本验收不因前置任务通过而自动 PASS。当前 12 项均为 NOT_RUN。
+LOCAL 编号保持不变。下表把 F-04 候选的适用子断言标为 PASS；F-05 专属子断言尚未实施，
+全部 NOT_RUN。F-06 独立版本验收不因前置任务通过而自动 PASS。候选 PASS 仍需独立审查、
+合并审批和精确 main CI 才能转为 DONE。
 
 | ID | F-04 子断言 | F-05 子断言与版本验收 | 当前状态 |
 |---|---|---|---|
-| LOCAL-01 | 连续成功多轮并由 Fake 使用成功历史快照；第三轮失败后第四轮只观察此前成功 Turn；不同会话隔离。 | 第三轮取消后的第四轮只观察此前成功 Turn；取消后继续。F-06 经真实 Nginx 回归。 | NOT_RUN |
-| LOCAL-02 | 成功 Turn 恰好一次原子提交；准入后失败、deadline、断开零 Turn 提交。 | Cancel 获胜时零提交；成功已提交或先完成时不得撤销。 | NOT_RUN |
-| LOCAL-03 | started 为首事件；runId/sequence/done.chunks 严格；UTF-8、CRLF 跨读取、截断和 EOF 协议负例；首段早于完成。 | cancelled/error 为唯一终态，Stopping 不得混淆 Completion；真实浏览器回归。 | NOT_RUN |
+| LOCAL-01 | 连续成功多轮并由 Fake 使用成功历史快照；第三轮失败后第四轮只观察此前成功 Turn；不同会话隔离。 | 第三轮取消后的第四轮只观察此前成功 Turn；取消后继续。F-06 经真实 Nginx 回归。 | F-04 PASS / F-05 NOT_RUN |
+| LOCAL-02 | 成功 Turn 恰好一次原子提交；准入后失败、deadline、断开零 Turn 提交。 | Cancel 获胜时零提交；成功已提交或先完成时不得撤销。 | F-04 PASS / F-05 NOT_RUN |
+| LOCAL-03 | started 为首事件；runId/sequence/done.chunks 严格；UTF-8、CRLF 跨读取、截断和 EOF 协议负例；首段早于完成。 | cancelled/error 为唯一终态，Stopping 不得混淆 Completion；真实浏览器回归。 | F-04 PASS / F-05 NOT_RUN |
 | LOCAL-04 | NOT_RUN；F-04 不实现独立 Stop。 | 输出中 Stop、明确终态、真实 worker 退出和容量恢复；JUnit + E2E。 | NOT_RUN |
-| LOCAL-05 | 完成、异常、deadline、断开和 executor 拒绝竞争唯一终态。 | Stop 与 complete/异常双顺序、Future 注册与 Stop、终态后迟到输出；完整竞争矩阵。 | NOT_RUN |
-| LOCAL-06 | 同 Run 并发、同键同/异请求、不同 Run 同文本；拒绝不消费配额。 | 重复 Cancel 返回实际终态；未知/过期 Cancel 404，不创建墓碑。 | NOT_RUN |
-| LOCAL-07 | 空闲过期、访问即失效、整体清理、活动会话保护。 | 活动 worker 或未退出执行槽所属会话不得被回收。 | NOT_RUN |
-| LOCAL-08 | 会话、成功历史、Run、事件数、32 KiB 读取、输出、请求体、线程和时间上限。 | Stop/Stopping 缓冲和取消期间执行槽仍有界，容量仅在实际退出后恢复。 | NOT_RUN |
-| LOCAL-09 | 旧会话/Run 回调隔离、双击准入、超时和未知流结果。 | Stop 早于准入、未知 Cancel、主动 Stop 与超时/卸载区分。 | NOT_RUN |
-| LOCAL-10 | Host/Origin/CSRF、无 CORS、安全文本、日志约束、Fake 网络隔离 canary。 | Cancel 与 Chat 同等保护并覆盖安全负例。 | NOT_RUN |
-| LOCAL-11 | 多轮、New Chat、会话过期/容量/历史错误及明确失败。 | 取消后继续、Stop/Stopping 和目标终态；Playwright 覆盖完整用户链路。 | NOT_RUN |
+| LOCAL-05 | 完成、异常、deadline、断开和 executor 拒绝竞争唯一终态。 | Stop 与 complete/异常双顺序、Future 注册与 Stop、终态后迟到输出；完整竞争矩阵。 | F-04 PASS / F-05 NOT_RUN |
+| LOCAL-06 | 同 Run 并发、同键同/异请求、不同 Run 同文本；拒绝不消费配额。 | 重复 Cancel 返回实际终态；未知/过期 Cancel 404，不创建墓碑。 | F-04 PASS / F-05 NOT_RUN |
+| LOCAL-07 | 空闲过期、访问即失效、整体清理、活动会话保护。 | 活动 worker 或未退出执行槽所属会话不得被回收。 | F-04 PASS / F-05 NOT_RUN |
+| LOCAL-08 | 会话、成功历史、Run、事件数、32 KiB 读取、输出、请求体、线程和时间上限。 | Stop/Stopping 缓冲和取消期间执行槽仍有界，容量仅在实际退出后恢复。 | F-04 PASS / F-05 NOT_RUN |
+| LOCAL-09 | 旧会话/Run 回调隔离、双击准入、超时和未知流结果。 | Stop 早于准入、未知 Cancel、主动 Stop 与超时/卸载区分。 | F-04 PASS / F-05 NOT_RUN |
+| LOCAL-10 | Host/Origin/CSRF、无 CORS、安全文本、日志约束、Fake 网络隔离 canary。 | Cancel 与 Chat 同等保护并覆盖安全负例。 | F-04 PASS / F-05 NOT_RUN |
+| LOCAL-11 | 多轮、New Chat、会话过期/容量/历史错误及明确失败。 | 取消后继续、Stop/Stopping 和目标终态；Playwright 覆盖完整用户链路。 | F-04 PASS / F-05 NOT_RUN |
 | LOCAL-12 | NOT_RUN；仅 F-06 版本验收。 | 精确 SHA、干净构建、逐文件哈希、移除候选标签后独立加载、真实 Nginx 启动停止及隔离。 | NOT_RUN |
 
 v0.1.0 及之后的真实 Provider、可靠持久化、重放和恢复仍按 ROADMAP 进入条件另行

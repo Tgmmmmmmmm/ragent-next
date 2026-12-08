@@ -4,25 +4,45 @@ export type ChatNonce = {
   token: string
 }
 
+export type ChatRequest = {
+  conversationId: string
+  runId: string
+  newConversation: boolean
+  message: string
+}
+
 export type ChatStreamCallbacks = {
+  onPostStarted?: () => void
+  onAccepted?: () => void
   onChunk: (text: string) => void
   onDone: () => void
+  onCancelled?: () => void
 }
+
+export type ChatStreamErrorKind = 'rejected' | 'failed' | 'unknown'
 
 export class ChatStreamError extends Error {
   readonly code: string
+  readonly kind: ChatStreamErrorKind
   readonly partial: boolean
 
-  constructor(code: string, message: string, partial = false) {
+  constructor(
+    code: string,
+    message: string,
+    kind: ChatStreamErrorKind,
+    partial = false,
+  ) {
     super(message)
     this.name = 'ChatStreamError'
     this.code = code
+    this.kind = kind
     this.partial = partial
   }
 }
 
 const MAX_STREAM_BYTES = 32 * 1024
 const MAX_OUTPUT_CODE_POINTS = 2000
+const MAX_CHUNK_CODE_POINTS = 32
 
 type SseFrame = {
   event: string
@@ -53,27 +73,64 @@ function parseFrame(frame: string): SseFrame | null {
   return data.length === 0 ? null : { event, data: data.join('\n') }
 }
 
+function protocolError(message: string, partial: boolean): ChatStreamError {
+  return new ChatStreamError('protocol_error', message, 'unknown', partial)
+}
+
 function parseData<T>(frame: SseFrame, partial: boolean): T {
   try {
     return JSON.parse(frame.data) as T
   } catch {
-    throw new ChatStreamError(
-      'protocol_error',
+    throw protocolError(
       'The Fake response contained invalid stream data.',
       partial,
     )
   }
 }
 
+function terminalMessage(code: string): string {
+  if (code === 'deadline_exceeded') {
+    return 'The Fake response exceeded its execution deadline.'
+  }
+  if (code === 'internal_error') {
+    return 'The Fake response failed before completion.'
+  }
+  return 'The Fake response failed.'
+}
+
+function validateEnvelope(
+  event: string,
+  data: { runId?: unknown; sequence?: unknown },
+  expectedRunId: string,
+  expectedSequence: number,
+  partial: boolean,
+) {
+  if (
+    data.runId !== expectedRunId ||
+    !Number.isInteger(data.sequence) ||
+    data.sequence !== expectedSequence
+  ) {
+    throw protocolError(
+      `The ${event} event had an invalid Run identity or sequence.`,
+      partial,
+    )
+  }
+}
+
+export function boundedErrorText(text: string): string {
+  const codePoints = Array.from(text)
+  return codePoints.length <= 200
+    ? text
+    : `${codePoints.slice(0, 199).join('')}…`
+}
+
 export async function consumeChatStream(
   body: ReadableStream<Uint8Array> | null,
+  runId: string,
   callbacks: ChatStreamCallbacks,
 ): Promise<void> {
   if (body === null) {
-    throw new ChatStreamError(
-      'protocol_error',
-      'The Fake response did not contain a stream.',
-    )
+    throw protocolError('The Fake response did not contain a stream.', false)
   }
 
   const reader = body.getReader()
@@ -82,11 +139,32 @@ export async function consumeChatStream(
   let receivedBytes = 0
   let receivedCodePoints = 0
   let receivedChunks = 0
+  let expectedSequence = 1
+  let started = false
+  let pendingCarriageReturn = false
+
+  const decode = (value?: Uint8Array): string => {
+    let text = decoder.decode(value, { stream: value !== undefined })
+    if (pendingCarriageReturn) {
+      text = `\r${text}`
+      pendingCarriageReturn = false
+    }
+    if (text.endsWith('\r')) {
+      text = text.slice(0, -1)
+      pendingCarriageReturn = true
+    }
+    return text.replaceAll('\r\n', '\n').replaceAll('\r', '\n')
+  }
 
   try {
     while (true) {
       const { done, value } = await reader.read()
       if (done) {
+        buffer += decode()
+        if (pendingCarriageReturn) {
+          buffer += '\n'
+          pendingCarriageReturn = false
+        }
         break
       }
 
@@ -95,11 +173,12 @@ export async function consumeChatStream(
         throw new ChatStreamError(
           'stream_too_large',
           'The Fake response exceeded the client stream limit.',
+          'unknown',
           receivedChunks > 0,
         )
       }
 
-      buffer += decoder.decode(value, { stream: true }).replaceAll('\r\n', '\n')
+      buffer += decode(value)
       let boundary = buffer.indexOf('\n\n')
       while (boundary >= 0) {
         const rawFrame = buffer.slice(0, boundary)
@@ -111,54 +190,148 @@ export async function consumeChatStream(
           continue
         }
 
-        if (frame.event === 'chunk') {
-          const chunk = parseData<{ sequence?: unknown; text?: unknown }>(
+        if (frame.event === 'started') {
+          if (started) {
+            throw protocolError('The Fake response started twice.', false)
+          }
+          const event = parseData<{ runId?: unknown; sequence?: unknown }>(
             frame,
+            false,
+          )
+          validateEnvelope(
+            frame.event,
+            event,
+            runId,
+            expectedSequence,
+            false,
+          )
+          started = true
+          expectedSequence++
+        } else if (frame.event === 'chunk') {
+          if (!started) {
+            throw protocolError(
+              'The Fake response emitted a chunk before started.',
+              false,
+            )
+          }
+          const chunk = parseData<{
+            runId?: unknown
+            sequence?: unknown
+            text?: unknown
+          }>(frame, receivedChunks > 0)
+          validateEnvelope(
+            frame.event,
+            chunk,
+            runId,
+            expectedSequence,
             receivedChunks > 0,
           )
           if (typeof chunk.text !== 'string' || chunk.text.length === 0) {
-            throw new ChatStreamError(
-              'protocol_error',
+            throw protocolError(
               'The Fake response contained an empty chunk.',
               receivedChunks > 0,
             )
           }
-
-          receivedCodePoints += Array.from(chunk.text).length
+          const chunkCodePoints = Array.from(chunk.text).length
+          if (
+            chunkCodePoints > MAX_CHUNK_CODE_POINTS ||
+            receivedChunks >= 63
+          ) {
+            throw protocolError(
+              'The Fake response exceeded the fixed event boundary.',
+              receivedChunks > 0,
+            )
+          }
+          receivedCodePoints += chunkCodePoints
           if (receivedCodePoints > MAX_OUTPUT_CODE_POINTS) {
             throw new ChatStreamError(
               'stream_too_large',
               'The Fake response exceeded the client output limit.',
+              'unknown',
               true,
             )
           }
+          expectedSequence++
           receivedChunks++
           callbacks.onChunk(chunk.text)
         } else if (frame.event === 'done') {
-          if (receivedChunks === 0) {
-            throw new ChatStreamError(
-              'empty_output',
-              'The Fake response completed without output.',
+          if (!started || receivedChunks === 0) {
+            throw protocolError(
+              'The Fake response completed without valid output.',
+              false,
+            )
+          }
+          const done = parseData<{
+            runId?: unknown
+            sequence?: unknown
+            chunks?: unknown
+          }>(frame, true)
+          validateEnvelope(
+            frame.event,
+            done,
+            runId,
+            expectedSequence,
+            true,
+          )
+          if (done.chunks !== receivedChunks) {
+            throw protocolError(
+              'The Fake response reported an invalid chunk count.',
+              true,
             )
           }
           callbacks.onDone()
           return
-        } else if (frame.event === 'error') {
-          const error = parseData<{
-            code?: unknown
-            message?: unknown
-            partial?: unknown
+        } else if (frame.event === 'cancelled') {
+          if (!started) {
+            throw protocolError(
+              'The Fake response cancelled before started.',
+              false,
+            )
+          }
+          const cancelled = parseData<{
+            runId?: unknown
+            sequence?: unknown
           }>(frame, receivedChunks > 0)
+          validateEnvelope(
+            frame.event,
+            cancelled,
+            runId,
+            expectedSequence,
+            receivedChunks > 0,
+          )
+          callbacks.onCancelled?.()
+          return
+        } else if (frame.event === 'error') {
+          if (!started) {
+            throw protocolError(
+              'The Fake response failed before started.',
+              false,
+            )
+          }
+          const error = parseData<{
+            runId?: unknown
+            sequence?: unknown
+            code?: unknown
+          }>(frame, receivedChunks > 0)
+          validateEnvelope(
+            frame.event,
+            error,
+            runId,
+            expectedSequence,
+            receivedChunks > 0,
+          )
+          const code =
+            typeof error.code === 'string'
+              ? error.code
+              : 'internal_error'
           throw new ChatStreamError(
-            typeof error.code === 'string' ? error.code : 'stream_error',
-            typeof error.message === 'string'
-              ? error.message
-              : 'The Fake response failed.',
-            receivedChunks > 0 || error.partial === true,
+            code,
+            terminalMessage(code),
+            'failed',
+            receivedChunks > 0,
           )
         } else {
-          throw new ChatStreamError(
-            'protocol_error',
+          throw protocolError(
             `Unknown stream event: ${frame.event}`,
             receivedChunks > 0,
           )
@@ -169,6 +342,7 @@ export async function consumeChatStream(
         throw new ChatStreamError(
           'stream_too_large',
           'The Fake response frame exceeded the client limit.',
+          'unknown',
           receivedChunks > 0,
         )
       }
@@ -184,31 +358,64 @@ export async function consumeChatStream(
 
   throw new ChatStreamError(
     'incomplete_stream',
-    'The response ended before the completion event.',
+    'The response ended before a valid terminal event.',
+    'unknown',
     receivedChunks > 0,
   )
 }
 
-async function responseError(response: Response): Promise<string> {
+function rejectedMessage(status: number, code: string | null): string {
+  if (typeof code === 'string' && code.startsWith('idempotency')) {
+    return 'This Run ID is already bound to another request.'
+  }
+  if (code === 'duplicate_run') {
+    return 'This Run has already been submitted.'
+  }
+  if (status === 403) {
+    return 'The local request was rejected by security checks.'
+  }
+  if (status === 404) {
+    return 'The conversation no longer exists. Start a new chat.'
+  }
+  if (status === 409) {
+    return 'The conversation cannot accept this request.'
+  }
+  if (status === 413) {
+    return 'The message request is too large.'
+  }
+  if (status === 429) {
+    return 'Local chat capacity is full. Try again later.'
+  }
+  if (status === 503) {
+    return 'The local Fake chat is temporarily unavailable.'
+  }
+  return `The local request was rejected (${status}).`
+}
+
+async function responseProblem(response: Response): Promise<{
+  code: string | null
+  message: string
+}> {
+  let code: string | null = null
   try {
-    const problem = (await response.json()) as {
-      detail?: unknown
-      title?: unknown
-    }
-    if (typeof problem.detail === 'string') {
-      return problem.detail
-    }
-    if (typeof problem.title === 'string') {
-      return problem.title
+    const problem = (await response.json()) as { code?: unknown }
+    if (
+      typeof problem.code === 'string' &&
+      /^[a-z][a-z0-9_]{0,63}$/.test(problem.code)
+    ) {
+      code = problem.code
     }
   } catch {
-    // The fallback below intentionally avoids exposing raw response content.
+    // Response details are intentionally replaced by a bounded local message.
   }
-  return `Request failed with status ${response.status}.`
+  return {
+    code,
+    message: boundedErrorText(rejectedMessage(response.status, code)),
+  }
 }
 
 export async function requestChat(
-  message: string,
+  request: ChatRequest,
   signal: AbortSignal,
   callbacks: ChatStreamCallbacks,
 ): Promise<void> {
@@ -219,10 +426,8 @@ export async function requestChat(
     signal,
   })
   if (!nonceResponse.ok) {
-    throw new ChatStreamError(
-      'nonce_failed',
-      await responseError(nonceResponse),
-    )
+    const problem = await responseProblem(nonceResponse)
+    throw new ChatStreamError('nonce_failed', problem.message, 'rejected')
   }
 
   const nonce = (await nonceResponse.json()) as Partial<ChatNonce>
@@ -234,35 +439,54 @@ export async function requestChat(
     throw new ChatStreamError(
       'nonce_failed',
       'The local request nonce was invalid.',
+      'rejected',
     )
   }
 
-  const response = await fetch('/api/chat', {
-    method: 'POST',
-    cache: 'no-store',
-    credentials: 'same-origin',
-    headers: {
-      Accept: 'text/event-stream',
-      'Content-Type': 'application/json',
-      [nonce.headerName]: nonce.token,
-    },
-    body: JSON.stringify({ message }),
-    signal,
-  })
-  if (!response.ok) {
+  let postStarted = false
+  let response: Response
+  try {
+    postStarted = true
+    callbacks.onPostStarted?.()
+    response = await fetch('/api/chat', {
+      method: 'POST',
+      cache: 'no-store',
+      credentials: 'same-origin',
+      headers: {
+        Accept: 'text/event-stream',
+        'Content-Type': 'application/json',
+        [nonce.headerName]: nonce.token,
+      },
+      body: JSON.stringify(request),
+      signal,
+    })
+  } catch (caught) {
+    if (!postStarted) {
+      throw caught
+    }
     throw new ChatStreamError(
-      'request_failed',
-      await responseError(response),
+      'request_result_unknown',
+      caught instanceof DOMException && caught.name === 'AbortError'
+        ? 'The request timed out after it was sent; its result is unknown.'
+        : 'The request was sent, but its result is unknown.',
+      'unknown',
     )
   }
+  if (!response.ok) {
+    const problem = await responseProblem(response)
+    throw new ChatStreamError('request_rejected', problem.message, 'rejected')
+  }
+
+  callbacks.onAccepted?.()
   if (
     !response.headers.get('Content-Type')?.startsWith('text/event-stream')
   ) {
     throw new ChatStreamError(
       'protocol_error',
       'The server did not return an event stream.',
+      'unknown',
     )
   }
 
-  await consumeChatStream(response.body, callbacks)
+  await consumeChatStream(response.body, request.runId, callbacks)
 }
