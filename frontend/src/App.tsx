@@ -96,6 +96,16 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
     )
   }
 
+  function removePendingRun(runId: string) {
+    setMessages((current) =>
+      current.filter(
+        (item) =>
+          item.id !== `${runId}-user` &&
+          item.id !== `${runId}-assistant`,
+      ),
+    )
+  }
+
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const trimmed = message.trim()
@@ -115,6 +125,7 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
     activeRunRef.current = runId
     controllerRef.current = controller
     let accepted = false
+    let postStarted = false
 
     setMessage('')
     setError('')
@@ -149,6 +160,9 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
         },
         controller.signal,
         {
+          onPostStarted: () => {
+            postStarted = true
+          },
           onAccepted: () => {
             accepted = true
             newConversationRef.current = false
@@ -184,43 +198,44 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
         return
       }
       if (caught instanceof DOMException && caught.name === 'AbortError') {
-        const kind = accepted ? 'unknown' : 'rejected'
+        const kind = accepted || postStarted ? 'unknown' : 'rejected'
         setError(
           boundedErrorText(
-            accepted
-              ? 'The request timed out after the server may have accepted it.'
+            kind === 'unknown'
+              ? 'The request timed out after it was sent; its result is unknown.'
               : 'The request timed out before the server accepted it.',
           ),
         )
         setStatus(kind)
-        updateAssistant(runId, { state: kind === 'unknown' ? 'unknown' : 'failed' })
+        if (kind === 'unknown') {
+          updateAssistant(runId, { state: 'unknown' })
+        } else {
+          removePendingRun(runId)
+        }
       } else if (caught instanceof ChatStreamError) {
         setError(boundedErrorText(caught.message))
         setStatus(caught.kind)
         if (caught.kind === 'rejected') {
-          setMessages((current) =>
-            current.filter(
-              (item) =>
-                item.id !== `${runId}-user` &&
-                item.id !== `${runId}-assistant`,
-            ),
-          )
+          removePendingRun(runId)
         } else {
           updateAssistant(runId, {
             state: caught.kind === 'failed' ? 'failed' : 'unknown',
           })
         }
       } else {
+        const kind = accepted || postStarted ? 'unknown' : 'rejected'
         setError(
           boundedErrorText(
-            accepted
-              ? 'The response result is unknown.'
+            kind === 'unknown'
+              ? 'The request result is unknown. Start a new chat before sending again.'
               : 'The local request could not be sent.',
           ),
         )
-        setStatus(accepted ? 'unknown' : 'rejected')
-        if (accepted) {
+        setStatus(kind)
+        if (kind === 'unknown') {
           updateAssistant(runId, { state: 'unknown' })
+        } else {
+          removePendingRun(runId)
         }
       }
     } finally {

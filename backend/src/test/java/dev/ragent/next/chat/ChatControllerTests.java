@@ -197,6 +197,18 @@ class ChatControllerTests {
 	}
 
 	@Test
+	void rejectsAnIngressSizedBodyAtTheDirectBackendBoundaryBeforeAdmission() throws Exception {
+		UUID conversationId = UUID.randomUUID();
+		UUID runId = UUID.randomUUID();
+		mockMvc.perform(ChatTestSupport.chatRequest(ChatTestSupport.nonce(mockMvc, objectMapper),
+				conversationId, runId, true, "x".repeat(20 * 1024), objectMapper))
+			.andExpect(status().is(413))
+			.andExpect(content().string(containsString("request_too_large")));
+		assertThat(store.status(conversationId, runId)).isEmpty();
+		assertThat(store.history(conversationId)).isEmpty();
+	}
+
+	@Test
 	void rejectsUntrustedHostAndOriginAndRequiresNonce() throws Exception {
 		mockMvc.perform(get("/api/chat/nonce").header(HttpHeaders.HOST, "attacker.example"))
 			.andExpect(status().isBadRequest())

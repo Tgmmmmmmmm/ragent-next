@@ -1,12 +1,17 @@
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   boundedErrorText,
   ChatStreamError,
   consumeChatStream,
+  requestChat,
 } from './chatStream'
 
 const runId = '22222222-2222-4222-8222-222222222222'
 const encoder = new TextEncoder()
+
+afterEach(() => {
+  vi.restoreAllMocks()
+})
 
 function started(sequence = 1) {
   return `event: started\ndata: ${JSON.stringify({ runId, sequence })}\n\n`
@@ -181,5 +186,47 @@ describe('consumeChatStream', () => {
     const bounded = boundedErrorText('😀'.repeat(500))
     expect(Array.from(bounded)).toHaveLength(200)
     expect(bounded.endsWith('…')).toBe(true)
+  })
+
+  it('marks a POST network failure before Response as unknown', async () => {
+    let postStarted = false
+    vi.spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            headerName: 'X-XSRF-TOKEN',
+            parameterName: '_csrf',
+            token: 'synthetic-token',
+          }),
+          {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' },
+          },
+        ),
+      )
+      .mockRejectedValueOnce(new TypeError('Synthetic network disconnect'))
+
+    await expect(
+      requestChat(
+        {
+          conversationId: '11111111-1111-4111-8111-111111111111',
+          runId,
+          newConversation: true,
+          message: 'Synthetic request',
+        },
+        new AbortController().signal,
+        {
+          onPostStarted: () => {
+            postStarted = true
+          },
+          onChunk: vi.fn(),
+          onDone: vi.fn(),
+        },
+      ),
+    ).rejects.toMatchObject<Partial<ChatStreamError>>({
+      code: 'request_result_unknown',
+      kind: 'unknown',
+    })
+    expect(postStarted).toBe(true)
   })
 })

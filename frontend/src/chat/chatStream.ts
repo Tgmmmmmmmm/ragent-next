@@ -12,6 +12,7 @@ export type ChatRequest = {
 }
 
 export type ChatStreamCallbacks = {
+  onPostStarted?: () => void
   onAccepted?: () => void
   onChunk: (text: string) => void
   onDone: () => void
@@ -442,18 +443,35 @@ export async function requestChat(
     )
   }
 
-  const response = await fetch('/api/chat', {
-    method: 'POST',
-    cache: 'no-store',
-    credentials: 'same-origin',
-    headers: {
-      Accept: 'text/event-stream',
-      'Content-Type': 'application/json',
-      [nonce.headerName]: nonce.token,
-    },
-    body: JSON.stringify(request),
-    signal,
-  })
+  let postStarted = false
+  let response: Response
+  try {
+    postStarted = true
+    callbacks.onPostStarted?.()
+    response = await fetch('/api/chat', {
+      method: 'POST',
+      cache: 'no-store',
+      credentials: 'same-origin',
+      headers: {
+        Accept: 'text/event-stream',
+        'Content-Type': 'application/json',
+        [nonce.headerName]: nonce.token,
+      },
+      body: JSON.stringify(request),
+      signal,
+    })
+  } catch (caught) {
+    if (!postStarted) {
+      throw caught
+    }
+    throw new ChatStreamError(
+      'request_result_unknown',
+      caught instanceof DOMException && caught.name === 'AbortError'
+        ? 'The request timed out after it was sent; its result is unknown.'
+        : 'The request was sent, but its result is unknown.',
+      'unknown',
+    )
+  }
   if (!response.ok) {
     const problem = await responseProblem(response)
     throw new ChatStreamError('request_rejected', problem.message, 'rejected')

@@ -288,7 +288,7 @@ describe('App', () => {
     )
   })
 
-  it('reports timeout before acceptance as rejected without claiming a result', async () => {
+  it('treats timeout after POST dispatch but before Response as unknown', async () => {
     vi.spyOn(globalThis, 'fetch')
       .mockResolvedValueOnce(nonceResponse())
       .mockImplementationOnce(
@@ -304,12 +304,53 @@ describe('App', () => {
     await submitSyntheticMessage()
 
     await waitFor(() => {
-      expect(screen.getByTestId('chat-status')).toHaveTextContent('Rejected')
+      expect(screen.getByTestId('chat-status')).toHaveTextContent('Unknown')
     })
     expect(
       screen.getByText(
-        'The request timed out before the server accepted it.',
+        'The request timed out after it was sent; its result is unknown.',
       ),
     ).toBeVisible()
+    expect(screen.getByTestId('assistant-message')).toHaveTextContent('unknown')
+    expect(screen.getByRole('button', { name: 'Send' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'New chat' })).toBeEnabled()
+  })
+
+  it('treats a network failure after POST dispatch but before Response as unknown', async () => {
+    vi.spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(nonceResponse())
+      .mockRejectedValueOnce(new TypeError('Synthetic network disconnect'))
+
+    render(<App />)
+    await submitSyntheticMessage()
+
+    await waitFor(() => {
+      expect(screen.getByTestId('chat-status')).toHaveTextContent('Unknown')
+    })
+    expect(
+      screen.getByText(
+        'The request was sent, but its result is unknown.',
+      ),
+    ).toBeVisible()
+    expect(screen.getByTestId('assistant-message')).toHaveTextContent('unknown')
+    expect(screen.getByRole('button', { name: 'Send' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'New chat' })).toBeEnabled()
+  })
+
+  it('keeps a pre-POST nonce failure as rejected', async () => {
+    vi.spyOn(globalThis, 'fetch').mockRejectedValueOnce(
+      new TypeError('Synthetic nonce network failure'),
+    )
+
+    render(<App />)
+    await submitSyntheticMessage()
+
+    await waitFor(() => {
+      expect(screen.getByTestId('chat-status')).toHaveTextContent('Rejected')
+    })
+    expect(
+      screen.getByText('The local request could not be sent.'),
+    ).toBeVisible()
+    expect(screen.queryByTestId('assistant-message')).not.toBeInTheDocument()
   })
 })

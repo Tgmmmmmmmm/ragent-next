@@ -81,7 +81,8 @@ docker compose --profile verify down
   返回 `text/event-stream`。
 - SSE 以 `started` 开始，随后为带连续序号的 `chunk`，最终为 `done` 或 `error`；
   `cancelled` 协议留给 F-05，当前没有 Stop UI 或 Cancel API。
-- 输入 trim 后最多 500 个 Unicode code point；请求体边界为 16 KiB。
+- 输入 trim 后最多 500 个 Unicode code point；请求体边界为 16 KiB，Spring 应用入口
+  与 Nginx 均拒绝超限请求。
 - Fake 输出最多 2,000 个 Unicode code point，并以最多 32 code point 的非空块传输；
   客户端累计最多读取 32 KiB。
 - 服务端最多保存 32 个临时会话、每会话 20 个成功 Turn 和 40 个 Run；空闲 30 分钟
