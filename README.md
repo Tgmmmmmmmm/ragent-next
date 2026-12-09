@@ -2,12 +2,12 @@
 
 本地优先的 Chat、知识工程（RAG）与 Agent 平台，同时作为 AI 辅助软件研发的研究项目。
 
-**当前状态：v0.0.1 First Chat 已发布；v0.0.2 F-04 已合并，F-05 取消生命周期候选
-正在独立审查。**
+**当前状态：v0.0.1 First Chat 已发布；v0.0.2 F-04/F-05 已完成，F-06 版本验收候选。**
 v0.0.1 以 `v0.0.1` Tag 和 GitHub Release 发布。F-04 增加服务端内存多轮会话、
 成功历史、最小 Run、幂等、TTL、有界执行和新会话 UI；仍仅允许本地合成数据，不调用
-真实模型或外部服务。F-05 候选增加独立 Cancel、Stop/Stopping、唯一终态竞争和实际
-worker 退出后的容量恢复；尚未合并或发布。旧项目
+真实模型或外部服务。F-05 增加独立 Cancel、Stop/Stopping、唯一终态竞争和实际
+worker 退出后的容量恢复，已合并且精确 main CI 通过。F-06 正在补齐版本验收和可运行
+发布包证据；尚未创建 v0.0.2 Tag、Release 或部署。旧项目
 `ragent-next-legacy` 独立保留，本项目不继承其代码、配置、历史或通过记录。
 
 ## 固定工具链
@@ -114,7 +114,7 @@ npm test
 npm run build
 ```
 
-Local Chat 候选验收使用 Compose `e2e` 服务执行 Playwright，页面和 API 都经过实际 Nginx
+Local Chat 版本验收使用 Compose `e2e` 服务执行 Playwright，页面和 API 都经过实际 Nginx
 入口。官方 Playwright 镜像内置 Node 26.14.0 作为测试 runner；产品构建继续锁定
 Node 24.22.3。Node runner、浏览器和测试代码都只连接 internal 网络；控制 canary
 位于独立 edge 网络并使用固定 IP，避免把 DNS 失败误判为网络隔离。后端 JUnit 仅在
@@ -130,49 +130,94 @@ npm run dev
 仓库秘密扫描由 CI 使用固定版本的 Gitleaks 对完整 Git 历史执行。容器镜像和
 GitHub Actions 均以 digest/完整 SHA 固定。
 
-## v0.0.1 可运行发布包方案
+## v0.0.2 可运行发布包方案
 
 发布包由同一已验 app 镜像、固定 digest 的 Nginx 镜像、`compose.yaml`、
-`proxy/nginx.conf`、README/LICENSE 和 SHA-256 清单组成；不包含源码构建或发布服务。
-候选阶段可按以下标准 Docker 命令生成并实际运行验证：
+`proxy/nginx.conf`、SOURCE 元数据、README/LICENSE 和逐文件 SHA-256 清单组成；
+不包含源码构建或发布服务。必须从干净 checkout 生成，镜像标签不能替代源码和制品
+身份。候选阶段可按以下标准 Docker 命令生成并实际运行验证：
 
 ```powershell
-$version = '0.0.1'
+$version = '0.0.2'
 $release = Join-Path $PWD "release/ragent-next-$version"
+if (Test-Path -LiteralPath $release) { throw "Release directory already exists: $release" }
+$sourceSha = (git rev-parse HEAD).Trim()
+$sourceTree = (git rev-parse 'HEAD^{tree}').Trim()
+if ((git status --porcelain)) { throw 'Build releases from a clean checkout' }
+$nginxTag = 'nginxinc/nginx-unprivileged:stable-alpine'
+$nginxDigest = "$nginxTag@sha256:f5116ed4606f3eb015dd4a8e28cb9b351476dc0ad4bc6e9f93b19cec130cdf03"
 $env:RAGENT_VERSION = $version
 docker compose build app
-New-Item -ItemType Directory -Force $release | Out-Null
+docker pull $nginxDigest
+docker tag $nginxDigest $nginxTag
+if ((docker image inspect --format '{{.Id}}' $nginxTag).Trim() -ne
+    'sha256:f5116ed4606f3eb015dd4a8e28cb9b351476dc0ad4bc6e9f93b19cec130cdf03') {
+  throw 'Nginx tag does not match the approved digest'
+}
+New-Item -ItemType Directory -Path $release | Out-Null
 docker image save --output (Join-Path $release 'images.tar') `
   "ragent-next:$version" `
-  'nginxinc/nginx-unprivileged@sha256:f5116ed4606f3eb015dd4a8e28cb9b351476dc0ad4bc6e9f93b19cec130cdf03'
+  $nginxTag
 Copy-Item compose.yaml, README.md, LICENSE -Destination $release
-New-Item -ItemType Directory -Force (Join-Path $release 'proxy') | Out-Null
+New-Item -ItemType Directory -Path (Join-Path $release 'proxy') | Out-Null
 Copy-Item proxy/nginx.conf -Destination (Join-Path $release 'proxy')
-$hash = (Get-FileHash (Join-Path $release 'images.tar') -Algorithm SHA256).Hash.ToLowerInvariant()
-"$hash  images.tar" | Set-Content -Encoding ascii (Join-Path $release 'SHA256SUMS')
+$appImageId = (docker image inspect --format '{{.Id}}' "ragent-next:$version").Trim()
+@(
+  "version=$version"
+  "source-commit=$sourceSha"
+  "source-tree=$sourceTree"
+  "app-image=ragent-next:$version"
+  "app-image-id=$appImageId"
+  "nginx-image=$nginxDigest"
+  "nginx-image-id=sha256:f5116ed4606f3eb015dd4a8e28cb9b351476dc0ad4bc6e9f93b19cec130cdf03"
+) | Set-Content -Encoding ascii (Join-Path $release 'SOURCE.txt')
+$hashLines = foreach ($file in
+    Get-ChildItem -LiteralPath $release -File -Recurse |
+      Where-Object Name -ne 'SHA256SUMS' | Sort-Object FullName) {
+  $relative = [IO.Path]::GetRelativePath($release, $file.FullName).Replace('\', '/')
+  $hash = (Get-FileHash -LiteralPath $file.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+  "$hash  $relative"
+}
+$hashLines | Set-Content -Encoding ascii (Join-Path $release 'SHA256SUMS')
 ```
 
-从发布包启动并停止：
+在发布包目录校验全部文件，然后移除本地源镜像引用、仅从归档加载并启动：
 
 ```powershell
-Set-Location release/ragent-next-0.0.1
+Set-Location release/ragent-next-0.0.2
+$version = '0.0.2'
+$nginxTag = 'nginxinc/nginx-unprivileged:stable-alpine'
+foreach ($line in Get-Content SHA256SUMS) {
+  if ($line -notmatch '^([0-9a-f]{64})  (.+)$') { throw "Invalid checksum line: $line" }
+  $expected = $Matches[1]
+  $relative = $Matches[2]
+  $actual = (Get-FileHash -LiteralPath $relative -Algorithm SHA256).Hash.ToLowerInvariant()
+  if ($actual -ne $expected) { throw "Hash mismatch: $relative" }
+}
+$source = Get-Content SOURCE.txt | ConvertFrom-StringData
+docker image rm "ragent-next:$version" $nginxTag
 docker load --input images.tar
-$env:RAGENT_VERSION = '0.0.1'
+if ((docker image inspect --format '{{.Id}}' $source.'app-image').Trim() -ne
+    $source.'app-image-id') { throw 'Loaded app image identity mismatch' }
+if ((docker image inspect --format '{{.Id}}' $nginxTag).Trim() -ne
+    $source.'nginx-image-id') { throw 'Loaded Nginx image identity mismatch' }
+$env:RAGENT_VERSION = $version
 docker compose up --pull never --no-build --detach --wait
 docker compose down
 ```
 
-启动后打开 `http://127.0.0.1:8080`，发送一条合成问题确认首段和完成状态。
-Tag/Release 必须由维护者另行批准；发布时应上传同一镜像制品及其 SHA-256，不用
-重新构建的不透明副本替代已验制品。
+启动后打开 `http://127.0.0.1:8080`，验证首发增量、完成、取消、取消后继续和停止
+清理。`SHA256SUMS` 包含包内除自身以外的每个文件；`SOURCE.txt` 绑定源码
+commit/tree、app image ID 和 Nginx image ID。Tag/Release 必须由维护者另行批准；
+发布时应上传同一已验制品及其完整哈希清单，不用重新构建的不透明副本替代。
 
 ## 当前边界
 
-- F-04 已提供浏览器临时多轮、成功历史、New Chat、幂等和内存 TTL。F-05 候选提供
-  Stop/Stopping、Cancel API、唯一终态竞争和有界 worker 回收，正在独立审查。
+- F-04 已提供浏览器临时多轮、成功历史、New Chat、幂等和内存 TTL。F-05 提供
+  Stop/Stopping、Cancel API、唯一终态竞争和有界 worker 回收，已合并并完成 main CI。
 - 会话不跨刷新、新标签页或服务重启恢复，也不提供多用户隔离或认证。
 - 未建立数据库、真实模型 SDK、RAG 或 Agent 等未来模块。
-- v0.0.1 Tag/Release 已完成；F-05 尚未合并或发布。发布不等于部署，也不构成生产
+- v0.0.1 Tag/Release 已完成；v0.0.2 尚在 F-06 验收准备，未创建 Tag/Release 或部署。发布不等于部署，也不构成生产
   运行或 SLA 承诺。
 
 | 文档 | 权威职责 |
