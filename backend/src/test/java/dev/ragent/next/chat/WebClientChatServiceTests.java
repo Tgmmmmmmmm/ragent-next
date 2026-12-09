@@ -23,7 +23,7 @@ import tools.jackson.databind.ObjectMapper;
 
 @SpringBootTest(properties = {
 		"app.chat.chunk-delay=0ms",
-		"app.chat.deadline=3s"
+		"app.chat.deadline=5s"
 })
 @AutoConfigureMockMvc
 @Import(WebClientChatServiceTests.WebClientConfiguration.class)
@@ -167,7 +167,8 @@ class WebClientChatServiceTests {
 		@Primary
 		ChatModelClient webClientChatModelClient(DeterministicOpenAiStub stub) {
 			return new WebClientChatModelClient(stub.baseUrl(), "stub-model",
-					"Synthetic system prompt.", Duration.ofSeconds(3));
+					"Synthetic system prompt.", "test-only", Duration.ofSeconds(3),
+					Duration.ofSeconds(3), 512);
 		}
 	}
 }

@@ -9,7 +9,12 @@ public record ChatRequest(
 		@NotNull UUID conversationId,
 		@NotNull UUID runId,
 		@NotNull Boolean newConversation,
-		@NotBlank String message) {
+		@NotBlank String message,
+		String fixtureId) {
+
+	public ChatRequest(UUID conversationId, UUID runId, Boolean newConversation, String message) {
+		this(conversationId, runId, newConversation, message, null);
+	}
 
 	public boolean startsConversation() {
 		return Boolean.TRUE.equals(newConversation);

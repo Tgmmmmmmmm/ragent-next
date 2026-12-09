@@ -197,6 +197,10 @@ describe('consumeChatStream', () => {
             headerName: 'X-XSRF-TOKEN',
             parameterName: '_csrf',
             token: 'synthetic-token',
+            mode: 'FAKE',
+            syntheticDataOnly: true,
+            streamTimeoutMs: 15000,
+            fixtures: [],
           }),
           {
             status: 200,

@@ -15,6 +15,7 @@ type RequestBody = {
   runId: string
   newConversation: boolean
   message: string
+  fixtureId?: string
 }
 
 type CancelBody = {
@@ -22,12 +23,19 @@ type CancelBody = {
   runId: string
 }
 
-function nonceResponse() {
+function nonceResponse(
+  mode: 'FAKE' | 'STUB' | 'LIVE' = 'FAKE',
+  fixtures: { id: string; label: string }[] = [],
+) {
   return new Response(
     JSON.stringify({
       headerName: 'X-XSRF-TOKEN',
       parameterName: '_csrf',
       token: 'synthetic-token',
+      mode,
+      syntheticDataOnly: true,
+      streamTimeoutMs: 15000,
+      fixtures,
     }),
     {
       status: 200,
@@ -59,12 +67,18 @@ function chunk(runId: string, text: string, sequence = 2) {
   )
 }
 
-function done(runId: string, sequence = 3, chunks = 1) {
+function done(
+  runId: string,
+  sequence = 3,
+  chunks = 1,
+  usage?: { known: boolean; inputTokens?: number; outputTokens?: number },
+) {
   return encoder.encode(
     `event: done\ndata: ${JSON.stringify({
       runId,
       sequence,
       chunks,
+      ...(usage ? { usage } : {}),
     })}\n\n`,
   )
 }
@@ -131,6 +145,52 @@ afterEach(() => {
 })
 
 describe('App', () => {
+  it('uses only an approved Live fixture and displays returned usage', async () => {
+    let request: RequestBody | undefined
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      if (String(input) === '/api/chat/nonce') {
+        return nonceResponse('LIVE', [
+          { id: 'project-summary', label: 'Synthetic project summary' },
+        ])
+      }
+      request = requestBody(init)
+      return streamResponse(
+        new ReadableStream<Uint8Array>({
+          start(controller) {
+            controller.enqueue(started(request!.runId))
+            controller.enqueue(chunk(request!.runId, 'Live-like output'))
+            controller.enqueue(
+              done(request!.runId, 3, 1, {
+                known: true,
+                inputTokens: 21,
+                outputTokens: 4,
+              }),
+            )
+            controller.close()
+          },
+        }),
+      )
+    })
+
+    render(<App />)
+    expect(
+      await screen.findByLabelText('Approved synthetic fixture'),
+    ).toBeVisible()
+    expect(
+      screen.queryByRole('textbox', { name: 'Message' }),
+    ).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }))
+
+    await waitFor(() =>
+      expect(screen.getByTestId('chat-status')).toHaveTextContent('Complete'),
+    )
+    expect(request).toMatchObject({
+      fixtureId: 'project-summary',
+      message: 'Synthetic project summary',
+    })
+    expect(screen.getByText('Usage: 21 in / 4 out')).toBeVisible()
+  })
+
   it('shows the first chunk before a gated stream completes', async () => {
     let controller: ReadableStreamDefaultController<Uint8Array> | undefined
     let request: RequestBody | undefined
@@ -166,6 +226,7 @@ describe('App', () => {
     await waitFor(() => {
       expect(screen.getByTestId('chat-status')).toHaveTextContent('Complete')
     })
+    expect(screen.getByText('Usage: N/A (unknown)')).toBeVisible()
     expect(request).toMatchObject({
       newConversation: true,
       message: 'Synthetic question',
@@ -305,7 +366,7 @@ describe('App', () => {
     fireEvent.submit(form!)
 
     await waitFor(() => expect(request).toBeDefined())
-    expect(fetchMock).toHaveBeenCalledTimes(2)
+    expect(fetchMock).toHaveBeenCalledTimes(3)
     expect(screen.getAllByText('Synthetic double submit')).toHaveLength(1)
 
     controller?.enqueue(started(request!.runId))
@@ -543,16 +604,16 @@ describe('App', () => {
   })
 
   it('treats timeout after POST dispatch but before Response as unknown', async () => {
-    vi.spyOn(globalThis, 'fetch')
-      .mockResolvedValueOnce(nonceResponse())
-      .mockImplementationOnce(
-        (_input, init) =>
-          new Promise<Response>((_resolve, reject) => {
-            init?.signal?.addEventListener('abort', () => {
-              reject(new DOMException('Aborted', 'AbortError'))
-            })
-          }),
-      )
+    vi.spyOn(globalThis, 'fetch').mockImplementation(
+      async (input, init) =>
+        String(input) === '/api/chat/nonce'
+          ? nonceResponse()
+          : new Promise<Response>((_resolve, reject) => {
+              init?.signal?.addEventListener('abort', () => {
+                reject(new DOMException('Aborted', 'AbortError'))
+              })
+            }),
+    )
 
     render(<App streamTimeoutMs={20} />)
     await submitSyntheticMessage()
@@ -571,9 +632,12 @@ describe('App', () => {
   })
 
   it('treats a network failure after POST dispatch but before Response as unknown', async () => {
-    vi.spyOn(globalThis, 'fetch')
-      .mockResolvedValueOnce(nonceResponse())
-      .mockRejectedValueOnce(new TypeError('Synthetic network disconnect'))
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      if (String(input) === '/api/chat/nonce') {
+        return nonceResponse()
+      }
+      throw new TypeError('Synthetic network disconnect')
+    })
 
     render(<App />)
     await submitSyntheticMessage()
@@ -592,9 +656,13 @@ describe('App', () => {
   })
 
   it('keeps a pre-POST nonce failure as rejected', async () => {
-    vi.spyOn(globalThis, 'fetch').mockRejectedValueOnce(
-      new TypeError('Synthetic nonce network failure'),
-    )
+    let nonceCalls = 0
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      if (String(input) === '/api/chat/nonce' && nonceCalls++ === 0) {
+        return nonceResponse()
+      }
+      throw new TypeError('Synthetic nonce network failure')
+    })
 
     render(<App />)
     await submitSyntheticMessage()

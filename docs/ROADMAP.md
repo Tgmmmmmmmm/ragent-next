@@ -24,9 +24,10 @@
 main 为 `842ee35587f90c179e7c2455a89ca66bb8657192`；F-01、F-02、F-03 DONE。
 v0.0.2 的 F-04、F-05、F-06 DONE，`v0.0.2` Tag 和 GitHub Release 对应的发布源码为
 `28b0088781d08938257284d9d593d25d57c5b21d`，尚未部署。v0.1.0 的 A-H 设计合同已批准；
-F-07 选型已确定 WebClient + Reactor Netty，实施与适用回归处于独立审查。F-08、F-09
-尚未开始，完整 MIN 验收仍待后续受控模式与 Live 证据。任务和验收事实以实际 Issue/PR、
-Git、CI 和发布制品为准。
+F-07 已从 main `c6e405407420a0cc68768c26272f5da6d3d18945` 合并并 DONE。F-08 已实现
+Fake/Stub/显式 Live 配置、固定合成 fixture、预算和 UI，正在精确 PR CI 与独立审查；
+真实 Live 为 NOT_RUN，F-09 尚未开始，完整 MIN 验收仍待后续 Live 证据。任务和验收事实
+以实际 Issue/PR、Git、CI 和发布制品为准。
 
 | ID | 状态 / 前置 | 任务与退出条件 |
 |---|---|---|
@@ -36,8 +37,8 @@ Git、CI 和发布制品为准。
 | F-04 | DONE | 临时多轮与最小 Run：内存 Conversation/Turn/Run、Fake 成功历史、幂等、TTL、资源边界和前端多轮/New Chat 已合并；F-04 适用子断言通过，main CI 通过。 |
 | F-05 | DONE | 独立取消与生命周期：Cancel API、Stop/Stopping、完整终态竞争、物理 worker 退出和容量恢复、历史一致性、前端异步隔离、安全负例及真实 E2E 已合并；精确 main CI 通过。 |
 | F-06 | DONE / v0.0.2 RELEASED | 版本验收与发布准备：完整 LOCAL 与适用 FIRST 回归，依赖漏洞/许可/秘密门禁，精确源码与构建输入，实际制品、逐文件 SHA-256、独立加载和真实 Nginx 验证。Tag/Release 已单独批准并发布；未部署。 |
-| F-07 | IN_REVIEW / 选型已批准 | 框架准入与最小模型边界：已淘汰 Spring AI 2.1.0，确定 WebClient + Reactor Netty；统一 Fake 与 Adapter 的 ChatService、Store、执行和 SSE 路径，完成明确终止、无重试、不可重置 deadline、有界读取、取消与真实 transport 退出及适用错误映射。无真实模型或密钥；等待独立审查与合并批准。 |
-| F-08 | NOT_STARTED / F-07 DONE 前置 | 受控 Minimal Chat：实现 Fake 默认、Stub 和显式 Live 模式，安全拓扑、只读 secret、固定合成 fixture、预算、取消/超时、UI 模式和 usage；完成 Stub via Nginx、物理请求计数及外网隔离验证。未单独授权时不调用 Live。 |
+| F-07 | DONE | 框架准入与最小模型边界：已淘汰 Spring AI 2.1.0，确定 WebClient + Reactor Netty；统一 Fake 与 Adapter 的 ChatService、Store、执行和 SSE 路径，完成明确终止、无重试、不可重置 deadline、有界读取、取消与真实 transport 退出及适用错误映射。已合并到 main `c6e405407420a0cc68768c26272f5da6d3d18945`。 |
+| F-08 | IN_REVIEW / F-07 DONE | 受控 Minimal Chat：已实现 Fake 默认、Stub 和显式 fail-closed Live 模式、安全拓扑、只读 secret、固定合成 fixture、预算、取消/超时、UI 模式和 usage；Stub via Nginx、物理请求计数及外网隔离通过，等待精确 PR CI 与独立审查。真实 Live 未启动，MIN-11 未运行。 |
 | F-09 | NOT_STARTED / F-08 DONE 前置 | 正式验收与发布准备：执行完整适用 FIRST/LOCAL/MIN，绑定已审查的精确制品；仅在专项授权下执行少量有界 Live 并保存脱敏证据。无 Live 证据只能申请明确 Fake RC，Tag/Release/部署另行批准。 |
 
 F-01 是短准备工作，不是 Bootstrap 版本。初始仓库尚未存在时允许经明确授权提交并推送基线；首个代码任务采用分支与 PR。没有远端/CI 时如实记录缺口并请求明确替代方案，不能以长期本地闭门开发代替计划。F-04 开工前已先合并 v0.0.2 文档交接；v0.1.0 文档交接合并只形成 F-07 进入门禁，不构成框架试验、代码实施、依赖引入、Live、验收、合并或发布授权。即使文档合同已同步，仍须维护者另行授权 F-07。

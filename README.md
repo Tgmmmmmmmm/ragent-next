@@ -2,14 +2,16 @@
 
 本地优先的 Chat、知识工程（RAG）与 Agent 平台，同时作为 AI 辅助软件研发的研究项目。
 
-**当前状态：v0.0.1 First Chat 与 v0.0.2 Local Chat 已发布；v0.1.0 F-07 选型已批准，实施正在独立审查。**
+**当前状态：v0.0.1 First Chat 与 v0.0.2 Local Chat 已发布；v0.1.0 F-07 已合并，F-08 受控 Minimal Chat 正在 CI 与独立审查。**
 v0.0.1 以 `v0.0.1` Tag 和 GitHub Release 发布。F-04 增加服务端内存多轮会话、
 成功历史、最小 Run、幂等、TTL、有界执行和新会话 UI；仍仅允许本地合成数据，不调用
 真实模型或外部服务。F-05 增加独立 Cancel、Stop/Stopping、唯一终态竞争和实际
 worker 退出后的容量恢复。F-06 完成版本验收和可运行发布包证据；`v0.0.2` Tag 和
 GitHub Release 已发布，发布源码为 `28b0088781d08938257284d9d593d25d57c5b21d`，
-尚未部署。v0.1.0 已确定 WebClient + Reactor Netty 为唯一技术路径，F-07 实现和适用验收
-已提交审查；默认运行仍为 Fake，尚未开放真实 Provider 模式。旧项目
+尚未部署。v0.1.0 已确定 WebClient + Reactor Netty 为唯一技术路径；F-07 已通过独立审查
+并从 main `c6e405407420a0cc68768c26272f5da6d3d18945` 合并。F-08 已实现 Fake、Stub、显式
+Live 配置、固定合成 fixture、保守调用预算和模式/usage UI；默认运行仍为 Fake，真实 Live
+尚未启动或验证。旧项目
 `ragent-next-legacy` 独立保留，本项目不继承其代码、配置、历史或通过记录。
 
 ## 固定工具链
@@ -43,13 +45,14 @@ v0.0.2 Local Chat 的 Fake-only 能力已经发布。v0.1.0 Minimal Chat 的目�
 实际有界 Live 证据和适用回归。若没有取得 Live 证据，只能申请明确标识的 Fake RC，不得
 宣称为正式 v0.1.0。
 
-当前默认模式仍为 Fake。F-07 已淘汰 Spring AI 2.1.0，并完成 WebClient + Reactor Netty
-最小模型边界、取消/deadline/有界 SSE 和现有 Chat 生命周期接入；具体 Provider、endpoint、
-模型、费率、网络出口和 Live grant 仍未确定。F-08、F-09 尚未开始，完整 MIN 验收仍待后续
-模式、安全与 Live 证据。详细行为、安全、资源和验收合同见 [CHAT](docs/design/CHAT.md)，
-阶段、门禁和 [F-07 决策证据](docs/F-07-ADMISSION.md) 见路线文档。
+当前默认模式仍为 Fake。F-08 使用同一 ChatService、Store、Run 和 SSE 生命周期提供
+Stub 与 fail-closed Live 配置；Stub 通过真实 HTTP 和 Nginx 验证协议、取消及物理请求
+预算，Live 需要外部受限出口、只读 secret grant 和单独运行授权。具体 Provider、
+endpoint、模型、费率、网络出口和 Live grant 仍未确定，真实 Live 为 NOT_RUN，F-09
+尚未开始。详细行为、安全、资源和验收合同见 [CHAT](docs/design/CHAT.md)，阶段、门禁和
+[F-07 决策证据](docs/F-07-ADMISSION.md) 见路线文档。
 
-## 本地 Fake Chat
+## 本地 Fake Chat（默认）
 
 构建并启动同源应用：
 
@@ -103,24 +106,51 @@ node scripts/check-maven-dependency-scan.mjs
 docker compose --profile verify down
 ```
 
+## 本地 Stub 契约验证
+
+Stub 是真实 HTTP 协议的本地确定性替身，不是第二个生产 Adapter。以下拓扑让应用经
+WebClient 调用 internal 网络中的 Stub，并让浏览器和 API 经实际 Nginx 入口运行；
+重建应用会获得新的进程内预算，避免重复 E2E 消耗旧预算：
+
+```powershell
+docker compose -f compose.yaml -f compose.stub.yaml --profile verify --profile stub `
+  up --detach --wait --force-recreate --build app proxy stub-chat canary-target
+docker compose -f compose.yaml -f compose.stub.yaml --profile verify --profile stub `
+  run --rm isolation-check
+docker compose -f compose.yaml -f compose.stub.yaml --profile verify --profile stub `
+  run --rm e2e-stub
+docker compose -f compose.yaml -f compose.stub.yaml --profile verify --profile stub down
+```
+
+该场景验证 Nginx 主链路、首段早于完成、成功历史、已知 usage、Stop 后的真实
+transport 退出，以及第 5 次调用在应用内被拒绝且 Stub 物理请求数不增加。
+`compose.live.yaml` 只提供显式 Live 配置边界，要求外部防火墙限制的出口网络和只读
+grant/API key 文件；未证明出口、费率、预算和专项授权时不得启动。
+
 ## Local Chat API 与上限
 
-- `GET /api/chat/nonce` 返回 Spring Security CSRF header、参数名和 token。
+- `GET /api/chat/nonce` 返回 Spring Security CSRF header、参数名和 token，以及只读
+  `mode`、`syntheticDataOnly`、浏览器超时和固定 fixture；不返回 endpoint、模型或凭据。
 - `POST /api/chat` 接收
-  `{"conversationId":"UUID","runId":"UUID","newConversation":true,"message":"..."}`，
-  返回 `text/event-stream`。
+  `{"conversationId":"UUID","runId":"UUID","newConversation":true,"message":"..."}`；
+  Live 另带服务端批准的 `fixtureId`，并通过 `text/event-stream` 返回。
 - `POST /api/chat/cancel` 接收
   `{"conversationId":"UUID","runId":"UUID"}`，返回取消竞争后的实际终态。
 - SSE 以 `started` 开始，随后为带连续序号的 `chunk`，最终为一个 `done`、
-  `cancelled` 或 `error`。Stop 使用独立请求，不先中止原流。
+  `cancelled` 或 `error`。`done` 可包含 known/unknown 输入与输出 Token；Stop 使用
+  独立请求，不先中止原流。
 - 输入 trim 后最多 500 个 Unicode code point；请求体边界为 16 KiB，Spring 应用入口
   与 Nginx 均拒绝超限请求。
 - Fake 输出最多 2,000 个 Unicode code point，并以最多 32 code point 的非空块传输；
   客户端累计最多读取 32 KiB。
 - 服务端最多保存 32 个临时会话、每会话 20 个成功 Turn 和 40 个 Run；空闲 30 分钟
-  后清理，最多 2 个全局 Fake worker，每会话 1 个执行槽且无等待队列。
+  后清理，Fake/Stub 最多 2 个全局 worker，显式 Live 为 1 个；每会话 1 个执行槽且
+  无等待队列。
 - 页面刷新、新标签页或 New Chat 创建新会话；服务重启丢失全部聊天状态。
-- 应用 deadline 为 10 秒；SSE emitter 和浏览器超时为 15 秒。
+- Fake/Stub 应用 deadline 为 10 秒；SSE emitter 和浏览器超时为 15 秒。Live 设计
+  基线为 30/35/40 秒、Nginx 45 秒，连接与上游读取另有边界。
+- Live grant 最多 4 次物理 POST、15 分钟、每次输入 4096 / 输出 512 Token、总费用
+  0.10 USD；预算在派发前保守预留，拒绝不派发，未知结果不退还。
 - 浏览器不自动重试；缺少 `done`、超时、空输出和协议错误均显示为不完整或失败。
 
 ## 测试命令
@@ -243,8 +273,9 @@ commit/tree、app image ID 和 Nginx image ID。Tag/Release 必须由维护者�
 
 - v0.0.2 已提供发布的 Fake-only 临时多轮、成功历史、New Chat、幂等、内存 TTL、
   Stop/Stopping、Cancel API、唯一终态竞争和有界 worker 回收。
-- v0.1.0 的 WebClient + Reactor Netty 技术路径已实现并处于 F-07 审查；默认仍只运行 Fake，
-  不把代码完成当作 Live 调用、Tag/Release 或部署授权。
+- v0.1.0 的 WebClient + Reactor Netty 技术路径已由 F-07 合并；F-08 增加受控
+  Fake/Stub/Live 模式并处于 CI/独立审查，默认仍只运行 Fake，不把代码完成当作
+  Live 调用、Tag/Release 或部署授权。
 - 会话不跨刷新、新标签页或服务重启恢复，也不提供多用户隔离或认证。
 - 未建立数据库、真实模型 SDK、RAG 或 Agent 等未来模块。
 - v0.0.1、v0.0.2 Tag/Release 已完成，均未部署；v0.1.0 尚未发布。发布不等于部署，

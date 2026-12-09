@@ -42,6 +42,16 @@ textarea {
   color: inherit;
 }
 
+select {
+  width: 100%;
+  padding: 1rem;
+  border: 1px solid #aebbb3;
+  border-radius: 0.75rem;
+  background: #fff;
+  color: inherit;
+  font: inherit;
+}
+
 textarea:focus-visible,
 button:focus-visible {
   outline: 3px solid rgba(15, 118, 110, 0.3);
@@ -138,6 +148,14 @@ button:disabled {
   font-size: 0.76rem;
   font-weight: 700;
   text-transform: capitalize;
+}
+
+.message-usage {
+  display: block;
+  margin-top: 0.45rem;
+  color: #536159;
+  font-size: 0.78rem;
+  font-variant-numeric: tabular-nums;
 }
 
 .user-message {

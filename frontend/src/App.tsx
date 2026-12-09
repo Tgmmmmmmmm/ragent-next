@@ -3,9 +3,11 @@ import './App.css'
 import {
   boundedErrorText,
   ChatStreamError,
+  requestChatConfig,
   requestChat,
   requestCancel,
   type ChatCancelStatus,
+  type ChatUsage,
 } from './chat/chatStream'
 
 type ChatStatus =
@@ -38,6 +40,7 @@ type DisplayMessage = {
   role: 'user' | 'assistant'
   text: string
   state?: MessageState
+  usage?: ChatUsage
 }
 
 type AppProps = {
@@ -77,6 +80,14 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
   const [messages, setMessages] = useState<DisplayMessage[]>([])
   const [status, setStatus] = useState<ChatStatus>('idle')
   const [error, setError] = useState('')
+  const [runtime, setRuntime] = useState<{
+    mode: 'FAKE' | 'STUB' | 'LIVE'
+    syntheticDataOnly: boolean
+    streamTimeoutMs: number
+    fixtures: { id: string; label: string }[]
+  } | null>(null)
+  const [configError, setConfigError] = useState('')
+  const [fixtureId, setFixtureId] = useState('')
   const conversationIdRef = useRef(createUuid())
   const newConversationRef = useRef(true)
   const activeRunRef = useRef<string | null>(null)
@@ -87,6 +98,11 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
   const isBusy = status === 'streaming' || status === 'stopping'
   const mustStartNewChat = status === 'unknown'
   const messageLength = Array.from(message).length
+  const mode = runtime?.mode ?? 'FAKE'
+  const modeLabel =
+    mode === 'FAKE' ? 'Fake' : mode === 'STUB' ? 'Stub' : 'Live'
+  const selectedFixture =
+    runtime?.fixtures.find((fixture) => fixture.id === fixtureId) ?? null
 
   useEffect(
     () => () => {
@@ -97,6 +113,27 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
     },
     [],
   )
+
+  useEffect(() => {
+    const controller = new AbortController()
+    requestChatConfig(controller.signal)
+      .then((config) => {
+        setRuntime(config)
+        setConfigError('')
+        if (config.mode === 'LIVE' && config.fixtures.length > 0) {
+          setFixtureId(config.fixtures[0].id)
+          setMessage(config.fixtures[0].label)
+        }
+      })
+      .catch((caught) => {
+        if (!(caught instanceof DOMException && caught.name === 'AbortError')) {
+          setConfigError(
+            'The runtime mode configuration is unavailable. Sending remains protected by the server.',
+          )
+        }
+      })
+    return () => controller.abort()
+  }, [])
 
   function updateMessage(value: string) {
     if (Array.from(value).length <= 500) {
@@ -128,11 +165,14 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const trimmed = message.trim()
+    const submittedMessage =
+      mode === 'LIVE' ? selectedFixture?.label.trim() ?? '' : trimmed
     if (
-      trimmed.length === 0 ||
+      submittedMessage.length === 0 ||
       isBusy ||
       mustStartNewChat ||
-      activeRunRef.current !== null
+      activeRunRef.current !== null ||
+      (mode === 'LIVE' && selectedFixture === null)
     ) {
       return
     }
@@ -148,7 +188,9 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
     let accepted = false
     let postStarted = false
 
-    setMessage('')
+    if (mode !== 'LIVE') {
+      setMessage('')
+    }
     setError('')
     setStatus('streaming')
     setMessages((current) => [
@@ -156,7 +198,7 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
       {
         id: `${runId}-user`,
         role: 'user',
-        text: trimmed,
+        text: submittedMessage,
       },
       {
         id: `${runId}-assistant`,
@@ -168,7 +210,7 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
 
     timeoutRef.current = window.setTimeout(
       () => controller.abort(),
-      streamTimeoutMs,
+      runtime?.streamTimeoutMs ?? streamTimeoutMs,
     )
 
     try {
@@ -177,7 +219,10 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
           conversationId: requestConversationId,
           runId,
           newConversation: startsConversation,
-          message: trimmed,
+          message: submittedMessage,
+          ...(mode === 'LIVE' && selectedFixture
+            ? { fixtureId: selectedFixture.id }
+            : {}),
         },
         controller.signal,
         {
@@ -207,7 +252,7 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
               ),
             )
           },
-          onDone: () => {
+          onDone: (usage) => {
             const cancelOutcome = cancelOutcomeRef.current
             if (
               cancelOutcome?.runId === runId &&
@@ -215,7 +260,7 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
             ) {
               return
             }
-            updateAssistant(runId, { state: 'complete' })
+            updateAssistant(runId, { state: 'complete', usage })
             if (activeRunRef.current === runId) {
               setStatus('complete')
             }
@@ -352,7 +397,7 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
         updateAssistant(runId, { state: 'cancelled' })
       } else if (canceled.status === 'FAILED') {
         setStatus('failed')
-        setError('The Fake response failed before completion.')
+        setError('The Chat response failed before completion.')
         updateAssistant(runId, { state: 'failed' })
       } else {
         setError('Completion won the Stop race; waiting for the final output.')
@@ -391,27 +436,56 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
   return (
     <main>
       <header className="page-header">
-        <p className="eyebrow">Ragent Next · Fake only</p>
+        <p className="eyebrow">Ragent Next · {modeLabel}</p>
         <h1>Local Chat</h1>
         <p>
           Ask synthetic questions in a temporary local conversation. Refreshing
-          the page or starting a new chat creates a fresh context.
+          the page or starting a new chat creates a fresh context. Current mode:{' '}
+          <strong>{mode}</strong>; synthetic data only.
         </p>
       </header>
 
-      <section className="chat-panel" aria-label="Fake Chat">
+      <section className="chat-panel" aria-label={`${modeLabel} Chat`}>
         <form onSubmit={submit}>
-          <label htmlFor="message">Message</label>
-          <textarea
-            id="message"
-            value={message}
-            onChange={(event) => updateMessage(event.target.value)}
-            placeholder="Try: Summarize the purpose of this project"
-            rows={4}
-            disabled={isBusy}
-          />
+          <label htmlFor="message">
+            {mode === 'LIVE' ? 'Approved synthetic fixture' : 'Message'}
+          </label>
+          {mode === 'LIVE' ? (
+            <select
+              id="message"
+              value={fixtureId}
+              onChange={(event) => {
+                const nextId = event.target.value
+                const next = runtime?.fixtures.find(
+                  (fixture) => fixture.id === nextId,
+                )
+                setFixtureId(nextId)
+                setMessage(next?.label ?? '')
+              }}
+              disabled={isBusy}
+            >
+              {runtime?.fixtures.map((fixture) => (
+                <option key={fixture.id} value={fixture.id}>
+                  {fixture.label}
+                </option>
+              ))}
+            </select>
+          ) : (
+            <textarea
+              id="message"
+              value={message}
+              onChange={(event) => updateMessage(event.target.value)}
+              placeholder="Try: Summarize the purpose of this project"
+              rows={4}
+              disabled={isBusy}
+            />
+          )}
           <div className="form-footer">
-            <span className="character-count">{messageLength} / 500</span>
+            <span className="character-count">
+              {mode === 'LIVE'
+                ? 'Server-approved synthetic fixture'
+                : `${messageLength} / 500`}
+            </span>
             <div className="button-row">
               <button
                 type="button"
@@ -436,7 +510,9 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
                 disabled={
                   isBusy ||
                   mustStartNewChat ||
-                  message.trim() === ''
+                  (mode === 'LIVE'
+                    ? selectedFixture === null
+                    : message.trim() === '')
                 }
               >
                 {status === 'stopping'
@@ -460,7 +536,7 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
                 }
               >
                 <span className="message-role">
-                  {item.role === 'user' ? 'You' : 'Fake'}
+                  {item.role === 'user' ? 'You' : modeLabel}
                 </span>
                 <p>
                   {item.text ||
@@ -471,6 +547,15 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
                 {item.role === 'assistant' && item.state !== 'streaming' && (
                   <span className="message-state">{item.state}</span>
                 )}
+                {item.role === 'assistant' &&
+                  item.state === 'complete' &&
+                  item.usage && (
+                    <span className="message-usage">
+                      {item.usage.known
+                        ? `Usage: ${item.usage.inputTokens ?? '?'} in / ${item.usage.outputTokens ?? '?'} out`
+                        : 'Usage: N/A (unknown)'}
+                    </span>
+                  )}
               </article>
             ))}
           </div>
@@ -485,6 +570,9 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
             {STATUS_LABELS[status]}
           </span>
           {error !== '' && <span className="error-message">{error}</span>}
+          {configError !== '' && (
+            <span className="error-message">{configError}</span>
+          )}
         </div>
       </section>
     </main>

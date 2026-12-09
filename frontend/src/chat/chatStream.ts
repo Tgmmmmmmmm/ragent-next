@@ -2,6 +2,15 @@ export type ChatNonce = {
   headerName: string
   parameterName: string
   token: string
+  mode: 'FAKE' | 'STUB' | 'LIVE'
+  syntheticDataOnly: boolean
+  streamTimeoutMs: number
+  fixtures: ChatFixture[]
+}
+
+export type ChatFixture = {
+  id: string
+  label: string
 }
 
 export type ChatRequest = {
@@ -9,6 +18,7 @@ export type ChatRequest = {
   runId: string
   newConversation: boolean
   message: string
+  fixtureId?: string
 }
 
 export type ChatCancelRequest = {
@@ -26,8 +36,14 @@ export type ChatStreamCallbacks = {
   onPostStarted?: () => void
   onAccepted?: () => void
   onChunk: (text: string) => void
-  onDone: () => void
+  onDone: (usage: ChatUsage) => void
   onCancelled?: () => void
+}
+
+export type ChatUsage = {
+  known: boolean
+  inputTokens?: number
+  outputTokens?: number
 }
 
 export type ChatStreamErrorKind = 'rejected' | 'failed' | 'unknown'
@@ -94,20 +110,54 @@ function parseData<T>(frame: SseFrame, partial: boolean): T {
     return JSON.parse(frame.data) as T
   } catch {
     throw protocolError(
-      'The Fake response contained invalid stream data.',
+      'The Chat response contained invalid stream data.',
       partial,
     )
   }
 }
 
+function parseUsage(value: unknown, partial: boolean): ChatUsage {
+  if (value === undefined) {
+    return { known: false }
+  }
+  if (typeof value !== 'object' || value === null) {
+    throw protocolError('The Chat response usage was invalid.', partial)
+  }
+  const usage = value as {
+    known?: unknown
+    inputTokens?: unknown
+    outputTokens?: unknown
+  }
+  if (typeof usage.known !== 'boolean') {
+    throw protocolError('The Chat response usage was invalid.', partial)
+  }
+  for (const tokenCount of [usage.inputTokens, usage.outputTokens]) {
+    if (
+      tokenCount !== undefined &&
+      (!Number.isInteger(tokenCount) || Number(tokenCount) < 0)
+    ) {
+      throw protocolError('The Chat response usage was invalid.', partial)
+    }
+  }
+  return {
+    known: usage.known,
+    ...(typeof usage.inputTokens === 'number'
+      ? { inputTokens: usage.inputTokens }
+      : {}),
+    ...(typeof usage.outputTokens === 'number'
+      ? { outputTokens: usage.outputTokens }
+      : {}),
+  }
+}
+
 function terminalMessage(code: string): string {
   if (code === 'deadline_exceeded') {
-    return 'The Fake response exceeded its execution deadline.'
+    return 'The Chat response exceeded its execution deadline.'
   }
   if (code === 'internal_error') {
-    return 'The Fake response failed before completion.'
+    return 'The Chat response failed before completion.'
   }
-  return 'The Fake response failed.'
+  return 'The Chat response failed.'
 }
 
 function validateEnvelope(
@@ -142,7 +192,7 @@ export async function consumeChatStream(
   callbacks: ChatStreamCallbacks,
 ): Promise<void> {
   if (body === null) {
-    throw protocolError('The Fake response did not contain a stream.', false)
+    throw protocolError('The Chat response did not contain a stream.', false)
   }
 
   const reader = body.getReader()
@@ -184,7 +234,7 @@ export async function consumeChatStream(
       if (receivedBytes > MAX_STREAM_BYTES) {
         throw new ChatStreamError(
           'stream_too_large',
-          'The Fake response exceeded the client stream limit.',
+          'The Chat response exceeded the client stream limit.',
           'unknown',
           receivedChunks > 0,
         )
@@ -204,7 +254,7 @@ export async function consumeChatStream(
 
         if (frame.event === 'started') {
           if (started) {
-            throw protocolError('The Fake response started twice.', false)
+            throw protocolError('The Chat response started twice.', false)
           }
           const event = parseData<{ runId?: unknown; sequence?: unknown }>(
             frame,
@@ -222,7 +272,7 @@ export async function consumeChatStream(
         } else if (frame.event === 'chunk') {
           if (!started) {
             throw protocolError(
-              'The Fake response emitted a chunk before started.',
+              'The Chat response emitted a chunk before started.',
               false,
             )
           }
@@ -240,7 +290,7 @@ export async function consumeChatStream(
           )
           if (typeof chunk.text !== 'string' || chunk.text.length === 0) {
             throw protocolError(
-              'The Fake response contained an empty chunk.',
+              'The Chat response contained an empty chunk.',
               receivedChunks > 0,
             )
           }
@@ -258,7 +308,7 @@ export async function consumeChatStream(
           if (receivedCodePoints > MAX_OUTPUT_CODE_POINTS) {
             throw new ChatStreamError(
               'stream_too_large',
-              'The Fake response exceeded the client output limit.',
+              'The Chat response exceeded the client output limit.',
               'unknown',
               true,
             )
@@ -269,7 +319,7 @@ export async function consumeChatStream(
         } else if (frame.event === 'done') {
           if (!started || receivedChunks === 0) {
             throw protocolError(
-              'The Fake response completed without valid output.',
+              'The Chat response completed without valid output.',
               false,
             )
           }
@@ -277,6 +327,7 @@ export async function consumeChatStream(
             runId?: unknown
             sequence?: unknown
             chunks?: unknown
+            usage?: unknown
           }>(frame, true)
           validateEnvelope(
             frame.event,
@@ -287,16 +338,16 @@ export async function consumeChatStream(
           )
           if (done.chunks !== receivedChunks) {
             throw protocolError(
-              'The Fake response reported an invalid chunk count.',
+              'The Chat response reported an invalid chunk count.',
               true,
             )
           }
-          callbacks.onDone()
+          callbacks.onDone(parseUsage(done.usage, true))
           return
         } else if (frame.event === 'cancelled') {
           if (!started) {
             throw protocolError(
-              'The Fake response cancelled before started.',
+              'The Chat response cancelled before started.',
               false,
             )
           }
@@ -316,7 +367,7 @@ export async function consumeChatStream(
         } else if (frame.event === 'error') {
           if (!started) {
             throw protocolError(
-              'The Fake response failed before started.',
+              'The Chat response failed before started.',
               false,
             )
           }
@@ -353,7 +404,7 @@ export async function consumeChatStream(
       if (buffer.length > MAX_STREAM_BYTES) {
         throw new ChatStreamError(
           'stream_too_large',
-          'The Fake response frame exceeded the client limit.',
+          'The Chat response frame exceeded the client limit.',
           'unknown',
           receivedChunks > 0,
         )
@@ -399,7 +450,7 @@ function rejectedMessage(status: number, code: string | null): string {
     return 'Local chat capacity is full. Try again later.'
   }
   if (status === 503) {
-    return 'The local Fake chat is temporarily unavailable.'
+    return 'The local Chat is temporarily unavailable.'
   }
   return `The local request was rejected (${status}).`
 }
@@ -442,7 +493,17 @@ async function requestNonce(signal: AbortSignal): Promise<ChatNonce> {
   if (
     typeof nonce.headerName !== 'string' ||
     typeof nonce.parameterName !== 'string' ||
-    typeof nonce.token !== 'string'
+    typeof nonce.token !== 'string' ||
+    !['FAKE', 'STUB', 'LIVE'].includes(nonce.mode ?? '') ||
+    nonce.syntheticDataOnly !== true ||
+    !Number.isInteger(nonce.streamTimeoutMs) ||
+    Number(nonce.streamTimeoutMs) <= 0 ||
+    !Array.isArray(nonce.fixtures) ||
+    nonce.fixtures.some(
+      (fixture) =>
+        typeof fixture?.id !== 'string' ||
+        typeof fixture?.label !== 'string',
+    )
   ) {
     throw new ChatStreamError(
       'nonce_failed',
@@ -451,6 +512,12 @@ async function requestNonce(signal: AbortSignal): Promise<ChatNonce> {
     )
   }
   return nonce as ChatNonce
+}
+
+export async function requestChatConfig(
+  signal: AbortSignal,
+): Promise<ChatNonce> {
+  return requestNonce(signal)
 }
 
 export async function requestChat(

@@ -40,7 +40,10 @@ class WebClientChatModelClientTests {
 			assertThat(system).isGreaterThanOrEqualTo(0).isLessThan(historyUser);
 			assertThat(historyUser).isLessThan(historyAssistant);
 			assertThat(historyAssistant).isLessThan(currentUser);
+			assertThat(stub.requests().getFirst().authorization()).isEqualTo("Bearer test-only");
 			assertThat(body).contains("\"model\":\"stub-model\"");
+			assertThat(body).contains("\"max_tokens\":512");
+			assertThat(body).contains("\"stream_options\":{\"include_usage\":true}");
 		}
 	}
 
@@ -72,6 +75,29 @@ class WebClientChatModelClientTests {
 	void rejectsAnEmptyStreamEvenWithStopAndDone() throws Exception {
 		try (var stub = DeterministicOpenAiStub.start((exchange, request) -> DeterministicOpenAiStub.sse(exchange,
 				List.of(DeterministicOpenAiStub.roleChunk(), DeterministicOpenAiStub.stopChunk(), "[DONE]")))) {
+			assertFailed(collect(call(stub.baseUrl(), Duration.ofSeconds(3))), FailureKind.FAILED);
+			assertThat(stub.requestCount()).isEqualTo(1);
+		}
+	}
+
+	@Test
+	void rejectsNonTextContentAndMalformedUsage() throws Exception {
+		String nonText = "{\"id\":\"chatcmpl-stub\",\"object\":\"chat.completion.chunk\","
+				+ "\"created\":1,\"model\":\"stub-model\",\"choices\":[{\"index\":0,"
+				+ "\"delta\":{\"content\":42},\"finish_reason\":null}]}";
+		try (var stub = DeterministicOpenAiStub.start((exchange, request) -> DeterministicOpenAiStub.sse(exchange,
+				List.of(DeterministicOpenAiStub.roleChunk(), nonText, DeterministicOpenAiStub.stopChunk(),
+						"[DONE]")))) {
+			assertFailed(collect(call(stub.baseUrl(), Duration.ofSeconds(3))), FailureKind.FAILED);
+			assertThat(stub.requestCount()).isEqualTo(1);
+		}
+
+		String malformedUsage = "{\"id\":\"chatcmpl-stub\",\"object\":\"chat.completion.chunk\","
+				+ "\"created\":1,\"model\":\"stub-model\",\"choices\":[],"
+				+ "\"usage\":{\"prompt_tokens\":\"eleven\",\"completion_tokens\":2}}";
+		try (var stub = DeterministicOpenAiStub.start((exchange, request) -> DeterministicOpenAiStub.sse(exchange,
+				List.of(DeterministicOpenAiStub.roleChunk(), DeterministicOpenAiStub.textChunk("A"),
+						DeterministicOpenAiStub.stopChunk(), malformedUsage, "[DONE]")))) {
 			assertFailed(collect(call(stub.baseUrl(), Duration.ofSeconds(3))), FailureKind.FAILED);
 			assertThat(stub.requestCount()).isEqualTo(1);
 		}
@@ -129,6 +155,20 @@ class WebClientChatModelClientTests {
 			call.close();
 			call.awaitTransportExit();
 			assertThat(stub.awaitRequest()).isTrue();
+			assertThat(stub.awaitClientClosed()).isTrue();
+		}
+	}
+
+	@Test
+	void cancellationBeforeTheFirstModelEventAlsoClosesTheActualTransport() throws Exception {
+		try (var stub = BlockingOpenAiServer.start(
+				List.of(DeterministicOpenAiStub.roleChunk(), DeterministicOpenAiStub.textChunk("A")))) {
+			ChatModelCall call = call(stub.baseUrl(), Duration.ofSeconds(3));
+			assertThat(stub.awaitRequest()).isTrue();
+
+			call.close();
+			call.awaitTransportExit();
+
 			assertThat(stub.awaitClientClosed()).isTrue();
 		}
 	}
@@ -217,7 +257,7 @@ class WebClientChatModelClientTests {
 
 	private static ChatModelCall call(String baseUrl, Duration responseTimeout, Duration modelTimeout) {
 		WebClientChatModelClient client = new WebClientChatModelClient(baseUrl, "stub-model",
-				"Synthetic system prompt.", responseTimeout);
+				"Synthetic system prompt.", "test-only", responseTimeout, responseTimeout, 512);
 		return client.start(new ChatModelRequest("Synthetic question.",
 				List.of(new ChatStore.TurnRecord("Synthetic prior", "Synthetic answer"))),
 				modelTimeout);
