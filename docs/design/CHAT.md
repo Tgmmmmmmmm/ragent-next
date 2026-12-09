@@ -396,24 +396,32 @@ tokenizer 或供应商内部协议开销证明。4 次物理调用的本地保�
 ### Win10/Docker Live 执行门禁
 
 Docker Desktop 在 Win10 上不能仅靠容器网络名或 Windows Firewall 进程规则证明按容器的
-目标 allowlist。当前 `compose.live.yaml` 只是把 App 接入维护者提供的外部
-`provider-egress` 网络，本身不能证明 App 没有直接 NAT/公网出口，因此当前 Compose
-静态通过不等于网络门禁通过，Live 保持关闭。
+目标 allowlist。v0.1.0 的最小实现是一个专用 Nginx stream gateway，不使用 VM：
 
-批准前置的最简可行方案是维护者提供专用 Linux egress gateway/VM 网络命名空间：App
-只加入 internal 网络，经专用 gateway 的 TLS 透传访问 `api.deepseek.com:443`；
-gateway 只配置该固定 upstream，App 没有公网默认路由、代理绕过或第二出口。如果维护者
-不能提供并验证该单出口网络，不得把当前 external bridge 当作等效约束，也不得启动 Live。
+- App 只加入 internal `fake-only` 网络，没有 `provider-egress` 或其他公网网络。
+- App 通过静态 host mapping 把 `api.deepseek.com` 指向 gateway；gateway 自身不带该
+  alias，使用 Docker DNS 解析真实 Provider，启动和门禁均须排除解析到 gateway 的自循环。
+- gateway 双网连接 internal 与独立 `provider-egress` 网络，只按 SNI
+  `api.deepseek.com` 将原始 TLS 字节透传到 `api.deepseek.com:443`。其他 SNI 缺失或
+  不匹配时映射到本地拒绝端口，其他 gateway 端口不监听。
+- 不终止 TLS，因此 App 仍执行主机名和证书校验；gateway 不持有 Provider 凭据。
+- 单一固定 upstream、`proxy_next_upstream off`，不保留任意目标代理、上游重试、
+  动态 CONNECT、fallback 或第二出口。gateway 及其固定配置是信任边界。
 
-取得独立 Live 授权后，allow 验证从 App 容器执行不发送 HTTP 请求的
-`openssl s_client -connect api.deepseek.com:443 -servername api.deepseek.com -brief`；
-deny 验证从同一容器访问控制 canary、`example.com:443` 和其他端口均必须失败，而独立
-control 网络访问 canary 成功。验证失败、TLS 名称不符或出现第二出口时不得发送模型请求。
+无凭据门禁由 `scripts/verify-live-egress.ps1` 执行，不启动 Live App、不读取真实 Key、
+不带 Authorization、不发模型 POST。实际检查包括：独立 control 网络 canary 可达；
+internal probe 访问 canary、其他外部 IP/端口失败；App 路径解析到 gateway；gateway 对
+Provider 的解析不等于自身；无凭据 `api.deepseek.com:443` HEAD 经端到端 TLS 成功；
+其他 SNI、缺失 SNI 和 gateway 其他端口失败。验证失败或出现自循环时不得发送模型请求。
 
-WebClient 对每个请求发送 `Connection: close`，使一次物理 POST 对应一个 egress TCP
-连接。POST 计数以「进程内预算派发计数 + gateway 上游连接接受计数」交叉核验；两者均
-不得超过 grant 的 4 次。redirect、retry、fallback 和 auth refresh 必须为 0。连接建立
-前失败时 gateway 计数可为 0，但本地预算已占用，仍不得补发。
+gateway access log 按 TLS stream session 记录接受的网络连接及 SNI/upstream，但不能看到
+TLS 内部 HTTP 方法，也不能证明某连接承载 Provider POST。连接数与模型 POST 数必须分开：
+模型 POST 数以 App 在派发前维护的预算计数为准；gateway allowed-SNI upstream 连接数是
+独立网络证据。WebClient 对每个请求发送 `Connection: close`，因此正式 Live 在完成全部
+网络探针后建立新的日志基线，每次派出 POST 应新增一个网络连接；若 gateway 计数少于
+App 派发计数，或出现 App 无法解释的额外 allowed-SNI 连接，立即停止。redirect、retry、
+fallback 和 auth refresh 必须为 0。连接建立前失败时 gateway 计数可为 0，但本地预算已
+占用，仍不得补发。
 
 宿主机凭据变量固定为 `RAGENT_NEXT_KEY`，不保留旧变量 fallback。
 `scripts/check-live-key-presence.ps1` 只验证存在性，不读取或输出值/长度。实际运行时，
