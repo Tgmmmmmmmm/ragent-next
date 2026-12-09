@@ -91,6 +91,7 @@ final class WebClientChatModelClient implements ChatModelClient {
 				.uri("/chat/completions")
 				.contentType(MediaType.APPLICATION_JSON)
 				.accept(MediaType.TEXT_EVENT_STREAM)
+				.header(HttpHeaders.CONNECTION, "close")
 				.bodyValue(body)
 				.exchangeToFlux(response -> responseBody(response, parser))
 				.concatWith(Flux.defer(() -> parser.done

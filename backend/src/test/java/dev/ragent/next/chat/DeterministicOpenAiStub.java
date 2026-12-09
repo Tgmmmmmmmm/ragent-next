@@ -24,7 +24,7 @@ final class DeterministicOpenAiStub implements AutoCloseable {
 		void handle(HttpExchange exchange, int requestNumber) throws IOException, InterruptedException;
 	}
 
-	record CapturedRequest(String method, String path, String body, String authorization) {
+	record CapturedRequest(String method, String path, String body, String authorization, String connection) {
 	}
 
 	private final HttpServer server;
@@ -41,7 +41,8 @@ final class DeterministicOpenAiStub implements AutoCloseable {
 			int requestNumber = requestCount.incrementAndGet();
 			requests.add(new CapturedRequest(exchange.getRequestMethod(), exchange.getRequestURI().getPath(),
 					new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8),
-					exchange.getRequestHeaders().getFirst("Authorization")));
+					exchange.getRequestHeaders().getFirst("Authorization"),
+					exchange.getRequestHeaders().getFirst("Connection")));
 			try {
 				this.scenario.get().handle(exchange, requestNumber);
 			}

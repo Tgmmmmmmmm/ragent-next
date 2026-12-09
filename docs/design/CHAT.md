@@ -393,6 +393,30 @@ tokenizer 或供应商内部协议开销证明。4 次物理调用的本地保�
 进程强制总预算，本版不能开放 Live。真实费用以供应商实际计费记录核对；本地取消不保证
 远端停止计费。CI 禁止 Live。
 
+### Win10/Docker Live 执行门禁
+
+Docker Desktop 在 Win10 上不能仅靠容器网络名或 Windows Firewall 进程规则证明按容器的
+目标 allowlist。`compose.live.yaml` 的 `provider-egress` 必须是维护者提供的专用 Linux
+egress gateway/VM 网络，而不是普通 NAT bridge。最简可行拓扑是：App 只加入 internal
+网络，经专用 gateway 的 TLS 透传访问 `api.deepseek.com:443`；gateway 只配置该固定
+upstream，App 没有公网默认路由、代理绕过或第二出口。
+
+取得独立 Live 授权后，allow 验证从 App 容器执行不发送 HTTP 请求的
+`openssl s_client -connect api.deepseek.com:443 -servername api.deepseek.com -brief`；
+deny 验证从同一容器访问控制 canary、`example.com:443` 和其他端口均必须失败，而独立
+control 网络访问 canary 成功。验证失败、TLS 名称不符或出现第二出口时不得发送模型请求。
+
+WebClient 对每个请求发送 `Connection: close`，使一次物理 POST 对应一个 egress TCP
+连接。POST 计数以「进程内预算派发计数 + gateway 上游连接接受计数」交叉核验；两者均
+不得超过 grant 的 4 次。redirect、retry、fallback 和 auth refresh 必须为 0。连接建立
+前失败时 gateway 计数可为 0，但本地预算已占用，仍不得补发。
+
+宿主机凭据变量固定为 `RAGENT_NEXT_KEY`，不保留旧变量 fallback。
+`scripts/check-live-key-presence.ps1` 只验证存在性，不读取或输出值/长度。实际运行时，
+维护者应把环境变量写入当前用户独占 ACL 的临时文件，路径通过
+`RAGENT_LIVE_API_KEY_FILE` 交给 Compose；Docker 仅以只读 secret 挂载。无论成功或失败
+都在 `finally` 中删除临时 Key 和 grant 文件；不得进入 shell 历史、日志、CI 或仓库。
+
 ### 实施时处理的基线问题
 
 - V1：所有非 2xx 不能统一当作明确准入拒绝；区分可确认拒绝与 UNKNOWN。

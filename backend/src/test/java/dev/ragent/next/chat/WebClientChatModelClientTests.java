@@ -41,6 +41,7 @@ class WebClientChatModelClientTests {
 			assertThat(historyUser).isLessThan(historyAssistant);
 			assertThat(historyAssistant).isLessThan(currentUser);
 			assertThat(stub.requests().getFirst().authorization()).isEqualTo("Bearer test-only");
+			assertThat(stub.requests().getFirst().connection()).isEqualTo("close");
 			assertThat(body).contains("\"model\":\"deepseek-flash\"");
 			assertThat(body).contains("\"max_tokens\":512");
 			assertThat(body).doesNotContain("\"max_completion_tokens\"");
