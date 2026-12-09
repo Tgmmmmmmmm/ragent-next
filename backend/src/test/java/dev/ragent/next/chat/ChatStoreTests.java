@@ -190,6 +190,43 @@ class ChatStoreTests {
 	}
 
 	@Test
+	void cancelAccessImmediatelyExpiresAnIdleConversation() {
+		MutableClock clock = new MutableClock();
+		ChatStore store = new ChatStore(properties(32, 20, 40, 640, 1280), clock);
+		UUID conversationId = UUID.randomUUID();
+		UUID runId = UUID.randomUUID();
+		ChatStore.AcceptedRun run = store.accept(conversationId, runId, true, "Synthetic expired cancel");
+		store.succeed(run, "Synthetic answer");
+		store.workerExited(conversationId, runId);
+
+		clock.advance(Duration.ofMinutes(30));
+
+		assertThat(store.cancel(conversationId, runId)).isEmpty();
+		assertThat(store.conversationCount()).isZero();
+		assertThat(store.status(conversationId, runId)).isEmpty();
+	}
+
+	@Test
+	void reservesSuccessfulTurnSlotsForConcurrentAdmissions() {
+		ChatStore store = new ChatStore(properties(2, 1, 40, 1, 40), new MutableClock());
+		UUID firstConversation = UUID.randomUUID();
+		UUID firstRun = UUID.randomUUID();
+		ChatStore.AcceptedRun accepted = store.accept(firstConversation, firstRun, true, "Synthetic first slot");
+
+		assertThatThrownBy(() -> store.accept(UUID.randomUUID(), UUID.randomUUID(), true,
+				"Synthetic second slot"))
+			.isInstanceOfSatisfying(ChatApiException.class, exception -> {
+				assertThat(exception.code()).isEqualTo("capacity_exhausted");
+				assertThat(exception.status().value()).isEqualTo(429);
+			});
+
+		store.fail(accepted, "synthetic_failure");
+		ChatStore.AcceptedRun replacement = store.accept(UUID.randomUUID(), UUID.randomUUID(), true,
+				"Synthetic replacement slot");
+		assertThat(store.succeed(replacement, "Synthetic replacement answer")).isTrue();
+	}
+
+	@Test
 	void enforcesConversationTurnAndRunLimitsWithoutEvictingActiveState() {
 		ChatStore conversationLimited = new ChatStore(properties(1, 20, 40, 640, 1280), new MutableClock());
 		conversationLimited.accept(UUID.randomUUID(), UUID.randomUUID(), true, "Synthetic first");

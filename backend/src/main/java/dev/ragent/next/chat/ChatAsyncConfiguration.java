@@ -16,13 +16,13 @@ public class ChatAsyncConfiguration {
 		return Clock.systemUTC();
 	}
 
-	@Bean(name = "fakeChatExecutor")
-	ThreadPoolTaskExecutor fakeChatExecutor(ChatProperties properties) {
+	@Bean(name = "chatExecutor")
+	ThreadPoolTaskExecutor chatExecutor(ChatProperties properties) {
 		ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
 		executor.setCorePoolSize(properties.maxConcurrent());
 		executor.setMaxPoolSize(properties.maxConcurrent());
 		executor.setQueueCapacity(0);
-		executor.setThreadNamePrefix("fake-chat-");
+		executor.setThreadNamePrefix("chat-worker-");
 		executor.setWaitForTasksToCompleteOnShutdown(false);
 		return executor;
 	}

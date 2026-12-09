@@ -15,10 +15,10 @@ import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 @RequestMapping("/api/chat")
 public class ChatController {
 
-	private final FakeChatService fakeChatService;
+	private final ChatService chatService;
 
-	public ChatController(FakeChatService fakeChatService) {
-		this.fakeChatService = fakeChatService;
+	public ChatController(ChatService chatService) {
+		this.chatService = chatService;
 	}
 
 	@GetMapping(path = "/nonce", produces = MediaType.APPLICATION_JSON_VALUE)
@@ -28,13 +28,13 @@ public class ChatController {
 
 	@PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.TEXT_EVENT_STREAM_VALUE)
 	SseEmitter chat(@Valid @RequestBody ChatRequest request) {
-		return fakeChatService.start(request);
+		return chatService.start(request);
 	}
 
 	@PostMapping(path = "/cancel", consumes = MediaType.APPLICATION_JSON_VALUE,
 			produces = MediaType.APPLICATION_JSON_VALUE)
 	ChatCancelResponse cancel(@Valid @RequestBody ChatCancelRequest request) {
-		return fakeChatService.cancel(request);
+		return chatService.cancel(request);
 	}
 
 }

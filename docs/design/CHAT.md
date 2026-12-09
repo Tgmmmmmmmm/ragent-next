@@ -2,9 +2,9 @@
 
 v0.0.1 First Chat 和 v0.0.2 Local Chat 已发布，其合同分别由 FIRST-01–07 和 LOCAL-01–12
 保留并继续用于适用回归。v0.0.2 的 F-04/F-05/F-06 已完成，Tag/Release 已发布，尚未部署。
-v0.1.0 Minimal Chat 的 A–H 设计已经维护者批准，当前状态为
-`DESIGN_APPROVED / EXECUTION_NOT_AUTHORIZED`；F-07 尚未开始，MIN-01–12 全部 NOT_RUN。
-任务和验收事实以实际 Issue/PR、Git、CI 和发布制品为准，设计批准不等于实现或调用授权。
+v0.1.0 Minimal Chat 的 A–H 设计已经维护者批准；F-07 已确定 WebClient + Reactor Netty
+并接入现有 Chat 生命周期，当前处于独立审查。F-08/F-09 尚未开始，完整 MIN 验收仍待后续
+受控模式与 Live 证据。任务和验收事实以实际 Issue/PR、Git、CI 和发布制品为准。
 
 ## v0.0.1 First Chat（RELEASED）
 
@@ -240,7 +240,7 @@ LOCAL 编号保持不变。下表 F-04/F-05 适用子断言已 DONE；F-06 独�
 | LOCAL-11 | 多轮、New Chat、会话过期/容量/历史错误及明确失败。 | 取消后继续、Stop/Stopping 和目标终态；Playwright 覆盖完整用户链路。 | F-04/F-05 DONE |
 | LOCAL-12 | NOT_RUN；仅 F-06 版本验收。 | 精确 SHA、干净构建、逐文件哈希、移除候选标签后独立加载、真实 Nginx 启动停止及隔离。 | F-06 DONE / v0.0.2 RELEASED |
 
-## v0.1.0 Minimal Chat（DESIGN_APPROVED / EXECUTION_NOT_AUTHORIZED）
+## v0.1.0 Minimal Chat（DESIGN_APPROVED / F07_IN_REVIEW）
 
 ### 范围与模式
 
@@ -284,6 +284,10 @@ Run 的首个合法终态转换胜出，只有 RUNNING 可以授权新输出。�
 4.2.x 对应的正式候选，但兼容不等于准入；优先小型低层 ChatModel 试验，不启用 memory、
 advisor 或 tool 自动循环。成熟 HTTP/SSE 客户端作为对照，建议 Spring WebClient +
 显式配置 Reactor Netty，只用于出站，不迁移 MVC。最多保留两个比较候选。
+
+F-07 准入结果已确定：Spring AI 2.1.0 因无法区分明确 `[DONE]` 与 EOF 而淘汰；
+WebClient + Reactor Netty 为唯一生产技术路径。生产依赖只保留 `spring-webflux` 与
+`reactor-netty-http`，决策和测试证据见 [F-07 准入记录](../F-07-ADMISSION.md)。
 
 候选若隐藏显式终止证据，不能证明物理请求次数、取消或有界读取，依赖内部 API，需要
 额外代理解析或自制响应式框架，直接淘汰。若同协议两者均不合格，暂停并提报备选，不无限
@@ -389,7 +393,8 @@ model、fixture、次数、Token、金额/币种、deadline、有效期、执行
 
 ### MIN 验收矩阵
 
-全部项目当前为 NOT_RUN，设计批准不得记为 PASS。
+完整验收尚未完成。F-07 已记录适用框架、协议、错误和资源子项的实际证据，但在精确 PR
+CI 与独立审查完成前不将任一 MIN 项声明为最终 PASS。
 
 | ID | 通过条件 |
 |---|---|
@@ -414,9 +419,10 @@ model、fixture、次数、Token、金额/币种、deadline、有效期、执行
 ### 任务顺序与剩余决策
 
 任务顺序固定为 F-07 框架准入与最小模型边界 → F-08 受控 Minimal Chat → F-09 正式验收
-与发布准备。只有前一任务 DONE 并获得下一任务独立授权才开始；当前 F-07–F-09 均未开始。
+与发布准备。只有前一任务 DONE 并获得下一任务独立授权才开始；当前 F-07 IN_REVIEW，
+F-08/F-09 未开始。
 F-09 不包含 Tag/Release 或部署授权。实际 Live 调用、最终 Tag/Release 和部署分别批准。
 
-尚未由该设计确定的事实包括：框架实际准入结果与最终依赖、Provider/endpoint/model、
-真实价格和 Token 计数/计费上界、受限出口实现、具体 Live grant。验证若要求改变协议、
-资源、安全或费用合同，须提交实证、最小替代方案和影响，由维护者决定，不能降低门禁。
+尚未确定的事实包括：Provider/endpoint/model、真实价格和 Token 计数/计费上界、受限
+出口实现、具体 Live grant。验证若要求改变协议、资源、安全或费用合同，须提交实证、
+最小替代方案和影响，由维护者决定，不能降低门禁。

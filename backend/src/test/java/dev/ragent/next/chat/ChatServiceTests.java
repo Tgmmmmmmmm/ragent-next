@@ -28,7 +28,7 @@ import org.springframework.core.task.AsyncTaskExecutor;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 @Timeout(15)
-class FakeChatServiceTests {
+class ChatServiceTests {
 
 	@Test
 	void executorRejectionReturns503AndRollsBackTheAcceptedRun() {
@@ -38,8 +38,8 @@ class FakeChatServiceTests {
 		ChatCapacityLimiter capacity = new ChatCapacityLimiter();
 		AsyncTaskExecutor executor = mock(AsyncTaskExecutor.class);
 		doThrow(new RejectedExecutionException("synthetic rejection")).when(executor).execute(any(Runnable.class));
-		FakeChatService service = new FakeChatService(properties, new DeterministicFakeResponder(properties),
-				executor, capacity, store, Clock.systemUTC());
+		ChatService service = new ChatService(properties,
+				new FakeChatModelClient(new DeterministicFakeResponder(properties)), executor, capacity, store);
 		UUID conversationId = UUID.randomUUID();
 		UUID runId = UUID.randomUUID();
 
@@ -61,7 +61,7 @@ class FakeChatServiceTests {
 		ChatStore store = store(properties);
 		ChatStore.AcceptedRun run = store.accept(UUID.randomUUID(), UUID.randomUUID(), true,
 				"Synthetic in-flight chunk");
-		FakeChatService service = service(properties, store);
+		ChatService service = service(properties, store);
 		SseEmitter emitter = mock(SseEmitter.class);
 		CountDownLatch sendEntered = new CountDownLatch(1);
 		CountDownLatch releaseSend = new CountDownLatch(1);
@@ -101,7 +101,7 @@ class FakeChatServiceTests {
 		ChatStore store = store(properties);
 		ChatStore.AcceptedRun run = store.accept(UUID.randomUUID(), UUID.randomUUID(), true,
 				"Synthetic disconnect during send");
-		FakeChatService service = service(properties, store);
+		ChatService service = service(properties, store);
 		SseEmitter emitter = mock(SseEmitter.class);
 		CountDownLatch sendEntered = new CountDownLatch(1);
 		CountDownLatch releaseSend = new CountDownLatch(1);
@@ -142,7 +142,7 @@ class FakeChatServiceTests {
 		UUID conversationId = UUID.randomUUID();
 		UUID runId = UUID.randomUUID();
 		ChatStore.AcceptedRun run = store.accept(conversationId, runId, true, "Synthetic canceled chunk");
-		FakeChatService service = service(properties, store);
+		ChatService service = service(properties, store);
 		SseEmitter emitter = mock(SseEmitter.class);
 
 		assertThat(store.cancel(conversationId, runId)).contains(RunStatus.CANCELLED);
@@ -156,10 +156,9 @@ class FakeChatServiceTests {
 				ZoneOffset.UTC));
 	}
 
-	private FakeChatService service(ChatProperties properties, ChatStore store) {
-		return new FakeChatService(properties, new DeterministicFakeResponder(properties),
-				mock(AsyncTaskExecutor.class), new ChatCapacityLimiter(), store,
-				Clock.fixed(Instant.parse("2026-12-09T00:00:00Z"), ZoneOffset.UTC));
+	private ChatService service(ChatProperties properties, ChatStore store) {
+		return new ChatService(properties, new FakeChatModelClient(new DeterministicFakeResponder(properties)),
+				mock(AsyncTaskExecutor.class), new ChatCapacityLimiter(), store);
 	}
 
 	private ChatProperties properties() {

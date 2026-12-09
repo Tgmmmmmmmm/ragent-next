@@ -54,6 +54,7 @@ export class ChatStreamError extends Error {
 const MAX_STREAM_BYTES = 32 * 1024
 const MAX_OUTPUT_CODE_POINTS = 2000
 const MAX_CHUNK_CODE_POINTS = 32
+const MAX_CHUNKS = 64
 
 type SseFrame = {
   event: string
@@ -246,10 +247,10 @@ export async function consumeChatStream(
           const chunkCodePoints = Array.from(chunk.text).length
           if (
             chunkCodePoints > MAX_CHUNK_CODE_POINTS ||
-            receivedChunks >= 63
+            receivedChunks >= MAX_CHUNKS
           ) {
             throw protocolError(
-              'The Fake response exceeded the fixed event boundary.',
+              'The Chat response exceeded the fixed event boundary.',
               receivedChunks > 0,
             )
           }

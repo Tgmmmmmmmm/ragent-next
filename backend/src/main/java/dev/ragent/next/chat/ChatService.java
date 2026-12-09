@@ -1,0 +1,522 @@
+package dev.ragent.next.chat;
+
+import java.io.IOException;
+import java.time.Duration;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.FutureTask;
+import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
+
+import dev.ragent.next.chat.ChatModelClient.ChatModelCall;
+import dev.ragent.next.chat.ChatModelClient.ChatModelEvent;
+import dev.ragent.next.chat.ChatModelClient.ChatModelRequest;
+import dev.ragent.next.chat.ChatModelClient.Completed;
+import dev.ragent.next.chat.ChatModelClient.Failed;
+import dev.ragent.next.chat.ChatModelClient.FailureKind;
+import dev.ragent.next.chat.ChatModelClient.Text;
+import dev.ragent.next.chat.ChatModelClient.Usage;
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.core.task.AsyncTaskExecutor;
+import org.springframework.http.MediaType;
+import org.springframework.stereotype.Service;
+import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
+
+@Service
+public class ChatService {
+
+	private static final int MAX_DOWNSTREAM_CHUNKS = 64;
+
+	private final ChatProperties properties;
+	private final ChatModelClient modelClient;
+	private final AsyncTaskExecutor executor;
+	private final ChatCapacityLimiter capacity;
+	private final ChatStore store;
+	private final Map<RunKey, ChatExecutionTask> executions = new ConcurrentHashMap<>();
+
+	ChatService(ChatProperties properties, ChatModelClient modelClient,
+			@Qualifier("chatExecutor") AsyncTaskExecutor executor, ChatCapacityLimiter capacity, ChatStore store) {
+		this.properties = properties;
+		this.modelClient = modelClient;
+		this.executor = executor;
+		this.capacity = capacity;
+		this.store = store;
+	}
+
+	public SseEmitter start(ChatRequest request) {
+		String message = normalize(request.message());
+		ChatStore.AcceptedRun acceptedRun = store.accept(request.conversationId(), request.runId(),
+				request.startsConversation(), message);
+		if (!capacity.tryAcquire(properties.maxConcurrent())) {
+			store.rollback(acceptedRun);
+			throw ChatApiException.capacity("The local chat execution capacity is exhausted.", request.runId());
+		}
+
+		ChatExecutionTask execution = null;
+		try {
+			SseEmitter emitter = new SseEmitter(properties.emissionTimeout().toMillis());
+			RunKey runKey = new RunKey(acceptedRun.conversationId(), acceptedRun.runId());
+			AtomicReference<ChatExecutionTask> executionReference = new AtomicReference<>();
+			AtomicBoolean streamEntered = new AtomicBoolean();
+			ChatExecutionTask task = new ChatExecutionTask(
+					() -> {
+						streamEntered.set(true);
+						stream(acceptedRun, emitter);
+					},
+					() -> {
+						ChatExecutionTask activeTask = executionReference.get();
+						if (activeTask != null) {
+							executions.remove(runKey, activeTask);
+						}
+						store.workerExited(acceptedRun.conversationId(), acceptedRun.runId());
+						if (!streamEntered.get()) {
+							try {
+								emitter.complete();
+							}
+							catch (RuntimeException exception) {
+								// The HTTP request may already be completed or rejected.
+							}
+						}
+					},
+					capacity);
+			execution = task;
+			executionReference.set(task);
+			executions.put(runKey, task);
+			FutureTask<Void> future = new FutureTask<>(task, null);
+			task.submitted(future);
+			Runnable disconnect = () -> {
+				if (store.cancelForDisconnect(acceptedRun)) {
+					task.cancel();
+				}
+			};
+			emitter.onCompletion(disconnect);
+			emitter.onTimeout(disconnect);
+			emitter.onError(error -> disconnect.run());
+			if (!store.isRunning(acceptedRun.conversationId(), acceptedRun.runId())) {
+				task.cancel();
+			}
+			executor.execute(future);
+			return emitter;
+		}
+		catch (RejectedExecutionException exception) {
+			if (execution != null) {
+				execution.abort();
+			}
+			else {
+				capacity.release();
+			}
+			store.rollback(acceptedRun);
+			throw ChatApiException.executorUnavailable(request.runId());
+		}
+		catch (RuntimeException exception) {
+			if (execution != null) {
+				execution.abort();
+			}
+			else {
+				capacity.release();
+			}
+			store.rollback(acceptedRun);
+			throw exception;
+		}
+	}
+
+	public ChatCancelResponse cancel(ChatCancelRequest request) {
+		Optional<RunStatus> terminal = store.cancel(request.conversationId(), request.runId());
+		if (terminal.isEmpty()) {
+			throw ChatApiException.runNotFound(request.runId());
+		}
+		if (terminal.get() == RunStatus.CANCELLED) {
+			ChatExecutionTask execution = executions.get(new RunKey(request.conversationId(), request.runId()));
+			if (execution != null) {
+				execution.cancel();
+			}
+		}
+		return new ChatCancelResponse(request.conversationId(), request.runId(), terminal.get());
+	}
+
+	private String normalize(String rawMessage) {
+		if (rawMessage == null || rawMessage.isBlank()) {
+			throw ChatApiException.badRequest("invalid_message", "Message must not be blank.");
+		}
+		String message = rawMessage.strip();
+		int length = message.codePointCount(0, message.length());
+		if (length > properties.maxInputCodePoints()) {
+			throw ChatApiException.badRequest("invalid_message",
+					"Message must be at most " + properties.maxInputCodePoints() + " Unicode characters.");
+		}
+		return message;
+	}
+
+	private void stream(ChatStore.AcceptedRun run, SseEmitter emitter) {
+		long deadlineNanos = System.nanoTime() + properties.deadline().toNanos();
+		int sequence = 1;
+		boolean started = false;
+		boolean succeeded = false;
+		ChatModelCall call = null;
+		ChunkWriter chunks = null;
+		try {
+			if (!sendWhileRunning(run, emitter, "started",
+					Map.of("runId", run.runId(), "sequence", sequence))) {
+				emitter.complete();
+				return;
+			}
+			started = true;
+			sequence++;
+			if (!store.isRunning(run.conversationId(), run.runId())) {
+				reportTerminal(run, emitter, sequence);
+				return;
+			}
+			Duration remaining = remaining(deadlineNanos);
+			if (remaining.isZero() || remaining.isNegative()) {
+				failAndReport(run, emitter, "deadline_exceeded", sequence);
+				return;
+			}
+			call = modelClient.start(new ChatModelRequest(run.message(), run.history()), remaining);
+			chunks = new ChunkWriter(run, emitter, deadlineNanos);
+			while (true) {
+				if (!store.isRunning(run.conversationId(), run.runId())) {
+					closeAndAwait(call);
+					reportTerminal(run, emitter, sequence);
+					return;
+				}
+				remaining = remaining(deadlineNanos);
+				if (remaining.isZero() || remaining.isNegative()) {
+					closeAndAwait(call);
+					failAndReport(run, emitter, "deadline_exceeded", sequence);
+					return;
+				}
+				ChatModelEvent event = call.next(remaining);
+				if (event == null) {
+					closeAndAwait(call);
+					failAndReport(run, emitter, "deadline_exceeded", sequence);
+					return;
+				}
+				if (event instanceof Text text) {
+					if (!chunks.append(text.value())) {
+						closeAndAwait(call);
+						if (store.isRunning(run.conversationId(), run.runId())) {
+							failAndReport(run, emitter, "provider_failed", chunks.sequence());
+						}
+						else {
+							reportTerminal(run, emitter, chunks.sequence());
+						}
+						return;
+					}
+					sequence = chunks.sequence();
+					continue;
+				}
+				if (event instanceof Completed completed) {
+					if (!store.isRunning(run.conversationId(), run.runId())) {
+						closeAndAwait(call);
+						reportTerminal(run, emitter, sequence);
+						return;
+					}
+					if (!chunks.finish()) {
+						closeAndAwait(call);
+						if (store.isRunning(run.conversationId(), run.runId())) {
+							failAndReport(run, emitter, "provider_failed", chunks.sequence());
+						}
+						else {
+							reportTerminal(run, emitter, chunks.sequence());
+						}
+						return;
+					}
+					String answer = chunks.output();
+					if (answer.isEmpty()
+							|| answer.codePointCount(0, answer.length()) > properties.maxOutputCodePoints()
+							|| chunks.count() > MAX_DOWNSTREAM_CHUNKS
+							|| !store.succeed(run, answer)) {
+						closeAndAwait(call);
+						if (!store.isRunning(run.conversationId(), run.runId())) {
+							reportTerminal(run, emitter, chunks.sequence());
+						}
+						else {
+							failAndReport(run, emitter, "provider_failed", chunks.sequence());
+						}
+						return;
+					}
+					succeeded = true;
+					send(emitter, "done", doneData(run, chunks.sequence(), chunks.count(), completed.usage()));
+					emitter.complete();
+					closeAndAwait(call);
+					return;
+				}
+				if (event instanceof Failed failed) {
+					closeAndAwait(call);
+					failAndReport(run, emitter, failureCode(failed.kind()), chunks.sequence());
+					return;
+				}
+				throw new IllegalStateException("Unknown model event");
+			}
+		}
+		catch (DeadlineExceededException exception) {
+			closeAndAwait(call);
+			failAndReport(run, emitter, "deadline_exceeded", chunks == null ? sequence : chunks.sequence());
+		}
+		catch (InterruptedException exception) {
+			Thread.interrupted();
+			closeAndAwait(call);
+			int currentSequence = chunks == null ? sequence : chunks.sequence();
+			if (!succeeded) {
+				if (store.isRunning(run.conversationId(), run.runId())) {
+					failAndReport(run, emitter, "internal_error", currentSequence);
+				}
+				else {
+					reportTerminalSafely(run, emitter, currentSequence);
+				}
+			}
+		}
+		catch (IOException exception) {
+			closeAndAwait(call);
+			if (!succeeded) {
+				store.cancelForDisconnect(run);
+			}
+			emitter.completeWithError(exception);
+		}
+		catch (RuntimeException exception) {
+			closeAndAwait(call);
+			if (!succeeded) {
+				int currentSequence = chunks == null ? sequence : chunks.sequence();
+				if (started) {
+					failAndReport(run, emitter, "provider_failed", currentSequence);
+				}
+				else {
+					store.fail(run, "start_failed");
+					emitter.completeWithError(exception);
+				}
+			}
+		}
+	}
+
+	private Map<String, Object> doneData(ChatStore.AcceptedRun run, int sequence, int chunks, Usage usage) {
+		Map<String, Object> data = new LinkedHashMap<>();
+		data.put("runId", run.runId());
+		data.put("sequence", sequence);
+		data.put("chunks", chunks);
+		data.put("usage", usageData(usage));
+		return data;
+	}
+
+	private Map<String, Object> usageData(Usage usage) {
+		Map<String, Object> data = new LinkedHashMap<>();
+		data.put("known", usage.known());
+		if (usage.inputTokens() != null) {
+			data.put("inputTokens", usage.inputTokens());
+		}
+		if (usage.outputTokens() != null) {
+			data.put("outputTokens", usage.outputTokens());
+		}
+		return data;
+	}
+
+	private String failureCode(FailureKind kind) {
+		return switch (kind) {
+			case REJECTED -> "provider_rejected";
+			case UNKNOWN -> "provider_unknown";
+			case FAILED -> "provider_failed";
+		};
+	}
+
+	private Duration remaining(long deadlineNanos) {
+		long remaining = deadlineNanos - System.nanoTime();
+		return remaining <= 0 ? Duration.ZERO : Duration.ofNanos(remaining);
+	}
+
+	private void closeAndAwait(ChatModelCall call) {
+		if (call == null) {
+			return;
+		}
+		boolean interrupted = false;
+		Thread.interrupted();
+		call.close();
+		while (true) {
+			try {
+				call.awaitTransportExit();
+				break;
+			}
+			catch (InterruptedException exception) {
+				interrupted = true;
+			}
+		}
+		if (interrupted) {
+			Thread.currentThread().interrupt();
+		}
+	}
+
+	private void reportTerminalSafely(ChatStore.AcceptedRun run, SseEmitter emitter, int sequence) {
+		try {
+			reportTerminal(run, emitter, sequence);
+		}
+		catch (IOException exception) {
+			emitter.completeWithError(exception);
+		}
+	}
+
+	private void failAndReport(ChatStore.AcceptedRun run, SseEmitter emitter, String code, int sequence) {
+		if (!store.fail(run, code)) {
+			reportTerminalSafely(run, emitter, sequence);
+			return;
+		}
+		try {
+			send(emitter, "error", Map.of("runId", run.runId(), "sequence", sequence, "code", code));
+			emitter.complete();
+		}
+		catch (IOException | IllegalStateException exception) {
+			emitter.completeWithError(exception);
+		}
+	}
+
+	private void reportTerminal(ChatStore.AcceptedRun run, SseEmitter emitter, int sequence) throws IOException {
+		Optional<ChatStore.RunTerminal> terminal = store.terminal(run.conversationId(), run.runId());
+		if (terminal.isEmpty()) {
+			emitter.complete();
+			return;
+		}
+		ChatStore.RunTerminal outcome = terminal.get();
+		switch (outcome.status()) {
+			case CANCELLED -> send(emitter, "cancelled",
+					Map.of("runId", run.runId(), "sequence", sequence));
+			case FAILED -> send(emitter, "error", Map.of("runId", run.runId(), "sequence", sequence,
+					"code", outcome.failureCode() == null ? "internal_error" : outcome.failureCode()));
+			case SUCCEEDED -> {
+				return;
+			}
+			case RUNNING -> throw new IllegalStateException("Running Run cannot be reported as terminal");
+		}
+		emitter.complete();
+	}
+
+	private void send(SseEmitter emitter, String event, Map<String, ?> data) throws IOException {
+		emitter.send(SseEmitter.event().name(event).data(data, MediaType.APPLICATION_JSON));
+	}
+
+	boolean sendChunkIfRunning(ChatStore.AcceptedRun run, SseEmitter emitter, int sequence, String chunk)
+			throws IOException {
+		return sendWhileRunning(run, emitter, "chunk",
+				Map.of("runId", run.runId(), "sequence", sequence, "text", chunk));
+	}
+
+	private boolean sendWhileRunning(ChatStore.AcceptedRun run, SseEmitter emitter, String event,
+			Map<String, ?> data) throws IOException {
+		if (!store.isRunning(run.conversationId(), run.runId())) {
+			return false;
+		}
+		send(emitter, event, data);
+		return true;
+	}
+
+	private boolean sleep(Duration duration) {
+		try {
+			Thread.sleep(duration.toMillis());
+			return true;
+		}
+		catch (InterruptedException exception) {
+			Thread.currentThread().interrupt();
+			return false;
+		}
+	}
+
+	private final class ChunkWriter {
+
+		private final ChatStore.AcceptedRun run;
+		private final SseEmitter emitter;
+		private final long deadlineNanos;
+		private final StringBuilder output = new StringBuilder();
+		private final StringBuilder pending = new StringBuilder();
+		private int sequence = 2;
+		private int chunks;
+
+		private ChunkWriter(ChatStore.AcceptedRun run, SseEmitter emitter, long deadlineNanos) {
+			this.run = run;
+			this.emitter = emitter;
+			this.deadlineNanos = deadlineNanos;
+		}
+
+		private boolean append(String value) throws IOException {
+			pending.append(value);
+			output.append(value);
+			if (output.codePointCount(0, output.length()) > properties.maxOutputCodePoints()) {
+				return false;
+			}
+			if (chunks == 0 && !pending.isEmpty()) {
+				if (!flushOne()) {
+					return false;
+				}
+			}
+			while (pending.codePointCount(0, pending.length()) >= properties.chunkCodePoints()) {
+				if (!flushOne()) {
+					return false;
+				}
+			}
+			return true;
+		}
+
+		private boolean finish() throws IOException {
+			if (deadlineExpired()) {
+				throw new DeadlineExceededException();
+			}
+			if (pending.isEmpty()) {
+				return chunks > 0;
+			}
+			return flushOne();
+		}
+
+		private boolean flushOne() throws IOException {
+			if (!store.isRunning(run.conversationId(), run.runId())) {
+				return false;
+			}
+			if (deadlineExpired()) {
+				throw new DeadlineExceededException();
+			}
+			if (chunks > 0 && !sleep(properties.chunkDelay())) {
+				return false;
+			}
+			if (deadlineExpired()) {
+				throw new DeadlineExceededException();
+			}
+			if (!store.isRunning(run.conversationId(), run.runId())) {
+				return false;
+			}
+			if (chunks >= MAX_DOWNSTREAM_CHUNKS) {
+				return false;
+			}
+			int available = pending.codePointCount(0, pending.length());
+			int codePoints = Math.min(properties.chunkCodePoints(), available);
+			int end = pending.offsetByCodePoints(0, codePoints);
+			String chunk = pending.substring(0, end);
+			pending.delete(0, end);
+			if (!sendChunkIfRunning(run, emitter, sequence, chunk)) {
+				return false;
+			}
+			sequence++;
+			chunks++;
+			return true;
+		}
+
+		private boolean deadlineExpired() {
+			return remaining(deadlineNanos).isZero();
+		}
+
+		private int sequence() {
+			return sequence;
+		}
+
+		private int count() {
+			return chunks;
+		}
+
+		private String output() {
+			return output.toString();
+		}
+	}
+
+	private static final class DeadlineExceededException extends RuntimeException {
+	}
+
+	private record RunKey(UUID conversationId, UUID runId) {
+	}
+}
