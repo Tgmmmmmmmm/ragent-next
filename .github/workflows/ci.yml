@@ -185,3 +185,46 @@ jobs:
       - name: Stop isolated Fake Chat
         if: always()
         run: docker compose --profile verify down
+
+  stub-chat-e2e:
+    name: Stub Chat E2E
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Build and start isolated Stub Chat
+        run: >-
+          docker compose -f compose.yaml -f compose.stub.yaml
+          --profile verify --profile stub up --detach --wait --build
+          app proxy stub-chat canary-target
+
+      - name: Verify Stub isolation and local reachability
+        run: >-
+          docker compose -f compose.yaml -f compose.stub.yaml
+          --profile verify --profile stub run --rm isolation-check
+
+      - name: Build Stub Playwright runner
+        run: >-
+          docker compose -f compose.yaml -f compose.stub.yaml
+          --profile verify --profile stub build e2e-stub
+
+      - name: Run Stub Playwright through Nginx
+        run: >-
+          docker compose -f compose.yaml -f compose.stub.yaml
+          --profile verify --profile stub run --rm e2e-stub
+
+      - name: Show Stub service logs on failure
+        if: failure()
+        run: >-
+          docker compose -f compose.yaml -f compose.stub.yaml
+          --profile verify --profile stub logs --no-color
+
+      - name: Stop isolated Stub Chat
+        if: always()
+        run: >-
+          docker compose -f compose.yaml -f compose.stub.yaml
+          --profile verify --profile stub down

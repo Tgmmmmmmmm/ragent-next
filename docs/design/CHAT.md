@@ -2,9 +2,10 @@
 
 v0.0.1 First Chat 和 v0.0.2 Local Chat 已发布，其合同分别由 FIRST-01–07 和 LOCAL-01–12
 保留并继续用于适用回归。v0.0.2 的 F-04/F-05/F-06 已完成，Tag/Release 已发布，尚未部署。
-v0.1.0 Minimal Chat 的 A–H 设计已经维护者批准；F-07 已确定 WebClient + Reactor Netty
-并接入现有 Chat 生命周期，当前处于独立审查。F-08/F-09 尚未开始，完整 MIN 验收仍待后续
-受控模式与 Live 证据。任务和验收事实以实际 Issue/PR、Git、CI 和发布制品为准。
+v0.1.0 Minimal Chat 的 A–H 设计已经维护者批准；F-07 已确定 WebClient + Reactor Netty，
+接入现有 Chat 生命周期并从 main `c6e405407420a0cc68768c26272f5da6d3d18945` 合并。
+F-08 已实现受控模式并处于精确 PR CI 与独立审查；F-09 尚未开始，完整 MIN 验收仍待
+实际 Live 证据。任务和验收事实以实际 Issue/PR、Git、CI 和发布制品为准。
 
 ## v0.0.1 First Chat（RELEASED）
 
@@ -240,7 +241,7 @@ LOCAL 编号保持不变。下表 F-04/F-05 适用子断言已 DONE；F-06 独�
 | LOCAL-11 | 多轮、New Chat、会话过期/容量/历史错误及明确失败。 | 取消后继续、Stop/Stopping 和目标终态；Playwright 覆盖完整用户链路。 | F-04/F-05 DONE |
 | LOCAL-12 | NOT_RUN；仅 F-06 版本验收。 | 精确 SHA、干净构建、逐文件哈希、移除候选标签后独立加载、真实 Nginx 启动停止及隔离。 | F-06 DONE / v0.0.2 RELEASED |
 
-## v0.1.0 Minimal Chat（DESIGN_APPROVED / F07_IN_REVIEW）
+## v0.1.0 Minimal Chat（DESIGN_APPROVED / F08_REVIEW_PENDING）
 
 ### 范围与模式
 
@@ -288,6 +289,13 @@ advisor 或 tool 自动循环。成熟 HTTP/SSE 客户端作为对照，建议 S
 F-07 准入结果已确定：Spring AI 2.1.0 因无法区分明确 `[DONE]` 与 EOF 而淘汰；
 WebClient + Reactor Netty 为唯一生产技术路径。生产依赖只保留 `spring-webflux` 与
 `reactor-netty-http`，决策和测试证据见 [F-07 准入记录](../F-07-ADMISSION.md)。
+
+F-08 候选已把 Fake/Stub/Live 接入同一生命周期：默认 Fake；Stub 只接受固定 internal
+HTTP host 与 dummy key；Live 必须从只读 grant/API key 文件构造，并用固定 HTTPS host、
+连接/读取/总 deadline、最多 4 次物理调用、4096/512 Token、0.10 USD 和 15 分钟上界
+fail-closed。预算在派发前保守预留，拒绝不调用下游；前端只读取模式、超时和固定 fixture。
+本地 Stub 已通过真实 Nginx、首段、多轮、usage、取消/socket 退出、物理请求计数和外网
+隔离。真实 Live、凭据和 Provider 请求仍为 NOT_RUN，MIN-11 不是 PASS。
 
 候选若隐藏显式终止证据，不能证明物理请求次数、取消或有界读取，依赖内部 API，需要
 额外代理解析或自制响应式框架，直接淘汰。若同协议两者均不合格，暂停并提报备选，不无限
@@ -419,8 +427,8 @@ CI 与独立审查完成前不将任一 MIN 项声明为最终 PASS。
 ### 任务顺序与剩余决策
 
 任务顺序固定为 F-07 框架准入与最小模型边界 → F-08 受控 Minimal Chat → F-09 正式验收
-与发布准备。只有前一任务 DONE 并获得下一任务独立授权才开始；当前 F-07 IN_REVIEW，
-F-08/F-09 未开始。
+与发布准备。只有前一任务 DONE 并获得下一任务独立授权才开始；当前 F-07 DONE，F-08
+实施候选等待 PR CI、独立审查和合并批准，F-09 未开始。
 F-09 不包含 Tag/Release 或部署授权。实际 Live 调用、最终 Tag/Release 和部署分别批准。
 
 尚未确定的事实包括：Provider/endpoint/model、真实价格和 Token 计数/计费上界、受限

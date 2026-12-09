@@ -16,14 +16,20 @@ import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 public class ChatController {
 
 	private final ChatService chatService;
+	private final ChatModelClient modelClient;
+	private final ChatUiProperties uiProperties;
 
-	public ChatController(ChatService chatService) {
+	public ChatController(ChatService chatService, ChatModelClient modelClient, ChatUiProperties uiProperties) {
 		this.chatService = chatService;
+		this.modelClient = modelClient;
+		this.uiProperties = uiProperties;
 	}
 
 	@GetMapping(path = "/nonce", produces = MediaType.APPLICATION_JSON_VALUE)
 	ChatNonce nonce(CsrfToken token) {
-		return new ChatNonce(token.getHeaderName(), token.getParameterName(), token.getToken());
+		return new ChatNonce(token.getHeaderName(), token.getParameterName(), token.getToken(),
+				modelClient.mode().name(), true, uiProperties.streamTimeout().toMillis(),
+				modelClient.fixtures());
 	}
 
 	@PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.TEXT_EVENT_STREAM_VALUE)

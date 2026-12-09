@@ -1,0 +1,80 @@
+services:
+  stub-chat:
+    image: node:24.22.3-bookworm-slim@sha256:873f586f3794f52281bd039bf02c048a0be08fde619338f9941bad1eb6b34530
+    user: "65534:65534"
+    command: ["node", "/app/server.mjs"]
+    environment:
+      STUB_PORT: "8081"
+      STUB_API_KEY: dummy-local-key
+      STUB_CHUNK_DELAY_MS: "150"
+    volumes:
+      - ./stub:/app:ro
+    read_only: true
+    tmpfs:
+      - /tmp:size=8m,mode=1777
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    restart: "no"
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - fetch('http://127.0.0.1:8081/health').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))
+      interval: 2s
+      timeout: 2s
+      retries: 20
+    networks:
+      fake-only:
+        ipv4_address: 172.28.0.3
+
+  app:
+    depends_on:
+      stub-chat:
+        condition: service_healthy
+    environment:
+      APP_CHAT_MODE: stub
+      APP_CHAT_STUB_BASE_URL: http://stub-chat:8081
+      APP_CHAT_STUB_ALLOWED_HOST: stub-chat
+      APP_CHAT_STUB_MODEL: stub-model
+      APP_CHAT_STUB_DUMMY_KEY: dummy-local-key
+      APP_CHAT_STUB_MAX_CALLS: "4"
+      APP_CHAT_STUB_MAX_INPUT_TOKENS: "4096"
+      APP_CHAT_STUB_MAX_OUTPUT_TOKENS: "512"
+      APP_CHAT_STUB_MAX_COST_USD: "0.10"
+      APP_CHAT_STUB_INPUT_USD_PER_TOKEN: "0.000001"
+      APP_CHAT_STUB_OUTPUT_USD_PER_TOKEN: "0.000002"
+      APP_CHAT_STUB_CONNECT_TIMEOUT: 2s
+      APP_CHAT_STUB_RESPONSE_TIMEOUT: 3s
+
+  e2e-stub:
+    profiles:
+      - stub
+    build:
+      context: .
+      dockerfile: Dockerfile.e2e
+    command: ["npm", "run", "e2e:stub"]
+    environment:
+      PLAYWRIGHT_BASE_URL: http://proxy:8080
+      RAGENT_CANARY_URL: http://172.29.0.10:8080
+      PLAYWRIGHT_OUTPUT_DIR: /tmp/playwright-test-results
+      STUB_ADMIN_URL: http://stub-chat:8081/__admin/state
+    depends_on:
+      proxy:
+        condition: service_healthy
+      stub-chat:
+        condition: service_healthy
+      canary-target:
+        condition: service_healthy
+    read_only: true
+    tmpfs:
+      - /tmp:size=128m,mode=1777
+    shm_size: 512m
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    networks:
+      - fake-only

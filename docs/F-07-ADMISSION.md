@@ -1,8 +1,10 @@
 # F-07 Framework Admission Decision
 
-状态：`SELECTION_APPROVED / IMPLEMENTATION_IN_REVIEW`
+状态：`MERGED / DONE`
 
-基线：`032185029db34f84262c47d987a5066f68bc80dd`（main）
+原准入基线：`032185029db34f84262c47d987a5066f68bc80dd`（main）
+
+合并结果：main `c6e405407420a0cc68768c26272f5da6d3d18945`
 
 本文是框架准入的决策证据，不是新的产品合同或操作授权。行为、安全和验收仍以
 [CHAT](design/CHAT.md)、[ROADMAP](ROADMAP.md) 和 [ARCHITECTURE](ARCHITECTURE.md) 为准。
@@ -42,8 +44,9 @@
   会话；V3 在准入时预留成功 Turn 槽；V4 的分段、终态和送达分离由共享路径测试覆盖。
   V5 通过现有异常/取消生命周期回归验证，未进行无证据重构。
 
-生产 Adapter 当前由测试配置注入；默认应用仍只装配 Fake。F-08 才负责显式模式、UI、
-网络安全拓扑、secret 与 Live 预算，本阶段没有真实模型入口。
+生产 Adapter 由显式模式装配；默认应用仍装配 Fake。F-08 负责的显式模式、UI、网络安全
+拓扑、secret 与 Live 预算已在后续候选实现，仍需其独立 PR CI/审查；本记录不宣称真实
+Live 已验证。
 
 ## 正式回归证据
 
@@ -63,7 +66,7 @@
   测试 SKIP；所有 loopback Stub 与 WebClient transport 测试通过。
 - 最终生产闭包：116 个 Maven 坐标、116 个 CycloneDX 组件、OSV 覆盖 116 个坐标且
   漏洞 0；第三方许可报告 112 个条目通过现有允许列表。
-- 真实模型、真实凭据及 Live：NOT_RUN。F-08、Tag/Release 和部署未开始。
+- 真实模型、真实凭据及 Live：NOT_RUN。本记录不包含 F-08 验收、Tag/Release 或部署。
 
 ## 剩余风险
 
@@ -71,4 +74,4 @@
   网络出口、费率和 Live grant 仍须 F-08/F-09 单独批准。
 - `ChatModelCall` 的有界事件队列只服务于现有 Chat 生命周期，不是通用流平台；后续
   若需要重放、恢复或多 Provider，另行设计，不扩展本机制。
-- 默认 Fake-only 行为不得因本次接入而放宽；任何模式切换必须在 F-08 安全合同中完成。
+- 默认 Fake-only 行为不得因本次接入而放宽；F-08 的模式切换仍须遵守安全合同和独立审查。

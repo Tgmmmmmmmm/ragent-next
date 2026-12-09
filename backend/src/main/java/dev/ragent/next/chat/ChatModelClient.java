@@ -7,6 +7,18 @@ interface ChatModelClient {
 
 	ChatModelCall start(ChatModelRequest request, Duration timeout);
 
+	default String prepareMessage(ChatRequest request, String normalizedMessage) {
+		return normalizedMessage;
+	}
+
+	default ChatMode mode() {
+		return ChatMode.FAKE;
+	}
+
+	default List<ChatFixture> fixtures() {
+		return List.of();
+	}
+
 	record ChatModelRequest(String message, List<ChatStore.TurnRecord> history) {
 	}
 

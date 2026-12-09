@@ -39,9 +39,6 @@ public record ChatProperties(
 		if (deadline.compareTo(emissionTimeout) >= 0) {
 			throw new IllegalArgumentException("deadline must be shorter than emissionTimeout");
 		}
-		if (emissionTimeout.compareTo(Duration.ofSeconds(20)) >= 0) {
-			throw new IllegalArgumentException("emissionTimeout must be shorter than the 20 second proxy timeout");
-		}
 		if (maxGlobalTurns < maxTurnsPerConversation || maxGlobalRuns < maxRunsPerConversation) {
 			throw new IllegalArgumentException("Global chat capacity must be at least one conversation's capacity");
 		}

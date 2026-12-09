@@ -19,8 +19,12 @@ class ChatPropertiesTests {
 	void rejectsNonIncreasingExecutionTimeouts() {
 		assertThatIllegalArgumentException()
 			.isThrownBy(() -> properties(Duration.ofSeconds(15), Duration.ofSeconds(15), 50000));
-		assertThatIllegalArgumentException()
-			.isThrownBy(() -> properties(Duration.ofSeconds(10), Duration.ofSeconds(20), 50000));
+	}
+
+	@Test
+	void acceptsTheApprovedLiveTimeoutCombination() {
+		assertThatCode(() -> properties(Duration.ofSeconds(30), Duration.ofSeconds(35), 50000))
+			.doesNotThrowAnyException();
 	}
 
 	@Test

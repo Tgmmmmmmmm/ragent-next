@@ -1,0 +1,35 @@
+# Requires an externally managed, firewall-restricted network with only the
+# approved provider host:443 route. This file never supplies dummy secrets.
+services:
+  app:
+    environment:
+      APP_CHAT_MODE: live
+      APP_CHAT_DEADLINE: 30s
+      APP_CHAT_EMISSION_TIMEOUT: 35s
+      APP_CHAT_UI_STREAM_TIMEOUT: 40s
+      APP_CHAT_MAX_CONCURRENT: "1"
+      SPRING_MVC_ASYNC_REQUEST_TIMEOUT: 35s
+      APP_CHAT_LIVE_GRANT_FILE: /run/secrets/live-grant
+      APP_CHAT_LIVE_API_KEY_FILE: /run/secrets/provider-api-key
+    secrets:
+      - live-grant
+      - provider-api-key
+    networks:
+      fake-only:
+        ipv4_address: 172.28.0.2
+      provider-egress:
+
+  proxy:
+    volumes:
+      - ./proxy/nginx.live.conf:/etc/nginx/nginx.conf:ro
+
+secrets:
+  live-grant:
+    file: ${RAGENT_LIVE_GRANT_FILE:?RAGENT_LIVE_GRANT_FILE is required}
+  provider-api-key:
+    file: ${RAGENT_LIVE_API_KEY_FILE:?RAGENT_LIVE_API_KEY_FILE is required}
+
+networks:
+  provider-egress:
+    external: true
+    name: ${RAGENT_LIVE_EGRESS_NETWORK:?RAGENT_LIVE_EGRESS_NETWORK is required}

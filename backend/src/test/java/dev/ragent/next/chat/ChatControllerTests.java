@@ -13,6 +13,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 import java.util.stream.IntStream;
@@ -267,6 +268,24 @@ class ChatControllerTests {
 				.header(HttpHeaders.ORIGIN, "https://attacker.example")
 				.header(HttpHeaders.ACCESS_CONTROL_REQUEST_METHOD, "POST"))
 			.andExpect(header().doesNotExist(HttpHeaders.ACCESS_CONTROL_ALLOW_ORIGIN));
+	}
+
+	@Test
+	void nonceExposesOnlyTheBoundedUiRuntimeContract() throws Exception {
+		MvcResult result = mockMvc.perform(get("/api/chat/nonce").header(HttpHeaders.HOST, HOST))
+			.andExpect(status().isOk())
+			.andReturn();
+		JsonNode nonce = objectMapper
+			.readTree(result.getResponse().getContentAsString(StandardCharsets.UTF_8));
+		List<String> fields = new ArrayList<>(nonce.propertyNames());
+
+		assertThat(fields).containsExactlyInAnyOrder("headerName", "parameterName", "token", "mode",
+				"syntheticDataOnly", "streamTimeoutMs", "fixtures");
+		assertThat(nonce.path("mode").asText()).isEqualTo("FAKE");
+		assertThat(nonce.path("syntheticDataOnly").asBoolean()).isTrue();
+		assertThat(nonce.path("fixtures").isArray()).isTrue();
+		assertThat(fields).noneMatch(field -> field.toLowerCase().contains("endpoint")
+				|| field.toLowerCase().contains("model") || field.toLowerCase().contains("key"));
 	}
 
 }

@@ -49,6 +49,7 @@ public class ChatService {
 
 	public SseEmitter start(ChatRequest request) {
 		String message = normalize(request.message());
+		message = modelClient.prepareMessage(request, message);
 		ChatStore.AcceptedRun acceptedRun = store.accept(request.conversationId(), request.runId(),
 				request.startsConversation(), message);
 		if (!capacity.tryAcquire(properties.maxConcurrent())) {

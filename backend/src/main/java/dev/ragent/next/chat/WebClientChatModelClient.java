@@ -19,6 +19,7 @@ import io.netty.channel.ChannelOption;
 import org.springframework.core.io.buffer.DataBuffer;
 import org.springframework.core.io.buffer.DataBufferLimitException;
 import org.springframework.core.io.buffer.DataBufferUtils;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.client.reactive.ReactorClientHttpConnector;
 import org.springframework.web.reactive.function.client.ClientResponse;
@@ -42,18 +43,22 @@ final class WebClientChatModelClient implements ChatModelClient {
 	private final ObjectMapper objectMapper;
 	private final String model;
 	private final String systemPrompt;
+	private final int maxOutputTokens;
 
-	WebClientChatModelClient(String baseUrl, String model, String systemPrompt, Duration responseTimeout) {
+	WebClientChatModelClient(String baseUrl, String model, String systemPrompt, String apiKey,
+			Duration connectTimeout, Duration responseTimeout, int maxOutputTokens) {
 		this.objectMapper = new ObjectMapper();
 		this.model = model;
 		this.systemPrompt = systemPrompt;
+		this.maxOutputTokens = maxOutputTokens;
 		HttpClient httpClient = HttpClient.create()
 			.option(ChannelOption.CONNECT_TIMEOUT_MILLIS,
-					Math.toIntExact(Math.min(responseTimeout.toMillis(), Integer.MAX_VALUE)))
+					Math.toIntExact(Math.min(connectTimeout.toMillis(), Integer.MAX_VALUE)))
 			.responseTimeout(responseTimeout)
 			.followRedirect(false);
 		this.webClient = WebClient.builder()
 			.baseUrl(baseUrl)
+			.defaultHeader(HttpHeaders.AUTHORIZATION, "Bearer " + apiKey)
 			.clientConnector(new ReactorClientHttpConnector(httpClient))
 			.build();
 	}
@@ -96,11 +101,15 @@ final class WebClientChatModelClient implements ChatModelClient {
 						? Flux.empty()
 						: Flux.error(new TotalDeadlineException())))
 				.doFinally(signal -> transportExit.countDown());
-			subscription.set(stream.subscribe(this::enqueue,
+			Disposable active = stream.subscribe(this::enqueue,
 					error -> enqueueFailure(classify(error)),
 					() -> {
 						// Completion is represented by a parsed terminal event or a failure.
-					}));
+					});
+			subscription.set(active);
+			if (closed.get()) {
+				active.dispose();
+			}
 		}
 
 		private Flux<ChatModelEvent> responseBody(ClientResponse response, ParserState parser) {
@@ -159,6 +168,8 @@ final class WebClientChatModelClient implements ChatModelClient {
 		Map<String, Object> body = new LinkedHashMap<>();
 		body.put("model", model);
 		body.put("stream", true);
+		body.put("max_tokens", maxOutputTokens);
+		body.put("stream_options", Map.of("include_usage", true));
 		body.put("messages", messages);
 		return body;
 	}
@@ -270,8 +281,12 @@ final class WebClientChatModelClient implements ChatModelClient {
 			}
 			JsonNode usageNode = root.path("usage");
 			if (usageNode.isObject()) {
-				usage = new ChatModelClient.Usage(true, integerOrNull(usageNode.path("prompt_tokens")),
-						integerOrNull(usageNode.path("completion_tokens")));
+				Integer inputTokens = integerOrNull(usageNode.path("prompt_tokens"));
+				Integer outputTokens = integerOrNull(usageNode.path("completion_tokens"));
+				if (inputTokens == null || outputTokens == null) {
+					throw protocolError("invalid usage");
+				}
+				usage = new ChatModelClient.Usage(true, inputTokens, outputTokens);
 			}
 			if (choices.isEmpty()) {
 				return;
@@ -283,6 +298,9 @@ final class WebClientChatModelClient implements ChatModelClient {
 			}
 			JsonNode content = delta.path("content");
 			if (!content.isNull() && !content.isMissingNode()) {
+				if (!content.isString()) {
+					throw protocolError("non-text content");
+				}
 				String text = content.asString();
 				if (!text.isEmpty()) {
 					textBytes += text.getBytes(StandardCharsets.UTF_8).length;
@@ -291,6 +309,9 @@ final class WebClientChatModelClient implements ChatModelClient {
 			}
 			JsonNode finishReason = choice.path("finish_reason");
 			if (!finishReason.isNull() && !finishReason.isMissingNode()) {
+				if (!finishReason.isString()) {
+					throw protocolError("invalid finish reason");
+				}
 				if ("stop".equals(finishReason.asString())) {
 					stop = true;
 				}
@@ -301,7 +322,8 @@ final class WebClientChatModelClient implements ChatModelClient {
 		}
 
 		private Integer integerOrNull(JsonNode node) {
-			return node.isNumber() ? node.asInt() : null;
+			return node.isIntegralNumber() && node.canConvertToInt() && node.asInt() >= 0
+					? node.asInt() : null;
 		}
 
 		private ProtocolException protocolError(String message) {
