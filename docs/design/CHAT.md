@@ -1,9 +1,10 @@
-# Chat — v0.0.1 基线与 v0.0.2 已批准设计
+# Chat — v0.0.2 已发布基线与 v0.1.0 已批准设计
 
-v0.0.1 First Chat 已发布，其合同由 FIRST-01–07 保留并继续用于适用回归。v0.0.2
-Local Chat 的 A–H 设计已经维护者批准；F-04/F-05 已合并并完成适用子断言及精确 main
-CI。F-06 正在独立核验 LOCAL-12、精确构建输入和可运行制品；Tag/Release 尚未授权。
-任务和验收事实以实际 Issue/PR、Git 与 CI 为准，设计批准不等于发布。
+v0.0.1 First Chat 和 v0.0.2 Local Chat 已发布，其合同分别由 FIRST-01–07 和 LOCAL-01–12
+保留并继续用于适用回归。v0.0.2 的 F-04/F-05/F-06 已完成，Tag/Release 已发布，尚未部署。
+v0.1.0 Minimal Chat 的 A–H 设计已经维护者批准，当前状态为
+`DESIGN_APPROVED / EXECUTION_NOT_AUTHORIZED`；F-07 尚未开始，MIN-01–12 全部 NOT_RUN。
+任务和验收事实以实际 Issue/PR、Git、CI 和发布制品为准，设计批准不等于实现或调用授权。
 
 ## v0.0.1 First Chat（RELEASED）
 
@@ -24,7 +25,7 @@ CI。F-06 正在独立核验 LOCAL-12、精确构建输入和可运行制品；T
 v0.0.2 的 F-06 必须回归仍适用的 FIRST 合同；v0.0.1 的既有结果不作为新 SHA 的
 自动 PASS。旧版一问一答 API 客户端兼容不在 v0.0.2 承诺内。
 
-## v0.0.2 Local Chat（DESIGN_APPROVED）
+## v0.0.2 Local Chat（RELEASED）
 
 ### 已批准范围
 
@@ -237,7 +238,185 @@ LOCAL 编号保持不变。下表 F-04/F-05 适用子断言已 DONE；F-06 独�
 | LOCAL-09 | 旧会话/Run 回调隔离、双击准入、超时和未知流结果。 | Stop 早于准入、未知 Cancel、主动 Stop 与超时/卸载区分。 | F-04/F-05 DONE |
 | LOCAL-10 | Host/Origin/CSRF、无 CORS、安全文本、日志约束、Fake 网络隔离 canary。 | Cancel 与 Chat 同等保护并覆盖安全负例。 | F-04/F-05 DONE |
 | LOCAL-11 | 多轮、New Chat、会话过期/容量/历史错误及明确失败。 | 取消后继续、Stop/Stopping 和目标终态；Playwright 覆盖完整用户链路。 | F-04/F-05 DONE |
-| LOCAL-12 | NOT_RUN；仅 F-06 版本验收。 | 精确 SHA、干净构建、逐文件哈希、移除候选标签后独立加载、真实 Nginx 启动停止及隔离。 | F-06 IN_REVIEW |
+| LOCAL-12 | NOT_RUN；仅 F-06 版本验收。 | 精确 SHA、干净构建、逐文件哈希、移除候选标签后独立加载、真实 Nginx 启动停止及隔离。 | F-06 DONE / v0.0.2 RELEASED |
 
-v0.1.0 及之后的真实 Provider、可靠持久化、重放和恢复仍按 ROADMAP 进入条件另行
-细化与授权；在对应门禁完成前不得启用这些能力。
+## v0.1.0 Minimal Chat（DESIGN_APPROVED / EXECUTION_NOT_AUTHORIZED）
+
+### 范围与模式
+
+v0.1.0 在已发布的 Local Chat 契约上接入一个受控真实 Provider、一种文本流协议和一个
+经批准的模型，形成仅面向本地维护者和合成数据的 Minimal Chat。保留 Fake 默认、
+临时多轮、New Chat、Stop、成功 Turn 原子提交、唯一终态、会话内幂等、TTL、有界内存、
+同源 MVC/SSE 和现有本地防护。
+
+- Fake 是默认模式，继续使用确定性合成输出，不读取真实凭据或访问外部模型。
+- Stub 是真实 HTTP 协议的本地确定性替身，使用 internal 网络和 dummy key；它不是
+  mock bean，也不是第二个生产 Adapter。
+- Live 默认关闭，只在显式模式和单独授权下启动；受控 Live 能力不等于日常真实产品调用。
+
+不接入多个 Provider、多协议、多模型或用户选模；不读取真实私有数据、不开放外部用户、
+不接受任意 URL、不在浏览器保存密钥、不执行自动工具、不自动重试/fallback/replay。
+持久化、身份认证、永久预算、Attempt、恢复、RAG 和 Agent 留待后续版本，不提前设计。
+
+### 模型边界与生命周期
+
+在现有 chat 包内提取一个应用所有的最小模型调用接口，只支持有序发送消息增量、返回
+明确终态和 usage、关闭当前调用；不创建通用 Provider SPI。Fake 与选中的真实 Adapter
+共用 ChatService、Store、执行任务和 SSE 路径。允许重命名 FakeChatService 或线程池等
+实现细节，但不保留两套业务服务。框架不拥有历史、Run 或预算。
+
+模型请求使用准入成功时的历史快照，按 user/assistant 顺序追加当前 user，并加上固定
+合成 system prompt。取消、失败和未知结果不进入历史。网络 I/O 在业务锁外执行。
+
+Run 的首个合法终态转换胜出，只有 RUNNING 可以授权新输出。授权后在途 chunk 可以晚到，
+但前端取消确认后不再追加。Cancel、断开和 timeout 回调不得等待网络发送或 worker。
+取消句柄与执行任务必须握手，并处理以下竞争：取消早于注册/派发、连接尚未返回响应头、
+流中读阻塞、迟到完成。只有 transport 实际结束且 worker 退出，或确认 worker 从未启动，
+才释放容量。不能把 `Future.cancel`、异步任务完成标记或 HTTP Cancel 响应当作物理退出。
+
+若异步 transport 不能证明实际终止，不另造无界回调队列。总 deadline 使用单调时间；
+连接、首字节或读取空闲限制不能替代总时限。只使用标准客户端取消/close 和必要的有界
+定时机制，不能新增锁等待。
+
+### 框架准入
+
+当前技术栈为 Java 21、Spring Boot 4.2.0 和 Spring MVC。Spring AI 2.1.0 是与 Boot
+4.2.x 对应的正式候选，但兼容不等于准入；优先小型低层 ChatModel 试验，不启用 memory、
+advisor 或 tool 自动循环。成熟 HTTP/SSE 客户端作为对照，建议 Spring WebClient +
+显式配置 Reactor Netty，只用于出站，不迁移 MVC。最多保留两个比较候选。
+
+候选若隐藏显式终止证据，不能证明物理请求次数、取消或有界读取，依赖内部 API，需要
+额外代理解析或自制响应式框架，直接淘汰。若同协议两者均不合格，暂停并提报备选，不无限
+试验。只合入一个选中生产 Adapter，不保留落选依赖或框架对照平台。具体选型、依赖版本
+锁定、许可和安全反馈仍需另批。
+
+真实 HTTP Stub 必须验证实际 POST、完整角色顺序、首段早于结束、finish reason 与明确
+终止标记、usage unknown、半流/断开、异常码、429、连接/读/总超时、Cancel、物理请求
+计数，以及零隐藏 retry/redirect/工具调用。Fake 与 Stub 的构建和运行测试均须验证外部
+模型网络隔离。
+
+### 流协议、分段与终态
+
+对选定的 Chat Completions 文本协议，只有同时满足一条 choice、纯文本、`finish_reason`
+为 `stop` 且出现明确 `[DONE]`、输出非空，才允许 SUCCEEDED。`length`、
+`content_filter`、`tool_calls`、异常终止、缺少终止标记的 EOF、非法帧和半流均不是成功。
+finish reason 后允许合法的 usage-only chunk；usage 缺失不推翻已证实正常文本终态，但费用
+为 UNKNOWN。不能把 EOF 或 SDK onComplete 等同于明确协议终止。变更协议需重新确定同等
+终止证据。
+
+真实首个非空增量尽早发送；之后累计到 32 code points 再发，最后合法完成时 flush 尾块。
+Unicode 不拆代理对；失败或取消只保留已经送达的部分内容，不强制 flush 未授权文本。
+首块可以短，因此最多 64 个 chunk，加 started 和终态共 66 个事件；Fake 仍最多 65 个。
+前端 chunk 校验、文档和最坏体积测试同步到该上限。上游每个 token 不直接转发为下游事件。
+没有新增 UI heartbeat 协议。
+
+保留 `started`、`chunk`、`done`、`cancelled`、`error` 事件及 `runId`、`sequence`、
+`done.chunks`。实际序列化最坏情况仍必须不超过 32 KiB。`done` 可增加最小 usage 对象，
+表达 known/unknown 及输入/输出 Token；cancel/error 可仅显示 usage unknown。Fake 使用
+N/A，不伪造真实 Token。UI 显示模式、合成数据限制和实际/未知用量，不建设费用账单页面。
+
+上游设计边界为每帧 32 KiB、解压后累计 256 KiB、最多 1024 个事件，三者独立于浏览器
+SSE 上限。超限立即取消并失败，不能完整读入后才检查；具体客户端实际内存限制需实测。
+
+### 资源与时间边界
+
+v0.0.2 已批准的资源值继续保留：输入 500 code points、输出 2000 code points、请求
+16 KiB、浏览器 SSE 累计 32 KiB、会话 32、每会话 20 个成功 Turn/40 个 Run、TTL 30 分钟。
+Fake 执行/Emitter/浏览器/代理现有 10/15/15/20 秒边界不放宽。
+
+Live 设计基线为执行/Emitter/浏览器/代理 30/35/40/45 秒，全局 Live 并发 1、零队列；
+连接超时 5 秒、上游空闲 10 秒、总时限 30 秒。读取不能重置总截止时间。Stub 使用可控
+短时限。模式配置必须同时覆盖前端、后端和代理，并由一个只读安全配置响应或等效机制
+让 UI 知道模式与超时，不暴露 endpoint、密钥或任意请求参数。这些 Live 数值是待实测的
+设计基线，不是可用性或费用保证。
+
+### API、错误与前端行为
+
+保留现有 `GET /api/chat/nonce`、`POST /api/chat` 和 `POST /api/chat/cancel`。模式、
+有限 usage 与终态继续通过既有 SSE 路径表达，不新增 Provider 代理或通用模型 API。
+
+只有明确的准入拒绝才能映射为 REJECTED；代理 502/504 等无法确认是否派发的结果必须为
+UNKNOWN。UNKNOWN 后禁止继续当前会话，用户必须 New Chat 获得确定上下文；合法上游错误为
+FAILED，历史不提交。取消确认后忽略迟到显示，但流解析和身份隔离仍需继续到有界结束。
+浏览器不自动重试或恢复。
+
+UI 更新模式标识、合成数据限制、Stop/Stopping、取消后的竞态结果、UNKNOWN 后的
+New Chat 要求，以及 known/unknown 用量。任何异步回调都必须携带并校验会话/Run 身份，
+不得修改新会话状态。
+
+### Live 安全与预算
+
+Fake、Stub 和 CI 保持真实外网隔离；默认不读取/注入真实凭据，不开放外网模型出口。
+Stub 在 internal 网络内由可控 HTTP 服务供真实 Adapter 调用，使用 dummy key。正式发布
+默认 Fake-only 启动。Live 应使用显式 Compose 配置和单独生命周期，应用不直接加入任意
+公网，优先标准受限出站代理/既有防火墙，仅批准 host:443、TLS 验证、禁重定向和直连绕过；
+只有实际拓扑验证 allow/deny 后才能启用。固定服务端 HTTPS host/path 和 model，浏览器
+不提供这些值。维护者通过受控只读 secret 文件注入，只有 Live 进程可读；秘密不得进入
+Git、日志、CI、Docker build、截图或发布包。
+
+Live UI 只接受维护者批准的固定合成 fixture，由服务端校验，使用成功历史和模型生成的
+非私有文本；拒绝任意用户输入、私有文件和真实订单。保留 loopback、Host/Origin、
+CSRF 和无 CORS；nonce/UUID 不是认证。不得宣称 `store=false` 等于零保留。
+
+Live 设计上界为单进程、单次人工启动、有效期 15 分钟、最多 4 次实际 Provider POST、
+每次输入不超过 4096 Token、输出不超过 512 Token（包含供应商计费的 reasoning Token）、
+总预算 0.10 USD、默认 1 个 Live worker。该 grant 仍须为具体调用单独书面批准 endpoint、
+model、fixture、次数、Token、金额/币种、deadline、有效期、执行 SHA/制品和注入方法。
+调用前核实模型支持和真实标准费率，使用完整 system/history/message 与协议开销计算保守
+上界；不能用字符/4 充当安全上界。若无法证明支持、费率或预算足够，停止并申请合同变更。
+
+每次发送前在短锁内预留调用次数和保守费用；未派发的本地明确拒绝不消耗次数；一旦派发，
+取消、超时或 UNKNOWN 都不退次数；unknown usage 按保守预留占用，不当零。观察到超预留
+或额外物理请求时停止 Live。无隐藏 retry/redirect/auth refresh/fallback/自动工具调用。
+进程内预算不能防止重启后重复授权；不得自动重启或复用旧 grant，退出即作废。若需要跨
+进程强制总预算，本版不能开放 Live。真实费用以供应商实际计费记录核对；本地取消不保证
+远端停止计费。CI 禁止 Live。
+
+### 实施时处理的基线问题
+
+- V1：所有非 2xx 不能统一当作明确准入拒绝；区分可确认拒绝与 UNKNOWN。
+- V2：Cancel 不能先判断后访问一个已过期对象；补充访问即过期及 Clock 测试。
+- V3：配置较小全局 Turn 上限时不能只靠单个会话锁忽略并发成功槽预留；做最小修复，
+  或移除/约束冗余配置。
+- V4：终态后的输出授权与网络送达必须分离，LOCAL-02 的成功/取消胜负、固定分段和实际
+  事件上限同步本次合同。
+- V5：Fake 执行异常清理与 MVC 官方建议存在待验证差异；通过相关生命周期路径验证，
+  在未复现前不单独重构。
+
+不重写现有状态模型，不修改旧 Tag。Java/npm 包版本仍为 0.0.1 系列，v0.1.0 发布身份
+采用 `RAGENT_VERSION`；若候选验证要求改变 JAR 名称或构建输入，随候选说明，不为版本
+语义单开任务。
+
+### MIN 验收矩阵
+
+全部项目当前为 NOT_RUN，设计批准不得记为 PASS。
+
+| ID | 通过条件 |
+|---|---|
+| MIN-01 | 模型框架兼容、许可/漏洞和最小准入实验完成，有明确唯一选择及证据；真实 HTTP Stub 不是 mock bean。 |
+| MIN-02 | 实际请求包含成功历史快照、固定模型和合成数据；失败/取消不进入历史；首段早于终止。 |
+| MIN-03 | 正常终止、usage-only、未知 usage 通过；截断/EOF/非法帧/空输出/length/tool_calls 等不得假成功。 |
+| MIN-04 | 429/5xx/连接/半流/redirect/取消不产生第二次物理请求；未知结果不盲重试；明确拒绝与 UNKNOWN 区分。 |
+| MIN-05 | 取消先后、连接/读阻塞、deadline、断开和成功竞争正确；终态独立于网络，实际退出后才一次释放容量。 |
+| MIN-06 | 上游帧/累计/事件、下游 66/32 KiB、Unicode、历史 Token、总 deadline、执行和内存全有界。 |
+| MIN-07 | Fake/Stub/CI 外网拒绝且 Stub 可达；Live 只经批准目标可达；Host/Origin/CSRF/16 KiB 生效，secret 不泄露。 |
+| MIN-08 | 按物理调用预留次数/Token/费用；预算不足不派发；未知不退还；grant 到期拒绝，重启不自动授权。 |
+| MIN-09 | UI 展示模式、真实增量、取消后继续、UNKNOWN 需 New Chat、known/unknown 用量和合成边界；真实 Nginx 场景通过。 |
+| MIN-10 | FIRST/LOCAL 适用回归通过；Fake-only 部分按模式区分且安全防护不放宽；新增依赖扫描 fail-closed。 |
+| MIN-11 | 实际 Live 有精确授权和制品证据，覆盖真实首段、多轮、取消/容量回收、物理次数、用量/费用及未知边界。 |
+| MIN-12 | 精确 Main CI、同一已验制品/Tree、SOURCE、逐文件哈希、独立加载/运行/停止及发布说明；无 Live 正式版禁止。 |
+
+局部 JUnit/协议 Stub/Vitest 优先；真 Nginx E2E 增加一个主链路或扩展现有场景，不扩张
+大规模浏览器矩阵。不做真实 Live 自动测试。生命周期测试使用有界 timeout 和线程栈诊断；
+同类问题两轮未关闭则暂停并简化。覆盖率报告不设比例门槛。OSV 继续解析、SBOM 和实际
+扫描集合 fail-closed，依赖变化不得继承旧扫描证据。
+
+### 任务顺序与剩余决策
+
+任务顺序固定为 F-07 框架准入与最小模型边界 → F-08 受控 Minimal Chat → F-09 正式验收
+与发布准备。只有前一任务 DONE 并获得下一任务独立授权才开始；当前 F-07–F-09 均未开始。
+F-09 不包含 Tag/Release 或部署授权。实际 Live 调用、最终 Tag/Release 和部署分别批准。
+
+尚未由该设计确定的事实包括：框架实际准入结果与最终依赖、Provider/endpoint/model、
+真实价格和 Token 计数/计费上界、受限出口实现、具体 Live grant。验证若要求改变协议、
+资源、安全或费用合同，须提交实证、最小替代方案和影响，由维护者决定，不能降低门禁。

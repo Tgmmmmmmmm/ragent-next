@@ -2,12 +2,13 @@
 
 本地优先的 Chat、知识工程（RAG）与 Agent 平台，同时作为 AI 辅助软件研发的研究项目。
 
-**当前状态：v0.0.1 First Chat 已发布；v0.0.2 F-04/F-05 已完成，F-06 版本验收候选。**
+**当前状态：v0.0.1 First Chat 与 v0.0.2 Local Chat 已发布；v0.1.0 Minimal Chat 设计已批准，尚未实施。**
 v0.0.1 以 `v0.0.1` Tag 和 GitHub Release 发布。F-04 增加服务端内存多轮会话、
 成功历史、最小 Run、幂等、TTL、有界执行和新会话 UI；仍仅允许本地合成数据，不调用
 真实模型或外部服务。F-05 增加独立 Cancel、Stop/Stopping、唯一终态竞争和实际
-worker 退出后的容量恢复，已合并且精确 main CI 通过。F-06 正在补齐版本验收和可运行
-发布包证据；尚未创建 v0.0.2 Tag、Release 或部署。旧项目
+worker 退出后的容量恢复。F-06 完成版本验收和可运行发布包证据；`v0.0.2` Tag 和
+GitHub Release 已发布，发布源码为 `28b0088781d08938257284d9d593d25d57c5b21d`，
+尚未部署。v0.1.0 的受控真实 Provider 设计已批准，但执行尚未授权，F-07 未开始。旧项目
 `ragent-next-legacy` 独立保留，本项目不继承其代码、配置、历史或通过记录。
 
 ## 固定工具链
@@ -33,6 +34,18 @@ worker 退出后的容量恢复，已合并且精确 main CI 通过。F-06 正�
 | OSV-Scanner（固定 action image） | 2.3.1 |
 
 直接 npm 依赖使用精确版本，传递依赖由 `package-lock.json` 锁定。Maven Wrapper 固定 Maven 发行包及 SHA-256。CI 使用完整 SHA 固定 GitHub Actions。
+
+## v0.1.0 状态与边界
+
+v0.0.2 Local Chat 的 Fake-only 能力已经发布。v0.1.0 Minimal Chat 的目标是在该契约上
+增加一个受控真实 Provider，用于本地、合成数据的人工演示；正式版本仍须具备 Stub 契约、
+实际有界 Live 证据和适用回归。若没有取得 Live 证据，只能申请明确标识的 Fake RC，不得
+宣称为正式 v0.1.0。
+
+当前默认模式仍为 Fake。框架选型、具体 Provider、endpoint、模型、费率、网络出口和
+Live grant 均未确定；任何新增依赖和真实调用都需要另行授权。F-07、F-08、F-09 尚未开始，
+MIN 验收全部为 NOT_RUN，仓库没有可用的真实模型调用入口。详细行为、安全、资源和验收
+合同见 [CHAT](docs/design/CHAT.md)，阶段与门禁见 [ROADMAP](docs/ROADMAP.md)。
 
 ## 本地 Fake Chat
 
@@ -226,12 +239,14 @@ commit/tree、app image ID 和 Nginx image ID。Tag/Release 必须由维护者�
 
 ## 当前边界
 
-- F-04 已提供浏览器临时多轮、成功历史、New Chat、幂等和内存 TTL。F-05 提供
-  Stop/Stopping、Cancel API、唯一终态竞争和有界 worker 回收，已合并并完成 main CI。
+- v0.0.2 已提供发布的 Fake-only 临时多轮、成功历史、New Chat、幂等、内存 TTL、
+  Stop/Stopping、Cancel API、唯一终态竞争和有界 worker 回收。
+- v0.1.0 的单 Provider 设计已批准但未实施；不把设计批准当作框架准入、Live 调用、
+  Tag/Release 或部署授权。
 - 会话不跨刷新、新标签页或服务重启恢复，也不提供多用户隔离或认证。
 - 未建立数据库、真实模型 SDK、RAG 或 Agent 等未来模块。
-- v0.0.1 Tag/Release 已完成；v0.0.2 尚在 F-06 验收准备，未创建 Tag/Release 或部署。发布不等于部署，也不构成生产
-  运行或 SLA 承诺。
+- v0.0.1、v0.0.2 Tag/Release 已完成，均未部署；v0.1.0 尚未发布。发布不等于部署，
+  也不构成生产运行或 SLA 承诺。
 
 | 文档 | 权威职责 |
 | --- | --- |
