@@ -25,7 +25,7 @@ const server = createServer((request, response) => {
     cancelled = 0
     return json(response, 200, { status: 'reset' })
   }
-  if (request.method !== 'POST' || request.url !== '/v1/chat/completions') {
+  if (request.method !== 'POST' || request.url !== '/chat/completions') {
     return json(response, 404, { error: 'not_found' })
   }
   if (request.headers.authorization !== expectedAuthorization) {
@@ -43,10 +43,12 @@ const server = createServer((request, response) => {
       }
       if (
         payload.stream !== true ||
-        payload.model !== 'stub-model' ||
+        payload.model !== 'deepseek-flash' ||
         !Number.isInteger(payload.max_tokens) ||
         payload.max_tokens < 1 ||
         payload.max_tokens > 512 ||
+        Object.hasOwn(payload, 'max_completion_tokens') ||
+        payload.thinking?.type !== 'disabled' ||
         !Array.isArray(payload.messages)
       ) {
         return json(response, 400, { error: 'invalid_request' })
@@ -76,6 +78,7 @@ const server = createServer((request, response) => {
         'Cache-Control': 'no-store',
         Connection: 'keep-alive',
       })
+      response.write(': keep-alive\n\n')
 
       const question = users.at(-1).content
       const historyCount = Math.max(0, users.length - 1)
@@ -101,20 +104,12 @@ const server = createServer((request, response) => {
           return
         }
         clearInterval(timer)
-        sendData(response, chunk('', 'stop'))
         sendData(
           response,
-          JSON.stringify({
-            id: 'chatcmpl-stub',
-            object: 'chat.completion.chunk',
-            created: 1,
-            model: 'stub-model',
-            choices: [],
-            usage: {
-              prompt_tokens: 7 + historyCount * 4,
-              completion_tokens: chunks.length,
-              total_tokens: 7 + historyCount * 4 + chunks.length,
-            },
+          chunk('', 'stop', {
+            prompt_tokens: 7 + historyCount * 4,
+            completion_tokens: chunks.length,
+            total_tokens: 7 + historyCount * 4 + chunks.length,
           }),
         )
         sendData(response, '[DONE]')
@@ -134,12 +129,12 @@ const server = createServer((request, response) => {
 
 server.listen(port, '0.0.0.0')
 
-function chunk(content, finishReason = null) {
-  return JSON.stringify({
-    id: 'chatcmpl-stub',
+function chunk(content, finishReason = null, usage = undefined) {
+  const value = {
+    id: 'chatcmpl-deepseek-stub',
     object: 'chat.completion.chunk',
     created: 1,
-    model: 'stub-model',
+    model: 'deepseek-flash',
     choices: [
       {
         index: 0,
@@ -147,7 +142,11 @@ function chunk(content, finishReason = null) {
         finish_reason: finishReason,
       },
     ],
-  })
+  }
+  if (usage) {
+    value.usage = usage
+  }
+  return JSON.stringify(value)
 }
 
 function sendData(response, data) {

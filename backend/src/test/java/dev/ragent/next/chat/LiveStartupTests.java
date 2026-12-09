@@ -1,6 +1,7 @@
 package dev.ragent.next.chat;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -33,6 +34,7 @@ import org.springframework.context.annotation.Primary;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
 import tools.jackson.databind.ObjectMapper;
 
 @SpringBootTest(properties = {
@@ -82,6 +84,21 @@ class LiveStartupTests {
 		ChatTestSupport.await(() -> !store.hasActiveExecution(conversationId));
 	}
 
+	@Test
+	void rejectsARequestForAFixtureOutsideTheRuntimeGrant() throws Exception {
+		MvcResult result = mockMvc
+			.perform(ChatTestSupport.chatRequest("/api/chat", ChatTestSupport.nonce(mockMvc, objectMapper),
+					new ChatRequest(UUID.randomUUID(), UUID.randomUUID(), true, "Synthetic fixture label",
+							"synthetic-follow-up"),
+					objectMapper))
+			.andExpect(status().isBadRequest())
+			.andReturn();
+
+		assertThat(objectMapper.readTree(result.getResponse().getContentAsString()).path("code").asText())
+			.isEqualTo("invalid_fixture");
+		assertThat(LOCAL_STAND_IN.calls()).isZero();
+	}
+
 	@DynamicPropertySource
 	static void liveProperties(DynamicPropertyRegistry registry) {
 		registry.add("app.chat.live.grant-file", GRANT_FILE::toString);
@@ -116,16 +133,18 @@ class LiveStartupTests {
 	private static String grant() {
 		return """
 				{
-				  "baseUrl": "https://provider.example",
-				  "allowedHost": "provider.example",
-				  "model": "synthetic-model",
+				  "baseUrl": "https://api.deepseek.com",
+				  "allowedHost": "api.deepseek.com",
+				  "model": "deepseek-flash",
+				  "allowedFixtures": ["project-summary"],
+				  "deadline": "PT30S",
 				  "expiresAt": "%s",
 				  "maxCalls": 1,
 				  "maxInputTokens": 4096,
 				  "maxOutputTokens": 512,
 				  "maxCostUsd": 0.10,
-				  "inputUsdPerToken": 0.000001,
-				  "outputUsdPerToken": 0.000002,
+				  "inputUsdPerToken": 0.0000003,
+				  "outputUsdPerToken": 0.0000012,
 				  "connectTimeout": "PT5S",
 				  "responseTimeout": "PT10S"
 				}
@@ -139,10 +158,10 @@ class LiveStartupTests {
 		@Primary
 		ChatModelClient localLiveChatModelClient(Clock clock) {
 			LiveGrantLoader.LiveModelSettings settings = new LiveGrantLoader().load(GRANT_FILE.toString(),
-					KEY_FILE.toString(), clock);
+					KEY_FILE.toString(), clock, Duration.ofSeconds(30));
 			return new BudgetedChatModelClient(LOCAL_STAND_IN,
 					new ChatCallBudget(settings.budgetPolicy(), "Synthetic system prompt.", clock),
-					ChatMode.LIVE, true);
+					ChatMode.LIVE, settings.allowedFixtures());
 		}
 
 	}

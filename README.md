@@ -2,7 +2,7 @@
 
 本地优先的 Chat、知识工程（RAG）与 Agent 平台，同时作为 AI 辅助软件研发的研究项目。
 
-**当前状态：v0.0.1 First Chat 与 v0.0.2 Local Chat 已发布；v0.1.0 F-07 已合并，F-08 受控 Minimal Chat 正在 CI 与独立审查。**
+**当前状态：v0.0.1 First Chat 与 v0.0.2 Local Chat 已发布；v0.1.0 F-07、F-08 已合并，F-09 正式验收第一阶段进行中。**
 v0.0.1 以 `v0.0.1` Tag 和 GitHub Release 发布。F-04 增加服务端内存多轮会话、
 成功历史、最小 Run、幂等、TTL、有界执行和新会话 UI；仍仅允许本地合成数据，不调用
 真实模型或外部服务。F-05 增加独立 Cancel、Stop/Stopping、唯一终态竞争和实际
@@ -10,8 +10,9 @@ worker 退出后的容量恢复。F-06 完成版本验收和可运行发布包�
 GitHub Release 已发布，发布源码为 `28b0088781d08938257284d9d593d25d57c5b21d`，
 尚未部署。v0.1.0 已确定 WebClient + Reactor Netty 为唯一技术路径；F-07 已通过独立审查
 并从 main `c6e405407420a0cc68768c26272f5da6d3d18945` 合并。F-08 已实现 Fake、Stub、显式
-Live 配置、固定合成 fixture、保守调用预算和模式/usage UI；默认运行仍为 Fake，真实 Live
-尚未启动或验证。旧项目
+Live 配置、固定合成 fixture、保守调用预算和模式/usage UI；F-08 已从 main
+`9e087f2684295532ba25dd42560df4c5126798ee` 合并并 DONE。默认运行仍为 Fake，真实 Live
+尚未启动或验证，F-09 第一阶段只准备非 Live 验收、候选制品和 Live 专项授权申请。旧项目
 `ragent-next-legacy` 独立保留，本项目不继承其代码、配置、历史或通过记录。
 
 ## 固定工具链
@@ -47,9 +48,11 @@ v0.0.2 Local Chat 的 Fake-only 能力已经发布。v0.1.0 Minimal Chat 的目�
 
 当前默认模式仍为 Fake。F-08 使用同一 ChatService、Store、Run 和 SSE 生命周期提供
 Stub 与 fail-closed Live 配置；Stub 通过真实 HTTP 和 Nginx 验证协议、取消及物理请求
-预算，Live 需要外部受限出口、只读 secret grant 和单独运行授权。具体 Provider、
-endpoint、模型、费率、网络出口和 Live grant 仍未确定，真实 Live 为 NOT_RUN，F-09
-尚未开始。详细行为、安全、资源和验收合同见 [CHAT](docs/design/CHAT.md)，阶段、门禁和
+预算。F-09 将唯一 Live Provider 固定为 DeepSeek：`https://api.deepseek.com/chat/completions`、
+模型 `deepseek-flash`、关闭 thinking。费用按官方高峰期非缓存费率估算，不要求精确
+tokenizer 或供应商内部协议开销证明。外部受限出口、只读 secret 和具体 Live grant 仍
+须单独授权；真实 Live 为 NOT_RUN。详细行为、安全、资源和验收合同见
+[CHAT](docs/design/CHAT.md)，阶段、门禁和
 [F-07 决策证据](docs/F-07-ADMISSION.md) 见路线文档。
 
 ## 本地 Fake Chat（默认）
@@ -127,6 +130,14 @@ transport 退出，以及第 5 次调用在应用内被拒绝且 Stub 物理请�
 `compose.live.yaml` 只提供显式 Live 配置边界，要求外部防火墙限制的出口网络和只读
 grant/API key 文件；未证明出口、费率、预算和专项授权时不得启动。
 
+Live key 只允许由维护者从宿主机变量 `RAGENT_NEXT_KEY` 在专用运行中注入，不提供旧
+变量 fallback。先用 `scripts/check-live-key-presence.ps1` 检查变量是否存在；该脚本
+不读取或输出 Key。不要在其他预检中读取、打印或记录 Key 或其长度。将 Key 写入
+用户的临时目录中一个仅当前用户可读写的临时文件，并把路径赋给
+`RAGENT_LIVE_API_KEY_FILE`。Compose 只以容器内只读 secret 路径暴露该值，不能把 Key
+写入仓库、`.env`、命令参数、日志、CI 或截图。运行结束或失败时必须删除临时文件；
+不得自动重启或复用旧 grant。
+
 ## Local Chat API 与上限
 
 - `GET /api/chat/nonce` 返回 Spring Security CSRF header、参数名和 token，以及只读
@@ -149,8 +160,11 @@ grant/API key 文件；未证明出口、费率、预算和专项授权时不得
 - 页面刷新、新标签页或 New Chat 创建新会话；服务重启丢失全部聊天状态。
 - Fake/Stub 应用 deadline 为 10 秒；SSE emitter 和浏览器超时为 15 秒。Live 设计
   基线为 30/35/40 秒、Nginx 45 秒，连接与上游读取另有边界。
-- Live grant 最多 4 次物理 POST、15 分钟、每次输入 4096 / 输出 512 Token、总费用
-  0.10 USD；预算在派发前保守预留，拒绝不派发，未知结果不退还。
+- Live grant 必须绑定允许 fixture 和总 deadline，最多 4 次物理 POST、15 分钟、
+  每次输入 4096 / 输出 512 Token、总费用
+  0.10 USD；按 DeepSeek 高峰期非缓存费率换算的保守预留下限为输入
+  0.0000003 USD/Token、输出 0.0000012 USD/Token。预算在派发前预留，拒绝不派发，
+  未知结果不退还；本地预算和脱敏 usage 不是供应商绝对扣费保证。
 - 浏览器不自动重试；缺少 `done`、超时、空输出和协议错误均显示为不完整或失败。
 
 ## 测试命令

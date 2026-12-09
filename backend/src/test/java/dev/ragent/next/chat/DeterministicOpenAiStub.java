@@ -24,7 +24,7 @@ final class DeterministicOpenAiStub implements AutoCloseable {
 		void handle(HttpExchange exchange, int requestNumber) throws IOException, InterruptedException;
 	}
 
-	record CapturedRequest(String method, String path, String body, String authorization) {
+	record CapturedRequest(String method, String path, String body, String authorization, String connection) {
 	}
 
 	private final HttpServer server;
@@ -41,7 +41,8 @@ final class DeterministicOpenAiStub implements AutoCloseable {
 			int requestNumber = requestCount.incrementAndGet();
 			requests.add(new CapturedRequest(exchange.getRequestMethod(), exchange.getRequestURI().getPath(),
 					new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8),
-					exchange.getRequestHeaders().getFirst("Authorization")));
+					exchange.getRequestHeaders().getFirst("Authorization"),
+					exchange.getRequestHeaders().getFirst("Connection")));
 			try {
 				this.scenario.get().handle(exchange, requestNumber);
 			}
@@ -69,7 +70,7 @@ final class DeterministicOpenAiStub implements AutoCloseable {
 	}
 
 	URI chatUri() {
-		return URI.create(baseUrl() + "/v1/chat/completions");
+		return URI.create(baseUrl() + "/chat/completions");
 	}
 
 	int requestCount() {
@@ -91,6 +92,8 @@ final class DeterministicOpenAiStub implements AutoCloseable {
 		exchange.getResponseHeaders().set("Connection", "close");
 		exchange.sendResponseHeaders(200, 0);
 		try (OutputStream output = exchange.getResponseBody()) {
+			output.write(": keep-alive\n\n".getBytes(StandardCharsets.UTF_8));
+			output.flush();
 			for (String value : data) {
 				writeData(output, value);
 			}
@@ -99,6 +102,11 @@ final class DeterministicOpenAiStub implements AutoCloseable {
 
 	static void writeData(OutputStream output, String value) throws IOException {
 		output.write(("data: " + value + "\n\n").getBytes(StandardCharsets.UTF_8));
+		output.flush();
+	}
+
+	static void writeKeepAlive(OutputStream output) throws IOException {
+		output.write(": keep-alive\n\n".getBytes(StandardCharsets.UTF_8));
 		output.flush();
 	}
 
@@ -131,13 +139,20 @@ final class DeterministicOpenAiStub implements AutoCloseable {
 
 	static String usageChunk() {
 		return "{\"id\":\"chatcmpl-stub\",\"object\":\"chat.completion.chunk\",\"created\":1,"
-				+ "\"model\":\"stub-model\",\"choices\":[],"
+				+ "\"model\":\"deepseek-flash\",\"choices\":[],"
+				+ "\"usage\":{\"prompt_tokens\":11,\"completion_tokens\":2,\"total_tokens\":13}}";
+	}
+
+	static String stopChunkWithUsage() {
+		return "{\"id\":\"chatcmpl-stub\",\"object\":\"chat.completion.chunk\",\"created\":1,"
+				+ "\"model\":\"deepseek-flash\",\"choices\":[{\"index\":0,\"delta\":{},"
+				+ "\"finish_reason\":\"stop\"}],"
 				+ "\"usage\":{\"prompt_tokens\":11,\"completion_tokens\":2,\"total_tokens\":13}}";
 	}
 
 	private static String chunk(String choiceFields) {
 		return "{\"id\":\"chatcmpl-stub\",\"object\":\"chat.completion.chunk\",\"created\":1,"
-				+ "\"model\":\"stub-model\",\"choices\":[{\"index\":0," + choiceFields + "}]}";
+				+ "\"model\":\"deepseek-flash\",\"choices\":[{\"index\":0," + choiceFields + "}]}";
 	}
 
 	@Override

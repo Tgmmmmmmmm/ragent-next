@@ -28,6 +28,7 @@ import reactor.core.Disposable;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 import reactor.netty.http.client.HttpClient;
+import reactor.netty.resources.ConnectionProvider;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
@@ -51,7 +52,7 @@ final class WebClientChatModelClient implements ChatModelClient {
 		this.model = model;
 		this.systemPrompt = systemPrompt;
 		this.maxOutputTokens = maxOutputTokens;
-		HttpClient httpClient = HttpClient.create()
+		HttpClient httpClient = HttpClient.create(ConnectionProvider.newConnection())
 			.option(ChannelOption.CONNECT_TIMEOUT_MILLIS,
 					Math.toIntExact(Math.min(connectTimeout.toMillis(), Integer.MAX_VALUE)))
 			.responseTimeout(responseTimeout)
@@ -88,9 +89,10 @@ final class WebClientChatModelClient implements ChatModelClient {
 			ParserState parser = new ParserState(this::enqueueFailure);
 			Map<String, Object> body = requestBody(request);
 			Flux<ChatModelEvent> stream = webClient.post()
-				.uri("/v1/chat/completions")
+				.uri("/chat/completions")
 				.contentType(MediaType.APPLICATION_JSON)
 				.accept(MediaType.TEXT_EVENT_STREAM)
+				.header(HttpHeaders.CONNECTION, "close")
 				.bodyValue(body)
 				.exchangeToFlux(response -> responseBody(response, parser))
 				.concatWith(Flux.defer(() -> parser.done
@@ -170,6 +172,7 @@ final class WebClientChatModelClient implements ChatModelClient {
 		body.put("stream", true);
 		body.put("max_tokens", maxOutputTokens);
 		body.put("stream_options", Map.of("include_usage", true));
+		body.put("thinking", Map.of("type", "disabled"));
 		body.put("messages", messages);
 		return body;
 	}

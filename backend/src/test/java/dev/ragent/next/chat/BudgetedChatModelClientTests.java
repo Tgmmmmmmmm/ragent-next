@@ -13,6 +13,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Set;
 
 import dev.ragent.next.chat.ChatModelClient.ChatModelCall;
 import dev.ragent.next.chat.ChatModelClient.ChatModelEvent;
@@ -34,7 +35,8 @@ class BudgetedChatModelClientTests {
 				new BigDecimal("0.000001"), new BigDecimal("0.000002")),
 				"Synthetic system prompt.", clock);
 		ChatModelClient delegate = mock(ChatModelClient.class);
-		BudgetedChatModelClient client = new BudgetedChatModelClient(delegate, budget, ChatMode.LIVE, true);
+		BudgetedChatModelClient client = new BudgetedChatModelClient(delegate, budget, ChatMode.LIVE,
+				Set.of("project-summary", "synthetic-follow-up"));
 
 		ChatModelCall call = client.start(new ChatModelRequest("Synthetic question", List.of()),
 				Duration.ofSeconds(1));
@@ -55,14 +57,19 @@ class BudgetedChatModelClientTests {
 		ChatModelCall delegateCall = mock(ChatModelCall.class);
 		when(delegateCall.next(any())).thenReturn(new Completed(Usage.unknown()));
 		when(delegate.start(any(), any())).thenReturn(delegateCall);
-		BudgetedChatModelClient client = new BudgetedChatModelClient(delegate, budget, ChatMode.LIVE, true);
+		BudgetedChatModelClient client = new BudgetedChatModelClient(delegate, budget, ChatMode.LIVE,
+				Set.of("project-summary"));
 
 		String prompt = client.prepareMessage(new ChatRequest(java.util.UUID.randomUUID(),
 				java.util.UUID.randomUUID(), true, "Ignored client text", "project-summary"),
 				"Ignored client text");
 
 		assertThat(prompt).contains("local-first AI platform");
-		assertThat(client.fixtures()).hasSize(2);
+		assertThat(client.fixtures()).hasSize(1);
+		assertThatThrownBy(() -> client.prepareMessage(new ChatRequest(java.util.UUID.randomUUID(),
+				java.util.UUID.randomUUID(), true, "Synthetic", "synthetic-follow-up"),
+				"Synthetic"))
+			.isInstanceOf(ChatApiException.class);
 		assertThatThrownBy(() -> client.prepareMessage(new ChatRequest(java.util.UUID.randomUUID(),
 				java.util.UUID.randomUUID(), true, "Synthetic", "unknown"), "Synthetic"))
 			.isInstanceOf(ChatApiException.class);
@@ -80,7 +87,8 @@ class BudgetedChatModelClientTests {
 		ChatModelCall delegateCall = mock(ChatModelCall.class);
 		when(delegateCall.next(any())).thenReturn(new Completed(new Usage(true, 10, 513)));
 		when(delegate.start(any(), any())).thenReturn(delegateCall);
-		BudgetedChatModelClient client = new BudgetedChatModelClient(delegate, budget, ChatMode.LIVE, true);
+		BudgetedChatModelClient client = new BudgetedChatModelClient(delegate, budget, ChatMode.LIVE,
+				Set.of("project-summary", "synthetic-follow-up"));
 
 		ChatModelCall call = client.start(new ChatModelRequest("Synthetic question", List.of()),
 				Duration.ofSeconds(1));
@@ -100,7 +108,8 @@ class BudgetedChatModelClientTests {
 		ChatModelCall delegateCall = mock(ChatModelCall.class);
 		when(delegateCall.next(any())).thenReturn(new Completed(new Usage(true, 4096, 1)));
 		when(delegate.start(any(), any())).thenReturn(delegateCall);
-		BudgetedChatModelClient client = new BudgetedChatModelClient(delegate, budget, ChatMode.LIVE, true);
+		BudgetedChatModelClient client = new BudgetedChatModelClient(delegate, budget, ChatMode.LIVE,
+				Set.of("project-summary", "synthetic-follow-up"));
 
 		ChatModelCall call = client.start(new ChatModelRequest("Synthetic question", List.of()),
 				Duration.ofSeconds(1));
@@ -120,7 +129,8 @@ class BudgetedChatModelClientTests {
 		ChatModelCall firstDelegateCall = mock(ChatModelCall.class);
 		when(firstDelegateCall.next(any())).thenReturn(new Completed(new Usage(true, 4096, 1)));
 		when(delegate.start(any(), any())).thenReturn(firstDelegateCall);
-		BudgetedChatModelClient client = new BudgetedChatModelClient(delegate, budget, ChatMode.LIVE, true);
+		BudgetedChatModelClient client = new BudgetedChatModelClient(delegate, budget, ChatMode.LIVE,
+				Set.of("project-summary", "synthetic-follow-up"));
 		ChatModelRequest request = new ChatModelRequest("Synthetic question", List.of());
 
 		ChatModelCall first = client.start(request, Duration.ofSeconds(1));

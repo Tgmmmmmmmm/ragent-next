@@ -45,8 +45,8 @@
   V5 通过现有异常/取消生命周期回归验证，未进行无证据重构。
 
 生产 Adapter 由显式模式装配；默认应用仍装配 Fake。F-08 负责的显式模式、UI、网络安全
-拓扑、secret 与 Live 预算已在后续候选实现，仍需其独立 PR CI/审查；本记录不宣称真实
-Live 已验证。
+拓扑、secret 与 Live 预算已实现并合并；真实 Live 仍须 F-09 专项授权，本记录不宣称
+真实 Live 已验证。
 
 ## 正式回归证据
 
@@ -70,8 +70,8 @@ Live 已验证。
 
 ## 剩余风险
 
-- 当前只验证本地确定性 HTTP Stub；真实 Provider 的 endpoint、model、认证、TLS、
-  网络出口、费率和 Live grant 仍须 F-08/F-09 单独批准。
+- 当前只验证本地确定性 HTTP Stub；F-09 已固定 DeepSeek endpoint、`deepseek-flash`
+  和 thinking disabled，真实认证、TLS、网络出口、费率和 Live grant 仍须单独批准。
 - `ChatModelCall` 的有界事件队列只服务于现有 Chat 生命周期，不是通用流平台；后续
   若需要重放、恢复或多 Provider，另行设计，不扩展本机制。
-- 默认 Fake-only 行为不得因本次接入而放宽；F-08 的模式切换仍须遵守安全合同和独立审查。
+- 默认 Fake-only 行为不得因本次接入而放宽；F-08 的模式切换已按其精确候选完成审查与合并。

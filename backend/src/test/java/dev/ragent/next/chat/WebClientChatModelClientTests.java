@@ -23,15 +23,15 @@ class WebClientChatModelClientTests {
 	void completesOnlyAfterStopExplicitDoneAndValidText() throws Exception {
 		try (var stub = DeterministicOpenAiStub.start((exchange, request) -> DeterministicOpenAiStub.sse(exchange,
 				List.of(DeterministicOpenAiStub.roleChunk(), DeterministicOpenAiStub.textChunk("A"),
-						DeterministicOpenAiStub.textChunk("B"), DeterministicOpenAiStub.stopChunk(),
-						DeterministicOpenAiStub.usageChunk(), "[DONE]")))) {
+						DeterministicOpenAiStub.textChunk("B"), DeterministicOpenAiStub.stopChunkWithUsage(),
+						"[DONE]")))) {
 			List<ChatModelEvent> events = collect(call(stub.baseUrl(), Duration.ofSeconds(3)));
 
 			assertThat(text(events)).isEqualTo("AB");
 			assertThat(events.getLast())
 				.isEqualTo(new Completed(new ChatModelClient.Usage(true, 11, 2)));
 			assertThat(stub.requestCount()).isEqualTo(1);
-			assertThat(stub.requests().getFirst().path()).isEqualTo("/v1/chat/completions");
+			assertThat(stub.requests().getFirst().path()).isEqualTo("/chat/completions");
 			String body = stub.requests().getFirst().body();
 			int system = body.indexOf("\"role\":\"system\"");
 			int historyUser = body.indexOf("\"role\":\"user\"");
@@ -41,9 +41,12 @@ class WebClientChatModelClientTests {
 			assertThat(historyUser).isLessThan(historyAssistant);
 			assertThat(historyAssistant).isLessThan(currentUser);
 			assertThat(stub.requests().getFirst().authorization()).isEqualTo("Bearer test-only");
-			assertThat(body).contains("\"model\":\"stub-model\"");
+			assertThat(stub.requests().getFirst().connection()).isEqualTo("close");
+			assertThat(body).contains("\"model\":\"deepseek-flash\"");
 			assertThat(body).contains("\"max_tokens\":512");
+			assertThat(body).doesNotContain("\"max_completion_tokens\"");
 			assertThat(body).contains("\"stream_options\":{\"include_usage\":true}");
+			assertThat(body).contains("\"thinking\":{\"type\":\"disabled\"}");
 		}
 	}
 
@@ -54,6 +57,17 @@ class WebClientChatModelClientTests {
 						DeterministicOpenAiStub.stopChunk())))) {
 			assertFailed(collect(call(stub.baseUrl(), Duration.ofSeconds(3))), FailureKind.FAILED);
 			assertThat(stub.requestCount()).isEqualTo(1);
+		}
+	}
+
+	@Test
+	void sequentialCallsUseFreshConnectionsAfterConnectionClose() throws Exception {
+		try (var stub = DeterministicOpenAiStub.start((exchange, request) -> DeterministicOpenAiStub.sse(exchange,
+				List.of(DeterministicOpenAiStub.roleChunk(), DeterministicOpenAiStub.textChunk("A"),
+						DeterministicOpenAiStub.stopChunk(), "[DONE]")))) {
+			assertThat(text(collect(call(stub.baseUrl(), Duration.ofSeconds(3))))).isEqualTo("A");
+			assertThat(text(collect(call(stub.baseUrl(), Duration.ofSeconds(3))))).isEqualTo("A");
+			assertThat(stub.requestCount()).isEqualTo(2);
 		}
 	}
 
@@ -72,6 +86,18 @@ class WebClientChatModelClientTests {
 	}
 
 	@Test
+	void acceptsUsageInTheFinalTextChunkOrASeparateUsageOnlyChunk() throws Exception {
+		try (var stub = DeterministicOpenAiStub.start((exchange, request) -> DeterministicOpenAiStub.sse(exchange,
+				List.of(DeterministicOpenAiStub.roleChunk(), DeterministicOpenAiStub.textChunk("A"),
+						DeterministicOpenAiStub.stopChunk(), DeterministicOpenAiStub.usageChunk(),
+						"[DONE]")))) {
+			List<ChatModelEvent> events = collect(call(stub.baseUrl(), Duration.ofSeconds(3)));
+			assertThat(events.getLast())
+				.isEqualTo(new Completed(new ChatModelClient.Usage(true, 11, 2)));
+		}
+	}
+
+	@Test
 	void rejectsAnEmptyStreamEvenWithStopAndDone() throws Exception {
 		try (var stub = DeterministicOpenAiStub.start((exchange, request) -> DeterministicOpenAiStub.sse(exchange,
 				List.of(DeterministicOpenAiStub.roleChunk(), DeterministicOpenAiStub.stopChunk(), "[DONE]")))) {
@@ -83,7 +109,7 @@ class WebClientChatModelClientTests {
 	@Test
 	void rejectsNonTextContentAndMalformedUsage() throws Exception {
 		String nonText = "{\"id\":\"chatcmpl-stub\",\"object\":\"chat.completion.chunk\","
-				+ "\"created\":1,\"model\":\"stub-model\",\"choices\":[{\"index\":0,"
+				+ "\"created\":1,\"model\":\"deepseek-flash\",\"choices\":[{\"index\":0,"
 				+ "\"delta\":{\"content\":42},\"finish_reason\":null}]}";
 		try (var stub = DeterministicOpenAiStub.start((exchange, request) -> DeterministicOpenAiStub.sse(exchange,
 				List.of(DeterministicOpenAiStub.roleChunk(), nonText, DeterministicOpenAiStub.stopChunk(),
@@ -93,7 +119,7 @@ class WebClientChatModelClientTests {
 		}
 
 		String malformedUsage = "{\"id\":\"chatcmpl-stub\",\"object\":\"chat.completion.chunk\","
-				+ "\"created\":1,\"model\":\"stub-model\",\"choices\":[],"
+				+ "\"created\":1,\"model\":\"deepseek-flash\",\"choices\":[],"
 				+ "\"usage\":{\"prompt_tokens\":\"eleven\",\"completion_tokens\":2}}";
 		try (var stub = DeterministicOpenAiStub.start((exchange, request) -> DeterministicOpenAiStub.sse(exchange,
 				List.of(DeterministicOpenAiStub.roleChunk(), DeterministicOpenAiStub.textChunk("A"),
@@ -228,14 +254,14 @@ class WebClientChatModelClientTests {
 	}
 
 	@Test
-	void continuousFramesDoNotResetTheTotalDeadline() throws Exception {
+	void keepAliveCommentsDoNotResetTheTotalDeadline() throws Exception {
 		try (var stub = DeterministicOpenAiStub.start((exchange, request) -> {
 			exchange.getResponseHeaders().set("Content-Type", "text/event-stream");
 			exchange.sendResponseHeaders(200, 0);
 			try (var output = exchange.getResponseBody()) {
 				DeterministicOpenAiStub.writeData(output, DeterministicOpenAiStub.roleChunk());
 				for (int index = 0; index < 30; index++) {
-					DeterministicOpenAiStub.writeData(output, DeterministicOpenAiStub.textChunk("Q"));
+					DeterministicOpenAiStub.writeKeepAlive(output);
 					Thread.sleep(50);
 				}
 				DeterministicOpenAiStub.writeData(output, DeterministicOpenAiStub.stopChunk());
@@ -256,7 +282,7 @@ class WebClientChatModelClientTests {
 	}
 
 	private static ChatModelCall call(String baseUrl, Duration responseTimeout, Duration modelTimeout) {
-		WebClientChatModelClient client = new WebClientChatModelClient(baseUrl, "stub-model",
+		WebClientChatModelClient client = new WebClientChatModelClient(baseUrl, "deepseek-flash",
 				"Synthetic system prompt.", "test-only", responseTimeout, responseTimeout, 512);
 		return client.start(new ChatModelRequest("Synthetic question.",
 				List.of(new ChatStore.TurnRecord("Synthetic prior", "Synthetic answer"))),

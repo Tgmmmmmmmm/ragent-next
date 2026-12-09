@@ -9,12 +9,19 @@ import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.LinkedHashSet;
 import java.util.Locale;
+import java.util.Set;
 
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
 final class LiveGrantLoader {
+
+	private static final String PROVIDER_HOST = "api.deepseek.com";
+	private static final String PROVIDER_MODEL = "deepseek-flash";
+	private static final BigDecimal MIN_INPUT_USD_PER_TOKEN = new BigDecimal("0.0000003");
+	private static final BigDecimal MIN_OUTPUT_USD_PER_TOKEN = new BigDecimal("0.0000012");
 
 	record LiveModelSettings(
 			String baseUrl,
@@ -22,7 +29,9 @@ final class LiveGrantLoader {
 			String apiKey,
 			Duration connectTimeout,
 			Duration responseTimeout,
+			Duration deadline,
 			int maxOutputTokens,
+			Set<String> allowedFixtures,
 			ChatCallBudget.Policy budgetPolicy) {
 	}
 
@@ -30,7 +39,7 @@ final class LiveGrantLoader {
 
 	private final ObjectMapper objectMapper = new ObjectMapper();
 
-	LiveModelSettings load(String grantFile, String apiKeyFile, Clock clock) {
+	LiveModelSettings load(String grantFile, String apiKeyFile, Clock clock, Duration runtimeDeadline) {
 		if (grantFile == null || grantFile.isBlank() || apiKeyFile == null || apiKeyFile.isBlank()) {
 			throw new IllegalStateException("Live mode requires grant-file and api-key-file");
 		}
@@ -39,6 +48,10 @@ final class LiveGrantLoader {
 		String model = requiredText(grant, "model");
 		String allowedHost = requiredText(grant, "allowedHost").toLowerCase(Locale.ROOT);
 		URI uri = validateLiveUrl(baseUrl, allowedHost);
+		if (!PROVIDER_MODEL.equals(model)) {
+			throw new IllegalStateException("Live grant model is outside the approved DeepSeek model");
+		}
+		Set<String> allowedFixtures = requiredFixtures(grant);
 		Instant expiresAt = Instant.parse(requiredText(grant, "expiresAt"));
 		if (!clock.instant().isBefore(expiresAt)) {
 			throw new IllegalStateException("Live grant has expired");
@@ -54,20 +67,47 @@ final class LiveGrantLoader {
 		BigDecimal outputUsdPerToken = requiredDecimal(grant, "outputUsdPerToken");
 		Duration connectTimeout = Duration.parse(requiredText(grant, "connectTimeout"));
 		Duration responseTimeout = Duration.parse(requiredText(grant, "responseTimeout"));
+		Duration deadline = Duration.parse(requiredText(grant, "deadline"));
 		if (maxCalls < 1 || maxCalls > 4 || maxInputTokens < 1 || maxInputTokens > 4096
 				|| maxOutputTokens < 1 || maxOutputTokens > 512
 				|| maxCostUsd.signum() <= 0 || maxCostUsd.compareTo(new BigDecimal("0.10")) > 0
-				|| inputUsdPerToken.signum() <= 0 || outputUsdPerToken.signum() <= 0
+				|| inputUsdPerToken.compareTo(MIN_INPUT_USD_PER_TOKEN) < 0
+				|| outputUsdPerToken.compareTo(MIN_OUTPUT_USD_PER_TOKEN) < 0
 				|| !connectTimeout.isPositive() || !responseTimeout.isPositive()
 				|| connectTimeout.compareTo(Duration.ofSeconds(5)) > 0
-				|| responseTimeout.compareTo(Duration.ofSeconds(10)) > 0) {
+				|| responseTimeout.compareTo(Duration.ofSeconds(10)) > 0
+				|| !deadline.isPositive() || deadline.compareTo(Duration.ofSeconds(30)) > 0) {
 			throw new IllegalStateException("Live grant values exceed the approved contract");
 		}
+		if (!deadline.equals(runtimeDeadline)) {
+			throw new IllegalStateException("Live grant deadline does not match the runtime deadline");
+		}
 		String apiKey = readSecret(Path.of(apiKeyFile));
-		return new LiveModelSettings(uri.toString(), model, apiKey, connectTimeout, responseTimeout,
-				maxOutputTokens,
+		return new LiveModelSettings(uri.toString(), model, apiKey, connectTimeout, responseTimeout, deadline,
+				maxOutputTokens, allowedFixtures,
 				new ChatCallBudget.Policy(expiresAt, maxCalls, maxInputTokens, maxOutputTokens, maxCostUsd,
 						inputUsdPerToken, outputUsdPerToken));
+	}
+
+	private Set<String> requiredFixtures(JsonNode grant) {
+		JsonNode values = grant.path("allowedFixtures");
+		if (!values.isArray() || values.isEmpty()) {
+			throw new IllegalStateException("Live grant is missing allowedFixtures");
+		}
+		Set<String> fixtures = new LinkedHashSet<>();
+		for (JsonNode value : values) {
+			if (!value.isString() || value.asString().isBlank()) {
+				throw new IllegalStateException("Live grant has an invalid allowed fixture");
+			}
+			String fixture = value.asString();
+			if (!SyntheticFixtures.isApproved(fixture)) {
+				throw new IllegalStateException("Live grant has an unapproved fixture");
+			}
+			if (!fixtures.add(fixture)) {
+				throw new IllegalStateException("Live grant has a duplicate allowed fixture");
+			}
+		}
+		return Set.copyOf(fixtures);
 	}
 
 	private JsonNode readBoundedJson(Path path) {
@@ -108,11 +148,12 @@ final class LiveGrantLoader {
 		}
 		String host = uri.getHost();
 		if (!"https".equalsIgnoreCase(uri.getScheme()) || host == null
-				|| !host.toLowerCase(Locale.ROOT).equals(allowedHost)
+				|| !PROVIDER_HOST.equals(host.toLowerCase(Locale.ROOT))
+				|| !PROVIDER_HOST.equals(allowedHost)
 				|| uri.getUserInfo() != null || uri.getQuery() != null || uri.getFragment() != null
 				|| (uri.getPort() != -1 && uri.getPort() != 443)
 				|| (uri.getPath() != null && !uri.getPath().isEmpty() && !"/".equals(uri.getPath()))) {
-			throw new IllegalStateException("Live base URL is outside the approved HTTPS target");
+			throw new IllegalStateException("Live base URL is outside the approved DeepSeek HTTPS target");
 		}
 		return uri;
 	}

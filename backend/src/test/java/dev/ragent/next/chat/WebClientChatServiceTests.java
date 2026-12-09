@@ -56,8 +56,8 @@ class WebClientChatServiceTests {
 		UUID runId = UUID.randomUUID();
 		stub.reset((exchange, request) -> DeterministicOpenAiStub.sse(exchange,
 				List.of(DeterministicOpenAiStub.roleChunk(), DeterministicOpenAiStub.textChunk("Hel"),
-						DeterministicOpenAiStub.textChunk("lo"), DeterministicOpenAiStub.stopChunk(),
-						DeterministicOpenAiStub.usageChunk(), "[DONE]")));
+						DeterministicOpenAiStub.textChunk("lo"),
+						DeterministicOpenAiStub.stopChunkWithUsage(), "[DONE]")));
 
 		ChatTestSupport.StreamResult result = ChatTestSupport.stream(mockMvc, objectMapper,
 				ChatTestSupport.nonce(mockMvc, objectMapper), conversationId, runId, true,
@@ -182,7 +182,7 @@ class WebClientChatServiceTests {
 		@Bean
 		@Primary
 		ChatModelClient webClientChatModelClient(DeterministicOpenAiStub stub) {
-			return new WebClientChatModelClient(stub.baseUrl(), "stub-model",
+			return new WebClientChatModelClient(stub.baseUrl(), "deepseek-flash",
 					"Synthetic system prompt.", "test-only", Duration.ofSeconds(3),
 					Duration.ofSeconds(3), 512);
 		}

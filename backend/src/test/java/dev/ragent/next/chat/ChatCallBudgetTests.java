@@ -30,6 +30,17 @@ class ChatCallBudgetTests {
 	}
 
 	@Test
+	void knownUsageKeepsSubsequentCallsWithinTheSameGrant() {
+		ChatCallBudget budget = new ChatCallBudget(policy(NOW.plus(Duration.ofMinutes(15)), 4, 4096,
+				new BigDecimal("0.10")), "Synthetic system prompt.", CLOCK);
+		ChatModelRequest request = new ChatModelRequest("Synthetic question", List.of());
+		ChatCallBudget.Reservation first = budget.tryReserve(request).orElseThrow();
+
+		assertThat(budget.usageWithinReservation(first, new ChatModelClient.Usage(true, 7, 2))).isTrue();
+		assertThat(budget.tryReserve(request)).isPresent();
+	}
+
+	@Test
 	void rejectsExpiredInputAndCostCapacityBeforeDispatch() {
 		ChatCallBudget expired = new ChatCallBudget(
 				policy(NOW, 4, 4096, BigDecimal.ZERO), "Synthetic system prompt.", CLOCK);

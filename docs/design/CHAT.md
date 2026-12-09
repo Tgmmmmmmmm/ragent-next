@@ -4,8 +4,9 @@ v0.0.1 First Chat 和 v0.0.2 Local Chat 已发布，其合同分别由 FIRST-01�
 保留并继续用于适用回归。v0.0.2 的 F-04/F-05/F-06 已完成，Tag/Release 已发布，尚未部署。
 v0.1.0 Minimal Chat 的 A–H 设计已经维护者批准；F-07 已确定 WebClient + Reactor Netty，
 接入现有 Chat 生命周期并从 main `c6e405407420a0cc68768c26272f5da6d3d18945` 合并。
-F-08 已实现受控模式并处于精确 PR CI 与独立审查；F-09 尚未开始，完整 MIN 验收仍待
-实际 Live 证据。任务和验收事实以实际 Issue/PR、Git、CI 和发布制品为准。
+F-08 已实现受控模式，并从 main `9e087f2684295532ba25dd42560df4c5126798ee` 合并、
+DONE；F-09 第一阶段正在进行非 Live 验收、候选制品和 Live 专项授权准备，完整 MIN
+验收仍待实际 Live 证据。任务和验收事实以实际 Issue/PR、Git、CI 和发布制品为准。
 
 ## v0.0.1 First Chat（RELEASED）
 
@@ -241,7 +242,7 @@ LOCAL 编号保持不变。下表 F-04/F-05 适用子断言已 DONE；F-06 独�
 | LOCAL-11 | 多轮、New Chat、会话过期/容量/历史错误及明确失败。 | 取消后继续、Stop/Stopping 和目标终态；Playwright 覆盖完整用户链路。 | F-04/F-05 DONE |
 | LOCAL-12 | NOT_RUN；仅 F-06 版本验收。 | 精确 SHA、干净构建、逐文件哈希、移除候选标签后独立加载、真实 Nginx 启动停止及隔离。 | F-06 DONE / v0.0.2 RELEASED |
 
-## v0.1.0 Minimal Chat（DESIGN_APPROVED / F08_REVIEW_PENDING）
+## v0.1.0 Minimal Chat（DESIGN_APPROVED / F-08 DONE / F-09 ACCEPTANCE_PREP）
 
 ### 范围与模式
 
@@ -291,9 +292,13 @@ WebClient + Reactor Netty 为唯一生产技术路径。生产依赖只保留 `s
 `reactor-netty-http`，决策和测试证据见 [F-07 准入记录](../F-07-ADMISSION.md)。
 
 F-08 候选已把 Fake/Stub/Live 接入同一生命周期：默认 Fake；Stub 只接受固定 internal
-HTTP host 与 dummy key；Live 必须从只读 grant/API key 文件构造，并用固定 HTTPS host、
+HTTP host 与 dummy key；Live 必须从只读 grant/DeepSeek API key 文件构造，并固定
+`https://api.deepseek.com/chat/completions`、模型 `deepseek-flash`、thinking disabled、
 连接/读取/总 deadline、最多 4 次物理调用、4096/512 Token、0.10 USD 和 15 分钟上界
 fail-closed。预算在派发前保守预留，拒绝不调用下游；前端只读取模式、超时和固定 fixture。
+runtime grant 必须显式绑定 `allowedFixtures` 和 `deadline`。允许列表必须非空、唯一
+且全部属于服务端批准 fixture；UI 只显示该列表，服务端拒绝列表外的 fixture。grant
+deadline 必须与 `app.chat.deadline` 完全一致，否则 Live 启动失败。该约束编号为 B-04。
 本地 Stub 已通过真实 Nginx、首段、多轮、usage、取消/socket 退出、物理请求计数和外网
 隔离。真实 Live、凭据和 Provider 请求仍为 NOT_RUN，MIN-11 不是 PASS。
 
@@ -309,12 +314,13 @@ fail-closed。预算在派发前保守预留，拒绝不调用下游；前端只
 
 ### 流协议、分段与终态
 
-对选定的 Chat Completions 文本协议，只有同时满足一条 choice、纯文本、`finish_reason`
+对 DeepSeek Chat Completions 文本协议，只有同时满足一条 choice、纯文本、`finish_reason`
 为 `stop` 且出现明确 `[DONE]`、输出非空，才允许 SUCCEEDED。`length`、
 `content_filter`、`tool_calls`、异常终止、缺少终止标记的 EOF、非法帧和半流均不是成功。
-finish reason 后允许合法的 usage-only chunk；usage 缺失不推翻已证实正常文本终态，但费用
-为 UNKNOWN。不能把 EOF 或 SDK onComplete 等同于明确协议终止。变更协议需重新确定同等
-终止证据。
+DeepSeek 通常在最后一个内容块附带 `usage`，现有 usage-only chunk 解析继续保留兼容；
+usage 缺失不推翻已证实正常文本终态，但费用为 UNKNOWN。`: keep-alive` 注释和空行可出现在
+任意事件之间，不得作为业务事件、成功输出或 deadline 重置依据。不能把 EOF 或 SDK
+onComplete 等同于明确协议终止。变更协议需重新确定同等终止证据。
 
 真实首个非空增量尽早发送；之后累计到 32 code points 再发，最后合法完成时 flush 尾块。
 Unicode 不拆代理对；失败或取消只保留已经送达的部分内容，不强制 flush 未授权文本。
@@ -371,11 +377,14 @@ Live UI 只接受维护者批准的固定合成 fixture，由服务端校验，�
 CSRF 和无 CORS；nonce/UUID 不是认证。不得宣称 `store=false` 等于零保留。
 
 Live 设计上界为单进程、单次人工启动、有效期 15 分钟、最多 4 次实际 Provider POST、
-每次输入不超过 4096 Token、输出不超过 512 Token（包含供应商计费的 reasoning Token）、
-总预算 0.10 USD、默认 1 个 Live worker。该 grant 仍须为具体调用单独书面批准 endpoint、
-model、fixture、次数、Token、金额/币种、deadline、有效期、执行 SHA/制品和注入方法。
-调用前核实模型支持和真实标准费率，使用完整 system/history/message 与协议开销计算保守
-上界；不能用字符/4 充当安全上界。若无法证明支持、费率或预算足够，停止并申请合同变更。
+每次输入不超过 4096 Token、输出不超过 512 Token、总预算 0.10 USD、默认 1 个 Live
+worker。Provider、endpoint、模型和 thinking 已固定；该 grant 仍须为具体调用单独书面
+批准 `allowedFixtures`、`deadline`、次数、Token、金额/币种、有效期、执行 SHA/制品和
+注入方法。
+费用按 DeepSeek 官方高峰期非缓存费率（输入 2 元/百万 Token、输出 8 元/百万 Token）
+估算，并采用保守汇率下限换算为 `0.0000003` / `0.0000012` USD/Token；不要求精确
+tokenizer 或供应商内部协议开销证明。4 次物理调用的本地保守预留为 0.0073728 USD。
+本地预算和 usage 不是供应商绝对扣费保证；实际费用仍以供应商账单核对。
 
 每次发送前在短锁内预留调用次数和保守费用；未派发的本地明确拒绝不消耗次数；一旦派发，
 取消、超时或 UNKNOWN 都不退次数；unknown usage 按保守预留占用，不当零。观察到超预留
@@ -383,6 +392,34 @@ model、fixture、次数、Token、金额/币种、deadline、有效期、执行
 进程内预算不能防止重启后重复授权；不得自动重启或复用旧 grant，退出即作废。若需要跨
 进程强制总预算，本版不能开放 Live。真实费用以供应商实际计费记录核对；本地取消不保证
 远端停止计费。CI 禁止 Live。
+
+### Win10/Docker Live 执行门禁
+
+Docker Desktop 在 Win10 上不能仅靠容器网络名或 Windows Firewall 进程规则证明按容器的
+目标 allowlist。当前 `compose.live.yaml` 只是把 App 接入维护者提供的外部
+`provider-egress` 网络，本身不能证明 App 没有直接 NAT/公网出口，因此当前 Compose
+静态通过不等于网络门禁通过，Live 保持关闭。
+
+批准前置的最简可行方案是维护者提供专用 Linux egress gateway/VM 网络命名空间：App
+只加入 internal 网络，经专用 gateway 的 TLS 透传访问 `api.deepseek.com:443`；
+gateway 只配置该固定 upstream，App 没有公网默认路由、代理绕过或第二出口。如果维护者
+不能提供并验证该单出口网络，不得把当前 external bridge 当作等效约束，也不得启动 Live。
+
+取得独立 Live 授权后，allow 验证从 App 容器执行不发送 HTTP 请求的
+`openssl s_client -connect api.deepseek.com:443 -servername api.deepseek.com -brief`；
+deny 验证从同一容器访问控制 canary、`example.com:443` 和其他端口均必须失败，而独立
+control 网络访问 canary 成功。验证失败、TLS 名称不符或出现第二出口时不得发送模型请求。
+
+WebClient 对每个请求发送 `Connection: close`，使一次物理 POST 对应一个 egress TCP
+连接。POST 计数以「进程内预算派发计数 + gateway 上游连接接受计数」交叉核验；两者均
+不得超过 grant 的 4 次。redirect、retry、fallback 和 auth refresh 必须为 0。连接建立
+前失败时 gateway 计数可为 0，但本地预算已占用，仍不得补发。
+
+宿主机凭据变量固定为 `RAGENT_NEXT_KEY`，不保留旧变量 fallback。
+`scripts/check-live-key-presence.ps1` 只验证存在性，不读取或输出值/长度。实际运行时，
+维护者应把环境变量写入当前用户独占 ACL 的临时文件，路径通过
+`RAGENT_LIVE_API_KEY_FILE` 交给 Compose；Docker 仅以只读 secret 挂载。无论成功或失败
+都在 `finally` 中删除临时 Key 和 grant 文件；不得进入 shell 历史、日志、CI 或仓库。
 
 ### 实施时处理的基线问题
 
@@ -408,7 +445,7 @@ CI 与独立审查完成前不将任一 MIN 项声明为最终 PASS。
 |---|---|
 | MIN-01 | 模型框架兼容、许可/漏洞和最小准入实验完成，有明确唯一选择及证据；真实 HTTP Stub 不是 mock bean。 |
 | MIN-02 | 实际请求包含成功历史快照、固定模型和合成数据；失败/取消不进入历史；首段早于终止。 |
-| MIN-03 | 正常终止、usage-only、未知 usage 通过；截断/EOF/非法帧/空输出/length/tool_calls 等不得假成功。 |
+| MIN-03 | 正常终止、末尾 usage/独立 usage-only、未知 usage 通过；SSE keep-alive 注释不产生业务事件；截断/EOF/非法帧/空输出/length/tool_calls 等不得假成功。 |
 | MIN-04 | 429/5xx/连接/半流/redirect/取消不产生第二次物理请求；未知结果不盲重试；明确拒绝与 UNKNOWN 区分。 |
 | MIN-05 | 取消先后、连接/读阻塞、deadline、断开和成功竞争正确；终态独立于网络，实际退出后才一次释放容量。 |
 | MIN-06 | 上游帧/累计/事件、下游 66/32 KiB、Unicode、历史 Token、总 deadline、执行和内存全有界。 |
@@ -427,10 +464,11 @@ CI 与独立审查完成前不将任一 MIN 项声明为最终 PASS。
 ### 任务顺序与剩余决策
 
 任务顺序固定为 F-07 框架准入与最小模型边界 → F-08 受控 Minimal Chat → F-09 正式验收
-与发布准备。只有前一任务 DONE 并获得下一任务独立授权才开始；当前 F-07 DONE，F-08
-实施候选等待 PR CI、独立审查和合并批准，F-09 未开始。
+与发布准备。只有前一任务 DONE 并获得下一任务独立授权才开始；当前 F-07、F-08 DONE，
+F-09 第一阶段已获授权并正在进行非 Live 验收、候选制品和 Live 专项授权准备。
 F-09 不包含 Tag/Release 或部署授权。实际 Live 调用、最终 Tag/Release 和部署分别批准。
 
-尚未确定的事实包括：Provider/endpoint/model、真实价格和 Token 计数/计费上界、受限
-出口实现、具体 Live grant。验证若要求改变协议、资源、安全或费用合同，须提交实证、
+已固定的事实包括：DeepSeek Provider、`api.deepseek.com/chat/completions` endpoint、
+`deepseek-flash` 模型、thinking disabled 和高期非缓存费率估算。尚未确定的事实包括：
+受限出口实现、只读 secret 注入点和具体 Live grant。验证若要求改变协议、资源、安全或费用合同，须提交实证、
 最小替代方案和影响，由维护者决定，不能降低门禁。
