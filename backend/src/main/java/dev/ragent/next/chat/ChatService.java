@@ -456,6 +456,9 @@ public class ChatService {
 		}
 
 		private boolean finish() throws IOException {
+			if (deadlineExpired()) {
+				throw new DeadlineExceededException();
+			}
 			if (pending.isEmpty()) {
 				return chunks > 0;
 			}

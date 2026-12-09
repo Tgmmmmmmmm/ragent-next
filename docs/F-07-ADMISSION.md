@@ -53,11 +53,13 @@
   usage、provider error 映射和上游小片段到下游 32 code point 分段。
 - `ChatServicePhysicalExitTests`：证明 done 已送达后，若 transport 尚未退出，容量仍被
   占用且后续请求得到 429；实际退出后容量才恢复。
+- `ChatServiceDeadlineRaceTests`：即使合法 Completed 在总 deadline 之后才返回，也不得
+  提交成功 Turn，终态必须为 `deadline_exceeded`。
 - 前端协议边界同步到最多 64 个 chunk/66 个业务事件；完整前端 22 项单测、lint、
   typecheck 和生产构建通过。
 - 原有 FIRST/LOCAL、安全、取消、并发、窗口边界和 Fake 回归继续执行；本地完整后端
-  套件为 74 项，72 PASS、2 项仅因未设置隔离 canary 而 SKIP。
-- 固定 JDK 容器 `--network none` 执行同一完整套件：74 项，72 PASS、2 项 canary 条件
+  套件为 75 项，73 PASS、2 项仅因未设置隔离 canary 而 SKIP。
+- 固定 JDK 容器 `--network none` 执行同一完整套件：75 项，73 PASS、2 项 canary 条件
   测试 SKIP；所有 loopback Stub 与 WebClient transport 测试通过。
 - 最终生产闭包：116 个 Maven 坐标、116 个 CycloneDX 组件、OSV 覆盖 116 个坐标且
   漏洞 0；第三方许可报告 112 个条目通过现有允许列表。
