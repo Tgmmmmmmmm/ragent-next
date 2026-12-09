@@ -39,6 +39,12 @@ F-07 已淘汰 Spring AI 2.1.0，确定 Spring WebClient + 显式 Reactor Netty 
 tokenizer 或供应商内部协议开销证明，本地预算不承诺供应商绝对扣费。具体资源、协议、
 终态、UI 和验收见 [CHAT](design/CHAT.md)。
 
+Live 出站使用单一 Nginx stream gateway：App 仅位于 internal 网络，静态解析
+`api.deepseek.com` 到 gateway；gateway 按 SNI 将固定 `api.deepseek.com:443` TLS
+透传到独立出站网络，其他目标失败且不持有凭据。gateway 自身不得解析固定 hostname 到
+自身，App 保持端到端 TLS 校验。连接级 gateway 日志与 App 派发前预算计数是两类证据，
+不得把 TLS 网络连接数声明为模型 POST 数。
+
 F-08 已在同一 Chat 包内增加 `FAKE/STUB/LIVE` 装配，不扩展业务模型：Fake 默认；
 Stub 固定 internal HTTP host 和 dummy key；Live 只从显式 grant/DeepSeek API key 文件
 构造，固定 `api.deepseek.com/chat/completions`、`deepseek-flash`、thinking disabled、

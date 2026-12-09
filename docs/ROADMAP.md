@@ -27,8 +27,9 @@ v0.0.2 的 F-04、F-05、F-06 DONE，`v0.0.2` Tag 和 GitHub Release 对应的�
 F-07 已从 main `c6e405407420a0cc68768c26272f5da6d3d18945` 合并并 DONE。F-08 已实现
 Fake/Stub/显式 Live 配置、固定合成 fixture、预算和 UI，并从 main
 `9e087f2684295532ba25dd42560df4c5126798ee` 合并、DONE。F-09 第一阶段正在进行非 Live
-验收、候选制品和 Live 专项授权准备；真实 Live 仍为 NOT_RUN，完整 MIN 验收待后续
-Live 证据。任务和验收事实
+验收、候选制品和 Live 专项授权准备。当前独立任务分支已给出专用 Nginx TLS 透传
+gateway，并通过实际无凭据 allow/deny、DNS 自循环和连接/POST 语义分离验证；该候选仍须
+CI、独立安全和合并批准。真实 Live 仍为 NOT_RUN，完整 MIN 验收待后续 Live 证据。任务和验收事实
 以实际 Issue/PR、Git、CI 和发布制品为准。
 
 | ID | 状态 / 前置 | 任务与退出条件 |
@@ -41,7 +42,7 @@ Live 证据。任务和验收事实
 | F-06 | DONE / v0.0.2 RELEASED | 版本验收与发布准备：完整 LOCAL 与适用 FIRST 回归，依赖漏洞/许可/秘密门禁，精确源码与构建输入，实际制品、逐文件 SHA-256、独立加载和真实 Nginx 验证。Tag/Release 已单独批准并发布；未部署。 |
 | F-07 | DONE | 框架准入与最小模型边界：已淘汰 Spring AI 2.1.0，确定 WebClient + Reactor Netty；统一 Fake 与 Adapter 的 ChatService、Store、执行和 SSE 路径，完成明确终止、无重试、不可重置 deadline、有界读取、取消与真实 transport 退出及适用错误映射。已合并到 main `c6e405407420a0cc68768c26272f5da6d3d18945`。 |
 | F-08 | DONE | 受控 Minimal Chat：Fake 默认、Stub 和显式 fail-closed Live 模式、安全拓扑、只读 secret、固定合成 fixture、预算、取消/超时、UI 模式和 usage 已合并；Stub via Nginx、物理请求计数及外网隔离通过，精确 PR CI 与增量独立审查通过。真实 Live 未启动，MIN-11 未运行。 |
-| F-09 | IN_PROGRESS / F-08 DONE | 正式验收与发布准备：当前执行完整适用 FIRST/LOCAL/MIN 非 Live 门禁、候选制品冻结和具体 Live 专项授权申请；仅在专项授权下执行少量有界 Live 并保存脱敏证据。无 Live 证据只能申请明确 Fake RC，Tag/Release/部署另行批准。 |
+| F-09 | IN_PROGRESS / F-08 DONE | 正式验收与发布准备：当前执行完整适用 FIRST/LOCAL/MIN 非 Live 门禁、候选制品冻结、专用受限 egress gateway 和具体 Live 专项授权申请；仅在专项授权下执行少量有界 Live 并保存脱敏证据。无 Live 证据只能申请明确 Fake RC，Tag/Release/部署另行批准。 |
 
 F-01 是短准备工作，不是 Bootstrap 版本。初始仓库尚未存在时允许经明确授权提交并推送基线；首个代码任务采用分支与 PR。没有远端/CI 时如实记录缺口并请求明确替代方案，不能以长期本地闭门开发代替计划。F-04 开工前已先合并 v0.0.2 文档交接；v0.1.0 文档交接合并只形成 F-07 进入门禁，不构成框架试验、代码实施、依赖引入、Live、验收、合并或发布授权。即使文档合同已同步，仍须维护者另行授权 F-07。
 

@@ -127,8 +127,24 @@ docker compose -f compose.yaml -f compose.stub.yaml --profile verify --profile s
 
 该场景验证 Nginx 主链路、首段早于完成、成功历史、已知 usage、Stop 后的真实
 transport 退出，以及第 5 次调用在应用内被拒绝且 Stub 物理请求数不增加。
-`compose.live.yaml` 只提供显式 Live 配置边界，要求外部防火墙限制的出口网络和只读
-grant/API key 文件；未证明出口、费率、预算和专项授权时不得启动。
+`compose.live.yaml` 提供显式 Live 配置边界和专用 Nginx stream gateway。App 只加入
+internal 网络，并把固定 hostname `api.deepseek.com` 解析到 gateway；gateway 加入
+独立 `provider-egress` 网络，仅按 SNI 将 `api.deepseek.com:443` TLS 透传到真实
+Provider，其他 SNI 和端口失败。gateway 自身不带该 hostname alias，避免 DNS 自循环；
+端到端 TLS 与证书校验仍由 App 完成。未证明出口、费率、预算和专项授权时不得启动。
+
+无凭据网络门禁可单独验证实际 allow/deny、DNS 自循环、直连绕过和连接计数：
+
+```powershell
+pwsh -NoProfile -File scripts/verify-live-egress.ps1
+```
+
+该脚本只启动 gateway、internal probe 和 canary，不启动 Live App，不读取
+`RAGENT_NEXT_KEY`，不带 Authorization，也不发送模型 POST。TLS 连通性使用
+`api.deepseek.com:443` 的无凭据 HEAD；gateway 日志只证明网络连接数，不能证明 HTTP
+方法或 Provider POST 数。Live 的模型 POST 数必须由 App 在派发前维护的预算计数单独给出。
+脚本会使用并删除空的临时 secret 占位路径，仅用于 Compose 插值；结束或失败均清理专用
+Compose 项目和容器。
 
 Live key 只允许由维护者从宿主机变量 `RAGENT_NEXT_KEY` 在专用运行中注入，不提供旧
 变量 fallback。先用 `scripts/check-live-key-presence.ps1` 检查变量是否存在；该脚本

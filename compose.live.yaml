@@ -1,5 +1,5 @@
-# Requires an externally managed, firewall-restricted network with only the
-# approved api.deepseek.com:443 route. This file never supplies dummy secrets.
+# Live-only TLS passthrough. The app stays on the internal network; only the
+# gateway receives provider-egress. This file never supplies dummy secrets.
 services:
   app:
     environment:
@@ -11,17 +11,68 @@ services:
       SPRING_MVC_ASYNC_REQUEST_TIMEOUT: 35s
       APP_CHAT_LIVE_GRANT_FILE: /run/secrets/live-grant
       APP_CHAT_LIVE_API_KEY_FILE: /run/secrets/deepseek-api-key
+    depends_on:
+      egress-gateway:
+        condition: service_healthy
+    extra_hosts:
+      - "api.deepseek.com:172.28.0.10"
     secrets:
       - live-grant
       - deepseek-api-key
     networks:
       fake-only:
         ipv4_address: 172.28.0.2
-      provider-egress:
 
   proxy:
     volumes:
       - ./proxy/nginx.live.conf:/etc/nginx/nginx.conf:ro
+
+  egress-gateway:
+    image: nginxinc/nginx-unprivileged:stable-alpine@sha256:f5116ed4606f3eb015dd4a8e28cb9b351476dc0ad4bc6e9f93b19cec130cdf03
+    volumes:
+      - ./proxy/nginx.egress.conf:/etc/nginx/nginx.conf:ro
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m,mode=1777
+    cap_drop:
+      - ALL
+    cap_add:
+      - NET_BIND_SERVICE
+    security_opt:
+      - no-new-privileges:true
+    restart: "no"
+    healthcheck:
+      test: ["CMD", "nc", "-z", "127.0.0.1", "443"]
+      interval: 5s
+      timeout: 2s
+      start_period: 5s
+      retries: 12
+    networks:
+      fake-only:
+        ipv4_address: 172.28.0.10
+      provider-egress:
+
+  egress-probe:
+    profiles:
+      - egress-verify
+    image: nginxinc/nginx-unprivileged:stable-alpine@sha256:f5116ed4606f3eb015dd4a8e28cb9b351476dc0ad4bc6e9f93b19cec130cdf03
+    entrypoint:
+      - /bin/sh
+      - -c
+      - "trap 'exit 0' TERM INT; sleep infinity & wait"
+    read_only: true
+    tmpfs:
+      - /tmp:size=8m,mode=1777
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    restart: "no"
+    extra_hosts:
+      - "api.deepseek.com:172.28.0.10"
+    networks:
+      fake-only:
+        ipv4_address: 172.28.0.11
 
 secrets:
   live-grant:
@@ -31,5 +82,7 @@ secrets:
 
 networks:
   provider-egress:
-    external: true
-    name: ${RAGENT_LIVE_EGRESS_NETWORK:?RAGENT_LIVE_EGRESS_NETWORK is required}
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.30.0.0/24
