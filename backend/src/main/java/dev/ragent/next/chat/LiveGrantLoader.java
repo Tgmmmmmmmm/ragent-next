@@ -16,6 +16,11 @@ import tools.jackson.databind.ObjectMapper;
 
 final class LiveGrantLoader {
 
+	private static final String PROVIDER_HOST = "api.deepseek.com";
+	private static final String PROVIDER_MODEL = "deepseek-flash";
+	private static final BigDecimal MIN_INPUT_USD_PER_TOKEN = new BigDecimal("0.0000003");
+	private static final BigDecimal MIN_OUTPUT_USD_PER_TOKEN = new BigDecimal("0.0000012");
+
 	record LiveModelSettings(
 			String baseUrl,
 			String model,
@@ -39,6 +44,9 @@ final class LiveGrantLoader {
 		String model = requiredText(grant, "model");
 		String allowedHost = requiredText(grant, "allowedHost").toLowerCase(Locale.ROOT);
 		URI uri = validateLiveUrl(baseUrl, allowedHost);
+		if (!PROVIDER_MODEL.equals(model)) {
+			throw new IllegalStateException("Live grant model is outside the approved DeepSeek model");
+		}
 		Instant expiresAt = Instant.parse(requiredText(grant, "expiresAt"));
 		if (!clock.instant().isBefore(expiresAt)) {
 			throw new IllegalStateException("Live grant has expired");
@@ -57,7 +65,8 @@ final class LiveGrantLoader {
 		if (maxCalls < 1 || maxCalls > 4 || maxInputTokens < 1 || maxInputTokens > 4096
 				|| maxOutputTokens < 1 || maxOutputTokens > 512
 				|| maxCostUsd.signum() <= 0 || maxCostUsd.compareTo(new BigDecimal("0.10")) > 0
-				|| inputUsdPerToken.signum() <= 0 || outputUsdPerToken.signum() <= 0
+				|| inputUsdPerToken.compareTo(MIN_INPUT_USD_PER_TOKEN) < 0
+				|| outputUsdPerToken.compareTo(MIN_OUTPUT_USD_PER_TOKEN) < 0
 				|| !connectTimeout.isPositive() || !responseTimeout.isPositive()
 				|| connectTimeout.compareTo(Duration.ofSeconds(5)) > 0
 				|| responseTimeout.compareTo(Duration.ofSeconds(10)) > 0) {
@@ -108,11 +117,12 @@ final class LiveGrantLoader {
 		}
 		String host = uri.getHost();
 		if (!"https".equalsIgnoreCase(uri.getScheme()) || host == null
-				|| !host.toLowerCase(Locale.ROOT).equals(allowedHost)
+				|| !PROVIDER_HOST.equals(host.toLowerCase(Locale.ROOT))
+				|| !PROVIDER_HOST.equals(allowedHost)
 				|| uri.getUserInfo() != null || uri.getQuery() != null || uri.getFragment() != null
 				|| (uri.getPort() != -1 && uri.getPort() != 443)
 				|| (uri.getPath() != null && !uri.getPath().isEmpty() && !"/".equals(uri.getPath()))) {
-			throw new IllegalStateException("Live base URL is outside the approved HTTPS target");
+			throw new IllegalStateException("Live base URL is outside the approved DeepSeek HTTPS target");
 		}
 		return uri;
 	}

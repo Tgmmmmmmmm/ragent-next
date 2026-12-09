@@ -88,7 +88,7 @@ final class WebClientChatModelClient implements ChatModelClient {
 			ParserState parser = new ParserState(this::enqueueFailure);
 			Map<String, Object> body = requestBody(request);
 			Flux<ChatModelEvent> stream = webClient.post()
-				.uri("/v1/chat/completions")
+				.uri("/chat/completions")
 				.contentType(MediaType.APPLICATION_JSON)
 				.accept(MediaType.TEXT_EVENT_STREAM)
 				.bodyValue(body)
@@ -168,8 +168,9 @@ final class WebClientChatModelClient implements ChatModelClient {
 		Map<String, Object> body = new LinkedHashMap<>();
 		body.put("model", model);
 		body.put("stream", true);
-		body.put("max_completion_tokens", maxOutputTokens);
+		body.put("max_tokens", maxOutputTokens);
 		body.put("stream_options", Map.of("include_usage", true));
+		body.put("thinking", Map.of("type", "disabled"));
 		body.put("messages", messages);
 		return body;
 	}

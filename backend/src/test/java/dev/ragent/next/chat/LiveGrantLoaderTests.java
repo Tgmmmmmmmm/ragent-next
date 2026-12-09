@@ -31,13 +31,13 @@ class LiveGrantLoaderTests {
 	@Test
 	void loadsAValidBoundedHttpsGrantAndInjectedSecret() throws Exception {
 		Path keyFile = write("provider-key", "synthetic-secret-value");
-		Path grantFile = write("grant.json", grant("https://provider.example", "provider.example"));
+		Path grantFile = write("grant.json", grant("https://api.deepseek.com", "api.deepseek.com"));
 
 		LiveGrantLoader.LiveModelSettings settings = new LiveGrantLoader().load(grantFile.toString(),
 				keyFile.toString(), CLOCK);
 
-		assertThat(settings.baseUrl()).isEqualTo("https://provider.example");
-		assertThat(settings.model()).isEqualTo("synthetic-model");
+		assertThat(settings.baseUrl()).isEqualTo("https://api.deepseek.com");
+		assertThat(settings.model()).isEqualTo("deepseek-flash");
 		assertThat(settings.apiKey()).isEqualTo("synthetic-secret-value");
 		assertThat(settings.budgetPolicy().maxCalls()).isEqualTo(4);
 	}
@@ -45,27 +45,27 @@ class LiveGrantLoaderTests {
 	@Test
 	void rejectsHttpOrMismatchedTargetAndExpiredGrant() throws Exception {
 		Path keyFile = write("provider-key", "synthetic-secret-value");
-		Path httpGrant = write("http-grant.json", grant("http://provider.example", "provider.example"));
+		Path httpGrant = write("http-grant.json", grant("http://api.deepseek.com", "api.deepseek.com"));
 		assertThatThrownBy(() -> new LiveGrantLoader().load(httpGrant.toString(), keyFile.toString(), CLOCK))
 			.isInstanceOf(IllegalStateException.class);
 
 		Path mismatchGrant = write("mismatch-grant.json",
-				grant("https://provider.example", "other.example"));
+				grant("https://api.deepseek.com", "other.example"));
 		assertThatThrownBy(() -> new LiveGrantLoader().load(mismatchGrant.toString(), keyFile.toString(), CLOCK))
 			.isInstanceOf(IllegalStateException.class);
 
 		Path expiredGrant = write("expired-grant.json", """
 				{
-				  "baseUrl": "https://provider.example",
-				  "allowedHost": "provider.example",
-				  "model": "synthetic-model",
+				  "baseUrl": "https://api.deepseek.com",
+				  "allowedHost": "api.deepseek.com",
+				  "model": "deepseek-flash",
 				  "expiresAt": "2026-12-08T00:00:00Z",
 				  "maxCalls": 4,
 				  "maxInputTokens": 4096,
 				  "maxOutputTokens": 512,
 				  "maxCostUsd": 0.10,
-				  "inputUsdPerToken": 0.000001,
-				  "outputUsdPerToken": 0.000002,
+				  "inputUsdPerToken": 0.0000003,
+				  "outputUsdPerToken": 0.0000012,
 				  "connectTimeout": "PT5S",
 				  "responseTimeout": "PT10S"
 				}
@@ -79,14 +79,14 @@ class LiveGrantLoaderTests {
 	void rejectsGrantValidityAndTimeoutsAboveTheApprovedBounds() throws Exception {
 		Path keyFile = write("provider-key", "synthetic-secret-value");
 		Path longGrant = write("long-grant.json",
-				grant("https://provider.example", "provider.example")
+				grant("https://api.deepseek.com", "api.deepseek.com")
 					.replace("2026-12-09T00:10:00Z", "2026-12-09T00:15:01Z"));
 		assertThatThrownBy(() -> new LiveGrantLoader().load(longGrant.toString(), keyFile.toString(), CLOCK))
 			.isInstanceOf(IllegalStateException.class)
 			.hasMessageContaining("15 minute");
 
 		Path slowConnectGrant = write("slow-connect-grant.json",
-				grant("https://provider.example", "provider.example")
+				grant("https://api.deepseek.com", "api.deepseek.com")
 					.replace("\"connectTimeout\": \"PT5S\"", "\"connectTimeout\": \"PT5.001S\""));
 		assertThatThrownBy(
 				() -> new LiveGrantLoader().load(slowConnectGrant.toString(), keyFile.toString(), CLOCK))
@@ -97,16 +97,51 @@ class LiveGrantLoaderTests {
 	@Test
 	void rejectsNonCanonicalLiveTargets() throws Exception {
 		Path keyFile = write("provider-key", "synthetic-secret-value");
-		for (String baseUrl : List.of("https://provider.example/?query=yes",
-				"https://provider.example/v1", "https://provider.example:8443",
-				"https://user@provider.example")) {
+		for (String baseUrl : List.of("https://api.deepseek.com/?query=yes",
+				"https://api.deepseek.com/v1", "https://api.deepseek.com:8443",
+				"https://user@api.deepseek.com")) {
 			Path grantFile = write("target-" + baseUrl.hashCode() + ".json",
-					grant(baseUrl, "provider.example"));
+					grant(baseUrl, "api.deepseek.com"));
 			assertThatThrownBy(
 					() -> new LiveGrantLoader().load(grantFile.toString(), keyFile.toString(), CLOCK))
 				.isInstanceOf(IllegalStateException.class)
-				.hasMessageContaining("approved HTTPS target");
+				.hasMessageContaining("approved DeepSeek HTTPS target");
 		}
+	}
+
+	@Test
+	void rejectsAnyProviderOrModelOutsideTheFixedDeepSeekTarget() throws Exception {
+		Path keyFile = write("provider-key", "synthetic-secret-value");
+		Path otherHost = write("other-host.json",
+				grant("https://api.example.com", "api.example.com"));
+		assertThatThrownBy(() -> new LiveGrantLoader().load(otherHost.toString(), keyFile.toString(), CLOCK))
+			.isInstanceOf(IllegalStateException.class)
+			.hasMessageContaining("DeepSeek");
+
+		Path otherModel = write("other-model.json",
+				grant("https://api.deepseek.com", "api.deepseek.com")
+					.replace("\"model\": \"deepseek-flash\"", "\"model\": \"other-model\""));
+		assertThatThrownBy(() -> new LiveGrantLoader().load(otherModel.toString(), keyFile.toString(), CLOCK))
+			.isInstanceOf(IllegalStateException.class)
+			.hasMessageContaining("DeepSeek model");
+	}
+
+	@Test
+	void rejectsRatesBelowThePeakNonCachedDeepSeekEstimate() throws Exception {
+		Path keyFile = write("provider-key", "synthetic-secret-value");
+		Path lowInput = write("low-input.json",
+				grant("https://api.deepseek.com", "api.deepseek.com")
+					.replace("\"inputUsdPerToken\": 0.0000003", "\"inputUsdPerToken\": 0.0000002"));
+		assertThatThrownBy(() -> new LiveGrantLoader().load(lowInput.toString(), keyFile.toString(), CLOCK))
+			.isInstanceOf(IllegalStateException.class)
+			.hasMessageContaining("approved contract");
+
+		Path lowOutput = write("low-output.json",
+				grant("https://api.deepseek.com", "api.deepseek.com")
+					.replace("\"outputUsdPerToken\": 0.0000012", "\"outputUsdPerToken\": 0.0000011"));
+		assertThatThrownBy(() -> new LiveGrantLoader().load(lowOutput.toString(), keyFile.toString(), CLOCK))
+			.isInstanceOf(IllegalStateException.class)
+			.hasMessageContaining("approved contract");
 	}
 
 	private Path write(String name, String value) throws Exception {
@@ -120,14 +155,14 @@ class LiveGrantLoaderTests {
 				{
 				  "baseUrl": "%s",
 				  "allowedHost": "%s",
-				  "model": "synthetic-model",
+				  "model": "deepseek-flash",
 				  "expiresAt": "2026-12-09T00:10:00Z",
 				  "maxCalls": 4,
 				  "maxInputTokens": 4096,
 				  "maxOutputTokens": 512,
 				  "maxCostUsd": 0.10,
-				  "inputUsdPerToken": 0.000001,
-				  "outputUsdPerToken": 0.000002,
+				  "inputUsdPerToken": 0.0000003,
+				  "outputUsdPerToken": 0.0000012,
 				  "connectTimeout": "PT5S",
 				  "responseTimeout": "PT10S"
 				}

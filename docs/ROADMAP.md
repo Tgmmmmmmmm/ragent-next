@@ -51,14 +51,19 @@ F-01 是短准备工作，不是 Bootstrap 版本。初始仓库尚未存在时�
   Chat。Fake 保持默认；Stub 是真实 HTTP 协议的本地替身，不是第二个生产 Adapter。
   不提前建设持久化、身份认证、永久预算、Attempt、恢复、RAG 或 Agent。
 - F-07 已按准入证据淘汰 Spring AI 2.1.0，确定 WebClient + Reactor Netty 为唯一生产
-  技术路径；只保留一个生产 Adapter，落选依赖和框架对照平台已移除。具体 Provider、
-  endpoint 和 model 仍未确定。
+  技术路径；只保留一个生产 Adapter，落选依赖和框架对照平台已移除。F-09 将唯一
+  Provider 固定为 DeepSeek，endpoint 为 `https://api.deepseek.com/chat/completions`，
+  模型为 `deepseek-flash` 且显式关闭 thinking；不保留双 Provider 路径。
 - 现有 ChatService、Store、Run、执行和 SSE 生命周期由 Fake 与真实 Adapter 共用，
   不创建通用 Provider SPI。终态、事件送达和物理 worker/transport 退出是不同事实；
   网络 I/O 不持业务锁，容量只在确认实际退出后释放。
 - Live 设计上界为单进程单次人工启动、15 分钟、最多 4 次物理 Provider POST、
   每次输入 4096 Token、输出 512 Token、总预算 0.10 USD、并发 1、零队列。该上界不是
-  调用授权；具体 endpoint、模型、费用和有效期仍须专项批准。
+  调用授权。费用按 DeepSeek 官方高峰期非缓存费率（输入 2 元/百万 Token、输出
+  8 元/百万 Token）估算，并以保守汇率下限换算为 grant 费率；
+  `inputUsdPerToken=0.0000003`、`outputUsdPerToken=0.0000012`。不要求精确 tokenizer
+  或供应商内部协议开销证明；4 次物理调用的本地保守预留为 0.0073728 USD。本地预算
+  不等于供应商绝对扣费保证。具体受限出口、secret 注入和有效期仍须专项批准。
 - 执行顺序固定为 F-07 → F-08 → F-09，任务状态逐项授权。正式 v0.1.0 必须有实际
   有界 Live 证据；无证据只能申请明确 Fake RC。Tag、Release 和部署分别批准。
 

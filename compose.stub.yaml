@@ -38,7 +38,7 @@ services:
       APP_CHAT_MODE: stub
       APP_CHAT_STUB_BASE_URL: http://stub-chat:8081
       APP_CHAT_STUB_ALLOWED_HOST: stub-chat
-      APP_CHAT_STUB_MODEL: stub-model
+      APP_CHAT_STUB_MODEL: deepseek-flash
       APP_CHAT_STUB_DUMMY_KEY: dummy-local-key
       APP_CHAT_STUB_MAX_CALLS: "4"
       APP_CHAT_STUB_MAX_INPUT_TOKENS: "4096"

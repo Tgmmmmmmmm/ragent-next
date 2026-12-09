@@ -1,5 +1,5 @@
 # Requires an externally managed, firewall-restricted network with only the
-# approved provider host:443 route. This file never supplies dummy secrets.
+# approved api.deepseek.com:443 route. This file never supplies dummy secrets.
 services:
   app:
     environment:
@@ -10,10 +10,10 @@ services:
       APP_CHAT_MAX_CONCURRENT: "1"
       SPRING_MVC_ASYNC_REQUEST_TIMEOUT: 35s
       APP_CHAT_LIVE_GRANT_FILE: /run/secrets/live-grant
-      APP_CHAT_LIVE_API_KEY_FILE: /run/secrets/provider-api-key
+      APP_CHAT_LIVE_API_KEY_FILE: /run/secrets/deepseek-api-key
     secrets:
       - live-grant
-      - provider-api-key
+      - deepseek-api-key
     networks:
       fake-only:
         ipv4_address: 172.28.0.2
@@ -26,7 +26,7 @@ services:
 secrets:
   live-grant:
     file: ${RAGENT_LIVE_GRANT_FILE:?RAGENT_LIVE_GRANT_FILE is required}
-  provider-api-key:
+  deepseek-api-key:
     file: ${RAGENT_LIVE_API_KEY_FILE:?RAGENT_LIVE_API_KEY_FILE is required}
 
 networks:

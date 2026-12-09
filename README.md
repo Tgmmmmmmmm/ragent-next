@@ -48,9 +48,11 @@ v0.0.2 Local Chat 的 Fake-only 能力已经发布。v0.1.0 Minimal Chat 的目�
 
 当前默认模式仍为 Fake。F-08 使用同一 ChatService、Store、Run 和 SSE 生命周期提供
 Stub 与 fail-closed Live 配置；Stub 通过真实 HTTP 和 Nginx 验证协议、取消及物理请求
-预算，Live 需要外部受限出口、只读 secret grant 和单独运行授权。具体 Provider、
-endpoint、模型、费率、网络出口和 Live grant 仍未确定，真实 Live 为 NOT_RUN，F-09
-尚未开始。详细行为、安全、资源和验收合同见 [CHAT](docs/design/CHAT.md)，阶段、门禁和
+预算。F-09 将唯一 Live Provider 固定为 DeepSeek：`https://api.deepseek.com/chat/completions`、
+模型 `deepseek-flash`、关闭 thinking。费用按官方高峰期非缓存费率估算，不要求精确
+tokenizer 或供应商内部协议开销证明。外部受限出口、只读 secret 和具体 Live grant 仍
+须单独授权；真实 Live 为 NOT_RUN。详细行为、安全、资源和验收合同见
+[CHAT](docs/design/CHAT.md)，阶段、门禁和
 [F-07 决策证据](docs/F-07-ADMISSION.md) 见路线文档。
 
 ## 本地 Fake Chat（默认）
@@ -128,6 +130,12 @@ transport 退出，以及第 5 次调用在应用内被拒绝且 Stub 物理请�
 `compose.live.yaml` 只提供显式 Live 配置边界，要求外部防火墙限制的出口网络和只读
 grant/API key 文件；未证明出口、费率、预算和专项授权时不得启动。
 
+Live key 只允许由维护者在专用运行中注入。先检查 `DEEPSEEK_API_KEY` 是否存在，但不要
+打印变量值；将 Key 写入用户的临时目录中一个仅当前用户可读写的临时文件，并把路径赋给
+`RAGENT_LIVE_API_KEY_FILE`。Compose 只以容器内只读 secret 路径暴露该值，不能把 Key
+写入仓库、`.env`、命令参数、日志、CI 或截图。运行结束或失败时必须删除临时文件；
+不得自动重启或复用旧 grant。
+
 ## Local Chat API 与上限
 
 - `GET /api/chat/nonce` 返回 Spring Security CSRF header、参数名和 token，以及只读
@@ -151,7 +159,9 @@ grant/API key 文件；未证明出口、费率、预算和专项授权时不得
 - Fake/Stub 应用 deadline 为 10 秒；SSE emitter 和浏览器超时为 15 秒。Live 设计
   基线为 30/35/40 秒、Nginx 45 秒，连接与上游读取另有边界。
 - Live grant 最多 4 次物理 POST、15 分钟、每次输入 4096 / 输出 512 Token、总费用
-  0.10 USD；预算在派发前保守预留，拒绝不派发，未知结果不退还。
+  0.10 USD；按 DeepSeek 高峰期非缓存费率换算的保守预留下限为输入
+  0.0000003 USD/Token、输出 0.0000012 USD/Token。预算在派发前预留，拒绝不派发，
+  未知结果不退还；本地预算和脱敏 usage 不是供应商绝对扣费保证。
 - 浏览器不自动重试；缺少 `done`、超时、空输出和协议错误均显示为不完整或失败。
 
 ## 测试命令

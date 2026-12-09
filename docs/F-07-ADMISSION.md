@@ -70,8 +70,8 @@
 
 ## 剩余风险
 
-- 当前只验证本地确定性 HTTP Stub；真实 Provider 的 endpoint、model、认证、TLS、
-  网络出口、费率和 Live grant 仍须 F-08/F-09 单独批准。
+- 当前只验证本地确定性 HTTP Stub；F-09 已固定 DeepSeek endpoint、`deepseek-flash`
+  和 thinking disabled，真实认证、TLS、网络出口、费率和 Live grant 仍须单独批准。
 - `ChatModelCall` 的有界事件队列只服务于现有 Chat 生命周期，不是通用流平台；后续
   若需要重放、恢复或多 Provider，另行设计，不扩展本机制。
 - 默认 Fake-only 行为不得因本次接入而放宽；F-08 的模式切换已按其精确候选完成审查与合并。

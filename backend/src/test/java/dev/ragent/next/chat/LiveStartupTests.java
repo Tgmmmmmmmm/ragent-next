@@ -116,16 +116,16 @@ class LiveStartupTests {
 	private static String grant() {
 		return """
 				{
-				  "baseUrl": "https://provider.example",
-				  "allowedHost": "provider.example",
-				  "model": "synthetic-model",
+				  "baseUrl": "https://api.deepseek.com",
+				  "allowedHost": "api.deepseek.com",
+				  "model": "deepseek-flash",
 				  "expiresAt": "%s",
 				  "maxCalls": 1,
 				  "maxInputTokens": 4096,
 				  "maxOutputTokens": 512,
 				  "maxCostUsd": 0.10,
-				  "inputUsdPerToken": 0.000001,
-				  "outputUsdPerToken": 0.000002,
+				  "inputUsdPerToken": 0.0000003,
+				  "outputUsdPerToken": 0.0000012,
 				  "connectTimeout": "PT5S",
 				  "responseTimeout": "PT10S"
 				}

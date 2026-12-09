@@ -33,16 +33,21 @@ F-07 已淘汰 Spring AI 2.1.0，确定 Spring WebClient + 显式 Reactor Netty 
 默认启动保持 Fake-only，Stub 只能访问 internal 网络。Live 需要显式模式、受限出站和
 单独生命周期；应用不直接加入任意公网，浏览器不能提供 endpoint、模型或凭据。维护者
 通过受控只读 secret 注入，Live 进程之外不可读。真实调用前的次数、Token、费用、数据、
-网络、deadline、有效期和制品仍须专项批准；进程内预算不能承诺跨重启总预算。具体资源、
-协议、终态、UI 和验收见 [CHAT](design/CHAT.md)。
+网络、deadline、有效期和制品仍须专项批准；进程内预算不能承诺跨重启总预算。F-09 将
+唯一 Live 目标固定为 DeepSeek `https://api.deepseek.com/chat/completions`、模型
+`deepseek-flash`、thinking disabled；费用按官方高峰期非缓存费率估算，不要求精确
+tokenizer 或供应商内部协议开销证明，本地预算不承诺供应商绝对扣费。具体资源、协议、
+终态、UI 和验收见 [CHAT](design/CHAT.md)。
 
 F-08 已在同一 Chat 包内增加 `FAKE/STUB/LIVE` 装配，不扩展业务模型：Fake 默认；
-Stub 固定 internal HTTP host 和 dummy key；Live 只从显式 grant/API key 文件构造，
-固定 HTTPS host、最多 4 次物理调用、4096/512 Token、0.10 USD、15 分钟并禁用重定向。
+Stub 固定 internal HTTP host 和 dummy key；Live 只从显式 grant/DeepSeek API key 文件
+构造，固定 `api.deepseek.com/chat/completions`、`deepseek-flash`、thinking disabled、
+最多 4 次物理调用、4096/512 Token、0.10 USD、15 分钟并禁用重定向。
 预算在每次物理派发前于短锁内保守预留，拒绝不调用下游；known usage 超出预留边界不能
 成功。浏览器只从 nonce 获取模式、超时和固定 fixture，不获取 endpoint、模型或 secret。
-Stub E2E 经真实 Nginx 覆盖首段、多轮、usage、取消/transport 退出、物理请求上限和
-外网隔离；Live 仅完成代码边界和本地 Compose 静态配置检查，实际 Live 仍为 NOT_RUN。
+Stub E2E 经真实 Nginx 覆盖首段、多轮、末尾 usage、SSE keep-alive、取消/transport
+退出、物理请求上限和外网隔离；Live 仅完成代码边界和本地 Compose 静态配置检查，
+实际 Live 仍为 NOT_RUN。
 F-09 第一阶段正在补齐非 Live 版本门禁、候选制品和 Live 专项授权申请，不代表 Tag、
 Release、部署或真实调用获批。
 
