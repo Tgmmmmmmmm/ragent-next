@@ -9,12 +9,20 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import java.util.stream.IntStream;
 
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Import;
+import org.springframework.context.annotation.Primary;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
@@ -26,6 +34,8 @@ import tools.jackson.databind.ObjectMapper;
 		"app.chat.chunk-delay=20ms"
 })
 @AutoConfigureMockMvc
+@Import(ChatCancelTests.GatedFakeConfiguration.class)
+@Timeout(15)
 class ChatCancelTests {
 
 	@Autowired
@@ -37,39 +47,55 @@ class ChatCancelTests {
 	@Autowired
 	private ChatStore store;
 
+	@Autowired
+	private ChunkGate chunkGate;
+
+	@BeforeEach
+	void resetChunkGate() {
+		chunkGate.reset();
+	}
+
 	@Test
 	void cancellationWinsOnceEmitsOneTerminalEventAndReleasesWorkerCapacity() throws Exception {
 		UUID conversationId = UUID.randomUUID();
 		UUID runId = UUID.randomUUID();
-		MvcResult active = mockMvc
-			.perform(ChatTestSupport.chatRequest(ChatTestSupport.nonce(mockMvc, objectMapper),
-					conversationId, runId, true, "Synthetic cancellation " + "x".repeat(400), objectMapper))
-			.andExpect(request().asyncStarted())
-			.andReturn();
+		chunkGate.block();
+		try {
+			MvcResult active = mockMvc
+				.perform(ChatTestSupport.chatRequest(ChatTestSupport.nonce(mockMvc, objectMapper),
+						conversationId, runId, true, "Synthetic cancellation " + "x".repeat(400), objectMapper))
+				.andExpect(request().asyncStarted())
+				.andReturn();
+			assertThat(chunkGate.awaitRequested()).isTrue();
 
-		ChatTestSupport.CancelResult canceled = ChatTestSupport.cancel(mockMvc, objectMapper,
-				ChatTestSupport.nonce(mockMvc, objectMapper), conversationId, runId);
-		assertThat(canceled.data().path("conversationId").asText()).isEqualTo(conversationId.toString());
-		assertThat(canceled.data().path("runId").asText()).isEqualTo(runId.toString());
-		assertThat(canceled.data().path("status").asText()).isEqualTo("CANCELLED");
+			ChatTestSupport.CancelResult canceled = ChatTestSupport.cancel(mockMvc, objectMapper,
+					ChatTestSupport.nonce(mockMvc, objectMapper), conversationId, runId);
+			assertThat(canceled.data().path("conversationId").asText()).isEqualTo(conversationId.toString());
+			assertThat(canceled.data().path("runId").asText()).isEqualTo(runId.toString());
+			assertThat(canceled.data().path("status").asText()).isEqualTo("CANCELLED");
 
-		ChatTestSupport.CancelResult repeated = ChatTestSupport.cancel(mockMvc, objectMapper,
-				ChatTestSupport.nonce(mockMvc, objectMapper), conversationId, runId);
-		assertThat(repeated.data().path("status").asText()).isEqualTo("CANCELLED");
+			ChatTestSupport.CancelResult repeated = ChatTestSupport.cancel(mockMvc, objectMapper,
+					ChatTestSupport.nonce(mockMvc, objectMapper), conversationId, runId);
+			assertThat(repeated.data().path("status").asText()).isEqualTo("CANCELLED");
 
-		active.getAsyncResult(5_000);
-		MvcResult dispatched = mockMvc.perform(asyncDispatch(active)).andExpect(status().isOk()).andReturn();
-		List<ChatTestSupport.Event> events = ChatTestSupport.events(
-				dispatched.getResponse().getContentAsString(StandardCharsets.UTF_8), objectMapper);
-		assertThat(events.getFirst().name()).isEqualTo("started");
-		assertThat(events.getLast().name()).isEqualTo("cancelled");
-		assertThat(events).filteredOn(event -> event.name().equals("cancelled")).hasSize(1);
-		assertThat(events).extracting(ChatTestSupport.Event::name)
-			.doesNotContain("done", "error");
-		assertThat(events).extracting(event -> event.data().path("sequence").asInt())
-			.containsExactlyElementsOf(IntStream.rangeClosed(1, events.size()).boxed().toList());
-		assertThat(store.history(conversationId))
-			.hasValueSatisfying(history -> assertThat(history).isEmpty());
+			chunkGate.release();
+			active.getAsyncResult(5_000);
+			MvcResult dispatched = mockMvc.perform(asyncDispatch(active)).andExpect(status().isOk()).andReturn();
+			List<ChatTestSupport.Event> events = ChatTestSupport.events(
+					dispatched.getResponse().getContentAsString(StandardCharsets.UTF_8), objectMapper);
+			assertThat(events.getFirst().name()).isEqualTo("started");
+			assertThat(events.getLast().name()).isEqualTo("cancelled");
+			assertThat(events).filteredOn(event -> event.name().equals("cancelled")).hasSize(1);
+			assertThat(events).extracting(ChatTestSupport.Event::name)
+				.doesNotContain("done", "error");
+			assertThat(events).extracting(event -> event.data().path("sequence").asInt())
+				.containsExactlyElementsOf(IntStream.rangeClosed(1, events.size()).boxed().toList());
+			assertThat(store.history(conversationId))
+				.hasValueSatisfying(history -> assertThat(history).isEmpty());
+		}
+		finally {
+			chunkGate.release();
+		}
 
 		ChatTestSupport.await(() -> !store.hasActiveExecution(conversationId));
 		ChatTestSupport.StreamResult next = ChatTestSupport.stream(mockMvc, objectMapper,
@@ -136,6 +162,71 @@ class ChatCancelTests {
 				.contentType(MediaType.APPLICATION_JSON)
 				.content("{\"conversationId\":\"not-a-uuid\",\"runId\":\"bad\"}"))
 			.andExpect(status().isBadRequest());
+	}
+
+	@TestConfiguration
+	static class GatedFakeConfiguration {
+
+		@Bean
+		ChunkGate chunkGate() {
+			return new ChunkGate();
+		}
+
+		@Bean
+		@Primary
+		DeterministicFakeResponder gatedFakeResponse(ChatProperties properties, ChunkGate chunkGate) {
+			return new DeterministicFakeResponder(properties) {
+				@Override
+				public List<String> chunks(String message, List<ChatStore.TurnRecord> history) {
+					chunkGate.awaitRequestedAndRelease();
+					return super.chunks(message, history);
+				}
+			};
+		}
+
+	}
+
+	static final class ChunkGate {
+
+		private volatile CountDownLatch requested = new CountDownLatch(0);
+		private volatile CountDownLatch release = new CountDownLatch(0);
+		private volatile boolean blocking;
+
+		void block() {
+			requested = new CountDownLatch(1);
+			release = new CountDownLatch(1);
+			blocking = true;
+		}
+
+		boolean awaitRequested() throws InterruptedException {
+			return requested.await(2, TimeUnit.SECONDS);
+		}
+
+		void awaitRequestedAndRelease() {
+			if (!blocking) {
+				return;
+			}
+			requested.countDown();
+			try {
+				if (!release.await(5, TimeUnit.SECONDS)) {
+					throw new IllegalStateException("Synthetic chunk gate was not released");
+				}
+			}
+			catch (InterruptedException exception) {
+				Thread.currentThread().interrupt();
+				throw new IllegalStateException("Synthetic chunk gate was interrupted", exception);
+			}
+		}
+
+		void release() {
+			blocking = false;
+			release.countDown();
+		}
+
+		void reset() {
+			release();
+		}
+
 	}
 
 }

@@ -371,12 +371,21 @@ describe('App', () => {
       'cancelled',
     )
 
-    streamController?.enqueue(cancelled(chatRequest!.runId))
+    streamController?.enqueue(
+      chunk(chatRequest!.runId, 'Late output after confirmation', 3),
+    )
+    streamController?.enqueue(cancelled(chatRequest!.runId, 4))
     streamController?.close()
     await waitFor(() =>
       expect(screen.queryByRole('button', { name: 'Stop' })).not.toBeInTheDocument(),
     )
     expect(screen.getByTestId('chat-status')).toHaveTextContent('Cancelled')
+    expect(screen.getByTestId('assistant-message')).toHaveTextContent(
+      'Partial output',
+    )
+    expect(screen.getByTestId('assistant-message')).not.toHaveTextContent(
+      'Late output after confirmation',
+    )
   })
 
   it('does not mark an output complete when Stop races with a server success', async () => {

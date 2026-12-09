@@ -21,12 +21,13 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.TimeUnit;
-import java.util.concurrent.TimeoutException;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
 import org.springframework.core.task.AsyncTaskExecutor;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
+@Timeout(15)
 class FakeChatServiceTests {
 
 	@Test
@@ -55,14 +56,11 @@ class FakeChatServiceTests {
 	}
 
 	@Test
-	void inFlightChunkFinishesBeforeCancelAndAnotherRunIsNotBlocked() throws Exception {
+	void cancelDoesNotWaitForInFlightChunkAndTerminalRejectsNewOutput() throws Exception {
 		ChatProperties properties = properties();
 		ChatStore store = store(properties);
 		ChatStore.AcceptedRun run = store.accept(UUID.randomUUID(), UUID.randomUUID(), true,
 				"Synthetic in-flight chunk");
-		UUID otherConversation = UUID.randomUUID();
-		UUID otherRun = UUID.randomUUID();
-		store.accept(otherConversation, otherRun, true, "Synthetic other run");
 		FakeChatService service = service(properties, store);
 		SseEmitter emitter = mock(SseEmitter.class);
 		CountDownLatch sendEntered = new CountDownLatch(1);
@@ -72,28 +70,64 @@ class FakeChatServiceTests {
 			assertThat(releaseSend.await(2, TimeUnit.SECONDS)).isTrue();
 			return null;
 		}).when(emitter).send(any(SseEmitter.SseEventBuilder.class));
-		ExecutorService executor = Executors.newFixedThreadPool(3);
+		ExecutorService executor = Executors.newFixedThreadPool(2);
 		try {
 			Future<Boolean> chunk = executor.submit(
 					() -> service.sendChunkIfRunning(run, emitter, 2, "Synthetic chunk"));
 			assertThat(sendEntered.await(2, TimeUnit.SECONDS)).isTrue();
 
-			CountDownLatch cancelStarted = new CountDownLatch(1);
-			Future<Optional<RunStatus>> cancel = executor.submit(() -> {
-				cancelStarted.countDown();
-				return store.cancel(run.conversationId(), run.runId());
-			});
-			assertThat(cancelStarted.await(2, TimeUnit.SECONDS)).isTrue();
-			assertThatThrownBy(() -> cancel.get(100, TimeUnit.MILLISECONDS))
-				.isInstanceOf(TimeoutException.class);
-			assertThat(store.status(run.conversationId(), run.runId())).contains(RunStatus.RUNNING);
+			Future<Optional<RunStatus>> cancel = executor
+				.submit(() -> store.cancel(run.conversationId(), run.runId()));
 
-			assertThat(executor.submit(() -> store.cancel(otherConversation, otherRun))
-				.get(1, TimeUnit.SECONDS)).contains(RunStatus.CANCELLED);
+			assertThat(ChatTestSupport.completeWithin(cancel, 1_000, "Cancel with an in-flight chunk"))
+				.contains(RunStatus.CANCELLED);
+			assertThat(store.history(run.conversationId()))
+				.hasValueSatisfying(history -> assertThat(history).isEmpty());
+			assertThat(service.sendChunkIfRunning(run, emitter, 3, "Synthetic late chunk")).isFalse();
+			assertThat(chunk.isDone()).isFalse();
 
 			releaseSend.countDown();
 			assertThat(chunk.get(2, TimeUnit.SECONDS)).isTrue();
-			assertThat(cancel.get(2, TimeUnit.SECONDS)).contains(RunStatus.CANCELLED);
+		}
+		finally {
+			releaseSend.countDown();
+			executor.shutdownNow();
+		}
+	}
+
+	@Test
+	void disconnectDoesNotWaitForInFlightChunkAndTerminalRejectsNewOutput() throws Exception {
+		ChatProperties properties = properties();
+		ChatStore store = store(properties);
+		ChatStore.AcceptedRun run = store.accept(UUID.randomUUID(), UUID.randomUUID(), true,
+				"Synthetic disconnect during send");
+		FakeChatService service = service(properties, store);
+		SseEmitter emitter = mock(SseEmitter.class);
+		CountDownLatch sendEntered = new CountDownLatch(1);
+		CountDownLatch releaseSend = new CountDownLatch(1);
+		doAnswer(invocation -> {
+			sendEntered.countDown();
+			assertThat(releaseSend.await(2, TimeUnit.SECONDS)).isTrue();
+			return null;
+		}).when(emitter).send(any(SseEmitter.SseEventBuilder.class));
+		ExecutorService executor = Executors.newFixedThreadPool(2);
+		try {
+			Future<Boolean> chunk = executor.submit(
+					() -> service.sendChunkIfRunning(run, emitter, 2, "Synthetic chunk"));
+			assertThat(sendEntered.await(2, TimeUnit.SECONDS)).isTrue();
+
+			Future<Boolean> disconnect = executor.submit(() -> store.cancelForDisconnect(run));
+
+			assertThat(ChatTestSupport.completeWithin(disconnect, 1_000, "Disconnect with an in-flight chunk"))
+				.isTrue();
+			assertThat(store.status(run.conversationId(), run.runId())).contains(RunStatus.CANCELLED);
+			assertThat(store.history(run.conversationId()))
+				.hasValueSatisfying(history -> assertThat(history).isEmpty());
+			assertThat(service.sendChunkIfRunning(run, emitter, 3, "Synthetic late chunk")).isFalse();
+			assertThat(chunk.isDone()).isFalse();
+
+			releaseSend.countDown();
+			assertThat(chunk.get(2, TimeUnit.SECONDS)).isTrue();
 		}
 		finally {
 			releaseSend.countDown();

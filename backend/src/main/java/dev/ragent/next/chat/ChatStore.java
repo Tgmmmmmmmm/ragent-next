@@ -100,7 +100,7 @@ public class ChatStore {
 			globalRunCount++;
 
 			return new AcceptedRun(conversationId, runId, message, List.copyOf(conversation.history), now,
-					createdConversation, previousActivity, run.arbiter);
+					createdConversation, previousActivity);
 		}
 	}
 
@@ -163,63 +163,33 @@ public class ChatStore {
 	}
 
 	public Optional<RunStatus> cancel(UUID conversationId, UUID runId) {
-		RunState located;
 		synchronized (lock) {
-			located = findRun(conversationId, runId);
-		}
-		if (located == null) {
-			return Optional.empty();
-		}
-		Optional<RunStatus> terminal;
-		boolean interrupted = false;
-		synchronized (located.arbiter) {
-			interrupted = located.arbiter.awaitSendComplete();
-			synchronized (lock) {
-				RunState run = findRun(conversationId, runId);
-				if (run == null) {
-					terminal = Optional.empty();
-				}
-				else if (run.status == RunStatus.RUNNING) {
-					run.status = RunStatus.CANCELLED;
-					run.failureCode = "client_cancelled";
-					run.endedAt = clock.instant();
-					conversations.get(conversationId).lastActivity = run.endedAt;
-					terminal = Optional.of(run.status);
-				}
-				else {
-					terminal = Optional.of(run.status);
-				}
+			RunState run = findRun(conversationId, runId);
+			if (run == null) {
+				return Optional.empty();
 			}
+			if (run.status == RunStatus.RUNNING) {
+				run.status = RunStatus.CANCELLED;
+				run.failureCode = "client_cancelled";
+				run.endedAt = clock.instant();
+				conversations.get(conversationId).lastActivity = run.endedAt;
+			}
+			return Optional.of(run.status);
 		}
-		if (interrupted) {
-			Thread.currentThread().interrupt();
-		}
-		return terminal;
 	}
 
 	public boolean cancelForDisconnect(AcceptedRun acceptedRun) {
-		boolean canceled = false;
-		boolean interrupted = false;
-		synchronized (acceptedRun.arbiter()) {
-			interrupted = acceptedRun.arbiter().awaitSendComplete();
-			synchronized (lock) {
-				RunState run = runningRun(acceptedRun);
-				if (run == null) {
-					canceled = false;
-				}
-				else {
-					run.status = RunStatus.CANCELLED;
-					run.failureCode = "client_disconnected";
-					run.endedAt = clock.instant();
-					conversations.get(acceptedRun.conversationId()).lastActivity = run.endedAt;
-					canceled = true;
-				}
+		synchronized (lock) {
+			RunState run = runningRun(acceptedRun);
+			if (run == null) {
+				return false;
 			}
+			run.status = RunStatus.CANCELLED;
+			run.failureCode = "client_disconnected";
+			run.endedAt = clock.instant();
+			conversations.get(acceptedRun.conversationId()).lastActivity = run.endedAt;
+			return true;
 		}
-		if (interrupted) {
-			Thread.currentThread().interrupt();
-		}
-		return canceled;
 	}
 
 	public boolean isRunning(UUID conversationId, UUID runId) {
@@ -320,47 +290,10 @@ public class ChatStore {
 	}
 
 	public record AcceptedRun(UUID conversationId, UUID runId, String message, List<TurnRecord> history,
-			Instant startedAt, boolean conversationCreated, Instant previousActivity, RunArbiter arbiter) {
+			Instant startedAt, boolean conversationCreated, Instant previousActivity) {
 	}
 
 	public record RunTerminal(RunStatus status, String failureCode) {
-	}
-
-	public static final class RunArbiter {
-
-		private boolean sending;
-		private Thread sendingThread;
-
-		private RunArbiter() {
-		}
-
-		boolean awaitSendComplete() {
-			boolean interrupted = false;
-			while (sending && sendingThread != Thread.currentThread()) {
-				try {
-					wait();
-				}
-				catch (InterruptedException exception) {
-					interrupted = true;
-				}
-			}
-			return interrupted;
-		}
-
-		void beginSend() {
-			if (sending) {
-				throw new IllegalStateException("A Run event send is already in flight");
-			}
-			sending = true;
-			sendingThread = Thread.currentThread();
-		}
-
-		void finishSend() {
-			sending = false;
-			sendingThread = null;
-			notifyAll();
-		}
-
 	}
 
 	private static final class ConversationState {
@@ -386,7 +319,6 @@ public class ChatStore {
 		private final String message;
 		private final boolean newConversation;
 		private final Instant startedAt;
-		private final RunArbiter arbiter = new RunArbiter();
 		private RunStatus status = RunStatus.RUNNING;
 		private Instant endedAt;
 		private String failureCode;
