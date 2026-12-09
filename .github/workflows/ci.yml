@@ -55,13 +55,6 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Scan dependencies with OSV
-        uses: google/osv-scanner-action/osv-scanner-action@375a0e8ebdc98e99b02ac4338a724f5750f21213 # v2.7.1
-        with:
-          scan-args: |-
-            --recursive
-            ./
-
       - name: Set up Node
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -81,6 +74,9 @@ jobs:
           cache: maven
           cache-dependency-path: backend/pom.xml
 
+      - name: Test dependency scan guard
+        run: node --test scripts/check-maven-dependency-scan.test.mjs
+
       - name: Generate Maven dependency license inventory
         working-directory: backend
         run: >-
@@ -88,6 +84,49 @@ jobs:
           org.codehaus.mojo:license-maven-plugin:2.10.1:add-third-party
           '-Dlicense.outputDirectory=target/licenses'
           '-Dlicense.includeTransitiveDependencies=true'
+
+      - name: Generate Maven CycloneDX SBOM
+        working-directory: backend
+        run: >-
+          ./mvnw --batch-mode --no-transfer-progress
+          org.cyclonedx:cyclonedx-maven-plugin:2.9.1:makeBom
+          '-DoutputFormat=json'
+          '-DoutputName=bom'
+          '-DoutputDirectory=target/sbom'
+          '-DincludeCompileScope=true'
+          '-DincludeProvidedScope=true'
+          '-DincludeRuntimeScope=true'
+          '-DincludeSystemScope=true'
+          '-DincludeTestScope=true'
+
+      - name: Resolve Maven dependency coordinates
+        working-directory: backend
+        run: >-
+          ./mvnw --batch-mode --no-transfer-progress
+          org.apache.maven.plugins:maven-dependency-plugin:3.9.0:list
+          '-DincludeScope=test'
+          '-DoutputFile=target/sbom/dependencies.txt'
+          '-DappendOutput=false'
+
+      - name: Scan resolved dependencies with OSV
+        shell: bash
+        run: |
+          set -euo pipefail
+          rm -f backend/target/sbom/osv-results.json
+          docker run --rm \
+            --entrypoint osv-scanner \
+            --volume "${GITHUB_WORKSPACE}:/src" \
+            --workdir /src \
+            ghcr.io/google/osv-scanner-action@sha256:07c39d54cdca9480b49d29e7a5904222ab80daed2c3167742255b74fc01c5fe0 \
+            scan source \
+            --lockfile=frontend/package-lock.json \
+            --lockfile=backend/target/sbom/bom.json \
+            --all-packages \
+            --format=json \
+            --output=backend/target/sbom/osv-results.json
+
+      - name: Verify dependency scan coverage
+        run: node scripts/check-maven-dependency-scan.mjs
 
       - name: Check dependency license allowlist
         run: node scripts/check-licenses.mjs
