@@ -2,7 +2,7 @@
 
 本地优先的 Chat、知识工程（RAG）与 Agent 平台，同时作为 AI 辅助软件研发的研究项目。
 
-**当前状态：v0.0.1 First Chat 与 v0.0.2 Local Chat 已发布；v0.1.0 F-07 已合并，F-08 受控 Minimal Chat 正在 CI 与独立审查。**
+**当前状态：v0.0.1 First Chat 与 v0.0.2 Local Chat 已发布；v0.1.0 F-07、F-08 已合并，F-09 正式验收第一阶段进行中。**
 v0.0.1 以 `v0.0.1` Tag 和 GitHub Release 发布。F-04 增加服务端内存多轮会话、
 成功历史、最小 Run、幂等、TTL、有界执行和新会话 UI；仍仅允许本地合成数据，不调用
 真实模型或外部服务。F-05 增加独立 Cancel、Stop/Stopping、唯一终态竞争和实际
@@ -10,8 +10,9 @@ worker 退出后的容量恢复。F-06 完成版本验收和可运行发布包�
 GitHub Release 已发布，发布源码为 `28b0088781d08938257284d9d593d25d57c5b21d`，
 尚未部署。v0.1.0 已确定 WebClient + Reactor Netty 为唯一技术路径；F-07 已通过独立审查
 并从 main `c6e405407420a0cc68768c26272f5da6d3d18945` 合并。F-08 已实现 Fake、Stub、显式
-Live 配置、固定合成 fixture、保守调用预算和模式/usage UI；默认运行仍为 Fake，真实 Live
-尚未启动或验证。旧项目
+Live 配置、固定合成 fixture、保守调用预算和模式/usage UI；F-08 已从 main
+`9e087f2684295532ba25dd42560df4c5126798ee` 合并并 DONE。默认运行仍为 Fake，真实 Live
+尚未启动或验证，F-09 第一阶段只准备非 Live 验收、候选制品和 Live 专项授权申请。旧项目
 `ragent-next-legacy` 独立保留，本项目不继承其代码、配置、历史或通过记录。
 
 ## 固定工具链

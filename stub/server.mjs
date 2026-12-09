@@ -44,9 +44,10 @@ const server = createServer((request, response) => {
       if (
         payload.stream !== true ||
         payload.model !== 'stub-model' ||
-        !Number.isInteger(payload.max_tokens) ||
-        payload.max_tokens < 1 ||
-        payload.max_tokens > 512 ||
+        !Number.isInteger(payload.max_completion_tokens) ||
+        payload.max_completion_tokens < 1 ||
+        payload.max_completion_tokens > 512 ||
+        Object.hasOwn(payload, 'max_tokens') ||
         !Array.isArray(payload.messages)
       ) {
         return json(response, 400, { error: 'invalid_request' })

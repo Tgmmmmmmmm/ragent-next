@@ -42,7 +42,8 @@ class WebClientChatModelClientTests {
 			assertThat(historyAssistant).isLessThan(currentUser);
 			assertThat(stub.requests().getFirst().authorization()).isEqualTo("Bearer test-only");
 			assertThat(body).contains("\"model\":\"stub-model\"");
-			assertThat(body).contains("\"max_tokens\":512");
+			assertThat(body).contains("\"max_completion_tokens\":512");
+			assertThat(body).doesNotContain("\"max_tokens\"");
 			assertThat(body).contains("\"stream_options\":{\"include_usage\":true}");
 		}
 	}

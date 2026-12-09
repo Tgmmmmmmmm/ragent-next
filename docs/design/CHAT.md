@@ -4,8 +4,9 @@ v0.0.1 First Chat 和 v0.0.2 Local Chat 已发布，其合同分别由 FIRST-01�
 保留并继续用于适用回归。v0.0.2 的 F-04/F-05/F-06 已完成，Tag/Release 已发布，尚未部署。
 v0.1.0 Minimal Chat 的 A–H 设计已经维护者批准；F-07 已确定 WebClient + Reactor Netty，
 接入现有 Chat 生命周期并从 main `c6e405407420a0cc68768c26272f5da6d3d18945` 合并。
-F-08 已实现受控模式并处于精确 PR CI 与独立审查；F-09 尚未开始，完整 MIN 验收仍待
-实际 Live 证据。任务和验收事实以实际 Issue/PR、Git、CI 和发布制品为准。
+F-08 已实现受控模式，并从 main `9e087f2684295532ba25dd42560df4c5126798ee` 合并、
+DONE；F-09 第一阶段正在进行非 Live 验收、候选制品和 Live 专项授权准备，完整 MIN
+验收仍待实际 Live 证据。任务和验收事实以实际 Issue/PR、Git、CI 和发布制品为准。
 
 ## v0.0.1 First Chat（RELEASED）
 
@@ -241,7 +242,7 @@ LOCAL 编号保持不变。下表 F-04/F-05 适用子断言已 DONE；F-06 独�
 | LOCAL-11 | 多轮、New Chat、会话过期/容量/历史错误及明确失败。 | 取消后继续、Stop/Stopping 和目标终态；Playwright 覆盖完整用户链路。 | F-04/F-05 DONE |
 | LOCAL-12 | NOT_RUN；仅 F-06 版本验收。 | 精确 SHA、干净构建、逐文件哈希、移除候选标签后独立加载、真实 Nginx 启动停止及隔离。 | F-06 DONE / v0.0.2 RELEASED |
 
-## v0.1.0 Minimal Chat（DESIGN_APPROVED / F08_REVIEW_PENDING）
+## v0.1.0 Minimal Chat（DESIGN_APPROVED / F-08 DONE / F-09 ACCEPTANCE_PREP）
 
 ### 范围与模式
 
@@ -427,8 +428,8 @@ CI 与独立审查完成前不将任一 MIN 项声明为最终 PASS。
 ### 任务顺序与剩余决策
 
 任务顺序固定为 F-07 框架准入与最小模型边界 → F-08 受控 Minimal Chat → F-09 正式验收
-与发布准备。只有前一任务 DONE 并获得下一任务独立授权才开始；当前 F-07 DONE，F-08
-实施候选等待 PR CI、独立审查和合并批准，F-09 未开始。
+与发布准备。只有前一任务 DONE 并获得下一任务独立授权才开始；当前 F-07、F-08 DONE，
+F-09 第一阶段已获授权并正在进行非 Live 验收、候选制品和 Live 专项授权准备。
 F-09 不包含 Tag/Release 或部署授权。实际 Live 调用、最终 Tag/Release 和部署分别批准。
 
 尚未确定的事实包括：Provider/endpoint/model、真实价格和 Token 计数/计费上界、受限
