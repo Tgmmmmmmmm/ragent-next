@@ -296,21 +296,11 @@ public class FakeChatService {
 
 	private boolean sendWhileRunning(ChatStore.AcceptedRun run, SseEmitter emitter, String event,
 			Map<String, ?> data) throws IOException {
-		synchronized (run.arbiter()) {
-			if (!store.isRunning(run.conversationId(), run.runId())) {
-				return false;
-			}
-			run.arbiter().beginSend();
+		if (!store.isRunning(run.conversationId(), run.runId())) {
+			return false;
 		}
-		try {
-			send(emitter, event, data);
-			return true;
-		}
-		finally {
-			synchronized (run.arbiter()) {
-				run.arbiter().finishSend();
-			}
-		}
+		send(emitter, event, data);
+		return true;
 	}
 
 	private boolean sleep(Duration duration) {

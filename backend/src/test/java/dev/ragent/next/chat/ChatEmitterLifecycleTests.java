@@ -8,6 +8,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -19,6 +20,7 @@ import tools.jackson.databind.ObjectMapper;
 		"app.chat.chunk-delay=500ms"
 })
 @AutoConfigureMockMvc
+@Timeout(15)
 class ChatEmitterLifecycleTests {
 
 	@Autowired

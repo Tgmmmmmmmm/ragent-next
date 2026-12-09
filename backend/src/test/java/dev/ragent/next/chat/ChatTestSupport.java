@@ -10,7 +10,11 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.function.BooleanSupplier;
+import java.util.stream.Collectors;
 
 import jakarta.servlet.http.Cookie;
 
@@ -136,6 +140,37 @@ final class ChatTestSupport {
 			}
 			Thread.sleep(10);
 		}
+	}
+
+	static <T> T completeWithin(Future<T> future, long timeoutMillis, String operation) throws Exception {
+		try {
+			return future.get(timeoutMillis, TimeUnit.MILLISECONDS);
+		}
+		catch (TimeoutException exception) {
+			throw new AssertionError(operation + " did not complete within " + timeoutMillis + " ms\n"
+					+ threadDump(), exception);
+		}
+	}
+
+	private static String threadDump() {
+		return Thread.getAllStackTraces()
+			.entrySet()
+			.stream()
+			.sorted((left, right) -> left.getKey().getName().compareTo(right.getKey().getName()))
+			.map(entry -> {
+				Thread thread = entry.getKey();
+				StringBuilder dump = new StringBuilder("\"" + thread.getName() + "\" ")
+					.append(thread.getState());
+				if (thread.isDaemon()) {
+					dump.append(" daemon");
+				}
+				dump.append('\n');
+				for (StackTraceElement frame : entry.getValue()) {
+					dump.append("\tat ").append(frame).append('\n');
+				}
+				return dump.toString();
+			})
+			.collect(Collectors.joining());
 	}
 
 	record CsrfProof(String token, Cookie cookie) {
