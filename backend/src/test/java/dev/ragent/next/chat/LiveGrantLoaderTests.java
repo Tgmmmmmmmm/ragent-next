@@ -171,6 +171,14 @@ class LiveGrantLoaderTests {
 			.isInstanceOf(IllegalStateException.class)
 			.hasMessageContaining("allowedFixtures");
 
+		Path missingDeadline = write("missing-deadline.json",
+				grant("https://api.deepseek.com", "api.deepseek.com")
+					.replace("\"deadline\": \"PT30S\",", ""));
+		assertThatThrownBy(() -> new LiveGrantLoader().load(missingDeadline.toString(), keyFile.toString(), CLOCK,
+				Duration.ofSeconds(30)))
+			.isInstanceOf(IllegalStateException.class)
+			.hasMessageContaining("deadline");
+
 		Path unapprovedFixture = write("unapproved-fixture.json",
 				grant("https://api.deepseek.com", "api.deepseek.com")
 					.replace("\"synthetic-follow-up\"", "\"unapproved-fixture\""));

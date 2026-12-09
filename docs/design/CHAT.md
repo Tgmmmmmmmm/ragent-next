@@ -396,10 +396,14 @@ tokenizer 或供应商内部协议开销证明。4 次物理调用的本地保�
 ### Win10/Docker Live 执行门禁
 
 Docker Desktop 在 Win10 上不能仅靠容器网络名或 Windows Firewall 进程规则证明按容器的
-目标 allowlist。`compose.live.yaml` 的 `provider-egress` 必须是维护者提供的专用 Linux
-egress gateway/VM 网络，而不是普通 NAT bridge。最简可行拓扑是：App 只加入 internal
-网络，经专用 gateway 的 TLS 透传访问 `api.deepseek.com:443`；gateway 只配置该固定
-upstream，App 没有公网默认路由、代理绕过或第二出口。
+目标 allowlist。当前 `compose.live.yaml` 只是把 App 接入维护者提供的外部
+`provider-egress` 网络，本身不能证明 App 没有直接 NAT/公网出口，因此当前 Compose
+静态通过不等于网络门禁通过，Live 保持关闭。
+
+批准前置的最简可行方案是维护者提供专用 Linux egress gateway/VM 网络命名空间：App
+只加入 internal 网络，经专用 gateway 的 TLS 透传访问 `api.deepseek.com:443`；
+gateway 只配置该固定 upstream，App 没有公网默认路由、代理绕过或第二出口。如果维护者
+不能提供并验证该单出口网络，不得把当前 external bridge 当作等效约束，也不得启动 Live。
 
 取得独立 Live 授权后，allow 验证从 App 容器执行不发送 HTTP 请求的
 `openssl s_client -connect api.deepseek.com:443 -servername api.deepseek.com -brief`；
