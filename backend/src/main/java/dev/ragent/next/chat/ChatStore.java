@@ -16,6 +16,8 @@ import org.springframework.stereotype.Service;
 @Service
 public class ChatStore {
 
+	private static final String PROVIDER_UNKNOWN = "provider_unknown";
+
 	private final ChatProperties properties;
 	private final Clock clock;
 	private final Object lock = new Object();
@@ -58,6 +60,11 @@ public class ChatStore {
 			else {
 				if (newConversation) {
 					throw ChatApiException.idempotencyConflict(runId, null);
+				}
+				if (conversation.unknownResult) {
+					throw ChatApiException.conflict("conversation_unknown",
+							"The previous provider result is unknown. Start a new chat.", runId,
+							RunStatus.FAILED);
 				}
 				if (conversation.activeRunId != null) {
 					throw ChatApiException.conflict("conversation_busy",
@@ -163,7 +170,11 @@ public class ChatStore {
 			run.status = RunStatus.FAILED;
 			run.failureCode = failureCode;
 			run.endedAt = clock.instant();
-			conversations.get(acceptedRun.conversationId()).lastActivity = run.endedAt;
+			ConversationState conversation = conversations.get(acceptedRun.conversationId());
+			conversation.lastActivity = run.endedAt;
+			if (PROVIDER_UNKNOWN.equals(failureCode)) {
+				conversation.unknownResult = true;
+			}
 			pendingSuccessSlots--;
 			return true;
 		}
@@ -320,6 +331,7 @@ public class ChatStore {
 		private Instant lastActivity;
 		private UUID activeRunId;
 		private UUID latestRunId;
+		private boolean unknownResult;
 
 		private ConversationState(UUID id, Instant lastActivity) {
 			this.id = id;

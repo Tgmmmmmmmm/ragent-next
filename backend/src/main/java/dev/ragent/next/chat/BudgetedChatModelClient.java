@@ -2,6 +2,7 @@ package dev.ragent.next.chat;
 
 import java.time.Duration;
 import java.util.List;
+import java.util.Optional;
 
 final class BudgetedChatModelClient implements ChatModelClient {
 
@@ -20,10 +21,11 @@ final class BudgetedChatModelClient implements ChatModelClient {
 
 	@Override
 	public ChatModelCall start(ChatModelRequest request, Duration timeout) {
-		if (!budget.tryReserve(request)) {
+		Optional<ChatCallBudget.Reservation> reservation = budget.tryReserve(request);
+		if (reservation.isEmpty()) {
 			return new ImmediateFailedCall();
 		}
-		return new BudgetedCall(delegate.start(request, timeout));
+		return new BudgetedCall(delegate.start(request, timeout), reservation.get());
 	}
 
 	@Override
@@ -67,16 +69,22 @@ final class BudgetedChatModelClient implements ChatModelClient {
 	private final class BudgetedCall implements ChatModelCall {
 
 		private final ChatModelCall delegate;
+		private final ChatCallBudget.Reservation reservation;
+		private boolean usageChecked;
 
-		private BudgetedCall(ChatModelCall delegate) {
+		private BudgetedCall(ChatModelCall delegate, ChatCallBudget.Reservation reservation) {
 			this.delegate = delegate;
+			this.reservation = reservation;
 		}
 
 		@Override
 		public ChatModelEvent next(Duration timeout) throws InterruptedException {
 			ChatModelEvent event = delegate.next(timeout);
-			if (event instanceof Completed completed && !budget.usageWithinLimits(completed.usage())) {
-				return new Failed(FailureKind.FAILED);
+			if (event instanceof Completed completed) {
+				if (usageChecked || !budget.usageWithinReservation(reservation, completed.usage())) {
+					return new Failed(FailureKind.FAILED);
+				}
+				usageChecked = true;
 			}
 			return event;
 		}

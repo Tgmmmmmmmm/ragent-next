@@ -57,20 +57,32 @@ final class ChatTestSupport {
 
 	static MockHttpServletRequestBuilder chatRequest(String path, CsrfProof csrf, UUID conversationId, UUID runId,
 			boolean newConversation, String message, ObjectMapper objectMapper) throws Exception {
+		return chatRequest(path, csrf, new ChatRequest(conversationId, runId, newConversation, message),
+				objectMapper);
+	}
+
+	static MockHttpServletRequestBuilder chatRequest(String path, CsrfProof csrf, ChatRequest request,
+			ObjectMapper objectMapper) throws Exception {
 		return post(path)
 			.header(HttpHeaders.HOST, HOST)
 			.header(HttpHeaders.ORIGIN, ORIGIN)
 			.header(CSRF_HEADER, csrf.token())
 			.cookie(csrf.cookie())
 			.contentType(MediaType.APPLICATION_JSON)
-			.content(objectMapper.writeValueAsString(
-					new ChatRequest(conversationId, runId, newConversation, message)));
+			.content(objectMapper.writeValueAsString(request));
 	}
 
 	static StreamResult stream(MockMvc mockMvc, ObjectMapper objectMapper, CsrfProof csrf,
 			UUID conversationId, UUID runId, boolean newConversation, String message) throws Exception {
+		return stream(mockMvc, objectMapper, csrf, conversationId, runId, newConversation, message, null);
+	}
+
+	static StreamResult stream(MockMvc mockMvc, ObjectMapper objectMapper, CsrfProof csrf,
+			UUID conversationId, UUID runId, boolean newConversation, String message, String fixtureId)
+			throws Exception {
 		MvcResult result = mockMvc
-			.perform(chatRequest(csrf, conversationId, runId, newConversation, message, objectMapper))
+			.perform(chatRequest("/api/chat", csrf,
+					new ChatRequest(conversationId, runId, newConversation, message, fixtureId), objectMapper))
 			.andExpect(request().asyncStarted())
 			.andReturn();
 		result.getAsyncResult(5_000);

@@ -23,10 +23,10 @@ class ChatCallBudgetTests {
 				BigDecimal.ZERO), "Synthetic system prompt.", CLOCK);
 		ChatModelRequest request = new ChatModelRequest("Synthetic question", List.of());
 
-		assertThat(budget.tryReserve(request)).isTrue();
-		assertThat(budget.tryReserve(request)).isTrue();
-		assertThat(budget.tryReserve(request)).isFalse();
-		assertThat(budget.tryReserve(request)).isFalse();
+		assertThat(budget.tryReserve(request)).isPresent();
+		assertThat(budget.tryReserve(request)).isPresent();
+		assertThat(budget.tryReserve(request)).isEmpty();
+		assertThat(budget.tryReserve(request)).isEmpty();
 	}
 
 	@Test
@@ -34,17 +34,17 @@ class ChatCallBudgetTests {
 		ChatCallBudget expired = new ChatCallBudget(
 				policy(NOW, 4, 4096, BigDecimal.ZERO), "Synthetic system prompt.", CLOCK);
 		ChatModelRequest request = new ChatModelRequest("Synthetic question", List.of());
-		assertThat(expired.tryReserve(request)).isFalse();
+		assertThat(expired.tryReserve(request)).isEmpty();
 
 		ChatCallBudget inputLimited = new ChatCallBudget(
 				policy(NOW.plus(Duration.ofMinutes(15)), 4, 32, BigDecimal.ZERO),
 				"Synthetic system prompt.", CLOCK);
-		assertThat(inputLimited.tryReserve(request)).isFalse();
+		assertThat(inputLimited.tryReserve(request)).isEmpty();
 
 		ChatCallBudget costLimited = new ChatCallBudget(
 				policy(NOW.plus(Duration.ofMinutes(15)), 4, 4096, new BigDecimal("0.00000001")),
 				"Synthetic system prompt.", CLOCK);
-		assertThat(costLimited.tryReserve(request)).isFalse();
+		assertThat(costLimited.tryReserve(request)).isEmpty();
 	}
 
 	@Test

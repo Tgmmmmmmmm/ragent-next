@@ -16,7 +16,8 @@ class ChatModelConfiguration {
 	@Bean
 	ChatModelClient chatModelClient(ChatModeProperties modeProperties, StubModelProperties stubProperties,
 			LiveModelProperties liveProperties, ChatProperties chatProperties,
-			DeterministicFakeResponder fakeResponder, Clock clock) {
+			ChatUiProperties uiProperties, DeterministicFakeResponder fakeResponder, Clock clock) {
+		validateTimeouts(modeProperties.mode(), chatProperties, uiProperties);
 		if (modeProperties.mode() == ChatMode.LIVE && chatProperties.maxConcurrent() != 1) {
 			throw new IllegalStateException("Live mode requires max-concurrent=1");
 		}
@@ -25,6 +26,21 @@ class ChatModelConfiguration {
 			case STUB -> stubClient(modeProperties, stubProperties, clock);
 			case LIVE -> liveClient(modeProperties, liveProperties, clock);
 		};
+	}
+
+	private void validateTimeouts(ChatMode mode, ChatProperties chatProperties, ChatUiProperties uiProperties) {
+		if (mode == ChatMode.LIVE) {
+			if (chatProperties.deadline().compareTo(Duration.ofSeconds(30)) > 0
+					|| chatProperties.emissionTimeout().compareTo(Duration.ofSeconds(35)) > 0
+					|| uiProperties.streamTimeout().compareTo(Duration.ofSeconds(40)) > 0) {
+				throw new IllegalStateException("Live timeout exceeds the approved 30/35/40 second bounds");
+			}
+			return;
+		}
+		if (chatProperties.emissionTimeout().compareTo(Duration.ofSeconds(20)) >= 0
+				|| uiProperties.streamTimeout().compareTo(Duration.ofSeconds(20)) >= 0) {
+			throw new IllegalStateException("Fake and Stub timeouts must stay below the 20 second proxy timeout");
+		}
 	}
 
 	private ChatModelClient stubClient(ChatModeProperties modeProperties, StubModelProperties properties,

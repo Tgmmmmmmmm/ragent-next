@@ -87,4 +87,47 @@ class BudgetedChatModelClientTests {
 
 		assertThat(call.next(Duration.ZERO)).isEqualTo(new Failed(FailureKind.FAILED));
 	}
+
+	@Test
+	void rejectsKnownInputAboveTheCallsReservationEvenWhenItIsBelowTheGlobalLimit() throws Exception {
+		Instant now = Instant.parse("2026-12-09T00:00:00Z");
+		Clock clock = Clock.fixed(now, ZoneOffset.UTC);
+		ChatCallBudget budget = new ChatCallBudget(new ChatCallBudget.Policy(
+				now.plusSeconds(60), 2, 4096, 512, new BigDecimal("0.10"),
+				new BigDecimal("0.000001"), new BigDecimal("0.000002")),
+				"Synthetic system prompt.", clock);
+		ChatModelClient delegate = mock(ChatModelClient.class);
+		ChatModelCall delegateCall = mock(ChatModelCall.class);
+		when(delegateCall.next(any())).thenReturn(new Completed(new Usage(true, 4096, 1)));
+		when(delegate.start(any(), any())).thenReturn(delegateCall);
+		BudgetedChatModelClient client = new BudgetedChatModelClient(delegate, budget, ChatMode.LIVE, true);
+
+		ChatModelCall call = client.start(new ChatModelRequest("Synthetic question", List.of()),
+				Duration.ofSeconds(1));
+
+		assertThat(call.next(Duration.ZERO)).isEqualTo(new Failed(FailureKind.FAILED));
+	}
+
+	@Test
+	void overReservationTripsTheGlobalBudgetBeforeAnotherDispatch() throws Exception {
+		Instant now = Instant.parse("2026-12-09T00:00:00Z");
+		Clock clock = Clock.fixed(now, ZoneOffset.UTC);
+		ChatCallBudget budget = new ChatCallBudget(new ChatCallBudget.Policy(
+				now.plusSeconds(60), 2, 4096, 512, new BigDecimal("0.10"),
+				new BigDecimal("0.000001"), new BigDecimal("0.000002")),
+				"Synthetic system prompt.", clock);
+		ChatModelClient delegate = mock(ChatModelClient.class);
+		ChatModelCall firstDelegateCall = mock(ChatModelCall.class);
+		when(firstDelegateCall.next(any())).thenReturn(new Completed(new Usage(true, 4096, 1)));
+		when(delegate.start(any(), any())).thenReturn(firstDelegateCall);
+		BudgetedChatModelClient client = new BudgetedChatModelClient(delegate, budget, ChatMode.LIVE, true);
+		ChatModelRequest request = new ChatModelRequest("Synthetic question", List.of());
+
+		ChatModelCall first = client.start(request, Duration.ofSeconds(1));
+		assertThat(first.next(Duration.ZERO)).isEqualTo(new Failed(FailureKind.FAILED));
+
+		ChatModelCall second = client.start(request, Duration.ofSeconds(1));
+		assertThat(second.next(Duration.ZERO)).isEqualTo(new Failed(FailureKind.REJECTED));
+		verify(delegate, org.mockito.Mockito.times(1)).start(any(), any());
+	}
 }

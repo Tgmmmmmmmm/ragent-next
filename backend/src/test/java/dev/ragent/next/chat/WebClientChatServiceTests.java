@@ -19,6 +19,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.context.annotation.Primary;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
 import tools.jackson.databind.ObjectMapper;
 
 @SpringBootTest(properties = {
@@ -113,14 +114,29 @@ class WebClientChatServiceTests {
 		ChatTestSupport.await(() -> !store.hasActiveExecution(rejectedConversation));
 
 		UUID unknownConversation = UUID.randomUUID();
+		UUID unknownRun = UUID.randomUUID();
 		stub.reset((exchange, request) -> DeterministicOpenAiStub.fail(exchange, 502, "bad_gateway"));
 		ChatTestSupport.StreamResult unknown = ChatTestSupport.stream(mockMvc, objectMapper,
-				ChatTestSupport.nonce(mockMvc, objectMapper), unknownConversation, UUID.randomUUID(), true,
+				ChatTestSupport.nonce(mockMvc, objectMapper), unknownConversation, unknownRun, true,
 				"Synthetic unknown");
 		assertThat(ChatTestSupport.events(unknown.body(), objectMapper).getLast().data().path("code").asText())
 			.isEqualTo("provider_unknown");
 		assertThat(stub.requestCount()).isEqualTo(1);
 		ChatTestSupport.await(() -> !store.hasActiveExecution(unknownConversation));
+
+		stub.reset((exchange, request) -> DeterministicOpenAiStub.sse(exchange,
+				List.of(DeterministicOpenAiStub.roleChunk(), DeterministicOpenAiStub.textChunk("Late"),
+						DeterministicOpenAiStub.stopChunk(), "[DONE]")));
+		MvcResult rejectedContinuation = mockMvc
+			.perform(ChatTestSupport.chatRequest(ChatTestSupport.nonce(mockMvc, objectMapper),
+					unknownConversation, UUID.randomUUID(), false, "Synthetic continuation", objectMapper))
+			.andExpect(status().isConflict())
+			.andReturn();
+		assertThat(objectMapper.readTree(rejectedContinuation.getResponse().getContentAsString())
+			.path("code")
+			.asText())
+			.isEqualTo("conversation_unknown");
+		assertThat(stub.requestCount()).isZero();
 	}
 
 	@Test
