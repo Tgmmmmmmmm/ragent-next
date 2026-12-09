@@ -130,8 +130,10 @@ transport 退出，以及第 5 次调用在应用内被拒绝且 Stub 物理请�
 `compose.live.yaml` 只提供显式 Live 配置边界，要求外部防火墙限制的出口网络和只读
 grant/API key 文件；未证明出口、费率、预算和专项授权时不得启动。
 
-Live key 只允许由维护者在专用运行中注入。先检查 `DEEPSEEK_API_KEY` 是否存在，但不要
-打印变量值；将 Key 写入用户的临时目录中一个仅当前用户可读写的临时文件，并把路径赋给
+Live key 只允许由维护者从宿主机变量 `RAGENT_NEXT_KEY` 在专用运行中注入，不提供旧
+变量 fallback。先用 `scripts/check-live-key-presence.ps1` 检查变量是否存在；该脚本
+不读取或输出 Key。不要在其他预检中读取、打印或记录 Key 或其长度。将 Key 写入
+用户的临时目录中一个仅当前用户可读写的临时文件，并把路径赋给
 `RAGENT_LIVE_API_KEY_FILE`。Compose 只以容器内只读 secret 路径暴露该值，不能把 Key
 写入仓库、`.env`、命令参数、日志、CI 或截图。运行结束或失败时必须删除临时文件；
 不得自动重启或复用旧 grant。
@@ -158,7 +160,8 @@ Live key 只允许由维护者在专用运行中注入。先检查 `DEEPSEEK_API
 - 页面刷新、新标签页或 New Chat 创建新会话；服务重启丢失全部聊天状态。
 - Fake/Stub 应用 deadline 为 10 秒；SSE emitter 和浏览器超时为 15 秒。Live 设计
   基线为 30/35/40 秒、Nginx 45 秒，连接与上游读取另有边界。
-- Live grant 最多 4 次物理 POST、15 分钟、每次输入 4096 / 输出 512 Token、总费用
+- Live grant 必须绑定允许 fixture 和总 deadline，最多 4 次物理 POST、15 分钟、
+  每次输入 4096 / 输出 512 Token、总费用
   0.10 USD；按 DeepSeek 高峰期非缓存费率换算的保守预留下限为输入
   0.0000003 USD/Token、输出 0.0000012 USD/Token。预算在派发前预留，拒绝不派发，
   未知结果不退还；本地预算和脱敏 usage 不是供应商绝对扣费保证。

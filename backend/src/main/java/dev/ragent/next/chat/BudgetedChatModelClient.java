@@ -1,7 +1,9 @@
 package dev.ragent.next.chat;
 
 import java.time.Duration;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.Optional;
 
 final class BudgetedChatModelClient implements ChatModelClient {
@@ -9,14 +11,18 @@ final class BudgetedChatModelClient implements ChatModelClient {
 	private final ChatModelClient delegate;
 	private final ChatCallBudget budget;
 	private final ChatMode mode;
-	private final boolean fixtureRequired;
+	private final Set<String> allowedFixtureIds;
+
+	BudgetedChatModelClient(ChatModelClient delegate, ChatCallBudget budget, ChatMode mode) {
+		this(delegate, budget, mode, Set.of());
+	}
 
 	BudgetedChatModelClient(ChatModelClient delegate, ChatCallBudget budget, ChatMode mode,
-			boolean fixtureRequired) {
+			Set<String> allowedFixtureIds) {
 		this.delegate = delegate;
 		this.budget = budget;
 		this.mode = mode;
-		this.fixtureRequired = fixtureRequired;
+		this.allowedFixtureIds = Set.copyOf(new LinkedHashSet<>(allowedFixtureIds));
 	}
 
 	@Override
@@ -30,14 +36,14 @@ final class BudgetedChatModelClient implements ChatModelClient {
 
 	@Override
 	public String prepareMessage(ChatRequest request, String normalizedMessage) {
-		if (!fixtureRequired) {
+		if (allowedFixtureIds.isEmpty()) {
 			return normalizedMessage;
 		}
 		if (request.fixtureId() == null || request.fixtureId().isBlank()) {
 			throw ChatApiException.badRequest("fixture_required",
 					"Live mode only accepts an approved synthetic fixture.");
 		}
-		return SyntheticFixtures.prompt(request.fixtureId());
+		return SyntheticFixtures.prompt(request.fixtureId(), allowedFixtureIds);
 	}
 
 	@Override
@@ -47,7 +53,7 @@ final class BudgetedChatModelClient implements ChatModelClient {
 
 	@Override
 	public List<ChatFixture> fixtures() {
-		return fixtureRequired ? SyntheticFixtures.publicViews() : List.of();
+		return allowedFixtureIds.isEmpty() ? List.of() : SyntheticFixtures.publicViews(allowedFixtureIds);
 	}
 
 	private static final class ImmediateFailedCall implements ChatModelCall {

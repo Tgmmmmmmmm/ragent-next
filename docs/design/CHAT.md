@@ -296,6 +296,9 @@ HTTP host 与 dummy key；Live 必须从只读 grant/DeepSeek API key 文件构�
 `https://api.deepseek.com/chat/completions`、模型 `deepseek-flash`、thinking disabled、
 连接/读取/总 deadline、最多 4 次物理调用、4096/512 Token、0.10 USD 和 15 分钟上界
 fail-closed。预算在派发前保守预留，拒绝不调用下游；前端只读取模式、超时和固定 fixture。
+runtime grant 必须显式绑定 `allowedFixtures` 和 `deadline`。允许列表必须非空、唯一
+且全部属于服务端批准 fixture；UI 只显示该列表，服务端拒绝列表外的 fixture。grant
+deadline 必须与 `app.chat.deadline` 完全一致，否则 Live 启动失败。该约束编号为 B-04。
 本地 Stub 已通过真实 Nginx、首段、多轮、usage、取消/socket 退出、物理请求计数和外网
 隔离。真实 Live、凭据和 Provider 请求仍为 NOT_RUN，MIN-11 不是 PASS。
 
@@ -376,7 +379,8 @@ CSRF 和无 CORS；nonce/UUID 不是认证。不得宣称 `store=false` 等于�
 Live 设计上界为单进程、单次人工启动、有效期 15 分钟、最多 4 次实际 Provider POST、
 每次输入不超过 4096 Token、输出不超过 512 Token、总预算 0.10 USD、默认 1 个 Live
 worker。Provider、endpoint、模型和 thinking 已固定；该 grant 仍须为具体调用单独书面
-批准 fixture、次数、Token、金额/币种、deadline、有效期、执行 SHA/制品和注入方法。
+批准 `allowedFixtures`、`deadline`、次数、Token、金额/币种、有效期、执行 SHA/制品和
+注入方法。
 费用按 DeepSeek 官方高峰期非缓存费率（输入 2 元/百万 Token、输出 8 元/百万 Token）
 估算，并采用保守汇率下限换算为 `0.0000003` / `0.0000012` USD/Token；不要求精确
 tokenizer 或供应商内部协议开销证明。4 次物理调用的本地保守预留为 0.0073728 USD。

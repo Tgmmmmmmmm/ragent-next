@@ -4,6 +4,7 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 final class SyntheticFixtures {
 
@@ -12,16 +13,27 @@ final class SyntheticFixtures {
 	private SyntheticFixtures() {
 	}
 
-	static List<ChatFixture> publicViews() {
-		return FIXTURES.values().stream().map(fixture -> new ChatFixture(fixture.id(), fixture.label())).toList();
+	static List<ChatFixture> publicViews(Set<String> allowedIds) {
+		return FIXTURES.values()
+			.stream()
+			.filter(fixture -> allowedIds.contains(fixture.id()))
+			.map(fixture -> new ChatFixture(fixture.id(), fixture.label()))
+			.toList();
 	}
 
-	static String prompt(String id) {
+	static String prompt(String id, Set<String> allowedIds) {
+		if (!allowedIds.contains(id)) {
+			throw ChatApiException.badRequest("invalid_fixture", "The selected synthetic fixture is not approved.");
+		}
 		Fixture fixture = FIXTURES.get(id);
 		if (fixture == null) {
 			throw ChatApiException.badRequest("invalid_fixture", "The selected synthetic fixture is not approved.");
 		}
 		return fixture.prompt();
+	}
+
+	static boolean isApproved(String id) {
+		return FIXTURES.containsKey(id);
 	}
 
 	private static Map<String, Fixture> fixtures() {

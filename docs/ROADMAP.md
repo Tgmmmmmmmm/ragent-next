@@ -64,6 +64,9 @@ F-01 是短准备工作，不是 Bootstrap 版本。初始仓库尚未存在时�
   `inputUsdPerToken=0.0000003`、`outputUsdPerToken=0.0000012`。不要求精确 tokenizer
   或供应商内部协议开销证明；4 次物理调用的本地保守预留为 0.0073728 USD。本地预算
   不等于供应商绝对扣费保证。具体受限出口、secret 注入和有效期仍须专项批准。
+- B-04 正式定义为 runtime grant 对允许 fixture 和总 deadline 的绑定：grant 必须显式
+  列出已批准 fixture，并声明与运行时 `app.chat.deadline` 一致的总 deadline；服务端
+  只向模型发送 grant 允许的 fixture，缺失、重复或未批准 fixture 均 fail-closed。
 - 执行顺序固定为 F-07 → F-08 → F-09，任务状态逐项授权。正式 v0.1.0 必须有实际
   有界 Live 证据；无证据只能申请明确 Fake RC。Tag、Release 和部署分别批准。
 

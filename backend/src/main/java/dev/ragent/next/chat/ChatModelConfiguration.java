@@ -24,7 +24,7 @@ class ChatModelConfiguration {
 		return switch (modeProperties.mode()) {
 			case FAKE -> new FakeChatModelClient(fakeResponder);
 			case STUB -> stubClient(modeProperties, stubProperties, clock);
-			case LIVE -> liveClient(modeProperties, liveProperties, clock);
+			case LIVE -> liveClient(modeProperties, liveProperties, chatProperties, clock);
 		};
 	}
 
@@ -60,19 +60,19 @@ class ChatModelConfiguration {
 				modeProperties.systemPrompt(), properties.dummyKey(), properties.connectTimeout(),
 				properties.responseTimeout(), properties.maxOutputTokens());
 		return new BudgetedChatModelClient(delegate,
-				new ChatCallBudget(policy, modeProperties.systemPrompt(), clock), ChatMode.STUB, false);
+				new ChatCallBudget(policy, modeProperties.systemPrompt(), clock), ChatMode.STUB);
 	}
 
 	private ChatModelClient liveClient(ChatModeProperties modeProperties, LiveModelProperties properties,
-			Clock clock) {
+			ChatProperties chatProperties, Clock clock) {
 		LiveGrantLoader.LiveModelSettings settings = new LiveGrantLoader().load(properties.grantFile(),
-				properties.apiKeyFile(), clock);
+				properties.apiKeyFile(), clock, chatProperties.deadline());
 		WebClientChatModelClient delegate = new WebClientChatModelClient(settings.baseUrl(), settings.model(),
 				modeProperties.systemPrompt(), settings.apiKey(), settings.connectTimeout(),
 				settings.responseTimeout(), settings.maxOutputTokens());
 		return new BudgetedChatModelClient(delegate,
 				new ChatCallBudget(settings.budgetPolicy(), modeProperties.systemPrompt(), clock), ChatMode.LIVE,
-				true);
+				settings.allowedFixtures());
 	}
 
 	private URI validateStubUrl(String value, String allowedHost) {

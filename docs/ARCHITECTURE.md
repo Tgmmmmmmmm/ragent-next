@@ -42,7 +42,9 @@ tokenizer 或供应商内部协议开销证明，本地预算不承诺供应商�
 F-08 已在同一 Chat 包内增加 `FAKE/STUB/LIVE` 装配，不扩展业务模型：Fake 默认；
 Stub 固定 internal HTTP host 和 dummy key；Live 只从显式 grant/DeepSeek API key 文件
 构造，固定 `api.deepseek.com/chat/completions`、`deepseek-flash`、thinking disabled、
-最多 4 次物理调用、4096/512 Token、0.10 USD、15 分钟并禁用重定向。
+最多 4 次物理调用、4096/512 Token、0.10 USD、15 分钟并禁用重定向。runtime grant
+同时绑定允许 fixture 与总 deadline；服务端不会接受 grant 之外的 fixture，deadline
+必须与运行时配置一致。
 预算在每次物理派发前于短锁内保守预留，拒绝不调用下游；known usage 超出预留边界不能
 成功。浏览器只从 nonce 获取模式、超时和固定 fixture，不获取 endpoint、模型或 secret。
 Stub E2E 经真实 Nginx 覆盖首段、多轮、末尾 usage、SSE keep-alive、取消/transport
