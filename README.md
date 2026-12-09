@@ -28,7 +28,9 @@ worker 退出后的容量恢复，已合并且精确 main CI 通过。F-06 正�
 | Playwright container Node | 26.14.0（官方镜像内置，仅测试 runner） |
 | Spring Security | 7.2.0 |
 | Nginx（非特权入口） | 1.30.6 |
-| OSV-Scanner（CI 依赖漏洞检查） | 2.7.1 |
+| CycloneDX Maven Plugin | 2.9.1 |
+| Maven Dependency Plugin | 3.9.0 |
+| OSV-Scanner（固定 action image） | 2.3.1 |
 
 直接 npm 依赖使用精确版本，传递依赖由 `package-lock.json` 锁定。Maven Wrapper 固定 Maven 发行包及 SHA-256。CI 使用完整 SHA 固定 GitHub Actions。
 
@@ -62,12 +64,23 @@ docker compose --profile verify run --rm backend-test
 docker compose --profile verify run --rm e2e
 ```
 
-依赖漏洞与许可检查由 CI 自动执行：OSV-Scanner 扫描 Maven POM 和 npm lockfile，
-`npm audit --audit-level=high` 检查当前 npm 漏洞。MojoHaus
+依赖漏洞与许可检查由 CI 自动执行。Maven 使用固定版本的 Dependency Plugin 生成
+test scope 实际解析坐标，并由 CycloneDX Maven Plugin 生成完整直接/传递依赖 SBOM；
+固定 digest 的 OSV-Scanner 显式扫描该 SBOM 与 npm lockfile，不再依赖 Maven BOM
+在线解析回退。`scripts/check-maven-dependency-scan.mjs` 会对实际 Maven 坐标、
+CycloneDX components 与 OSV 实际抽取包做集合比较，同时核对 npm 覆盖和漏洞结果。
+解析失败、非法或空结果、任一范围内依赖遗漏以及任何 OSV 漏洞均使 CI 失败。
+
+`npm audit --audit-level=high` 继续检查当前 npm 漏洞。MojoHaus
 `license-maven-plugin` 2.10.1 解析 Maven 传递依赖许可，随后
 `scripts/check-licenses.mjs` 用同一许可允许列表检查 npm lockfile 和 Maven 清单；
 缺失许可、未知许可或不在允许列表的结果均使 CI 失败。依赖清单或扫描门禁变化时
-必须重新运行，不沿用旧候选结果。
+必须重新运行，不沿用旧候选结果。扫描器覆盖测试可用以下命令单独执行：
+
+```powershell
+node --test scripts/check-maven-dependency-scan.test.mjs
+node scripts/check-maven-dependency-scan.mjs
+```
 
 停止应用：
 
