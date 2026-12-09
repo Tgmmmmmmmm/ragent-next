@@ -90,12 +90,14 @@ jobs:
           docker run --rm --network none \
             --cap-drop=ALL \
             --security-opt=no-new-privileges \
+            --user "$(id -u):$(id -g)" \
             --env RAGENT_CANARY_URL=http://192.0.2.1:8080 \
+            --env HOME=/tmp \
             --volume "${GITHUB_WORKSPACE}:/workspace" \
-            --volume "${HOME}/.m2:/root/.m2" \
+            --volume "${HOME}/.m2:/m2" \
             --workdir /workspace/experiments/framework-admission \
             "${ADMISSION_IMAGE}" \
-            sh -c 'maven_bin="$(find /root/.m2/wrapper/dists/apache-maven-3.10.2 -path "*/bin/mvn" -type f | head -n 1)"; exec "$maven_bin" --offline --batch-mode --no-transfer-progress test'
+            sh -c 'maven_bin="$(find /m2/wrapper/dists/apache-maven-3.10.2 -path "*/bin/mvn" -type f | head -n 1)" && exec "$maven_bin" --offline --batch-mode --no-transfer-progress -Dmaven.repo.local=/m2/repository test'
 
       - name: Generate Maven dependency license inventory
         working-directory: backend
