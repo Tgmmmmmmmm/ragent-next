@@ -1,4 +1,4 @@
-package dev.ragent.next.admission;
+package dev.ragent.next.chat;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;

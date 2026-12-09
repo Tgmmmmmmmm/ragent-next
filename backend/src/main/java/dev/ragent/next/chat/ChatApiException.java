@@ -56,7 +56,7 @@ public class ChatApiException extends RuntimeException {
 
 	public static ChatApiException executorUnavailable(UUID runId) {
 		return new ChatApiException(HttpStatus.SERVICE_UNAVAILABLE, "executor_unavailable",
-				"The Fake chat executor is unavailable.", runId, "NOT_ACCEPTED");
+				"The chat executor is unavailable.", runId, "NOT_ACCEPTED");
 	}
 
 	public HttpStatus status() {

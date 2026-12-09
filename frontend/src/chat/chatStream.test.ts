@@ -121,24 +121,24 @@ describe('consumeChatStream', () => {
     })
   })
 
-  it('accepts the 65-event boundary and rejects a 66th business event', async () => {
-    const maximumChunks = Array.from({ length: 63 }, (_, index) =>
+  it('accepts the 66-event boundary and rejects a 67th business event', async () => {
+    const maximumChunks = Array.from({ length: 64 }, (_, index) =>
       chunk(index + 2, 'x'),
     ).join('')
     const onDone = vi.fn()
     await consumeChatStream(
-      streamOf(started(), maximumChunks, done(65, 63)),
+      streamOf(started(), maximumChunks, done(66, 64)),
       runId,
       { onChunk: vi.fn(), onDone },
     )
     expect(onDone).toHaveBeenCalledOnce()
 
-    const tooManyChunks = Array.from({ length: 64 }, (_, index) =>
+    const tooManyChunks = Array.from({ length: 65 }, (_, index) =>
       chunk(index + 2, 'x'),
     ).join('')
     await expect(
       consumeChatStream(
-        streamOf(started(), tooManyChunks, done(66, 64)),
+        streamOf(started(), tooManyChunks, done(67, 65)),
         runId,
         { onChunk: vi.fn(), onDone: vi.fn() },
       ),

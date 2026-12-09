@@ -1,0 +1,263 @@
+package dev.ragent.next.chat;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
+
+import dev.ragent.next.chat.ChatModelClient.ChatModelCall;
+import dev.ragent.next.chat.ChatModelClient.ChatModelEvent;
+import dev.ragent.next.chat.ChatModelClient.ChatModelRequest;
+import dev.ragent.next.chat.ChatModelClient.Completed;
+import dev.ragent.next.chat.ChatModelClient.Failed;
+import dev.ragent.next.chat.ChatModelClient.FailureKind;
+import dev.ragent.next.chat.ChatModelClient.Text;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
+
+@Timeout(30)
+class WebClientChatModelClientTests {
+
+	@Test
+	void completesOnlyAfterStopExplicitDoneAndValidText() throws Exception {
+		try (var stub = DeterministicOpenAiStub.start((exchange, request) -> DeterministicOpenAiStub.sse(exchange,
+				List.of(DeterministicOpenAiStub.roleChunk(), DeterministicOpenAiStub.textChunk("A"),
+						DeterministicOpenAiStub.textChunk("B"), DeterministicOpenAiStub.stopChunk(),
+						DeterministicOpenAiStub.usageChunk(), "[DONE]")))) {
+			List<ChatModelEvent> events = collect(call(stub.baseUrl(), Duration.ofSeconds(3)));
+
+			assertThat(text(events)).isEqualTo("AB");
+			assertThat(events.getLast())
+				.isEqualTo(new Completed(new ChatModelClient.Usage(true, 11, 2)));
+			assertThat(stub.requestCount()).isEqualTo(1);
+			assertThat(stub.requests().getFirst().path()).isEqualTo("/v1/chat/completions");
+			String body = stub.requests().getFirst().body();
+			int system = body.indexOf("\"role\":\"system\"");
+			int historyUser = body.indexOf("\"role\":\"user\"");
+			int historyAssistant = body.indexOf("\"role\":\"assistant\"");
+			int currentUser = body.lastIndexOf("\"role\":\"user\"");
+			assertThat(system).isGreaterThanOrEqualTo(0).isLessThan(historyUser);
+			assertThat(historyUser).isLessThan(historyAssistant);
+			assertThat(historyAssistant).isLessThan(currentUser);
+			assertThat(body).contains("\"model\":\"stub-model\"");
+		}
+	}
+
+	@Test
+	void rejectsEofWithoutExplicitDone() throws Exception {
+		try (var stub = DeterministicOpenAiStub.start((exchange, request) -> DeterministicOpenAiStub.sse(exchange,
+				List.of(DeterministicOpenAiStub.roleChunk(), DeterministicOpenAiStub.textChunk("A"),
+						DeterministicOpenAiStub.stopChunk())))) {
+			assertFailed(collect(call(stub.baseUrl(), Duration.ofSeconds(3))), FailureKind.FAILED);
+			assertThat(stub.requestCount()).isEqualTo(1);
+		}
+	}
+
+	@Test
+	void reportsUnknownUsageWhenTheUsageChunkIsAbsent() throws Exception {
+		try (var stub = DeterministicOpenAiStub.start((exchange, request) -> DeterministicOpenAiStub.sse(exchange,
+				List.of(DeterministicOpenAiStub.roleChunk(), DeterministicOpenAiStub.textChunk("A"),
+						DeterministicOpenAiStub.stopChunk(), "[DONE]")))) {
+			List<ChatModelEvent> events = collect(call(stub.baseUrl(), Duration.ofSeconds(3)));
+
+			assertThat(events.getLast())
+				.isEqualTo(new Completed(ChatModelClient.Usage.unknown()));
+			assertThat(text(events)).isEqualTo("A");
+			assertThat(stub.requestCount()).isEqualTo(1);
+		}
+	}
+
+	@Test
+	void rejectsAnEmptyStreamEvenWithStopAndDone() throws Exception {
+		try (var stub = DeterministicOpenAiStub.start((exchange, request) -> DeterministicOpenAiStub.sse(exchange,
+				List.of(DeterministicOpenAiStub.roleChunk(), DeterministicOpenAiStub.stopChunk(), "[DONE]")))) {
+			assertFailed(collect(call(stub.baseUrl(), Duration.ofSeconds(3))), FailureKind.FAILED);
+			assertThat(stub.requestCount()).isEqualTo(1);
+		}
+	}
+
+	@Test
+	void classifies429AsRejectedWithoutRetry() throws Exception {
+		try (var stub = DeterministicOpenAiStub.start((exchange, request) -> DeterministicOpenAiStub.fail(exchange,
+				429, "rate_limit_exceeded"))) {
+			assertFailed(collect(call(stub.baseUrl(), Duration.ofSeconds(3))), FailureKind.REJECTED);
+			assertThat(stub.requestCount()).isEqualTo(1);
+		}
+	}
+
+	@Test
+	void classifiesGatewayFailureAsUnknownWithoutRetry() throws Exception {
+		try (var stub = DeterministicOpenAiStub.start((exchange, request) -> DeterministicOpenAiStub.fail(exchange,
+				502, "bad_gateway"))) {
+			assertFailed(collect(call(stub.baseUrl(), Duration.ofSeconds(3))), FailureKind.UNKNOWN);
+			assertThat(stub.requestCount()).isEqualTo(1);
+		}
+	}
+
+	@Test
+	void rejectsLengthEvenWithExplicitDone() throws Exception {
+		try (var stub = DeterministicOpenAiStub.start((exchange, request) -> DeterministicOpenAiStub.sse(exchange,
+				List.of(DeterministicOpenAiStub.roleChunk(), DeterministicOpenAiStub.textChunk("X"),
+						DeterministicOpenAiStub.lengthChunk(), "[DONE]")))) {
+			assertFailed(collect(call(stub.baseUrl(), Duration.ofSeconds(3))), FailureKind.FAILED);
+			assertThat(stub.requestCount()).isEqualTo(1);
+		}
+	}
+
+	@Test
+	void rejectsRedirectWithoutFollowingIt() throws Exception {
+		try (var stub = DeterministicOpenAiStub.start((exchange, request) -> {
+			exchange.getResponseHeaders().set("Location", "/redirected");
+			exchange.sendResponseHeaders(302, -1);
+		})) {
+			assertFailed(collect(call(stub.baseUrl(), Duration.ofSeconds(3))), FailureKind.UNKNOWN);
+			assertThat(stub.requestCount()).isEqualTo(1);
+		}
+	}
+
+	@Test
+	void cancellationClosesTheActualTransport() throws Exception {
+		try (var stub = BlockingOpenAiServer.start(
+				List.of(DeterministicOpenAiStub.roleChunk(), DeterministicOpenAiStub.textChunk("A")))) {
+			ChatModelCall call = call(stub.baseUrl(), Duration.ofSeconds(3));
+
+			ChatModelEvent event = call.next(Duration.ofSeconds(3));
+			assertThat(event).isInstanceOf(Text.class);
+			assertThat(((Text) event).value()).isEqualTo("A");
+
+			call.close();
+			call.awaitTransportExit();
+			assertThat(stub.awaitRequest()).isTrue();
+			assertThat(stub.awaitClientClosed()).isTrue();
+		}
+	}
+
+	@Test
+	void rejectsAFrameAtTheDocumentedBound() throws Exception {
+		try (var stub = BlockingOpenAiServer.start(List.of(DeterministicOpenAiStub.roleChunk(),
+				DeterministicOpenAiStub.textChunk("X".repeat(64 * 1024))))) {
+			ChatModelCall call = call(stub.baseUrl(), Duration.ofSeconds(3));
+			assertFailed(collect(call), FailureKind.FAILED);
+			assertThat(stub.awaitRequest()).isTrue();
+			assertThat(stub.awaitClientClosed()).isTrue();
+		}
+	}
+
+	@Test
+	void rejectsCumulativeResponseBeyondTheBound() throws Exception {
+		List<String> events = new ArrayList<>();
+		events.add(DeterministicOpenAiStub.roleChunk());
+		for (int index = 0; index < 9; index++) {
+			events.add(DeterministicOpenAiStub.textChunk("Y".repeat(30 * 1024)));
+		}
+		events.add(DeterministicOpenAiStub.stopChunk());
+		events.add("[DONE]");
+		try (var stub = DeterministicOpenAiStub.start((exchange, request) -> DeterministicOpenAiStub.sse(exchange,
+				events))) {
+			assertFailed(collect(call(stub.baseUrl(), Duration.ofSeconds(10)), Duration.ofSeconds(15)),
+					FailureKind.FAILED);
+			assertThat(stub.requestCount()).isEqualTo(1);
+		}
+	}
+
+	@Test
+	void rejectsMoreThanTheApprovedEventCount() throws Exception {
+		List<String> events = new ArrayList<>();
+		events.add(DeterministicOpenAiStub.roleChunk());
+		for (int index = 0; index <= WebClientChatModelClient.MAX_EVENTS; index++) {
+			events.add(DeterministicOpenAiStub.textChunk("Z"));
+		}
+		events.add(DeterministicOpenAiStub.stopChunk());
+		events.add("[DONE]");
+		try (var stub = DeterministicOpenAiStub.start((exchange, request) -> DeterministicOpenAiStub.sse(exchange,
+				events))) {
+			assertFailed(collect(call(stub.baseUrl(), Duration.ofSeconds(3))), FailureKind.FAILED);
+			assertThat(stub.requestCount()).isEqualTo(1);
+		}
+	}
+
+	@Test
+	void totalDeadlineClosesTheTransport() throws Exception {
+		try (var stub = BlockingOpenAiServer.start(List.of(DeterministicOpenAiStub.roleChunk()))) {
+			ChatModelCall call = call(stub.baseUrl(), Duration.ofSeconds(3), Duration.ofMillis(500));
+			assertFailed(collect(call, Duration.ofSeconds(3)), FailureKind.UNKNOWN);
+			assertThat(stub.awaitRequest()).isTrue();
+			assertThat(stub.awaitClientClosed()).isTrue();
+		}
+	}
+
+	@Test
+	void continuousFramesDoNotResetTheTotalDeadline() throws Exception {
+		try (var stub = DeterministicOpenAiStub.start((exchange, request) -> {
+			exchange.getResponseHeaders().set("Content-Type", "text/event-stream");
+			exchange.sendResponseHeaders(200, 0);
+			try (var output = exchange.getResponseBody()) {
+				DeterministicOpenAiStub.writeData(output, DeterministicOpenAiStub.roleChunk());
+				for (int index = 0; index < 30; index++) {
+					DeterministicOpenAiStub.writeData(output, DeterministicOpenAiStub.textChunk("Q"));
+					Thread.sleep(50);
+				}
+				DeterministicOpenAiStub.writeData(output, DeterministicOpenAiStub.stopChunk());
+				DeterministicOpenAiStub.writeData(output, "[DONE]");
+			}
+		})) {
+			long startedAt = System.nanoTime();
+			assertFailed(collect(call(stub.baseUrl(), Duration.ofSeconds(3), Duration.ofMillis(500)),
+					Duration.ofSeconds(3)),
+					FailureKind.UNKNOWN);
+			assertThat(Duration.ofNanos(System.nanoTime() - startedAt)).isLessThan(Duration.ofSeconds(2));
+			assertThat(stub.requestCount()).isEqualTo(1);
+		}
+	}
+
+	private static ChatModelCall call(String baseUrl, Duration responseTimeout) {
+		return call(baseUrl, responseTimeout, responseTimeout);
+	}
+
+	private static ChatModelCall call(String baseUrl, Duration responseTimeout, Duration modelTimeout) {
+		WebClientChatModelClient client = new WebClientChatModelClient(baseUrl, "stub-model",
+				"Synthetic system prompt.", responseTimeout);
+		return client.start(new ChatModelRequest("Synthetic question.",
+				List.of(new ChatStore.TurnRecord("Synthetic prior", "Synthetic answer"))),
+				modelTimeout);
+	}
+
+	private static List<ChatModelEvent> collect(ChatModelCall call) throws InterruptedException {
+		return collect(call, Duration.ofSeconds(5));
+	}
+
+	private static List<ChatModelEvent> collect(ChatModelCall call, Duration timeout) throws InterruptedException {
+		List<ChatModelEvent> events = new ArrayList<>();
+		try {
+			long deadline = System.nanoTime() + timeout.toNanos();
+			while (true) {
+				Duration remaining = Duration.ofNanos(Math.max(0, deadline - System.nanoTime()));
+				ChatModelEvent event = call.next(remaining);
+				assertThat(event).as("terminal model event within %s", timeout).isNotNull();
+				events.add(event);
+				if (event instanceof Completed || event instanceof Failed) {
+					return events;
+				}
+			}
+		}
+		finally {
+			call.close();
+			call.awaitTransportExit();
+		}
+	}
+
+	private static void assertFailed(List<ChatModelEvent> events, FailureKind kind) {
+		assertThat(events.getLast()).isEqualTo(new Failed(kind));
+	}
+
+	private static String text(List<ChatModelEvent> events) {
+		StringBuilder text = new StringBuilder();
+		for (ChatModelEvent event : events) {
+			if (event instanceof Text chunk) {
+				text.append(chunk.value());
+			}
+		}
+		return text.toString();
+	}
+}

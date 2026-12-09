@@ -2,13 +2,14 @@
 
 本地优先的 Chat、知识工程（RAG）与 Agent 平台，同时作为 AI 辅助软件研发的研究项目。
 
-**当前状态：v0.0.1 First Chat 与 v0.0.2 Local Chat 已发布；v0.1.0 Minimal Chat 设计已批准，尚未实施。**
+**当前状态：v0.0.1 First Chat 与 v0.0.2 Local Chat 已发布；v0.1.0 F-07 选型已批准，实施正在独立审查。**
 v0.0.1 以 `v0.0.1` Tag 和 GitHub Release 发布。F-04 增加服务端内存多轮会话、
 成功历史、最小 Run、幂等、TTL、有界执行和新会话 UI；仍仅允许本地合成数据，不调用
 真实模型或外部服务。F-05 增加独立 Cancel、Stop/Stopping、唯一终态竞争和实际
 worker 退出后的容量恢复。F-06 完成版本验收和可运行发布包证据；`v0.0.2` Tag 和
 GitHub Release 已发布，发布源码为 `28b0088781d08938257284d9d593d25d57c5b21d`，
-尚未部署。v0.1.0 的受控真实 Provider 设计已批准，但执行尚未授权，F-07 未开始。旧项目
+尚未部署。v0.1.0 已确定 WebClient + Reactor Netty 为唯一技术路径，F-07 实现和适用验收
+已提交审查；默认运行仍为 Fake，尚未开放真实 Provider 模式。旧项目
 `ragent-next-legacy` 独立保留，本项目不继承其代码、配置、历史或通过记录。
 
 ## 固定工具链
@@ -42,10 +43,11 @@ v0.0.2 Local Chat 的 Fake-only 能力已经发布。v0.1.0 Minimal Chat 的目�
 实际有界 Live 证据和适用回归。若没有取得 Live 证据，只能申请明确标识的 Fake RC，不得
 宣称为正式 v0.1.0。
 
-当前默认模式仍为 Fake。框架选型、具体 Provider、endpoint、模型、费率、网络出口和
-Live grant 均未确定；任何新增依赖和真实调用都需要另行授权。F-07、F-08、F-09 尚未开始，
-MIN 验收全部为 NOT_RUN，仓库没有可用的真实模型调用入口。详细行为、安全、资源和验收
-合同见 [CHAT](docs/design/CHAT.md)，阶段与门禁见 [ROADMAP](docs/ROADMAP.md)。
+当前默认模式仍为 Fake。F-07 已淘汰 Spring AI 2.1.0，并完成 WebClient + Reactor Netty
+最小模型边界、取消/deadline/有界 SSE 和现有 Chat 生命周期接入；具体 Provider、endpoint、
+模型、费率、网络出口和 Live grant 仍未确定。F-08、F-09 尚未开始，完整 MIN 验收仍待后续
+模式、安全与 Live 证据。详细行为、安全、资源和验收合同见 [CHAT](docs/design/CHAT.md)，
+阶段、门禁和 [F-07 决策证据](docs/F-07-ADMISSION.md) 见路线文档。
 
 ## 本地 Fake Chat
 
@@ -241,8 +243,8 @@ commit/tree、app image ID 和 Nginx image ID。Tag/Release 必须由维护者�
 
 - v0.0.2 已提供发布的 Fake-only 临时多轮、成功历史、New Chat、幂等、内存 TTL、
   Stop/Stopping、Cancel API、唯一终态竞争和有界 worker 回收。
-- v0.1.0 的单 Provider 设计已批准但未实施；不把设计批准当作框架准入、Live 调用、
-  Tag/Release 或部署授权。
+- v0.1.0 的 WebClient + Reactor Netty 技术路径已实现并处于 F-07 审查；默认仍只运行 Fake，
+  不把代码完成当作 Live 调用、Tag/Release 或部署授权。
 - 会话不跨刷新、新标签页或服务重启恢复，也不提供多用户隔离或认证。
 - 未建立数据库、真实模型 SDK、RAG 或 Agent 等未来模块。
 - v0.0.1、v0.0.2 Tag/Release 已完成，均未部署；v0.1.0 尚未发布。发布不等于部署，
@@ -254,5 +256,6 @@ commit/tree、app image ID 和 Nginx image ID。Tag/Release 必须由维护者�
 | [ROADMAP](docs/ROADMAP.md) | 版本交付、技术引入时机和验收 |
 | [ARCHITECTURE](docs/ARCHITECTURE.md) | 当前架构与技术取舍 |
 | [CHAT](docs/design/CHAT.md) | 首版 Chat 行为、安全及验收 |
+| [F-07 ADMISSION](docs/F-07-ADMISSION.md) | 框架选型决定、依赖和回归证据 |
 | [DEVELOPMENT](docs/DEVELOPMENT.md) | 协作、授权、Git、测试及交付规则 |
 | [AGENTS](AGENTS.md) | Codex 常驻规则及文档导航 |

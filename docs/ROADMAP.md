@@ -23,9 +23,10 @@
 状态（2026-12-09）：v0.0.1 First Chat 和 v0.0.2 Local Chat 已发布。v0.0.1 发布基线
 main 为 `842ee35587f90c179e7c2455a89ca66bb8657192`；F-01、F-02、F-03 DONE。
 v0.0.2 的 F-04、F-05、F-06 DONE，`v0.0.2` Tag 和 GitHub Release 对应的发布源码为
-`28b0088781d08938257284d9d593d25d57c5b21d`，尚未部署。v0.1.0 的 A-H 设计合同已批准，
-当前状态为 `DESIGN_APPROVED / EXECUTION_NOT_AUTHORIZED`；F-07、F-08、F-09 均未开始，
-MIN-01–12 全部 NOT_RUN。任务和验收事实以实际 Issue/PR、Git、CI 和发布制品为准。
+`28b0088781d08938257284d9d593d25d57c5b21d`，尚未部署。v0.1.0 的 A-H 设计合同已批准；
+F-07 选型已确定 WebClient + Reactor Netty，实施与适用回归处于独立审查。F-08、F-09
+尚未开始，完整 MIN 验收仍待后续受控模式与 Live 证据。任务和验收事实以实际 Issue/PR、
+Git、CI 和发布制品为准。
 
 | ID | 状态 / 前置 | 任务与退出条件 |
 |---|---|---|
@@ -35,7 +36,7 @@ MIN-01–12 全部 NOT_RUN。任务和验收事实以实际 Issue/PR、Git、CI 
 | F-04 | DONE | 临时多轮与最小 Run：内存 Conversation/Turn/Run、Fake 成功历史、幂等、TTL、资源边界和前端多轮/New Chat 已合并；F-04 适用子断言通过，main CI 通过。 |
 | F-05 | DONE | 独立取消与生命周期：Cancel API、Stop/Stopping、完整终态竞争、物理 worker 退出和容量恢复、历史一致性、前端异步隔离、安全负例及真实 E2E 已合并；精确 main CI 通过。 |
 | F-06 | DONE / v0.0.2 RELEASED | 版本验收与发布准备：完整 LOCAL 与适用 FIRST 回归，依赖漏洞/许可/秘密门禁，精确源码与构建输入，实际制品、逐文件 SHA-256、独立加载和真实 Nginx 验证。Tag/Release 已单独批准并发布；未部署。 |
-| F-07 | NOT_STARTED / 独立执行授权前置 | 框架准入与最小模型边界：最多比较两个候选，以真实 HTTP Stub 验证协议、终止、超时、取消、物理请求和隐藏行为；选择一个生产 Adapter，统一 Fake 与 Adapter 的 ChatService、Store、执行和 SSE 路径，关闭适用 V1–V5。无真实模型或密钥。 |
+| F-07 | IN_REVIEW / 选型已批准 | 框架准入与最小模型边界：已淘汰 Spring AI 2.1.0，确定 WebClient + Reactor Netty；统一 Fake 与 Adapter 的 ChatService、Store、执行和 SSE 路径，完成明确终止、无重试、不可重置 deadline、有界读取、取消与真实 transport 退出及适用错误映射。无真实模型或密钥；等待独立审查与合并批准。 |
 | F-08 | NOT_STARTED / F-07 DONE 前置 | 受控 Minimal Chat：实现 Fake 默认、Stub 和显式 Live 模式，安全拓扑、只读 secret、固定合成 fixture、预算、取消/超时、UI 模式和 usage；完成 Stub via Nginx、物理请求计数及外网隔离验证。未单独授权时不调用 Live。 |
 | F-09 | NOT_STARTED / F-08 DONE 前置 | 正式验收与发布准备：执行完整适用 FIRST/LOCAL/MIN，绑定已审查的精确制品；仅在专项授权下执行少量有界 Live 并保存脱敏证据。无 Live 证据只能申请明确 Fake RC，Tag/Release/部署另行批准。 |
 
@@ -46,9 +47,9 @@ F-01 是短准备工作，不是 Bootstrap 版本。初始仓库尚未存在时�
 - 范围是一个受控真实 Provider、一种文本流协议、一个经批准的模型，用于本地合成
   Chat。Fake 保持默认；Stub 是真实 HTTP 协议的本地替身，不是第二个生产 Adapter。
   不提前建设持久化、身份认证、永久预算、Attempt、恢复、RAG 或 Agent。
-- Spring AI 2.1.0 是与当前 Spring Boot 4.2.x 对应的正式准入候选，但不是预定胜者。
-  最多保留两个小型候选，优先低层 ChatModel 与成熟 HTTP/SSE 客户端对照；只合入一个
-  生产 Adapter，落选依赖和框架对照平台不保留。实际选型和新增依赖仍须另批。
+- F-07 已按准入证据淘汰 Spring AI 2.1.0，确定 WebClient + Reactor Netty 为唯一生产
+  技术路径；只保留一个生产 Adapter，落选依赖和框架对照平台已移除。具体 Provider、
+  endpoint 和 model 仍未确定。
 - 现有 ChatService、Store、Run、执行和 SSE 生命周期由 Fake 与真实 Adapter 共用，
   不创建通用 Provider SPI。终态、事件送达和物理 worker/transport 退出是不同事实；
   网络 I/O 不持业务锁，容量只在确认实际退出后释放。
@@ -78,7 +79,7 @@ F-01 是短准备工作，不是 Bootstrap 版本。初始仓库尚未存在时�
 | JaCoCo / 前端覆盖率 | v0.0.2–v0.1.0，形成有效业务测试后 | 空洞百分比门槛 |
 | 多轮、Run/事件/TTL、幂等 | v0.0.2 已批准设计，由 F-04 实施 | 持久执行、Attempt 和重放框架 |
 | 独立 Cancel、Stop 与完整竞争 | v0.0.2 已批准设计，由 F-05 在 F-04 后实施 | 分布式取消和断线恢复 |
-| Spring AI 2.1.0 或成熟 HTTP/SSE 客户端试验、真实 HTTP stub | v0.1.0 F-07，另行授权依赖和试验范围；最多两个候选，按实际 release | 自建 HTTP/响应式框架、预定唯一胜者、保留落选实现 |
+| WebClient + Reactor Netty 生产路径、真实 HTTP stub | v0.1.0 F-07 已选型并实现审查 | Spring AI/落选依赖、通用 Provider SPI、自建响应式框架 |
 | Live Provider、次数/Token/费用边界 | v0.1.0 F-08/F-09，实际调用前安全及专项授权 | CI 自动 Live、自动重试/fallback、自动工具执行 |
 | ArchUnit | 出现真实包边界时，最迟 v0.2.0 模块化实施前 | 未来空包与规则 |
 | Spring Security | 首次本地访问防护需要时选用；正式认证 v0.2.0 | 自制认证协议 |

@@ -1,4 +1,4 @@
-package dev.ragent.next.admission;
+package dev.ragent.next.chat;
 
 import java.io.IOException;
 import java.io.OutputStream;
@@ -11,6 +11,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
@@ -30,8 +31,10 @@ final class DeterministicOpenAiStub implements AutoCloseable {
 	private final ExecutorService executor;
 	private final AtomicInteger requestCount = new AtomicInteger();
 	private final List<CapturedRequest> requests = new CopyOnWriteArrayList<>();
+	private final AtomicReference<Scenario> scenario;
 
 	private DeterministicOpenAiStub(Scenario scenario) throws IOException {
+		this.scenario = new AtomicReference<>(scenario);
 		executor = Executors.newCachedThreadPool();
 		server = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
 		server.createContext("/", exchange -> {
@@ -39,7 +42,7 @@ final class DeterministicOpenAiStub implements AutoCloseable {
 			requests.add(new CapturedRequest(exchange.getRequestMethod(), exchange.getRequestURI().getPath(),
 					new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8)));
 			try {
-				scenario.handle(exchange, requestNumber);
+				this.scenario.get().handle(exchange, requestNumber);
 			}
 			catch (InterruptedException exception) {
 				Thread.currentThread().interrupt();
@@ -74,6 +77,12 @@ final class DeterministicOpenAiStub implements AutoCloseable {
 
 	List<CapturedRequest> requests() {
 		return List.copyOf(requests);
+	}
+
+	void reset(Scenario nextScenario) {
+		requestCount.set(0);
+		requests.clear();
+		scenario.set(nextScenario);
 	}
 
 	static void sse(HttpExchange exchange, List<String> data) throws IOException {

@@ -1,6 +1,6 @@
 # 渐进架构
 
-首选技术：Java 21、Spring Boot/MVC、Maven Wrapper、React/TypeScript/Vite。具体补丁版本、Node LTS、依赖和镜像在实际引入时核对支持、兼容性、许可与安全，并锁定；不要直接采用旧仓库的版本。模型框架、公共流类型和 HTTP 客户端尚未选定。
+首选技术：Java 21、Spring Boot/MVC、Maven Wrapper、React/TypeScript/Vite。具体补丁版本、Node LTS、依赖和镜像在实际引入时核对支持、兼容性、许可与安全，并锁定；不要直接采用旧仓库的版本。F-07 已选定 WebClient + Reactor Netty；公共业务流和 MVC 入口保持不变，Spring AI 不进入生产闭包。
 
 ## 当前实现与已批准设计
 
@@ -12,7 +12,7 @@ v0.0.2 Local Chat 的 F-04/F-05/F-06 已完成，Tag/Release 已发布，尚未�
 
 本版不引入持久化、Provider SPI、Attempt、Event Store、事件重放、断线恢复、分布式调度或空领域模块。F-05 的 Cancel 先原子竞争终态，再通知已注册执行任务；终态事件仍由该 Run 的唯一流发送路径产生。业务终态后容量不立即归还，只有任务实际退出才释放。F-06 已独立绑定精确 main、构建输入和运行制品完成版本验收，并发布同一已验制品。
 
-## v0.1.0 已批准架构基线（待实施）
+## v0.1.0 已批准架构基线（F-07 审查中）
 
 v0.1.0 从当前 MVC Chat 契约出发接入一个受控真实 Provider，不建设第二个业务服务或
 通用 Provider 平台。Chat 包内只提取应用所需的最小模型调用边界：有序发送增量、
@@ -20,11 +20,10 @@ v0.1.0 从当前 MVC Chat 契约出发接入一个受控真实 Provider，不建
 Store、执行任务和 SSE 路径；最多合入一个生产 Adapter，Stub 只提供真实 HTTP 协议替身。
 框架不拥有历史、Run、预算或最终业务状态。
 
-框架准入受 F-07 的独立授权约束。Spring AI 2.1.0 是对应 Boot 4.2.x 的候选，但不是
-预定选择；最多保留两个小型试验，优先低层 ChatModel（无 memory/advisor/tool 自动循环），
-并以成熟 HTTP/SSE 客户端对照。对照建议 Spring WebClient + 显式配置 Reactor Netty，
-只用于出站调用，不迁移 MVC。隐藏重试、无法证明物理请求次数/取消/有界读取、只能依赖
-内部 API 或需要自制响应式框架的方案淘汰。实际依赖、版本锁定、许可和安全反馈仍是准入条件。
+F-07 已淘汰 Spring AI 2.1.0，确定 Spring WebClient + 显式 Reactor Netty 为唯一生产
+技术路径。WebClient 只用于出站调用，不迁移 MVC；生产依赖为 `spring-webflux` 与
+`reactor-netty-http`。实现显式禁用 redirect，不添加 retry 算子，并以真实 HTTP Stub
+的物理请求计数、socket EOF、帧/累计/事件边界和总 deadline 回归证明合同。
 
 网络 I/O 在业务锁外执行。首个合法终态转换胜出；终态、已送达事件和 transport/worker
 实际退出分别建模，只有确认实际退出或从未启动才释放容量。总 deadline 使用单调时间，
@@ -44,9 +43,9 @@ Store、执行任务和 SSE 路径；最多合入一个生产 Adapter，Stub 只
 - 模块化单体，未来按需建立 identity、conversation、execution、model、chat、files、knowledge、rag、tools、memory、agent、evaluation；此表不是目录清单。禁止循环依赖、跨域写表、访问内部 Repository。实际出现边界再自动验证。
 - Knowledge 独立于 RAG/Agent；结构化授权证据供两者复用。固定流程与动态 Agent 并列；模型输出不是权限决定。框架不拥有业务事实、执行状态和审批。
 - v0.0.2 的内存会话、Run、事件、幂等、TTL、取消和资源上限按 [CHAT](design/CHAT.md) 执行；本地取消不保证远端停止收费。响应、消息、事件和历史均有界，部分输出和截断不能伪装成功。
-- v0.1.0 的模型框架和 HTTP/SSE 客户端按 F-07 实际准入，当前尚未选定。旧 Spring AI
-  缺 DONE 的负结果、JDK HttpClient 重放及 Flow 并发缺陷只作历史线索；不锁定未来选择，
-  也不使用 JVM 内部脆弱机制保住选型。真实模型、网络和预算能力不得由文档或设计批准继承。
+- v0.1.0 唯一生产路径为 WebClient + Reactor Netty；Spring AI/落选依赖已清理。旧 Spring AI
+  缺 DONE 的负结果、JDK HttpClient 重放及 Flow 并发缺陷只作历史线索；真实模型、网络和
+  预算能力不得由依赖选型或设计批准继承。
 - v0.2.0 优先 PostgreSQL、Spring JDBC、Flyway；数据库约束和短事务保护一致性，不在外部调用中持长事务。不修改已发布 migration；真实 PG 验证约束/并发。单实例、重启未知结果不盲重发；持久预算保守预留、usage/费用未知不当零。
 - v0.3.0 才引入 pgvector，先精确检索基线；文件名不作路径，限制资源，授权过滤前置于外部模型/精排；版本激活原子、撤权立即生效；来源可定位。v0.4.0 实验后选择混合/精排/ANN 等。
 - Agent 工具选择不等于授权；验证完整参数、作用域、次数、费用、时间。审批与完整参数和有效期绑定、一次性消费；未知副作用不重试；恢复重新授权。长期记忆支持隔离、删除和更正。

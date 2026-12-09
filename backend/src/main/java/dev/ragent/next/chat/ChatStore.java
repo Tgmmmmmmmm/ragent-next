@@ -22,6 +22,7 @@ public class ChatStore {
 	private final Map<UUID, ConversationState> conversations = new HashMap<>();
 	private int globalTurnCount;
 	private int globalRunCount;
+	private int pendingSuccessSlots;
 
 	public ChatStore(ChatProperties properties, Clock clock) {
 		this.properties = properties;
@@ -82,7 +83,7 @@ public class ChatStore {
 			if (globalRunCount >= properties.maxGlobalRuns()) {
 				throw ChatApiException.capacity("The global Run limit is exhausted.", runId);
 			}
-			if (globalTurnCount >= properties.maxGlobalTurns()) {
+			if (globalTurnCount + pendingSuccessSlots >= properties.maxGlobalTurns()) {
 				throw ChatApiException.capacity("The global successful turn limit is exhausted.", runId);
 			}
 
@@ -98,6 +99,7 @@ public class ChatStore {
 			conversation.latestRunId = runId;
 			conversation.lastActivity = now;
 			globalRunCount++;
+			pendingSuccessSlots++;
 
 			return new AcceptedRun(conversationId, runId, message, List.copyOf(conversation.history), now,
 					createdConversation, previousActivity);
@@ -115,6 +117,9 @@ public class ChatStore {
 				return;
 			}
 			globalRunCount = Math.max(0, globalRunCount - 1);
+			if (run.status == RunStatus.RUNNING) {
+				pendingSuccessSlots = Math.max(0, pendingSuccessSlots - 1);
+			}
 			if (acceptedRun.conversationCreated() && conversation.runs.isEmpty() && conversation.history.isEmpty()) {
 				conversations.remove(acceptedRun.conversationId());
 				return;
@@ -144,6 +149,7 @@ public class ChatStore {
 			run.endedAt = clock.instant();
 			conversation.lastActivity = run.endedAt;
 			globalTurnCount++;
+			pendingSuccessSlots--;
 			return true;
 		}
 	}
@@ -158,12 +164,19 @@ public class ChatStore {
 			run.failureCode = failureCode;
 			run.endedAt = clock.instant();
 			conversations.get(acceptedRun.conversationId()).lastActivity = run.endedAt;
+			pendingSuccessSlots--;
 			return true;
 		}
 	}
 
 	public Optional<RunStatus> cancel(UUID conversationId, UUID runId) {
 		synchronized (lock) {
+			Instant now = clock.instant();
+			ConversationState conversation = conversations.get(conversationId);
+			if (conversation != null && expired(conversation, now)) {
+				removeConversationLocked(conversationId);
+				conversation = null;
+			}
 			RunState run = findRun(conversationId, runId);
 			if (run == null) {
 				return Optional.empty();
@@ -173,6 +186,7 @@ public class ChatStore {
 				run.failureCode = "client_cancelled";
 				run.endedAt = clock.instant();
 				conversations.get(conversationId).lastActivity = run.endedAt;
+				pendingSuccessSlots--;
 			}
 			return Optional.of(run.status);
 		}
@@ -188,6 +202,7 @@ public class ChatStore {
 			run.failureCode = "client_disconnected";
 			run.endedAt = clock.instant();
 			conversations.get(acceptedRun.conversationId()).lastActivity = run.endedAt;
+			pendingSuccessSlots--;
 			return true;
 		}
 	}

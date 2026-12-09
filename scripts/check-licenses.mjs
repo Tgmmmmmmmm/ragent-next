@@ -9,6 +9,7 @@ const allowedLicenses = new Set([
   'EPL-2.0',
   'ISC',
   'MIT',
+  'MIT-0',
   'MPL-2.0',
   'Unicode-3.0',
 ]);
@@ -23,6 +24,7 @@ const licenseAliases = new Map([
   ['EDL 1.0', 'BSD-3-Clause'],
   ['Eclipse Public License v2.0', 'EPL-2.0'],
   ['EPL 2.0', 'EPL-2.0'],
+  ['MIT License', 'MIT'],
 ]);
 
 const normalizeLicense = (license) => licenseAliases.get(license.trim()) ?? license.trim();
