@@ -2,7 +2,7 @@
 
 本地优先的 Chat、知识工程（RAG）与 Agent 平台，同时作为 AI 辅助软件研发的研究项目。
 
-**当前状态：v0.0.1 First Chat 与 v0.0.2 Local Chat 已发布；v0.1.0 F-07、F-08 已合并，F-09 正式验收第一阶段进行中。**
+**当前状态：v0.0.1 First Chat、v0.0.2 Local Chat 与 v0.1.0 Minimal Chat 已正式发布；F-09 DONE。**
 v0.0.1 以 `v0.0.1` Tag 和 GitHub Release 发布。F-04 增加服务端内存多轮会话、
 成功历史、最小 Run、幂等、TTL、有界执行和新会话 UI；仍仅允许本地合成数据，不调用
 真实模型或外部服务。F-05 增加独立 Cancel、Stop/Stopping、唯一终态竞争和实际
@@ -11,8 +11,9 @@ GitHub Release 已发布，发布源码为 `28b0088781d08938257284d9d593d25d57c5
 尚未部署。v0.1.0 已确定 WebClient + Reactor Netty 为唯一技术路径；F-07 已通过独立审查
 并从 main `c6e405407420a0cc68768c26272f5da6d3d18945` 合并。F-08 已实现 Fake、Stub、显式
 Live 配置、固定合成 fixture、保守调用预算和模式/usage UI；F-08 已从 main
-`9e087f2684295532ba25dd42560df4c5126798ee` 合并并 DONE。默认运行仍为 Fake，真实 Live
-尚未启动或验证，F-09 第一阶段只准备非 Live 验收、候选制品和 Live 专项授权申请。旧项目
+`9e087f2684295532ba25dd42560df4c5126798ee` 合并并 DONE。v0.1.0 从 main
+`06e00c2e7e1a95000f4495728e48ec1794f240a0` 正式发布，Tag/Release 为 `v0.1.0`；
+受控 Live 与平台记录已确认，实际账单金额保持 `UNCONFIRMED`。旧项目
 `ragent-next-legacy` 独立保留，本项目不继承其代码、配置、历史或通过记录。
 
 ## 固定工具链
@@ -41,17 +42,18 @@ Live 配置、固定合成 fixture、保守调用预算和模式/usage UI；F-08
 
 ## v0.1.0 状态与边界
 
-v0.0.2 Local Chat 的 Fake-only 能力已经发布。v0.1.0 Minimal Chat 的目标是在该契约上
+v0.0.2 Local Chat 的 Fake-only 能力已经发布。v0.1.0 Minimal Chat 在该契约上
 增加一个受控真实 Provider，用于本地、合成数据的人工演示；正式版本仍须具备 Stub 契约、
-实际有界 Live 证据和适用回归。若没有取得 Live 证据，只能申请明确标识的 Fake RC，不得
-宣称为正式 v0.1.0。
+实际有界 Live 证据和适用回归。上述门禁已通过，正式 Release 为
+[v0.1.0](https://github.com/Tgmmmmmmmm/ragent-next/releases/tag/v0.1.0)。
 
 当前默认模式仍为 Fake。F-08 使用同一 ChatService、Store、Run 和 SSE 生命周期提供
 Stub 与 fail-closed Live 配置；Stub 通过真实 HTTP 和 Nginx 验证协议、取消及物理请求
 预算。F-09 将唯一 Live Provider 固定为 DeepSeek：`https://api.deepseek.com/chat/completions`、
 模型 `deepseek-flash`、关闭 thinking。费用按官方高峰期非缓存费率估算，不要求精确
 tokenizer 或供应商内部协议开销证明。外部受限出口、只读 secret 和具体 Live grant 仍
-须单独授权；真实 Live 为 NOT_RUN。详细行为、安全、资源和验收合同见
+须每次单独授权。实际 Live 的平台记录与 usage 已确认，供应商账单金额未确认。详细行为、
+安全、资源和验收合同见
 [CHAT](docs/design/CHAT.md)，阶段、门禁和
 [F-07 决策证据](docs/F-07-ADMISSION.md) 见路线文档。
 
@@ -304,11 +306,11 @@ commit/tree、app image ID 和 Nginx image ID。Tag/Release 必须由维护者�
 - v0.0.2 已提供发布的 Fake-only 临时多轮、成功历史、New Chat、幂等、内存 TTL、
   Stop/Stopping、Cancel API、唯一终态竞争和有界 worker 回收。
 - v0.1.0 的 WebClient + Reactor Netty 技术路径已由 F-07 合并；F-08 增加受控
-  Fake/Stub/Live 模式并处于 CI/独立审查，默认仍只运行 Fake，不把代码完成当作
-  Live 调用、Tag/Release 或部署授权。
+  Fake/Stub/Live 模式；默认仍只运行 Fake。受控 Live、Tag 和 Release 已按独立授权完成，
+  部署未获授权。
 - 会话不跨刷新、新标签页或服务重启恢复，也不提供多用户隔离或认证。
 - 未建立数据库、真实模型 SDK、RAG 或 Agent 等未来模块。
-- v0.0.1、v0.0.2 Tag/Release 已完成，均未部署；v0.1.0 尚未发布。发布不等于部署，
+- v0.0.1、v0.0.2、v0.1.0 Tag/Release 已完成，均未部署。发布不等于部署，
   也不构成生产运行或 SLA 承诺。
 
 | 文档 | 权威职责 |
@@ -318,5 +320,6 @@ commit/tree、app image ID 和 Nginx image ID。Tag/Release 必须由维护者�
 | [ARCHITECTURE](docs/ARCHITECTURE.md) | 当前架构与技术取舍 |
 | [CHAT](docs/design/CHAT.md) | 首版 Chat 行为、安全及验收 |
 | [F-07 ADMISSION](docs/F-07-ADMISSION.md) | 框架选型决定、依赖和回归证据 |
+| [F-09 RELEASE](docs/F-09-RELEASE.md) | v0.1.0 发布身份、Live 验收和账单限制 |
 | [DEVELOPMENT](docs/DEVELOPMENT.md) | 协作、授权、Git、测试及交付规则 |
 | [AGENTS](AGENTS.md) | Codex 常驻规则及文档导航 |

@@ -12,7 +12,7 @@ v0.0.2 Local Chat 的 F-04/F-05/F-06 已完成，Tag/Release 已发布，尚未�
 
 本版不引入持久化、Provider SPI、Attempt、Event Store、事件重放、断线恢复、分布式调度或空领域模块。F-05 的 Cancel 先原子竞争终态，再通知已注册执行任务；终态事件仍由该 Run 的唯一流发送路径产生。业务终态后容量不立即归还，只有任务实际退出才释放。F-06 已独立绑定精确 main、构建输入和运行制品完成版本验收，并发布同一已验制品。
 
-## v0.1.0 已批准架构基线（F-07/F-08 DONE / F-09 验收准备）
+## v0.1.0 已发布架构基线（F-07/F-08/F-09 DONE）
 
 v0.1.0 从当前 MVC Chat 契约出发接入一个受控真实 Provider，不建设第二个业务服务或
 通用 Provider 平台。Chat 包内只提取应用所需的最小模型调用边界：有序发送增量、
@@ -54,10 +54,11 @@ Stub 固定 internal HTTP host 和 dummy key；Live 只从显式 grant/DeepSeek 
 预算在每次物理派发前于短锁内保守预留，拒绝不调用下游；known usage 超出预留边界不能
 成功。浏览器只从 nonce 获取模式、超时和固定 fixture，不获取 endpoint、模型或 secret。
 Stub E2E 经真实 Nginx 覆盖首段、多轮、末尾 usage、SSE keep-alive、取消/transport
-退出、物理请求上限和外网隔离；Live 仅完成代码边界和本地 Compose 静态配置检查，
-实际 Live 仍为 NOT_RUN。
-F-09 第一阶段正在补齐非 Live 版本门禁、候选制品和 Live 专项授权申请，不代表 Tag、
-Release、部署或真实调用获批。
+退出、物理请求上限和外网隔离。受控 Live 已通过严格 temporary grant 完成真实首段、
+多轮、输出中 Stop、容量回收和 App-path 平台记录确认；实际供应商账单金额保持
+`UNCONFIRMED`。
+F-09 已完成，v0.1.0 Tag/Release 已发布；部署未获授权。Release 不等于部署，也不构成
+公网服务、SLA 或多用户隔离承诺。
 
 开发可使用 IDE/前台 Maven 与 Vite 命令（模型相关运行须满足隔离）；受控集成和首版交付优先 Compose + 同源 UI/API（Spring Boot 提供 React 静态资源）。宿主端口只绑定 loopback；容器网络按实际隔离验证。Compose/框架负责生命周期，必要包装保持薄；不继承 Win32/C# 启动器，不自建 PID/锁/进程身份系统。使用独立 Compose 项目和资源名，不操作旧项目。
 
