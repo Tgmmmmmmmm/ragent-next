@@ -61,6 +61,17 @@ class WebClientChatModelClientTests {
 	}
 
 	@Test
+	void sequentialCallsUseFreshConnectionsAfterConnectionClose() throws Exception {
+		try (var stub = DeterministicOpenAiStub.start((exchange, request) -> DeterministicOpenAiStub.sse(exchange,
+				List.of(DeterministicOpenAiStub.roleChunk(), DeterministicOpenAiStub.textChunk("A"),
+						DeterministicOpenAiStub.stopChunk(), "[DONE]")))) {
+			assertThat(text(collect(call(stub.baseUrl(), Duration.ofSeconds(3))))).isEqualTo("A");
+			assertThat(text(collect(call(stub.baseUrl(), Duration.ofSeconds(3))))).isEqualTo("A");
+			assertThat(stub.requestCount()).isEqualTo(2);
+		}
+	}
+
+	@Test
 	void reportsUnknownUsageWhenTheUsageChunkIsAbsent() throws Exception {
 		try (var stub = DeterministicOpenAiStub.start((exchange, request) -> DeterministicOpenAiStub.sse(exchange,
 				List.of(DeterministicOpenAiStub.roleChunk(), DeterministicOpenAiStub.textChunk("A"),

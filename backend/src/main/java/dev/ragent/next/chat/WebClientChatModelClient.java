@@ -28,6 +28,7 @@ import reactor.core.Disposable;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 import reactor.netty.http.client.HttpClient;
+import reactor.netty.resources.ConnectionProvider;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
@@ -51,7 +52,7 @@ final class WebClientChatModelClient implements ChatModelClient {
 		this.model = model;
 		this.systemPrompt = systemPrompt;
 		this.maxOutputTokens = maxOutputTokens;
-		HttpClient httpClient = HttpClient.create()
+		HttpClient httpClient = HttpClient.create(ConnectionProvider.newConnection())
 			.option(ChannelOption.CONNECT_TIMEOUT_MILLIS,
 					Math.toIntExact(Math.min(connectTimeout.toMillis(), Integer.MAX_VALUE)))
 			.responseTimeout(responseTimeout)
