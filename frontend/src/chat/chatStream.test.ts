@@ -223,6 +223,8 @@ describe('consumeChatStream', () => {
           runId,
           newConversation: true,
           message: 'Synthetic request',
+          confirmedMode: 'FAKE',
+          externalProviderConfirmed: false,
         },
         new AbortController().signal,
         {
@@ -238,5 +240,95 @@ describe('consumeChatStream', () => {
       kind: 'unknown',
     })
     expect(postStarted).toBe(true)
+  })
+
+  it('rejects before POST when the freshly fetched mode differs from the confirmed mode', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          headerName: 'X-XSRF-TOKEN',
+          parameterName: '_csrf',
+          token: 'synthetic-token',
+          mode: 'LIVE',
+          syntheticDataOnly: false,
+          externalProviderTransmission: true,
+          provider: 'api.deepseek.com',
+          model: 'deepseek-flash',
+          dataPolicy: 'PRODUCT_NON_SENSITIVE',
+          streamTimeoutMs: 130000,
+          maxInputCodePoints: 8000,
+          maxOutputCodePoints: 16000,
+          fixtures: [],
+        }),
+        {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        },
+      ),
+    )
+
+    await expect(
+      requestChat(
+        {
+          conversationId: '11111111-1111-4111-8111-111111111111',
+          runId,
+          newConversation: true,
+          message: 'Synthetic request',
+          confirmedMode: 'FAKE',
+          externalProviderConfirmed: false,
+        },
+        new AbortController().signal,
+        { onChunk: vi.fn(), onDone: vi.fn() },
+      ),
+    ).rejects.toMatchObject<Partial<ChatStreamError>>({
+      code: 'mode_changed',
+      kind: 'rejected',
+    })
+    expect(fetchSpy).toHaveBeenCalledTimes(1)
+  })
+
+  it('rejects a Live dispatch that is not explicitly confirmed for this send', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          headerName: 'X-XSRF-TOKEN',
+          parameterName: '_csrf',
+          token: 'synthetic-token',
+          mode: 'LIVE',
+          syntheticDataOnly: false,
+          externalProviderTransmission: true,
+          provider: 'api.deepseek.com',
+          model: 'deepseek-flash',
+          dataPolicy: 'PRODUCT_NON_SENSITIVE',
+          streamTimeoutMs: 130000,
+          maxInputCodePoints: 8000,
+          maxOutputCodePoints: 16000,
+          fixtures: [],
+        }),
+        {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        },
+      ),
+    )
+
+    await expect(
+      requestChat(
+        {
+          conversationId: '11111111-1111-4111-8111-111111111111',
+          runId,
+          newConversation: true,
+          message: 'Synthetic request',
+          confirmedMode: 'LIVE',
+          externalProviderConfirmed: false,
+        },
+        new AbortController().signal,
+        { onChunk: vi.fn(), onDone: vi.fn() },
+      ),
+    ).rejects.toMatchObject<Partial<ChatStreamError>>({
+      code: 'external_provider_confirmation_required',
+      kind: 'rejected',
+    })
+    expect(fetchSpy).toHaveBeenCalledTimes(1)
   })
 })

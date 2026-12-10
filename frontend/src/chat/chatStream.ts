@@ -25,6 +25,8 @@ export type ChatRequest = {
   newConversation: boolean
   message: string
   fixtureId?: string
+  confirmedMode: ChatNonce['mode']
+  externalProviderConfirmed: boolean
 }
 
 export type ChatCancelRequest = {
@@ -162,6 +164,15 @@ function terminalMessage(code: string): string {
   }
   if (code === 'internal_error') {
     return 'The Chat response failed before completion.'
+  }
+  if (code === 'provider_usage_anomaly' || code === 'budget_anomaly') {
+    return 'Provider usage exceeded or contradicted the reserved budget. Product Live is frozen pending maintenance review.'
+  }
+  if (code === 'grant_revoked' || code === 'product_budget_frozen') {
+    return 'Product Live authorization is unavailable or frozen pending review.'
+  }
+  if (code === 'context_too_large' || code === 'request_preparation_failed') {
+    return 'The current message and selected history do not fit the Provider request budget.'
   }
   return 'The Chat response failed.'
 }
@@ -446,6 +457,16 @@ function rejectedMessage(status: number, code: string | null): string {
   if (code === 'grant_not_active') {
     return 'The model authorization is not active yet.'
   }
+  if (code === 'product_budget_frozen') {
+    return 'Product Live is frozen pending explicit budget anomaly review.'
+  }
+  if (
+    code === 'mode_confirmation_required' ||
+    code === 'external_provider_confirmation_required' ||
+    code === 'mode_confirmation_mismatch'
+  ) {
+    return 'The current Chat mode confirmation is missing or no longer valid. Reload and confirm again.'
+  }
   if (code === 'context_too_large') {
     return 'The current message and system prompt exceed the model context budget.'
   }
@@ -561,6 +582,27 @@ export async function requestChat(
   callbacks: ChatStreamCallbacks,
 ): Promise<void> {
   const nonce = await requestNonce(signal)
+  if (nonce.mode !== request.confirmedMode) {
+    throw new ChatStreamError(
+      'mode_changed',
+      'The Chat mode changed before this request was sent. Reload and confirm again.',
+      'rejected',
+    )
+  }
+  if (nonce.mode === 'LIVE' && !request.externalProviderConfirmed) {
+    throw new ChatStreamError(
+      'external_provider_confirmation_required',
+      'Live requests require explicit confirmation for this send.',
+      'rejected',
+    )
+  }
+  if (nonce.mode !== 'LIVE' && request.externalProviderConfirmed) {
+    throw new ChatStreamError(
+      'mode_confirmation_mismatch',
+      'External Provider confirmation does not match the current Chat mode.',
+      'rejected',
+    )
+  }
 
   let postStarted = false
   let response: Response

@@ -135,7 +135,13 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
   const [loginError, setLoginError] = useState('')
   const [loggingIn, setLoggingIn] = useState(false)
   const [runtime, setRuntime] = useState<ChatNonce | null>(null)
+  const [runtimeState, setRuntimeState] = useState<
+    'loading' | 'ready' | 'error'
+  >('loading')
   const [modelStatus, setModelStatus] = useState<RuntimeStatus | null>(null)
+  const [modelStatusState, setModelStatusState] = useState<
+    'checking' | 'current' | 'stale'
+  >('checking')
   const [providerAcknowledged, setProviderAcknowledged] = useState(false)
   const [renaming, setRenaming] = useState(false)
   const [renameValue, setRenameValue] = useState('')
@@ -156,30 +162,48 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
   const isBusy = status === 'streaming' || status === 'stopping'
   const messageLength = Array.from(message).length
   const maxInputCodePoints = runtime?.maxInputCodePoints ?? 8000
-  const mode = runtime?.mode ?? 'FAKE'
-  const modeLabel = mode === 'FAKE' ? 'Fake' : mode === 'STUB' ? 'Stub' : 'Live'
+  const mode = runtime?.mode ?? null
+  const modeLabel =
+    mode === 'FAKE'
+      ? 'Fake'
+      : mode === 'STUB'
+        ? 'Stub'
+        : mode === 'LIVE'
+          ? 'Live'
+          : 'Mode unavailable'
   const activeConversation =
     conversations.find((item) => item.id === activeConversationId) ?? null
   const liveReady =
-    mode !== 'LIVE' ||
-    (modelStatus?.authorizationState === 'ACTIVE' && providerAcknowledged)
+    runtimeState === 'ready' &&
+    mode !== null &&
+    (mode !== 'LIVE' ||
+      (modelStatusState === 'current' &&
+        modelStatus?.authorizationState === 'ACTIVE' &&
+        providerAcknowledged))
 
   useEffect(() => {
     const controller = new AbortController()
-    void requestChatConfig(controller.signal)
-      .then((config) => {
-        setRuntime({
-          ...config,
-        })
-        if (config.mode !== 'LIVE') {
-          setProviderAcknowledged(false)
-        }
-      })
-      .catch(() => {
-        setRuntime(null)
-      })
+    void loadRuntime(controller.signal)
     return () => controller.abort()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
+
+  async function loadRuntime(signal = new AbortController().signal) {
+    setRuntimeState('loading')
+    try {
+      const config = await requestChatConfig(signal)
+      setRuntime(config)
+      setRuntimeState('ready')
+      if (config.mode !== 'LIVE') {
+        setProviderAcknowledged(false)
+      }
+    } catch (caught) {
+      if (!(caught instanceof DOMException && caught.name === 'AbortError')) {
+        setRuntime(null)
+        setRuntimeState('error')
+      }
+    }
+  }
 
   useEffect(() => {
     const controller = new AbortController()
@@ -212,6 +236,19 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
     [],
   )
 
+  useEffect(() => {
+    if (auth !== 'authenticated') {
+      return
+    }
+    const refresh = () => {
+      void loadRuntime()
+      void refreshModelStatus()
+    }
+    window.addEventListener('focus', refresh)
+    return () => window.removeEventListener('focus', refresh)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [auth])
+
   async function bootstrap(name: string, signal: AbortSignal) {
     const list = await requestConversations(signal)
     setConversations(list)
@@ -236,10 +273,16 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
   }
 
   async function refreshModelStatus(signal = new AbortController().signal) {
+    setModelStatusState('checking')
     try {
       setModelStatus(await requestChatStatus(signal))
+      setModelStatusState('current')
     } catch (caught) {
       handleAuthFailure(caught)
+      if (!(caught instanceof DOMException && caught.name === 'AbortError')) {
+        setModelStatus(null)
+        setModelStatusState('stale')
+      }
     }
   }
 
@@ -252,6 +295,7 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
       activeConversationRef.current = null
       setMessages([])
       setModelStatus(null)
+      setModelStatusState('stale')
     }
   }
 
@@ -332,6 +376,7 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
     activeConversationRef.current = null
     setMessages([])
     setModelStatus(null)
+    setModelStatusState('stale')
     setProviderAcknowledged(false)
     setStatus('idle')
     setError('')
@@ -371,7 +416,20 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
       submittedMessage.length === 0 ||
       isBusy ||
       activeRunRef.current !== null ||
+      runtimeState !== 'ready' ||
+      mode === null ||
       !liveReady
+    ) {
+      return
+    }
+    const confirmedMode = mode
+    if (
+      confirmedMode === 'LIVE' &&
+      !window.confirm(
+        `Send this message and the selected successful history to ${
+          runtime?.provider ?? 'the configured Provider'
+        }?`,
+      )
     ) {
       return
     }
@@ -429,6 +487,8 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
           runId,
           newConversation: false,
           message: submittedMessage,
+          confirmedMode,
+          externalProviderConfirmed: confirmedMode === 'LIVE',
         },
         controller.signal,
         {
@@ -539,6 +599,9 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
       } else if (caught instanceof ChatStreamError) {
         setError(boundedErrorText(caught.message))
         setStatus(caught.kind)
+        if (caught.code === 'mode_changed') {
+          void loadRuntime()
+        }
         if (caught.kind === 'rejected') {
           removePendingRun(runId)
         } else {
@@ -563,6 +626,9 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
         }
       }
     } finally {
+      if (accepted || postStarted) {
+        void refreshModelStatus()
+      }
       if (activeRunRef.current === runId) {
         activeRunRef.current = null
       }
@@ -894,13 +960,36 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
         <section className="runtime-status" aria-label="Model status">
           <span>
             <strong>{runtime?.provider ?? 'local'}</strong> /{' '}
-            {runtime?.model ?? mode}
+            {runtime?.model ?? mode ?? 'unknown'}
           </span>
           <span>
-            Authorization: {modelStatus?.authorizationState ?? 'checking'}
+            Authorization:{' '}
+            {modelStatusState === 'current'
+              ? (modelStatus?.authorizationState ?? 'unknown')
+              : modelStatusState === 'checking'
+                ? 'checking'
+                : 'unknown (stale)'}
           </span>
-          <span>Expires: {formatTime(modelStatus?.expiresAt)}</span>
-          {modelStatus && modelStatus.mode !== 'FAKE' && (
+          <span>
+            Expires:{' '}
+            {modelStatusState === 'current'
+              ? formatTime(modelStatus?.expiresAt)
+              : 'unknown'}
+          </span>
+          {runtimeState === 'error' && (
+            <span className="error-message" role="alert">
+              Runtime mode is unavailable. Sending is disabled.
+            </span>
+          )}
+          {modelStatusState === 'stale' && mode !== 'FAKE' && (
+            <span className="error-message" role="alert">
+              Authorization and budget status is stale; the server remains the
+              final authority.
+            </span>
+          )}
+          {modelStatus &&
+            modelStatusState === 'current' &&
+            modelStatus.mode !== 'FAKE' && (
             <>
               <span>
                 Estimated budget: {formatUsd(modelStatus.estimatedSettledUsd)} settled
@@ -913,7 +1002,7 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
                 bill: {modelStatus.actualProviderBill}
               </span>
             </>
-          )}
+            )}
         </section>
 
         {mode === 'LIVE' && (

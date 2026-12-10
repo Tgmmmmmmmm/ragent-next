@@ -125,12 +125,16 @@ function requestJson(init: RequestInit | undefined): {
   runId: string
   newConversation: boolean
   message: string
+  confirmedMode: string
+  externalProviderConfirmed: boolean
 } {
   return JSON.parse(String(init?.body)) as {
     conversationId: string
     runId: string
     newConversation: boolean
     message: string
+    confirmedMode: string
+    externalProviderConfirmed: boolean
   }
 }
 
@@ -450,5 +454,161 @@ describe('App', () => {
     )
     expect(send).toBeEnabled()
     expect(screen.getByText(/supplier\s+bill: UNCONFIRMED/)).toBeVisible()
+  })
+
+  it('keeps Send disabled while the runtime mode is still unknown', async () => {
+    let resolveNonce: ((response: Response) => void) | undefined
+    let chatPosts = 0
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input)
+      if (url === '/api/auth/me') {
+        return json({ username: 'alice' })
+      }
+      if (url === '/api/chat/nonce') {
+        return await new Promise<Response>((resolve) => {
+          resolveNonce = resolve
+        })
+      }
+      if (url === '/api/conversations?page=0&size=50') {
+        return conversations()
+      }
+      if (url === '/api/chat/status') {
+        return chatStatusResponse()
+      }
+      if (url === '/api/chat' && init?.method === 'POST') {
+        chatPosts += 1
+        return problem(400, 'unexpected_dispatch')
+      }
+      throw new Error(`Unexpected request: ${url}`)
+    })
+
+    render(<App />)
+    const input = await screen.findByLabelText('Message')
+    fireEvent.change(input, { target: { value: 'Synthetic waiting mode' } })
+    expect(screen.getByRole('button', { name: 'Send' })).toBeDisabled()
+    expect(chatPosts).toBe(0)
+    resolveNonce?.(nonceResponse())
+  })
+
+  it('requires a fresh confirmation for each Live send and submits the bound mode', async () => {
+    const liveNonce = {
+      headerName: 'X-XSRF-TOKEN',
+      parameterName: '_csrf',
+      token: 'synthetic-token',
+      mode: 'LIVE',
+      syntheticDataOnly: false,
+      externalProviderTransmission: true,
+      provider: 'api.deepseek.com',
+      model: 'deepseek-flash',
+      dataPolicy: 'PRODUCT_NON_SENSITIVE',
+      streamTimeoutMs: 130000,
+      maxInputCodePoints: 8000,
+      maxOutputCodePoints: 16000,
+      fixtures: [],
+    }
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false)
+    let chatBody: ReturnType<typeof requestJson> | undefined
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input)
+      if (url === '/api/auth/me') {
+        return json({ username: 'alice' })
+      }
+      if (url === '/api/chat/nonce') {
+        return json(liveNonce)
+      }
+      if (url === '/api/conversations?page=0&size=50') {
+        return conversations()
+      }
+      if (url === '/api/chat/status') {
+        return json({
+          ...liveNonce,
+          authorizationState: 'ACTIVE',
+          validFrom: '2026-12-10T00:00:00Z',
+          expiresAt: '2026-12-11T00:00:00Z',
+          maxCalls: 10,
+          usedCalls: 1,
+          maxInputTokensPerCall: 32768,
+          maxOutputTokensPerCall: 4096,
+          deadlineMs: 120000,
+          maxCostUsd: '1.000000000000',
+          estimatedSettledUsd: '0.010000000000',
+          unreleasedReservationUsd: '0.020000000000',
+          availableUsd: '0.970000000000',
+          unknownReservations: 1,
+          actualProviderBill: 'UNCONFIRMED',
+        })
+      }
+      if (url === '/api/conversations' && init?.method === 'POST') {
+        return json(
+          {
+            id: 'live-created-conversation',
+            title: 'New chat',
+            mode: 'LIVE',
+            createdAt: '2026-12-10T00:00:00Z',
+            updatedAt: '2026-12-10T00:00:00Z',
+          },
+          201,
+        )
+      }
+      if (url === '/api/chat' && init?.method === 'POST') {
+        chatBody = requestJson(init)
+        return completedStream(chatBody.runId)
+      }
+      throw new Error(`Unexpected request: ${url}`)
+    })
+
+    render(<App />)
+    fireEvent.change(await screen.findByLabelText('Message'), {
+      target: { value: 'Ordinary non-sensitive text' },
+    })
+    fireEvent.click(
+      screen.getByLabelText(
+        'I understand that this message and selected history are sent externally.',
+      ),
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }))
+    expect(confirm).toHaveBeenCalledTimes(1)
+    expect(chatBody).toBeUndefined()
+
+    confirm.mockReturnValueOnce(true)
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }))
+    await waitFor(() => expect(chatBody).toBeDefined())
+    expect(chatBody).toMatchObject({
+      confirmedMode: 'LIVE',
+      externalProviderConfirmed: true,
+    })
+  })
+
+  it('marks model status stale when a refresh fails instead of claiming ACTIVE', async () => {
+    let statusCalls = 0
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input)
+      if (url === '/api/auth/me') {
+        return json({ username: 'alice' })
+      }
+      if (url === '/api/chat/nonce') {
+        return nonceResponse()
+      }
+      if (url === '/api/conversations?page=0&size=50') {
+        return conversations()
+      }
+      if (url === '/api/chat/status') {
+        statusCalls += 1
+        return statusCalls === 1
+          ? chatStatusResponse()
+          : problem(503, 'status_unavailable')
+      }
+      throw new Error(`Unexpected request: ${url}`)
+    })
+
+    render(<App />)
+    expect(await screen.findByText('Signed in as alice')).toBeVisible()
+    window.dispatchEvent(new Event('focus'))
+    await waitFor(() => expect(statusCalls).toBeGreaterThan(1))
+    await waitFor(() =>
+      expect(screen.getByLabelText('Model status')).toHaveTextContent(
+        'Authorization: unknown (stale)',
+      ),
+    )
   })
 })
