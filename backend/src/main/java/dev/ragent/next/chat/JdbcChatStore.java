@@ -47,7 +47,10 @@ public class JdbcChatStore implements ChatStore {
 			boolean startsConversation, String message) {
 		ChatDatabase.lockAdmission(jdbc);
 		Instant now = clock.instant();
-		String fingerprint = fingerprint(message);
+		String fingerprint = fingerprint(message, startsConversation);
+		AccountRow account = lockAccount(accountId)
+			.filter(AccountRow::enabled)
+			.orElseThrow(() -> ChatApiException.accountRevoked(runId));
 
 		Optional<ExistingRun> existing = jdbc.sql("""
 				select conversation_id, account_id, request_fingerprint, status
@@ -126,7 +129,8 @@ public class JdbcChatStore implements ChatStore {
 				select exists (
 					select 1 from chat_run
 					where conversation_id = :conversationId
-						and (status = 'RUNNING' or worker_exited_at is null)
+						and (status = 'RUNNING'
+							or (worker_exited_at is null and recovered_at is null))
 				)
 				""")
 			.param("conversationId", conversationId)
@@ -161,12 +165,15 @@ public class JdbcChatStore implements ChatStore {
 
 		jdbc.sql("""
 				insert into chat_run
-					(id, conversation_id, account_id, request_fingerprint, status, started_at)
-				values (:id, :conversationId, :accountId, :fingerprint, 'RUNNING', :now)
+					(id, conversation_id, account_id, account_version, request_fingerprint,
+						status, started_at)
+				values (:id, :conversationId, :accountId, :accountVersion, :fingerprint,
+					'RUNNING', :now)
 				""")
 			.param("id", runId)
 			.param("conversationId", conversationId)
 			.param("accountId", accountId)
+			.param("accountVersion", account.sessionVersion())
 			.param("fingerprint", fingerprint)
 			.param("now", Timestamp.from(now))
 			.update();
@@ -186,7 +193,7 @@ public class JdbcChatStore implements ChatStore {
 					rs.getString("assistant_message")))
 			.list();
 		return new AcceptedRun(accountId, conversationId, runId, message, List.copyOf(history), now,
-				conversationCreated);
+				conversationCreated, account.sessionVersion());
 	}
 
 	@Override
@@ -221,17 +228,28 @@ public class JdbcChatStore implements ChatStore {
 	public boolean succeed(AcceptedRun acceptedRun, String assistantMessage) {
 		return Boolean.TRUE.equals(transaction.execute(status -> {
 			Instant now = clock.instant();
-			Long historyCodePoints = jdbc.sql("""
-					select history_code_points
+			Optional<AccountRow> account = lockAccount(acceptedRun.accountId());
+			if (account.isEmpty() || !account.get().enabled()
+					|| account.get().sessionVersion() != acceptedRun.accountVersion()) {
+				cancelRunningInTransaction(acceptedRun, "account_revoked", now);
+				return false;
+			}
+			Optional<ConversationRow> conversation = jdbc.sql("""
+					select id, account_id, history_code_points, deleted_at
 					from conversation
 					where id = :conversationId
+						and account_id = :accountId
 					for update
 					""")
 				.param("conversationId", acceptedRun.conversationId())
-				.query((rs, row) -> rs.getLong("history_code_points"))
-				.optional()
-				.orElse(null);
-			if (historyCodePoints == null) {
+				.param("accountId", acceptedRun.accountId())
+				.query((rs, row) -> new ConversationRow(rs.getObject("id", UUID.class),
+						rs.getObject("account_id", UUID.class), rs.getInt("history_code_points"),
+						rs.getTimestamp("deleted_at") == null ? null
+								: rs.getTimestamp("deleted_at").toInstant()))
+				.optional();
+			if (conversation.isEmpty() || conversation.get().deletedAt() != null) {
+				cancelRunningInTransaction(acceptedRun, "conversation_deleted", now);
 				return false;
 			}
 			int updated = jdbc.sql("""
@@ -374,11 +392,14 @@ public class JdbcChatStore implements ChatStore {
 	@Override
 	public boolean isRunning(UUID accountId, UUID conversationId, UUID runId) {
 		return jdbc.sql("""
-				select status = 'RUNNING'
-				from chat_run
-				where id = :runId
-					and conversation_id = :conversationId
-					and account_id = :accountId
+				select r.status = 'RUNNING'
+					and a.enabled
+					and a.session_version = r.account_version
+				from chat_run r
+				join account a on a.id = r.account_id
+				where r.id = :runId
+					and r.conversation_id = :conversationId
+					and r.account_id = :accountId
 				""")
 			.param("runId", runId)
 			.param("conversationId", conversationId)
@@ -476,7 +497,8 @@ public class JdbcChatStore implements ChatStore {
 					select 1 from chat_run
 					where conversation_id = :conversationId
 						and account_id = :accountId
-						and (status = 'RUNNING' or worker_exited_at is null)
+						and (status = 'RUNNING'
+							or (worker_exited_at is null and recovered_at is null))
 				)
 				""")
 			.param("conversationId", conversationId)
@@ -498,14 +520,47 @@ public class JdbcChatStore implements ChatStore {
 		return spec.query(Integer.class).single();
 	}
 
-	private String fingerprint(String message) {
+	private String fingerprint(String message, boolean startsConversation) {
 		try {
 			MessageDigest digest = MessageDigest.getInstance("SHA-256");
-			return HexFormat.of().formatHex(digest.digest(message.getBytes(StandardCharsets.UTF_8)));
+			digest.update((byte) (startsConversation ? '1' : '0'));
+			digest.update((byte) 0);
+			digest.update(message.getBytes(StandardCharsets.UTF_8));
+			return HexFormat.of().formatHex(digest.digest());
 		}
 		catch (NoSuchAlgorithmException exception) {
 			throw new IllegalStateException("SHA-256 is not available", exception);
 		}
+	}
+
+	private Optional<AccountRow> lockAccount(UUID accountId) {
+		return jdbc.sql("""
+				select enabled, session_version
+				from account
+				where id = :accountId
+				for update
+				""")
+			.param("accountId", accountId)
+			.query((rs, row) -> new AccountRow(rs.getBoolean("enabled"),
+					rs.getInt("session_version")))
+			.optional();
+	}
+
+	private void cancelRunningInTransaction(AcceptedRun run, String failureCode, Instant now) {
+		jdbc.sql("""
+				update chat_run
+				set status = 'CANCELLED', failure_code = :failureCode, ended_at = :now
+				where id = :runId
+					and conversation_id = :conversationId
+					and account_id = :accountId
+					and status = 'RUNNING'
+				""")
+			.param("failureCode", failureCode)
+			.param("now", Timestamp.from(now))
+			.param("runId", run.runId())
+			.param("conversationId", run.conversationId())
+			.param("accountId", run.accountId())
+			.update();
 	}
 
 	private String titleFor(String message) {
@@ -520,6 +575,9 @@ public class JdbcChatStore implements ChatStore {
 	}
 
 	private record ConversationRow(UUID id, UUID accountId, int historyCodePoints, Instant deletedAt) {
+	}
+
+	private record AccountRow(boolean enabled, int sessionVersion) {
 	}
 
 }

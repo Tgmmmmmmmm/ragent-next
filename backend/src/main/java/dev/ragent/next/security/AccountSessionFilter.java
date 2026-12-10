@@ -37,6 +37,7 @@ final class AccountSessionFilter extends OncePerRequestFilter {
 				&& authentication.getPrincipal() instanceof AccountPrincipal principal) {
 			Optional<AccountRecord> current = accounts.findById(principal.id());
 			if (current.isEmpty() || !current.get().enabled()
+					|| current.get().sessionVersion() != principal.sessionVersion()
 					|| !MessageDigest.isEqual(current.get().passwordHash().getBytes(StandardCharsets.UTF_8),
 							principal.getPassword().getBytes(StandardCharsets.UTF_8))) {
 				SecurityContextHolder.clearContext();

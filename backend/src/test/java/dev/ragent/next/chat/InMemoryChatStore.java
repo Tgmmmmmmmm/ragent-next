@@ -45,7 +45,7 @@ final class InMemoryChatStore implements ChatStore {
 				conversation.runs.put(runId, createdRun);
 				conversation.activeRunId = runId;
 				return new AcceptedRun(accountId, conversationId, runId, message,
-						List.copyOf(conversation.history), createdRun.startedAt, created);
+						List.copyOf(conversation.history), createdRun.startedAt, created, 0);
 			}
 			else if (startsConversation) {
 				throw ChatApiException.idempotencyConflict(runId, null);
@@ -66,7 +66,7 @@ final class InMemoryChatStore implements ChatStore {
 			conversation.runs.put(runId, run);
 			conversation.activeRunId = runId;
 			return new AcceptedRun(accountId, conversationId, runId, message,
-					List.copyOf(conversation.history), run.startedAt, false);
+					List.copyOf(conversation.history), run.startedAt, false, 0);
 		}
 	}
 

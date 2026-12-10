@@ -11,6 +11,9 @@ import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.boot.SpringApplication;
 import org.springframework.context.ApplicationContext;
+import org.springframework.core.env.Environment;
+import org.springframework.core.env.Profiles;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 
@@ -23,17 +26,24 @@ public class AccountMaintenanceRunner implements ApplicationRunner {
 
 	private final AccountMaintenanceProperties properties;
 	private final AccountRepository accounts;
+	private final AccountLifecycleService lifecycle;
 	private final PasswordEncoder passwordEncoder;
 	private final Clock clock;
 	private final ApplicationContext context;
+	private final Environment environment;
+	private final JdbcClient jdbc;
 
 	public AccountMaintenanceRunner(AccountMaintenanceProperties properties, AccountRepository accounts,
-			PasswordEncoder passwordEncoder, Clock clock, ApplicationContext context) {
+			AccountLifecycleService lifecycle, PasswordEncoder passwordEncoder, Clock clock,
+			ApplicationContext context, Environment environment, JdbcClient jdbc) {
 		this.properties = properties;
 		this.accounts = accounts;
+		this.lifecycle = lifecycle;
 		this.passwordEncoder = passwordEncoder;
 		this.clock = clock;
 		this.context = context;
+		this.environment = environment;
+		this.jdbc = jdbc;
 	}
 
 	@Override
@@ -44,6 +54,11 @@ public class AccountMaintenanceRunner implements ApplicationRunner {
 		}
 		int code;
 		try {
+			if (!environment.acceptsProfiles(Profiles.of("maintenance"))) {
+				throw new IllegalStateException(
+						"Account maintenance requires the 'maintenance' profile");
+			}
+			requireInitializedSchema();
 			execute(command.strip());
 			log.info("Account maintenance command completed: {}", command.strip());
 			code = 0;
@@ -53,7 +68,9 @@ public class AccountMaintenanceRunner implements ApplicationRunner {
 			code = 1;
 		}
 		final int exitCode = code;
-		System.exit(SpringApplication.exit(context, () -> exitCode));
+		if (environment.getProperty("app.maintenance.exit-enabled", Boolean.class, true)) {
+			System.exit(SpringApplication.exit(context, () -> exitCode));
+		}
 	}
 
 	private void execute(String command) {
@@ -71,12 +88,12 @@ public class AccountMaintenanceRunner implements ApplicationRunner {
 				}
 			}
 			case "disable-account" -> {
-				if (!accounts.setEnabled(username, false, clock.instant())) {
+				if (!lifecycle.disable(username)) {
 					throw new IllegalStateException("Account does not exist");
 				}
 			}
 			case "reset-password" -> {
-				if (!accounts.updatePassword(username, passwordHash(), clock.instant())) {
+				if (!lifecycle.resetPassword(username, passwordHash())) {
 					throw new IllegalStateException("Account does not exist");
 				}
 			}
@@ -103,6 +120,16 @@ public class AccountMaintenanceRunner implements ApplicationRunner {
 			throw new IllegalArgumentException(PASSWORD_ENV + " must contain 12 to 128 characters");
 		}
 		return passwordEncoder.encode(password);
+	}
+
+	private void requireInitializedSchema() {
+		Boolean initialized = jdbc.sql("select to_regclass('public.account') is not null")
+			.query(Boolean.class)
+			.single();
+		if (!Boolean.TRUE.equals(initialized)) {
+			throw new IllegalStateException(
+					"Database schema is not initialized; start the Web application or apply migrations first");
+		}
 	}
 
 }

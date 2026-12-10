@@ -64,6 +64,7 @@ services:
       dockerfile: Dockerfile
     command:
       - --spring.main.web-application-type=none
+      - --spring.profiles.active=maintenance
       - --app.maintenance.command=ensure-account
       - --app.maintenance.username=e2e-user
     environment:
@@ -72,6 +73,8 @@ services:
       RAGENT_DB_PASSWORD: ragent
       RAGENT_MAINTENANCE_PASSWORD: synthetic-e2e-password
     depends_on:
+      app:
+        condition: service_healthy
       postgres:
         condition: service_healthy
     read_only: true

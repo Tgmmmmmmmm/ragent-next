@@ -18,7 +18,7 @@ public class AccountUserDetailsService implements UserDetailsService {
 	public UserDetails loadUserByUsername(String username) throws UsernameNotFoundException {
 		return accounts.findByUsername(username)
 			.map(account -> new AccountPrincipal(account.id(), account.username(), account.passwordHash(),
-					account.enabled()))
+					account.enabled(), account.sessionVersion()))
 			.orElseThrow(() -> new UsernameNotFoundException("Unknown account"));
 	}
 

@@ -15,11 +15,13 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 
+import dev.ragent.next.identity.AccountLifecycleService;
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.DisplayName;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.transaction.PlatformTransactionManager;
 
 @SpringBootTest
@@ -34,6 +36,9 @@ class JdbcChatStoreTests extends PostgresIntegrationTest {
 
 	@Autowired
 	private Flyway flyway;
+
+	@Autowired
+	private AccountLifecycleService accountLifecycle;
 
 	@Autowired
 	private PlatformTransactionManager transactionManager;
@@ -211,6 +216,173 @@ class JdbcChatStoreTests extends PostgresIntegrationTest {
 		assertThat(store.terminal(TEST_ACCOUNT_ID, conversationId, run.runId()))
 			.contains(new ChatStore.RunTerminal(RunStatus.FAILED, "restart_interrupted"));
 		assertThat(store.hasActiveExecution(TEST_ACCOUNT_ID, conversationId)).isFalse();
+		RecoveryMarker marker = jdbc.sql("""
+				select recovered_at, worker_exited_at from chat_run where id = :runId
+				""")
+			.param("runId", run.runId())
+			.query((rs, row) -> new RecoveryMarker(rs.getTimestamp("recovered_at") != null,
+					rs.getTimestamp("worker_exited_at") != null))
+			.single();
+		assertThat(marker.recovered()).isTrue();
+		assertThat(marker.workerExited()).isFalse();
+	}
+
+	@Test
+	void deleteFirstCancelsActiveRunAndRejectsLateSuccess() {
+		UUID conversationId = UUID.randomUUID();
+		ChatStore.AcceptedRun run = store.accept(TEST_ACCOUNT_ID, conversationId, UUID.randomUUID(), true,
+				"Synthetic delete first");
+
+		conversations.delete(TEST_ACCOUNT_ID, conversationId);
+
+		assertThat(store.status(TEST_ACCOUNT_ID, conversationId, run.runId())).contains(RunStatus.CANCELLED);
+		assertThat(store.terminal(TEST_ACCOUNT_ID, conversationId, run.runId()))
+			.contains(new ChatStore.RunTerminal(RunStatus.CANCELLED, "conversation_deleted"));
+		assertThat(store.succeed(run, "Late answer")).isFalse();
+		assertThat(count("chat_turn", conversationId)).isZero();
+		assertThat(workerExited(run)).isFalse();
+		assertThat(store.hasActiveExecution(TEST_ACCOUNT_ID, conversationId)).isTrue();
+
+		store.workerExited(run);
+		assertThat(workerExited(run)).isTrue();
+		assertThat(store.hasActiveExecution(TEST_ACCOUNT_ID, conversationId)).isFalse();
+	}
+
+	@Test
+	void successFirstThenDeleteRemovesCommittedTextButKeepsRun() {
+		UUID conversationId = UUID.randomUUID();
+		ChatStore.AcceptedRun run = store.accept(TEST_ACCOUNT_ID, conversationId, UUID.randomUUID(), true,
+				"Synthetic success first");
+		assertThat(store.succeed(run, "Committed answer")).isTrue();
+		store.workerExited(run);
+
+		conversations.delete(TEST_ACCOUNT_ID, conversationId);
+
+		assertThat(count("chat_turn", conversationId)).isZero();
+		assertThat(store.status(TEST_ACCOUNT_ID, conversationId, run.runId())).contains(RunStatus.SUCCEEDED);
+		ConversationMarker marker = jdbc.sql("""
+				select title, deleted_at from conversation where id = :conversationId
+				""")
+			.param("conversationId", conversationId)
+			.query((rs, row) -> new ConversationMarker(rs.getString("title"),
+					rs.getTimestamp("deleted_at") != null))
+			.single();
+		assertThat(marker.title()).isNull();
+		assertThat(marker.deleted()).isTrue();
+	}
+
+	@Test
+	void revocationCancelsOnlyTheTargetAccountsActiveRun() {
+		UUID otherAccount = createAccount("revocation-other");
+		UUID targetConversation = UUID.randomUUID();
+		UUID otherConversation = UUID.randomUUID();
+		ChatStore.AcceptedRun target = store.accept(TEST_ACCOUNT_ID, targetConversation, UUID.randomUUID(),
+				true, "Synthetic target");
+		ChatStore.AcceptedRun other = store.accept(otherAccount, otherConversation, UUID.randomUUID(), true,
+				"Synthetic other");
+
+		assertThat(accountLifecycle.disable(TEST_USERNAME)).isTrue();
+
+		assertThat(store.status(TEST_ACCOUNT_ID, targetConversation, target.runId()))
+			.contains(RunStatus.CANCELLED);
+		assertThat(store.status(otherAccount, otherConversation, other.runId())).contains(RunStatus.RUNNING);
+		assertThat(store.succeed(target, "Late target answer")).isFalse();
+		assertThat(count("chat_turn", targetConversation)).isZero();
+		assertThat(workerExited(target)).isFalse();
+		store.workerExited(target);
+		store.fail(other, "cleanup");
+		store.workerExited(other);
+	}
+
+	@Test
+	void revocationBeforeAdmissionRejectsNewRun() {
+		assertThat(accountLifecycle.disable(TEST_USERNAME)).isTrue();
+		assertThatThrownBy(() -> store.accept(TEST_ACCOUNT_ID, UUID.randomUUID(), UUID.randomUUID(), true,
+				"Synthetic revoked admission"))
+			.isInstanceOfSatisfying(ChatApiException.class, exception -> {
+				assertThat(exception.code()).isEqualTo("account_revoked");
+				assertThat(exception.status().value()).isEqualTo(401);
+			});
+	}
+
+	@Test
+	void successBeforeRevocationKeepsItsLegalTerminalStateAndTurn() {
+		UUID conversationId = UUID.randomUUID();
+		ChatStore.AcceptedRun run = store.accept(TEST_ACCOUNT_ID, conversationId, UUID.randomUUID(), true,
+				"Synthetic success before revocation");
+		assertThat(store.succeed(run, "Committed answer")).isTrue();
+
+		assertThat(accountLifecycle.disable(TEST_USERNAME)).isTrue();
+
+		assertThat(store.status(TEST_ACCOUNT_ID, conversationId, run.runId())).contains(RunStatus.SUCCEEDED);
+		assertThat(store.history(TEST_ACCOUNT_ID, conversationId)).hasValueSatisfying(history ->
+				assertThat(history).containsExactly(
+						new ChatStore.TurnRecord("Synthetic success before revocation", "Committed answer")));
+		store.workerExited(run);
+	}
+
+	@Test
+	void idempotencyFingerprintIncludesNewConversationSemantic() {
+		UUID conversationId = UUID.randomUUID();
+		UUID runId = UUID.randomUUID();
+		ChatStore.AcceptedRun pending = store.accept(TEST_ACCOUNT_ID, conversationId, runId, true,
+				"Synthetic idempotent");
+
+		assertThatThrownBy(() -> store.accept(TEST_ACCOUNT_ID, conversationId, runId, true,
+				"Synthetic idempotent"))
+			.isInstanceOfSatisfying(ChatApiException.class, exception ->
+					assertThat(exception.code()).isEqualTo("duplicate_run"));
+		assertThatThrownBy(() -> store.accept(TEST_ACCOUNT_ID, conversationId, runId, false,
+				"Synthetic idempotent"))
+			.isInstanceOfSatisfying(ChatApiException.class, exception ->
+					assertThat(exception.code()).isEqualTo("idempotency_conflict"));
+		assertThatThrownBy(() -> store.accept(TEST_ACCOUNT_ID, conversationId, runId, true,
+				"Synthetic changed"))
+			.isInstanceOfSatisfying(ChatApiException.class, exception ->
+					assertThat(exception.code()).isEqualTo("idempotency_conflict"));
+		ChatStore restarted = new JdbcChatStore(jdbc, transactionManager, chatProperties, clock);
+		assertThatThrownBy(() -> restarted.accept(TEST_ACCOUNT_ID, conversationId, runId, true,
+				"Synthetic idempotent"))
+			.isInstanceOfSatisfying(ChatApiException.class, exception ->
+					assertThat(exception.code()).isEqualTo("duplicate_run"));
+		store.fail(pending, "cleanup");
+		store.workerExited(pending);
+	}
+
+	@Test
+	void databaseRejectsRunAndTurnOwnershipMismatches() {
+		UUID otherAccount = createAccount("constraint-other");
+		UUID conversationId = conversations.create(TEST_ACCOUNT_ID).id();
+		UUID foreignRunId = UUID.randomUUID();
+		assertThatThrownBy(() -> jdbc.sql("""
+				insert into chat_run
+					(id, conversation_id, account_id, account_version, request_fingerprint,
+						status, started_at)
+				values (:id, :conversationId, :accountId, 0, :fingerprint, 'RUNNING', :now)
+				""")
+			.param("id", foreignRunId)
+			.param("conversationId", conversationId)
+			.param("accountId", otherAccount)
+			.param("fingerprint", "a".repeat(64))
+			.param("now", Timestamp.from(Instant.now()))
+			.update())
+			.isInstanceOf(DataIntegrityViolationException.class);
+
+		ChatStore.AcceptedRun run = store.accept(TEST_ACCOUNT_ID, conversationId, UUID.randomUUID(), false,
+				"Synthetic constraint owner");
+		UUID otherConversation = conversations.create(otherAccount).id();
+		assertThatThrownBy(() -> jdbc.sql("""
+				insert into chat_turn
+					(conversation_id, run_id, sequence, user_message, assistant_message, created_at)
+				values (:conversationId, :runId, 1, 'Synthetic', 'Synthetic', :now)
+				""")
+			.param("conversationId", otherConversation)
+			.param("runId", run.runId())
+			.param("now", Timestamp.from(Instant.now()))
+			.update())
+			.isInstanceOf(DataIntegrityViolationException.class);
+		store.fail(run, "cleanup");
+		store.workerExited(run);
 	}
 
 	@Test
@@ -272,6 +444,34 @@ class JdbcChatStoreTests extends PostgresIntegrationTest {
 			.param("conversationId", conversationId)
 			.query(Integer.class)
 			.single();
+	}
+
+	private UUID createAccount(String username) {
+		UUID id = UUID.randomUUID();
+		jdbc.sql("""
+				insert into account
+					(id, username, password_hash, enabled, session_version, created_at, updated_at)
+				values (:id, :username, :hash, true, 0, :now, :now)
+				""")
+			.param("id", id)
+			.param("username", username)
+			.param("hash", TEST_PASSWORD_HASH)
+			.param("now", Timestamp.from(Instant.now()))
+			.update();
+		return id;
+	}
+
+	private boolean workerExited(ChatStore.AcceptedRun run) {
+		return jdbc.sql("select worker_exited_at is not null from chat_run where id = :runId")
+			.param("runId", run.runId())
+			.query(Boolean.class)
+			.single();
+	}
+
+	private record RecoveryMarker(boolean recovered, boolean workerExited) {
+	}
+
+	private record ConversationMarker(String title, boolean deleted) {
 	}
 
 }

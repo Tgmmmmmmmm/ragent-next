@@ -40,7 +40,8 @@ public interface ChatStore {
 	}
 
 	record AcceptedRun(UUID accountId, UUID conversationId, UUID runId, String message,
-			List<TurnRecord> history, Instant startedAt, boolean conversationCreated) {
+			List<TurnRecord> history, Instant startedAt, boolean conversationCreated,
+			int accountVersion) {
 	}
 
 	record RunTerminal(RunStatus status, String failureCode) {

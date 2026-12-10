@@ -30,7 +30,7 @@ class ChatServiceTests {
 
 	private static final AccountPrincipal ACCOUNT = new AccountPrincipal(
 			PostgresIntegrationTest.TEST_ACCOUNT_ID, PostgresIntegrationTest.TEST_USERNAME,
-			PostgresIntegrationTest.TEST_PASSWORD_HASH, true);
+			PostgresIntegrationTest.TEST_PASSWORD_HASH, true, 0);
 
 	@Test
 	void executorRejectionReturns503AndRollsBackTheAcceptedRun() {

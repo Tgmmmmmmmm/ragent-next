@@ -17,16 +17,23 @@ public final class AccountPrincipal implements UserDetails {
 	private final String username;
 	private final String password;
 	private final boolean enabled;
+	private final int sessionVersion;
 
-	public AccountPrincipal(UUID id, String username, String password, boolean enabled) {
+	public AccountPrincipal(UUID id, String username, String password, boolean enabled,
+			int sessionVersion) {
 		this.id = id;
 		this.username = username;
 		this.password = password;
 		this.enabled = enabled;
+		this.sessionVersion = sessionVersion;
 	}
 
 	public UUID id() {
 		return id;
+	}
+
+	public int sessionVersion() {
+		return sessionVersion;
 	}
 
 	@Override

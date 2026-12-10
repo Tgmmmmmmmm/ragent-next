@@ -123,6 +123,15 @@ public class ConversationService {
 			if (existing.isEmpty()) {
 				throw ChatApiException.notFound(null);
 			}
+			Timestamp now = Timestamp.from(clock.instant());
+			jdbc.sql("""
+					update chat_run
+					set status = 'CANCELLED', failure_code = 'conversation_deleted', ended_at = :now
+					where conversation_id = :conversationId and status = 'RUNNING'
+					""")
+				.param("now", now)
+				.param("conversationId", conversationId)
+				.update();
 			jdbc.sql("delete from chat_turn where conversation_id = :conversationId")
 				.param("conversationId", conversationId)
 				.update();
@@ -131,7 +140,7 @@ public class ConversationService {
 					set title = null, history_code_points = 0, deleted_at = :now, updated_at = :now
 					where id = :conversationId
 					""")
-				.param("now", Timestamp.from(clock.instant()))
+				.param("now", now)
 				.param("conversationId", conversationId)
 				.update();
 		});

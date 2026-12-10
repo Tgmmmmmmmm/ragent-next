@@ -33,6 +33,11 @@ public class ChatApiException extends RuntimeException {
 				"The Run does not exist or has expired.", runId, "NOT_ACCEPTED");
 	}
 
+	public static ChatApiException accountRevoked(UUID runId) {
+		return new ChatApiException(HttpStatus.UNAUTHORIZED, "account_revoked",
+				"The account is disabled or its credentials changed.", runId, "NOT_ACCEPTED");
+	}
+
 	public static ChatApiException duplicateRun(UUID runId, RunStatus status) {
 		return new ChatApiException(HttpStatus.CONFLICT, "duplicate_run",
 				"This Run has already been accepted.", runId, status.name());

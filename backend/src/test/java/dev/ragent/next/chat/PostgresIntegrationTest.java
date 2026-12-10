@@ -38,6 +38,7 @@ abstract class PostgresIntegrationTest {
 				set username = excluded.username,
 					password_hash = excluded.password_hash,
 					enabled = true,
+					session_version = 0,
 					updated_at = excluded.updated_at
 				""")
 			.param("id", TEST_ACCOUNT_ID)

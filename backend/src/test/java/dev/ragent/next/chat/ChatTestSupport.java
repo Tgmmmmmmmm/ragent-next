@@ -42,7 +42,7 @@ final class ChatTestSupport {
 
 	static RequestPostProcessor account() {
 		AccountPrincipal principal = new AccountPrincipal(PostgresIntegrationTest.TEST_ACCOUNT_ID,
-				PostgresIntegrationTest.TEST_USERNAME, PostgresIntegrationTest.TEST_PASSWORD_HASH, true);
+				PostgresIntegrationTest.TEST_USERNAME, PostgresIntegrationTest.TEST_PASSWORD_HASH, true, 0);
 		return SecurityMockMvcRequestPostProcessors.authentication(
 				new UsernamePasswordAuthenticationToken(principal, null, principal.getAuthorities()));
 	}

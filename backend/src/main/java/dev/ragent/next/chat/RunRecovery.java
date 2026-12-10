@@ -8,10 +8,12 @@ import jakarta.annotation.PostConstruct;
 import org.flywaydb.core.Flyway;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 
 @Component
+@ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)
 public class RunRecovery {
 
 	private static final Logger log = LoggerFactory.getLogger(RunRecovery.class);
@@ -34,7 +36,7 @@ public class RunRecovery {
 				set status = 'FAILED',
 					failure_code = 'restart_interrupted',
 					ended_at = :now,
-					worker_exited_at = coalesce(worker_exited_at, :now)
+					recovered_at = :now
 				where status = 'RUNNING'
 				""")
 			.param("now", Timestamp.from(clock.instant()))
