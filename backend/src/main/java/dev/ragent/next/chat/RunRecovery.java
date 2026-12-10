@@ -31,7 +31,8 @@ public class RunRecovery {
 	@PostConstruct
 	void recoverInterruptedRuns() {
 		flyway.migrate();
-		int recovered = jdbc.sql("""
+		Timestamp now = Timestamp.from(clock.instant());
+		int interrupted = jdbc.sql("""
 				update chat_run
 				set status = 'FAILED',
 					failure_code = 'restart_interrupted',
@@ -39,10 +40,20 @@ public class RunRecovery {
 					recovered_at = :now
 				where status = 'RUNNING'
 				""")
-			.param("now", Timestamp.from(clock.instant()))
+			.param("now", now)
 			.update();
-		if (recovered > 0) {
-			log.info("Recovered {} interrupted Run records after restart", recovered);
+		int unfinishedBookkeeping = jdbc.sql("""
+				update chat_run
+				set recovered_at = :now
+				where status <> 'RUNNING'
+					and worker_exited_at is null
+					and recovered_at is null
+				""")
+			.param("now", now)
+			.update();
+		if (interrupted > 0 || unfinishedBookkeeping > 0) {
+			log.info("Recovered {} interrupted and {} terminal Runs with unfinished exit bookkeeping",
+					interrupted, unfinishedBookkeeping);
 		}
 	}
 

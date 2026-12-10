@@ -228,6 +228,59 @@ class JdbcChatStoreTests extends PostgresIntegrationTest {
 	}
 
 	@Test
+	void recoveryCompletesExitBookkeepingForCommittedTerminalRuns() {
+		UUID successConversation = UUID.randomUUID();
+		ChatStore.AcceptedRun success = store.accept(TEST_ACCOUNT_ID, 0, successConversation,
+				UUID.randomUUID(), true, "Synthetic terminal success");
+		assertThat(store.succeed(success, "Committed answer")).isTrue();
+		UUID cancelConversation = UUID.randomUUID();
+		ChatStore.AcceptedRun cancelled = store.accept(TEST_ACCOUNT_ID, 0, cancelConversation,
+				UUID.randomUUID(), true, "Synthetic terminal cancel");
+		assertThat(store.cancel(TEST_ACCOUNT_ID, cancelConversation, cancelled.runId()))
+			.contains(RunStatus.CANCELLED);
+		UUID failureConversation = UUID.randomUUID();
+		ChatStore.AcceptedRun failed = store.accept(TEST_ACCOUNT_ID, 0, failureConversation,
+				UUID.randomUUID(), true, "Synthetic terminal failure");
+		assertThat(store.fail(failed, "synthetic_failure")).isTrue();
+
+		new RunRecovery(jdbc, Clock.systemUTC(), flyway).recoverInterruptedRuns();
+
+		assertThat(store.status(TEST_ACCOUNT_ID, successConversation, success.runId()))
+			.contains(RunStatus.SUCCEEDED);
+		assertThat(store.history(TEST_ACCOUNT_ID, successConversation)).hasValueSatisfying(history ->
+				assertThat(history).containsExactly(
+						new ChatStore.TurnRecord("Synthetic terminal success", "Committed answer")));
+		assertThat(store.status(TEST_ACCOUNT_ID, cancelConversation, cancelled.runId()))
+			.contains(RunStatus.CANCELLED);
+		assertThat(store.status(TEST_ACCOUNT_ID, failureConversation, failed.runId()))
+			.contains(RunStatus.FAILED);
+		assertThat(workerExited(success)).isFalse();
+		assertThat(workerExited(cancelled)).isFalse();
+		assertThat(workerExited(failed)).isFalse();
+		assertThat(recoveredAt(success.runId())).isNotNull();
+		assertThat(store.hasActiveExecution(TEST_ACCOUNT_ID, successConversation)).isFalse();
+		assertThat(store.hasActiveExecution(TEST_ACCOUNT_ID, cancelConversation)).isFalse();
+		assertThat(store.hasActiveExecution(TEST_ACCOUNT_ID, failureConversation)).isFalse();
+
+		Timestamp firstRecovery = recoveredAt(success.runId());
+		new RunRecovery(jdbc, Clock.systemUTC(), flyway).recoverInterruptedRuns();
+		assertThat(recoveredAt(success.runId())).isEqualTo(firstRecovery);
+
+		ChatStore.AcceptedRun nextSuccess = store.accept(TEST_ACCOUNT_ID, 0, successConversation,
+				UUID.randomUUID(), false, "Synthetic after recovery");
+		ChatStore.AcceptedRun nextCancel = store.accept(TEST_ACCOUNT_ID, 0, cancelConversation,
+				UUID.randomUUID(), false, "Synthetic after cancel recovery");
+		ChatStore.AcceptedRun nextFailure = store.accept(TEST_ACCOUNT_ID, 0, failureConversation,
+				UUID.randomUUID(), false, "Synthetic after failure recovery");
+		assertThat(store.succeed(nextSuccess, "Answer after recovery")).isTrue();
+		store.workerExited(nextSuccess);
+		store.fail(nextCancel, "cleanup");
+		store.workerExited(nextCancel);
+		store.fail(nextFailure, "cleanup");
+		store.workerExited(nextFailure);
+	}
+
+	@Test
 	void deleteFirstCancelsActiveRunAndRejectsLateSuccess() {
 		UUID conversationId = UUID.randomUUID();
 		ChatStore.AcceptedRun run = store.accept(TEST_ACCOUNT_ID, 0, conversationId, UUID.randomUUID(), true,
