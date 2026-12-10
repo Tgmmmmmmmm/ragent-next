@@ -62,7 +62,7 @@ F-09 已完成，v0.1.0 Tag/Release 已发布；部署未获授权。Release 不
 
 开发可使用 IDE/前台 Maven 与 Vite 命令（模型相关运行须满足隔离）；受控集成和首版交付优先 Compose + 同源 UI/API（Spring Boot 提供 React 静态资源）。宿主端口只绑定 loopback；容器网络按实际隔离验证。Compose/框架负责生命周期，必要包装保持薄；不继承 Win32/C# 启动器，不自建 PID/锁/进程身份系统。使用独立 Compose 项目和资源名，不操作旧项目。
 
-## v0.2.0 已批准架构合同（第五轮 Rev.1 / 未实施）
+## v0.2.0 已批准架构合同（第五轮 Rev.1 / F-10 DONE / F-11 实施中）
 
 保持模块化单体、单应用实例、单 Maven 后端工程及独立前端工程。React/TypeScript 经同源
 REST + POST SSE 访问 Spring MVC/Security。Identity 负责账户及认证，Chat 负责会话、
@@ -141,7 +141,11 @@ Netty、受限 Nginx Gateway 继续复用；Compose 为本地交付方式。
   WebFlux 服务端架构、通用 Provider SPI、工作流框架或分布式执行系统。依赖具体版本
   须在首次引入前核实兼容性、安全、许可证，不进行无目的全栈升级。
 
-以上为已批准设计合同，不是已交付能力；当前运行架构仍为 v0.1.0，F-10–F-13 尚未开始。
+F-10 已合并并交付认证、账户隔离和持久聊天基础。F-11 候选在同一模块化单体中增加
+`live_grant`、`model_attempt`、T2 派发准入、known/unknown 费用结算、PostgreSQL
+session advisory lock 和 guarded recovery；Stub 只使用明确标记的合成授权，Fake
+不消费真实预算，产品 Live 仍关闭。该候选尚待 CI、独立审查和合并，不能据此宣称
+v0.2.0 已完成。F-12/F-13 未开始。
 
 ## 演进约束
 
