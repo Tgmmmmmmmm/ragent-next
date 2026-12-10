@@ -4,6 +4,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.io.IOException;
+import java.math.BigDecimal;
+import java.sql.Timestamp;
+import java.time.Clock;
 import java.time.Duration;
 import java.util.List;
 import java.util.UUID;
@@ -27,7 +30,8 @@ import tools.jackson.databind.ObjectMapper;
 		"app.chat.deadline=5s"
 })
 @AutoConfigureMockMvc
-@Import({ WebClientChatServiceTests.WebClientConfiguration.class, LegacyChatTestConfiguration.class })
+@Import(WebClientChatServiceTests.WebClientConfiguration.class)
+@org.springframework.test.context.ActiveProfiles("test")
 @Timeout(20)
 class WebClientChatServiceTests extends PostgresIntegrationTest {
 
@@ -43,11 +47,62 @@ class WebClientChatServiceTests extends PostgresIntegrationTest {
 	@Autowired
 	private DeterministicOpenAiStub stub;
 
+	@Autowired
+	private StubModelProperties stubProperties;
+
+	@Autowired
+	private ChatProperties chatProperties;
+
+	@Autowired
+	private Clock clock;
+
 	@BeforeEach
 	void resetStub() {
+		Timestamp now = Timestamp.from(clock.instant());
+		jdbc.sql("""
+				insert into live_grant
+					(id, grant_key, environment, provider, model, data_policy, state,
+						valid_from, expires_at, max_calls, max_input_tokens_per_call,
+						max_output_tokens_per_call, max_cost_usd, input_usd_per_token,
+						output_usd_per_token, deadline_ms, budget_scope,
+						cache_hit_input_usd_per_token, cache_miss_input_usd_per_token,
+						created_at, updated_at)
+				values (:id, :grantKey, 'STUB_SYNTHETIC', :provider, :model, 'SYNTHETIC_ONLY',
+					'ACTIVE', :validFrom, :expiresAt, 100, :maxInput, :maxOutput, :maxCost,
+					:inputRate, :outputRate, :deadline, :grantKey, :inputRate, :inputRate,
+					:now, :now)
+				on conflict (grant_key) do update
+				set state = 'ACTIVE',
+					valid_from = excluded.valid_from,
+					expires_at = excluded.expires_at,
+					max_calls = excluded.max_calls,
+					max_input_tokens_per_call = excluded.max_input_tokens_per_call,
+					max_output_tokens_per_call = excluded.max_output_tokens_per_call,
+					max_cost_usd = excluded.max_cost_usd,
+					input_usd_per_token = excluded.input_usd_per_token,
+					output_usd_per_token = excluded.output_usd_per_token,
+					deadline_ms = excluded.deadline_ms,
+					cache_hit_input_usd_per_token = excluded.cache_hit_input_usd_per_token,
+					cache_miss_input_usd_per_token = excluded.cache_miss_input_usd_per_token,
+					updated_at = excluded.updated_at
+				""")
+			.param("id", UUID.randomUUID())
+			.param("grantKey", stubProperties.grantKey())
+			.param("provider", stubProperties.allowedHost())
+			.param("model", stubProperties.model())
+			.param("validFrom", now)
+			.param("expiresAt", Timestamp.from(clock.instant().plus(Duration.ofHours(1))))
+			.param("maxInput", chatProperties.maxInputTokens())
+			.param("maxOutput", chatProperties.maxOutputTokens())
+			.param("maxCost", new BigDecimal("1.00"))
+			.param("inputRate", stubProperties.inputUsdPerToken())
+			.param("outputRate", stubProperties.outputUsdPerToken())
+			.param("deadline", chatProperties.deadline().toMillis())
+			.param("now", now)
+			.update();
 		stub.reset((exchange, request) -> DeterministicOpenAiStub.sse(exchange,
 				List.of(DeterministicOpenAiStub.roleChunk(), DeterministicOpenAiStub.textChunk("Synthetic"),
-						DeterministicOpenAiStub.stopChunk(), "[DONE]")));
+						DeterministicOpenAiStub.stopChunkWithUsage(), "[DONE]")));
 	}
 
 	@Test
@@ -75,6 +130,13 @@ class WebClientChatServiceTests extends PostgresIntegrationTest {
 		assertThat(store.history(TEST_ACCOUNT_ID, conversationId)).hasValueSatisfying(history -> assertThat(history)
 			.containsExactly(new ChatStore.TurnRecord("Synthetic WebClient", "Hello")));
 		assertThat(stub.requestCount()).isEqualTo(1);
+		assertThat(jdbc.sql("""
+				select actual_cost_usd
+				from model_attempt where run_id = :runId
+				""")
+			.param("runId", runId)
+			.query(BigDecimal.class)
+			.single()).isEqualByComparingTo("0.000015000000");
 		ChatTestSupport.await(() -> !store.hasActiveExecution(TEST_ACCOUNT_ID, conversationId));
 	}
 
@@ -181,10 +243,16 @@ class WebClientChatServiceTests extends PostgresIntegrationTest {
 
 		@Bean
 		@Primary
-		ChatModelClient webClientChatModelClient(DeterministicOpenAiStub stub) {
-			return new WebClientChatModelClient(stub.baseUrl(), "deepseek-flash",
+		ChatModelClient webClientChatModelClient(DeterministicOpenAiStub stub,
+				StubModelProperties stubProperties, ChatProperties chatProperties) {
+			WebClientChatModelClient delegate = new WebClientChatModelClient(stub.baseUrl(),
+					stubProperties.model(),
 					"Synthetic system prompt.", "test-only", Duration.ofSeconds(3),
 					Duration.ofSeconds(3), 512);
+			return new GrantedChatModelClient(delegate, ChatMode.STUB,
+					stubProperties.grantKey(), stubProperties.allowedHost(),
+					stubProperties.model(), "Synthetic system prompt.", chatProperties.deadline(),
+					"SYNTHETIC_ONLY");
 		}
 	}
 }

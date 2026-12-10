@@ -17,6 +17,7 @@ import java.util.UUID;
 
 import dev.ragent.next.chat.ChatModelClient.ChatModelRequest;
 import dev.ragent.next.chat.ChatModelClient.DispatchProfile;
+import dev.ragent.next.chat.ChatModelClient.PreparedRequest;
 import dev.ragent.next.chat.ChatModelClient.Usage;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
@@ -256,12 +257,21 @@ public class JdbcChatStore implements ChatStore {
 	@Override
 	public DispatchAttempt prepareAttempt(AcceptedRun acceptedRun, ChatModelRequest request,
 			DispatchProfile dispatchProfile) {
+		long reservedInputTokens = AttemptBudgetEstimator.estimateInputTokens(
+				dispatchProfile.systemPrompt(), request);
 		return Objects.requireNonNull(transaction.execute(status -> prepareAttemptInTransaction(
-				acceptedRun, request, dispatchProfile)));
+				acceptedRun, request, dispatchProfile, reservedInputTokens)));
+	}
+
+	@Override
+	public DispatchAttempt prepareAttempt(AcceptedRun acceptedRun, PreparedRequest request,
+			DispatchProfile dispatchProfile) {
+		return Objects.requireNonNull(transaction.execute(status -> prepareAttemptInTransaction(
+				acceptedRun, request.request(), dispatchProfile, request.estimatedInputTokens())));
 	}
 
 	private DispatchAttempt prepareAttemptInTransaction(AcceptedRun acceptedRun,
-			ChatModelRequest request, DispatchProfile dispatchProfile) {
+			ChatModelRequest request, DispatchProfile dispatchProfile, long reservedInputTokens) {
 		Instant now = clock.instant();
 		requireOwnedInstance(acceptedRun.runId(), new InstanceOwnership(acceptedRun.instanceId(),
 				acceptedRun.ownershipRequired()));
@@ -332,7 +342,6 @@ public class JdbcChatStore implements ChatStore {
 					cache_hit_input_usd_per_token, cache_miss_input_usd_per_token
 				from live_grant
 				where grant_key = :grantKey
-				for update
 				""")
 			.param("grantKey", dispatchProfile.grantKey())
 			.query((rs, row) -> new GrantRow(rs.getObject("id", UUID.class),
@@ -350,10 +359,18 @@ public class JdbcChatStore implements ChatStore {
 			.optional()
 			.orElseThrow(() -> ChatApiException.conflict("grant_not_found",
 					"The persistent model grant does not exist.", acceptedRun.runId(), RunStatus.RUNNING));
+		boolean product = ProductLiveContract.ENVIRONMENT.equals(grant.environment());
+		if (product) {
+			ProductBudgetGuard guard = lockProductBudgetGuard();
+			if (!"NORMAL".equals(guard.state())) {
+				throw ChatApiException.conflict("product_budget_frozen",
+						"Product Live is frozen pending explicit budget anomaly review.",
+						acceptedRun.runId(), RunStatus.RUNNING);
+			}
+		}
+		grant = lockGrantById(grant.id());
 		requireDispatchableGrant(grant, dispatchProfile, acceptedRun.runId(), now);
 
-		long reservedInputTokens = AttemptBudgetEstimator.estimateInputTokens(
-				dispatchProfile.systemPrompt(), request);
 		if (reservedInputTokens > grant.maxInputTokensPerCall()) {
 			throw ChatApiException.conflict("budget_exhausted",
 					"The request exceeds the grant's input-token allowance.", acceptedRun.runId(),
@@ -362,21 +379,29 @@ public class JdbcChatStore implements ChatStore {
 		int reservedOutputTokens = grant.maxOutputTokensPerCall();
 		BigDecimal reservedCost = cost(grant.cacheMissInputUsdPerToken(), reservedInputTokens,
 				grant.outputUsdPerToken(), reservedOutputTokens);
-		GrantUsage usage = jdbc.sql("""
-				select count(*) as used_calls,
-					coalesce(sum(case when a.cost_state = 'KNOWN' then a.actual_cost_usd
-						else a.reserved_cost_usd end), 0) as committed_cost
-				from model_attempt a
-				join live_grant g on g.id = a.grant_id
-				where (:product and g.environment = 'PRODUCT' and g.budget_scope = :budgetScope)
-					or (not :product and a.grant_id = :grantId)
-				""")
-			.param("product", "PRODUCT".equals(grant.environment()))
-			.param("budgetScope", grant.budgetScope())
-			.param("grantId", grant.id())
-			.query((rs, row) -> new GrantUsage(rs.getLong("used_calls"),
-					rs.getBigDecimal("committed_cost")))
-			.single();
+		GrantUsage usage = product
+				? jdbc.sql("""
+						select count(*) as used_calls,
+							coalesce(sum(case when a.cost_state = 'KNOWN' then a.actual_cost_usd
+								else a.reserved_cost_usd end), 0) as committed_cost
+						from model_attempt a
+						join live_grant g on g.id = a.grant_id
+						where g.environment = 'PRODUCT'
+						""")
+					.query((rs, row) -> new GrantUsage(rs.getLong("used_calls"),
+							rs.getBigDecimal("committed_cost")))
+					.single()
+				: jdbc.sql("""
+						select count(*) as used_calls,
+							coalesce(sum(case when a.cost_state = 'KNOWN' then a.actual_cost_usd
+								else a.reserved_cost_usd end), 0) as committed_cost
+						from model_attempt a
+						where a.grant_id = :grantId
+						""")
+					.param("grantId", grant.id())
+					.query((rs, row) -> new GrantUsage(rs.getLong("used_calls"),
+							rs.getBigDecimal("committed_cost")))
+					.single();
 		if (usage.usedCalls() >= grant.maxCalls()
 				|| usage.committedCost().add(reservedCost).compareTo(grant.maxCostUsd()) > 0) {
 			throw ChatApiException.conflict("budget_exhausted",
@@ -442,6 +467,33 @@ public class JdbcChatStore implements ChatStore {
 		}
 	}
 
+	private GrantRow lockGrantById(UUID grantId) {
+		return jdbc.sql("""
+				select id, environment, data_policy, provider, model, state, valid_from, expires_at,
+					deadline_ms, budget_scope,
+					max_calls, max_input_tokens_per_call, max_output_tokens_per_call,
+					max_cost_usd, input_usd_per_token, output_usd_per_token,
+					cache_hit_input_usd_per_token, cache_miss_input_usd_per_token
+				from live_grant
+				where id = :grantId
+				for update
+				""")
+			.param("grantId", grantId)
+			.query((rs, row) -> new GrantRow(rs.getObject("id", UUID.class),
+					rs.getString("environment"), rs.getString("data_policy"),
+					rs.getString("provider"), rs.getString("model"),
+					rs.getString("state"), rs.getTimestamp("valid_from").toInstant(),
+					rs.getTimestamp("expires_at").toInstant(), rs.getLong("deadline_ms"),
+					rs.getString("budget_scope"), rs.getInt("max_calls"),
+					rs.getInt("max_input_tokens_per_call"),
+					rs.getInt("max_output_tokens_per_call"), rs.getBigDecimal("max_cost_usd"),
+					rs.getBigDecimal("input_usd_per_token"),
+					rs.getBigDecimal("output_usd_per_token"),
+					rs.getBigDecimal("cache_hit_input_usd_per_token"),
+					rs.getBigDecimal("cache_miss_input_usd_per_token")))
+			.single();
+	}
+
 	private void insertAttempt(UUID attemptId, UUID runId, UUID grantId, DispatchProfile profile,
 			Instant now, long reservedInputTokens, int reservedOutputTokens, BigDecimal reservedCost,
 			BigDecimal inputRate, BigDecimal outputRate, BigDecimal cacheHitRate,
@@ -501,6 +553,8 @@ public class JdbcChatStore implements ChatStore {
 		return Objects.requireNonNull(transaction.execute(status -> {
 			Instant now = clock.instant();
 			GrantRow grant = lockAttemptGrant(attempt);
+			boolean product = grant != null
+					&& ProductLiveContract.ENVIRONMENT.equals(grant.environment());
 			AttemptRow current = lockAttempt(attempt);
 			if (current.settledAt() != null) {
 				return AttemptSettlement.ALREADY_SETTLED;
@@ -513,23 +567,22 @@ public class JdbcChatStore implements ChatStore {
 				settleUnknownAttempt(current, ProviderResult.SUCCEEDED, null, now);
 				return AttemptSettlement.UNKNOWN_RETAINED;
 			}
-			if (usage.inputTokens() == null || usage.outputTokens() == null
-					|| usage.inputTokens() < 0 || usage.outputTokens() < 0
-					|| (usage.cachedInputTokens() != null
-						&& (usage.cachedInputTokens() < 0
-							|| usage.cachedInputTokens() > usage.inputTokens()))) {
-				settleUnknownAttempt(current, ProviderResult.SUCCEEDED, "invalid_usage", now);
-				freezeGrant(grant.id(), now);
+			AttemptUsagePolicy.AppliedUsage applied;
+			try {
+				applied = AttemptUsagePolicy.apply(usage.inputTokens(), usage.outputTokens(),
+						usage.cachedInputTokens(), current.reservedInputTokens(),
+						current.reservedOutputTokens(), current.reservedCostUsd(),
+						current.cacheHitInputUsdPerToken(),
+						current.cacheMissInputUsdPerToken(), current.outputUsdPerToken());
+			}
+			catch (IllegalArgumentException exception) {
+				settleUsageAnomalyAttempt(current, ProviderResult.SUCCEEDED,
+						"invalid_provider_usage", now);
+				if (product) {
+					freezeProductBudget(grant.id(), now);
+				}
 				return AttemptSettlement.OUTSIDE_RESERVATION;
 			}
-			int cachedInputTokens = usage.cachedInputTokens() == null
-					? 0 : usage.cachedInputTokens();
-			BigDecimal actualCost = cachedCost(current.cacheHitInputUsdPerToken(),
-					current.cacheMissInputUsdPerToken(), usage.inputTokens(), cachedInputTokens,
-					current.outputUsdPerToken(), usage.outputTokens());
-			boolean withinReservation = usage.inputTokens() <= current.reservedInputTokens()
-					&& usage.outputTokens() <= current.reservedOutputTokens()
-					&& actualCost.compareTo(current.reservedCostUsd()) <= 0;
 			jdbc.sql("""
 					update model_attempt
 					set dispatch_state = 'FINISHED',
@@ -542,24 +595,34 @@ public class JdbcChatStore implements ChatStore {
 						cached_input_tokens = :cachedInputTokens,
 						actual_cost_usd = :actualCost,
 						resolution_state = 'KNOWN_USAGE',
-						resolution_note = 'Provider usage settled under the reserved worst case.',
+						resolution_note = :resolutionNote,
+						anomaly_state = :anomalyState,
 						resolved_at = :now,
 						settled_at = :now,
 						updated_at = :now
 					where id = :attemptId
 					""")
-				.param("failureCode", withinReservation ? null : "usage_over_reservation")
-				.param("inputTokens", usage.inputTokens())
-				.param("outputTokens", usage.outputTokens())
-				.param("cachedInputTokens", cachedInputTokens)
-				.param("actualCost", actualCost)
+				.param("failureCode", applied.withinReservation() ? null : "usage_over_reservation")
+				.param("inputTokens", applied.inputTokens())
+				.param("outputTokens", applied.outputTokens())
+				.param("cachedInputTokens", applied.cachedInputTokens())
+				.param("actualCost", applied.actualCost())
+				.param("resolutionNote", applied.withinReservation()
+						? "Provider usage settled under the reserved worst case."
+						: "Provider usage exceeded its reservation and requires review.")
+				.param("anomalyState", applied.withinReservation() ? "NONE" : "UNRESOLVED")
 				.param("now", Timestamp.from(now))
 				.param("attemptId", current.id())
 				.update();
-			if (!withinReservation) {
-				freezeGrant(grant.id(), now);
+			if (!applied.withinReservation()) {
+				if (product) {
+					freezeProductBudget(grant.id(), now);
+				}
+				else {
+					freezeGrant(grant.id(), now);
+				}
 			}
-			return withinReservation ? AttemptSettlement.KNOWN
+			return applied.withinReservation() ? AttemptSettlement.KNOWN
 					: AttemptSettlement.OUTSIDE_RESERVATION;
 		}));
 	}
@@ -569,7 +632,9 @@ public class JdbcChatStore implements ChatStore {
 			String failureCode) {
 		return Objects.requireNonNull(transaction.execute(status -> {
 			Instant now = clock.instant();
-			lockAttemptGrant(attempt);
+			GrantRow grant = lockAttemptGrant(attempt);
+			boolean product = grant != null
+					&& ProductLiveContract.ENVIRONMENT.equals(grant.environment());
 			AttemptRow current = lockAttempt(attempt);
 			if (current.settledAt() != null) {
 				return AttemptSettlement.ALREADY_SETTLED;
@@ -577,6 +642,13 @@ public class JdbcChatStore implements ChatStore {
 			if (current.grantId() == null) {
 				settleUnbudgetedAttempt(current, result, now);
 				return AttemptSettlement.NOT_APPLICABLE;
+			}
+			if (result == ProviderResult.USAGE_ANOMALY) {
+				settleUsageAnomalyAttempt(current, result, failureCode, now);
+				if (product) {
+					freezeProductBudget(grant.id(), now);
+				}
+				return AttemptSettlement.OUTSIDE_RESERVATION;
 			}
 			settleUnknownAttempt(current, result, failureCode, now);
 			return AttemptSettlement.UNKNOWN_RETAINED;
@@ -597,6 +669,13 @@ public class JdbcChatStore implements ChatStore {
 			.orElseThrow(() -> new IllegalStateException("The durable model Attempt no longer exists"));
 		if (attemptGrant.grantId() == null) {
 			return null;
+		}
+		String environment = jdbc.sql("select environment from live_grant where id = :grantId")
+			.param("grantId", attemptGrant.grantId())
+			.query(String.class)
+			.single();
+		if (ProductLiveContract.ENVIRONMENT.equals(environment)) {
+			lockProductBudgetGuard();
 		}
 		return jdbc.sql("""
 				select id, environment, data_policy, provider, model, state, valid_from, expires_at,
@@ -681,6 +760,61 @@ public class JdbcChatStore implements ChatStore {
 			.param("failureCode", failureCode)
 			.param("now", Timestamp.from(now))
 			.param("attemptId", attempt.id())
+			.update();
+	}
+
+	private void settleUsageAnomalyAttempt(AttemptRow attempt, ProviderResult result,
+			String failureCode, Instant now) {
+		jdbc.sql("""
+				update model_attempt
+				set dispatch_state = 'FINISHED',
+					provider_result = :result,
+					provider_failure_code = :failureCode,
+					usage_state = 'UNKNOWN',
+					cost_state = 'UNKNOWN',
+					anomaly_state = 'UNRESOLVED',
+					settled_at = :now,
+					updated_at = :now
+				where id = :attemptId
+				""")
+			.param("result", result.name())
+			.param("failureCode", failureCode)
+			.param("now", Timestamp.from(now))
+			.param("attemptId", attempt.id())
+			.update();
+	}
+
+	private ProductBudgetGuard lockProductBudgetGuard() {
+		return jdbc.sql("""
+				select state, state_reason
+				from product_budget_guard
+				where id = 1
+				for update
+				""")
+			.query((rs, row) -> new ProductBudgetGuard(rs.getString("state"),
+					rs.getString("state_reason")))
+			.single();
+	}
+
+	private void freezeProductBudget(UUID activeGrantId, Instant now) {
+		jdbc.sql("""
+				update product_budget_guard
+				set state = 'FROZEN',
+					state_reason = 'Automatic global PRODUCT freeze after a usage or budget anomaly.',
+					updated_at = :now
+				where id = 1
+				""")
+			.param("now", Timestamp.from(now))
+			.update();
+		jdbc.sql("""
+				update live_grant
+				set state = 'FROZEN',
+					state_reason = 'Automatic global PRODUCT freeze after a usage or budget anomaly.',
+					updated_at = :now
+				where id = :grantId and state = 'ACTIVE'
+				""")
+			.param("now", Timestamp.from(now))
+			.param("grantId", activeGrantId)
 			.update();
 	}
 
@@ -1135,6 +1269,9 @@ public class JdbcChatStore implements ChatStore {
 			int reservedOutputTokens, BigDecimal reservedCostUsd, BigDecimal inputUsdPerToken,
 			BigDecimal outputUsdPerToken, BigDecimal cacheHitInputUsdPerToken,
 			BigDecimal cacheMissInputUsdPerToken, Instant settledAt) {
+	}
+
+	private record ProductBudgetGuard(String state, String stateReason) {
 	}
 
 	private record AttemptGrantRow(UUID id, UUID grantId) {

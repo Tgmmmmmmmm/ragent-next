@@ -66,12 +66,43 @@ final class WebClientChatModelClient implements ChatModelClient {
 
 	@Override
 	public ChatModelCall start(ChatModelRequest request, Duration timeout) {
+		return start(prepare(request, Integer.MAX_VALUE), timeout);
+	}
+
+	@Override
+	public ChatModelCall start(PreparedRequest request, Duration timeout) {
 		return new Call(request, timeout);
+	}
+
+	@Override
+	public PreparedRequest prepare(ChatModelRequest request, int maxInputTokens) {
+		List<ChatStore.TurnRecord> selected = new ArrayList<>();
+		long estimatedTokens = ModelContextSelector.estimateInputTokens(systemPrompt,
+				request.message(), selected);
+		byte[] body = serialize(requestBody(request.message(), selected));
+		requireContextFits(estimatedTokens, body.length, maxInputTokens);
+		for (int index = request.history().size() - 1; index >= 0; index--) {
+			List<ChatStore.TurnRecord> candidate = new ArrayList<>(selected.size() + 1);
+			candidate.add(request.history().get(index));
+			candidate.addAll(selected);
+			long candidateTokens = ModelContextSelector.estimateInputTokens(systemPrompt,
+					request.message(), candidate);
+			byte[] candidateBody = serialize(requestBody(request.message(), candidate));
+			if (candidateTokens > maxInputTokens
+					|| candidateBody.length > MAX_PROVIDER_REQUEST_BYTES) {
+				break;
+			}
+			selected = candidate;
+			estimatedTokens = candidateTokens;
+			body = candidateBody;
+		}
+		return new PreparedRequest(new ChatModelRequest(request.message(), List.copyOf(selected)),
+				estimatedTokens, body);
 	}
 
 	private final class Call implements ChatModelCall {
 
-		private final ChatModelRequest request;
+		private final PreparedRequest request;
 		private final Duration timeout;
 		private final ArrayBlockingQueue<ChatModelEvent> events = new ArrayBlockingQueue<>(MODEL_EVENT_CAPACITY);
 		private final CountDownLatch transportExit = new CountDownLatch(1);
@@ -79,7 +110,7 @@ final class WebClientChatModelClient implements ChatModelClient {
 		private final AtomicBoolean failureEnqueued = new AtomicBoolean();
 		private final AtomicReference<Disposable> subscription = new AtomicReference<>();
 
-		private Call(ChatModelRequest request, Duration timeout) {
+		private Call(PreparedRequest request, Duration timeout) {
 			this.request = request;
 			this.timeout = timeout;
 			subscribe();
@@ -87,13 +118,12 @@ final class WebClientChatModelClient implements ChatModelClient {
 
 		private void subscribe() {
 			ParserState parser = new ParserState(this::enqueueFailure);
-			Map<String, Object> body = requestBody(request);
 			Flux<ChatModelEvent> stream = webClient.post()
 				.uri("/chat/completions")
 				.contentType(MediaType.APPLICATION_JSON)
 				.accept(MediaType.TEXT_EVENT_STREAM)
 				.header(HttpHeaders.CONNECTION, "close")
-				.bodyValue(body)
+				.bodyValue(request.body())
 				.exchangeToFlux(response -> responseBody(response, parser))
 				.concatWith(Flux.defer(() -> parser.done
 						? Flux.empty()
@@ -159,14 +189,15 @@ final class WebClientChatModelClient implements ChatModelClient {
 		}
 	}
 
-	private Map<String, Object> requestBody(ChatModelRequest request) {
+	private Map<String, Object> requestBody(String currentMessage,
+			List<ChatStore.TurnRecord> history) {
 		List<Map<String, String>> messages = new ArrayList<>();
 		messages.add(Map.of("role", "system", "content", systemPrompt));
-		for (ChatStore.TurnRecord turn : request.history()) {
+		for (ChatStore.TurnRecord turn : history) {
 			messages.add(Map.of("role", "user", "content", turn.userMessage()));
 			messages.add(Map.of("role", "assistant", "content", turn.assistantMessage()));
 		}
-		messages.add(Map.of("role", "user", "content", request.message()));
+		messages.add(Map.of("role", "user", "content", currentMessage));
 		Map<String, Object> body = new LinkedHashMap<>();
 		body.put("model", model);
 		body.put("stream", true);
@@ -177,9 +208,30 @@ final class WebClientChatModelClient implements ChatModelClient {
 		return body;
 	}
 
+	private byte[] serialize(Map<String, Object> body) {
+		try {
+			return objectMapper.writeValueAsBytes(body);
+		}
+		catch (RuntimeException exception) {
+			throw new IllegalStateException("Unable to serialize the Provider request", exception);
+		}
+	}
+
+	private static void requireContextFits(long estimatedTokens, int bodyBytes,
+			int maxInputTokens) {
+		if (estimatedTokens > maxInputTokens || bodyBytes > MAX_PROVIDER_REQUEST_BYTES) {
+			throw ChatApiException.conflict("context_too_large",
+					"The current message and system prompt exceed the Provider request budget.",
+					null, null);
+		}
+	}
+
 	private static ChatModelClient.FailureKind classify(Throwable error) {
 		Throwable current = error;
 		while (current != null) {
+			if (current instanceof UsageProtocolException) {
+				return ChatModelClient.FailureKind.USAGE_ANOMALY;
+			}
 			if (current instanceof ProtocolException || current instanceof DataBufferLimitException) {
 				return ChatModelClient.FailureKind.FAILED;
 			}
@@ -283,19 +335,15 @@ final class WebClientChatModelClient implements ChatModelClient {
 				throw protocolError("invalid choices");
 			}
 			JsonNode usageNode = root.path("usage");
-			if (usageNode.isObject()) {
-				Integer inputTokens = integerOrNull(usageNode.path("prompt_tokens"));
-				Integer outputTokens = integerOrNull(usageNode.path("completion_tokens"));
-				if (inputTokens == null || outputTokens == null) {
-					throw protocolError("invalid usage");
+			if (!usageNode.isMissingNode() && !usageNode.isNull()) {
+				if (!usageNode.isObject()) {
+					throw usageError("usage is not an object");
 				}
-				Integer cachedInputTokens = integerOrNull(
-						usageNode.path("prompt_cache_hit_tokens"));
-				if (cachedInputTokens != null && cachedInputTokens > inputTokens) {
-					throw protocolError("invalid cached input usage");
+				ChatModelClient.Usage parsed = parseUsage(usageNode);
+				if (usage.known() && !usage.equals(parsed)) {
+					throw usageError("contradictory usage evidence");
 				}
-				usage = new ChatModelClient.Usage(true, inputTokens, outputTokens,
-						cachedInputTokens);
+				usage = parsed;
 			}
 			if (choices.isEmpty()) {
 				return;
@@ -330,9 +378,39 @@ final class WebClientChatModelClient implements ChatModelClient {
 			}
 		}
 
-		private Integer integerOrNull(JsonNode node) {
-			return node.isIntegralNumber() && node.canConvertToInt() && node.asInt() >= 0
-					? node.asInt() : null;
+		private ChatModelClient.Usage parseUsage(JsonNode node) {
+			int prompt = requiredNonnegativeInt(node, "prompt_tokens");
+			int completion = requiredNonnegativeInt(node, "completion_tokens");
+			int hit = requiredNonnegativeInt(node, "prompt_cache_hit_tokens");
+			int miss = requiredNonnegativeInt(node, "prompt_cache_miss_tokens");
+			int total = requiredNonnegativeInt(node, "total_tokens");
+			if ((long) hit + miss != prompt || (long) prompt + completion != total) {
+				throw usageError("inconsistent usage totals");
+			}
+			JsonNode details = node.path("prompt_tokens_details");
+			if (details.isObject() && details.has("cached_tokens")) {
+				int cached = requiredNonnegativeInt(details, "cached_tokens");
+				if (cached != hit) {
+					throw usageError("contradictory cached-token evidence");
+				}
+			}
+			else if (!details.isMissingNode() && !details.isNull() && !details.isObject()) {
+				throw usageError("cached-token details are invalid");
+			}
+			return new ChatModelClient.Usage(true, prompt, completion, hit);
+		}
+
+		private int requiredNonnegativeInt(JsonNode object, String field) {
+			JsonNode value = object.path(field);
+			if (!value.isIntegralNumber() || !value.canConvertToInt() || value.asInt() < 0) {
+				throw usageError("invalid " + field);
+			}
+			return value.asInt();
+		}
+
+		private UsageProtocolException usageError(String message) {
+			failureSink.accept(ChatModelClient.FailureKind.USAGE_ANOMALY);
+			return new UsageProtocolException(message);
 		}
 
 		private ProtocolException protocolError(String message) {
@@ -344,6 +422,13 @@ final class WebClientChatModelClient implements ChatModelClient {
 	private static final class ProtocolException extends RuntimeException {
 
 		private ProtocolException(String message) {
+			super(message);
+		}
+	}
+
+	private static final class UsageProtocolException extends RuntimeException {
+
+		private UsageProtocolException(String message) {
 			super(message);
 		}
 	}

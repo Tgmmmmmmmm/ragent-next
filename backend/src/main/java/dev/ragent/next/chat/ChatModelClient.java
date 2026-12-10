@@ -5,7 +5,21 @@ import java.util.List;
 
 interface ChatModelClient {
 
+	int MAX_PROVIDER_REQUEST_BYTES = 128 * 1024;
+
 	ChatModelCall start(ChatModelRequest request, Duration timeout);
+
+	default ChatModelCall start(PreparedRequest request, Duration timeout) {
+		return start(request.request(), timeout);
+	}
+
+	default PreparedRequest prepare(ChatModelRequest request, int maxInputTokens) {
+		ModelContextSelector.Selection selection = ModelContextSelector.select(
+				dispatchProfile().systemPrompt(), request.message(), request.history(),
+				maxInputTokens);
+		return new PreparedRequest(new ChatModelRequest(request.message(), selection.history()),
+				selection.estimatedInputTokens(), null);
+	}
 
 	default DispatchProfile dispatchProfile() {
 		return new DispatchProfile(mode(), null, "local", "deterministic-fake", "",
@@ -25,6 +39,9 @@ interface ChatModelClient {
 	}
 
 	record ChatModelRequest(String message, List<ChatStore.TurnRecord> history) {
+	}
+
+	record PreparedRequest(ChatModelRequest request, long estimatedInputTokens, byte[] body) {
 	}
 
 	record DispatchProfile(ChatMode mode, String grantKey, String provider, String model,
@@ -78,6 +95,7 @@ interface ChatModelClient {
 
 	enum FailureKind {
 		REJECTED,
+		USAGE_ANOMALY,
 		UNKNOWN,
 		FAILED
 	}

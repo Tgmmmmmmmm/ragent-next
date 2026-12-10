@@ -13,7 +13,7 @@ final class ModelContextSelector {
 	static Selection select(String systemPrompt, String currentMessage,
 			List<ChatStore.TurnRecord> history, int maxInputTokens) {
 		long bytes = utf8Length(systemPrompt) + utf8Length(currentMessage);
-		long tokens = estimate(bytes, 2);
+		long tokens = estimateInputTokens(systemPrompt, currentMessage, List.of());
 		if (tokens > maxInputTokens) {
 			throw ChatApiException.conflict("context_too_large",
 					"The current message and system prompt exceed the model context budget.", null, null);
@@ -36,7 +36,16 @@ final class ModelContextSelector {
 		return new Selection(List.copyOf(selected), tokens);
 	}
 
-	private static long estimate(long textBytes, int messages) {
+	static long estimateInputTokens(String systemPrompt, String currentMessage,
+			List<ChatStore.TurnRecord> history) {
+		long bytes = utf8Length(systemPrompt) + utf8Length(currentMessage);
+		for (ChatStore.TurnRecord turn : history) {
+			bytes += utf8Length(turn.userMessage()) + utf8Length(turn.assistantMessage());
+		}
+		return estimate(bytes, 2L + history.size() * 2);
+	}
+
+	private static long estimate(long textBytes, long messages) {
 		// Conservative UTF-8 upper bound; this is not a provider tokenizer.
 		return textBytes + ((long) messages * 16) + 64;
 	}

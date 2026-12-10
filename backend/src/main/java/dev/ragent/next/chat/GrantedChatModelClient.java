@@ -34,6 +34,16 @@ final class GrantedChatModelClient implements ChatModelClient {
 	}
 
 	@Override
+	public ChatModelCall start(PreparedRequest request, Duration timeout) {
+		return delegate.start(request, timeout);
+	}
+
+	@Override
+	public PreparedRequest prepare(ChatModelRequest request, int maxInputTokens) {
+		return delegate.prepare(request, maxInputTokens);
+	}
+
+	@Override
 	public DispatchProfile dispatchProfile() {
 		return dispatchProfile;
 	}

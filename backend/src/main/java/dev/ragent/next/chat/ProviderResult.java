@@ -4,5 +4,6 @@ enum ProviderResult {
 	SUCCEEDED,
 	REJECTED,
 	FAILED,
-	UNKNOWN
+	UNKNOWN,
+	USAGE_ANOMALY
 }

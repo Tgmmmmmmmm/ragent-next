@@ -1,8 +1,6 @@
 package dev.ragent.next.chat;
 
 import java.math.BigDecimal;
-import java.math.MathContext;
-import java.math.RoundingMode;
 import java.sql.Timestamp;
 import java.time.Clock;
 import java.time.Duration;
@@ -35,6 +33,11 @@ public class ProductGrantMaintenanceService {
 		return transaction.execute(status -> {
 			validate(spec);
 			Instant now = clock.instant();
+			ProductBudgetGuard guard = lockProductBudgetGuard();
+			if (!"NORMAL".equals(guard.state())) {
+				throw new IllegalStateException(
+						"Global PRODUCT budget is frozen; resolve the outstanding review first");
+			}
 			Optional<ExistingGrant> existing = lockGrant(spec.grantKey());
 			if (existing.isPresent()) {
 				if (!ProductLiveContract.ENVIRONMENT.equals(existing.get().environment())
@@ -44,9 +47,9 @@ public class ProductGrantMaintenanceService {
 				}
 				if (!"ACTIVE".equals(existing.get().state())) {
 					throw new IllegalStateException(
-							"Cannot renew a revoked or frozen grant; use the explicit resume command");
+							"Cannot change a revoked or frozen grant through upsert; use explicit maintenance");
 				}
-				CommittedUsage usage = committedUsage(spec.budgetScope());
+				CommittedUsage usage = committedUsage();
 				if (usage.usedCalls() > spec.maxCalls()
 						|| usage.committedCost().compareTo(spec.maxCostUsd()) > 0) {
 					throw new IllegalStateException(
@@ -123,31 +126,106 @@ public class ProductGrantMaintenanceService {
 				.param("outputRate", ProductLiveContract.PEAK_OUTPUT_USD_PER_TOKEN)
 				.param("now", Timestamp.from(now))
 				.update();
-			return "created " + spec.grantKey() + " with budget scope " + spec.budgetScope();
+			return "created " + spec.grantKey() + " with the single global PRODUCT budget scope";
 		});
 	}
 
 	public String changeState(String grantKey, String state, String reason) {
-		if (!"ACTIVE".equals(state) && !"REVOKED".equals(state) && !"FROZEN".equals(state)) {
-			throw new IllegalArgumentException("Grant state must be ACTIVE, REVOKED or FROZEN");
+		if (!"REVOKED".equals(state) && !"FROZEN".equals(state)) {
+			throw new IllegalArgumentException(
+					"Grant state must be REVOKED or FROZEN; use resume-product-grant for activation");
 		}
 		if (reason == null || reason.isBlank() || reason.length() > 200) {
 			throw new IllegalArgumentException("A bounded maintenance reason is required");
 		}
-		int updated = jdbc.sql("""
-				update live_grant
-				set state = :state, state_reason = :reason, updated_at = :now
-				where grant_key = :grantKey and environment = 'PRODUCT'
-				""")
-			.param("state", state)
-			.param("reason", reason.strip())
-			.param("now", Timestamp.from(clock.instant()))
-			.param("grantKey", grantKey)
-			.update();
-		if (updated != 1) {
-			throw new IllegalStateException("Product grant does not exist");
+		return transaction.execute(status -> {
+			lockProductBudgetGuard();
+			ExistingGrant grant = lockGrant(grantKey)
+				.orElseThrow(() -> new IllegalStateException("Product grant does not exist"));
+			if (!ProductLiveContract.ENVIRONMENT.equals(grant.environment())) {
+				throw new IllegalStateException("Grant is not a PRODUCT grant");
+			}
+			jdbc.sql("""
+					update live_grant
+					set state = :state, state_reason = :reason, updated_at = :now
+					where id = :id
+					""")
+				.param("state", state)
+				.param("reason", reason.strip())
+				.param("now", Timestamp.from(clock.instant()))
+				.param("id", grant.id())
+				.update();
+			return "changed " + grantKey + " to " + state;
+		});
+	}
+
+	public String resume(String grantKey, String evidence) {
+		requireEvidence(evidence);
+		return transaction.execute(status -> {
+			ProductBudgetGuard guard = lockProductBudgetGuard();
+			ExistingGrant grant = lockGrant(grantKey)
+				.orElseThrow(() -> new IllegalStateException("Product grant does not exist"));
+			if (!ProductLiveContract.ENVIRONMENT.equals(grant.environment())) {
+				throw new IllegalStateException("Grant is not a PRODUCT grant");
+			}
+			if ("REVOKED".equals(grant.state())) {
+				throw new IllegalStateException(
+						"A revoked grant cannot be reactivated; create a new authorization");
+			}
+			if (!"NORMAL".equals(guard.state()) || unresolvedAnomalies() != 0) {
+				throw new IllegalStateException(
+						"Global PRODUCT anomalies must be resolved before an explicit resume");
+			}
+			if ("ACTIVE".equals(grant.state())) {
+				return "grant " + grantKey + " is already ACTIVE";
+			}
+			jdbc.sql("""
+					update live_grant
+					set state = 'ACTIVE', state_reason = null, updated_at = :now
+					where id = :id and state = 'FROZEN'
+					""")
+				.param("now", Timestamp.from(clock.instant()))
+				.param("id", grant.id())
+				.update();
+			return "resumed " + grantKey + " after explicit safety check: " + evidence.strip();
+		});
+	}
+
+	public String appendBudget(String grantKey, int additionalCalls, BigDecimal additionalCostUsd,
+			String evidence) {
+		if (additionalCalls < 1) {
+			throw new IllegalArgumentException("additional-calls must be positive");
 		}
-		return "changed " + grantKey + " to " + state;
+		if (additionalCostUsd == null || additionalCostUsd.signum() <= 0) {
+			throw new IllegalArgumentException("additional-cost-usd must be positive");
+		}
+		requireEvidence(evidence);
+		return transaction.execute(status -> {
+			ProductBudgetGuard guard = lockProductBudgetGuard();
+			ExistingGrant grant = lockGrant(grantKey)
+				.orElseThrow(() -> new IllegalStateException("Product grant does not exist"));
+			if (!ProductLiveContract.ENVIRONMENT.equals(grant.environment())
+					|| !"ACTIVE".equals(grant.state())
+					|| !"NORMAL".equals(guard.state())) {
+				throw new IllegalStateException(
+						"Only an ACTIVE product grant in a NORMAL budget domain can be extended");
+			}
+			jdbc.sql("""
+					update live_grant
+					set max_calls = max_calls + :additionalCalls,
+						max_cost_usd = max_cost_usd + :additionalCost,
+						updated_at = :now
+					where id = :id
+					""")
+				.param("additionalCalls", additionalCalls)
+				.param("additionalCost", additionalCostUsd)
+				.param("now", Timestamp.from(clock.instant()))
+				.param("id", grant.id())
+				.update();
+			return "explicitly appended " + additionalCalls + " calls and "
+					+ additionalCostUsd.toPlainString() + " USD to " + grantKey
+					+ " without resetting cumulative usage: " + evidence.strip();
+		});
 	}
 
 	public String status(String grantKey) {
@@ -165,7 +243,8 @@ public class ProductGrantMaintenanceService {
 					rs.getString("state_reason")))
 			.optional()
 			.orElseThrow(() -> new IllegalStateException("Product grant does not exist"));
-		CommittedUsage usage = committedUsage(grant.budgetScope());
+		ProductBudgetGuard guard = productBudgetGuard();
+		CommittedUsage usage = committedUsage();
 		return "state=" + grant.state()
 				+ " validFrom=" + grant.validFrom()
 				+ " expiresAt=" + grant.expiresAt()
@@ -174,6 +253,8 @@ public class ProductGrantMaintenanceService {
 				+ "/" + grant.maxCostUsd().toPlainString()
 				+ " unknownReservations=" + usage.unknownReservations()
 				+ " budgetScope=" + grant.budgetScope()
+				+ " budgetDomain=" + guard.state()
+				+ " unresolvedAnomalies=" + unresolvedAnomalies()
 				+ (grant.stateReason() == null ? "" : " reason=" + grant.stateReason());
 	}
 
@@ -183,28 +264,30 @@ public class ProductGrantMaintenanceService {
 					|| resolution.evidence().length() > 500) {
 				throw new IllegalArgumentException("Bounded reliable evidence is required");
 			}
-			AttemptResolutionRow attempt = jdbc.sql("""
-					select a.id, a.usage_state, a.input_usd_per_token,
-						a.cache_hit_input_usd_per_token, a.cache_miss_input_usd_per_token,
-						a.output_usd_per_token, g.environment, g.budget_scope, g.id as grant_id
-					from model_attempt a
-					join live_grant g on g.id = a.grant_id
-					where a.id = :attemptId
-					for update of a, g
-					""")
-				.param("attemptId", resolution.attemptId())
-				.query((rs, row) -> new AttemptResolutionRow(rs.getObject("id", UUID.class),
-						rs.getString("usage_state"),
-						rs.getBigDecimal("cache_hit_input_usd_per_token"),
-						rs.getBigDecimal("cache_miss_input_usd_per_token"),
-						rs.getBigDecimal("output_usd_per_token"),
-						rs.getString("environment"), rs.getString("budget_scope"),
-						rs.getObject("grant_id", UUID.class)))
-				.optional()
-				.orElseThrow(() -> new IllegalStateException("Try-free Attempt does not exist"));
-			if (!"UNKNOWN".equals(attempt.usageState())
-					|| !ProductLiveContract.ENVIRONMENT.equals(attempt.environment())) {
+			String manualEvidence = "Manual evidence (not a supplier bill): "
+					+ resolution.evidence().strip();
+			if (manualEvidence.length() > 500) {
+				throw new IllegalArgumentException(
+						"Known-resolution evidence is too long after safety labeling");
+			}
+			AttemptResolutionRow attempt = loadAttemptResolution(resolution.attemptId());
+			if (!"NONE".equals(attempt.resolutionState())) {
+				return "Attempt " + attempt.id() + " is already resolved";
+			}
+			if (!"UNKNOWN".equals(attempt.usageState())) {
+				throw new IllegalStateException("Attempt is not an unresolved reservation");
+			}
+			if (!ProductLiveContract.ENVIRONMENT.equals(attempt.environment())) {
 				throw new IllegalStateException("Attempt is not an unresolved product Live reservation");
+			}
+			lockProductBudgetGuard();
+			lockGrantById(attempt.grantId());
+			attempt = lockAttemptResolution(attempt.id());
+			if (!"NONE".equals(attempt.resolutionState())) {
+				return "Attempt " + attempt.id() + " is already resolved";
+			}
+			if (!"UNKNOWN".equals(attempt.usageState())) {
+				throw new IllegalStateException("Attempt reservation changed during resolution");
 			}
 			if (resolution.releasedWithoutCharge()) {
 				jdbc.sql("""
@@ -224,35 +307,107 @@ public class ProductGrantMaintenanceService {
 						+ " using explicit maintenance evidence";
 			}
 			if (resolution.inputTokens() == null || resolution.outputTokens() == null
-					|| resolution.inputTokens() < 0 || resolution.outputTokens() < 0
-					|| resolution.cachedInputTokens() < 0
-					|| resolution.cachedInputTokens() > resolution.inputTokens()) {
-				throw new IllegalArgumentException("Known resolution usage is invalid");
+					|| resolution.cachedInputTokens() < 0) {
+				throw new IllegalArgumentException("Known resolution usage is incomplete");
 			}
-			BigDecimal cost = cachedCost(attempt.cacheHitInputUsdPerToken(),
-					attempt.cacheMissInputUsdPerToken(), resolution.inputTokens(),
-					resolution.cachedInputTokens(), attempt.outputUsdPerToken(),
-					resolution.outputTokens());
+			AttemptUsagePolicy.AppliedUsage applied;
+			try {
+				applied = AttemptUsagePolicy.apply(resolution.inputTokens(),
+						resolution.outputTokens(), resolution.cachedInputTokens(),
+						attempt.reservedInputTokens(), attempt.reservedOutputTokens(),
+						attempt.reservedCostUsd(), attempt.cacheHitInputUsdPerToken(),
+						attempt.cacheMissInputUsdPerToken(), attempt.outputUsdPerToken());
+			}
+			catch (IllegalArgumentException exception) {
+				throw new IllegalArgumentException(
+						"Known resolution usage is inconsistent with the reservation", exception);
+			}
 			jdbc.sql("""
 					update model_attempt
 					set usage_state = 'KNOWN', cost_state = 'KNOWN',
 						input_tokens = :inputTokens, output_tokens = :outputTokens,
 						cached_input_tokens = :cachedInputTokens, actual_cost_usd = :actualCost,
+						provider_failure_code = coalesce(provider_failure_code, :failureCode),
+						anomaly_state = case when :withinReservation
+							then anomaly_state else 'UNRESOLVED' end,
 						resolution_state = 'KNOWN_USAGE', resolution_note = :evidence,
 						resolved_at = :now, settled_at = coalesce(settled_at, :now),
 						updated_at = :now
 					where id = :attemptId
 					""")
-				.param("inputTokens", resolution.inputTokens())
-				.param("outputTokens", resolution.outputTokens())
-				.param("cachedInputTokens", resolution.cachedInputTokens())
-				.param("actualCost", cost)
-				.param("evidence", resolution.evidence().strip())
+				.param("inputTokens", applied.inputTokens())
+				.param("outputTokens", applied.outputTokens())
+				.param("cachedInputTokens", applied.cachedInputTokens())
+				.param("actualCost", applied.actualCost())
+				.param("failureCode", applied.withinReservation()
+						? null : "usage_over_reservation")
+				.param("withinReservation", applied.withinReservation())
+				.param("evidence", manualEvidence)
 				.param("now", Timestamp.from(clock.instant()))
 				.param("attemptId", attempt.id())
 				.update();
+			if (!applied.withinReservation()) {
+				freezeProductBudget(attempt.grantId(), clock.instant());
+				return "settled unknown reservation for " + attempt.id()
+						+ " with evidenced usage outside the reservation; global PRODUCT frozen";
+			}
 			return "settled unknown reservation for " + attempt.id()
-					+ " with evidenced provider usage";
+					+ " with manual evidenced usage";
+		});
+	}
+
+	public String resolveProductAnomaly(UUID attemptId, String evidence) {
+		requireEvidence(evidence);
+		return transaction.execute(status -> {
+			AttemptResolutionRow attempt = loadAttemptResolution(attemptId);
+			if (!ProductLiveContract.ENVIRONMENT.equals(attempt.environment())) {
+				throw new IllegalStateException("Attempt is not a PRODUCT attempt");
+			}
+			lockProductBudgetGuard();
+			lockGrantById(attempt.grantId());
+			attempt = lockAttemptResolution(attempt.id());
+			if ("RESOLVED".equals(attempt.anomalyState())) {
+				return "PRODUCT anomaly for " + attempt.id() + " is already resolved";
+			}
+			if (!"UNRESOLVED".equals(attempt.anomalyState())) {
+				throw new IllegalStateException("Attempt has no unresolved PRODUCT anomaly");
+			}
+			Instant now = clock.instant();
+			jdbc.sql("""
+					update model_attempt
+					set anomaly_state = 'RESOLVED',
+						anomaly_note = :evidence,
+						anomaly_resolved_at = :now,
+						updated_at = :now
+					where id = :id
+					""")
+				.param("evidence", evidence.strip())
+				.param("now", Timestamp.from(now))
+				.param("id", attempt.id())
+				.update();
+			if (unresolvedAnomalies() == 0) {
+				normalizeProductBudgetGuard(evidence, now);
+			}
+			return "resolved PRODUCT anomaly for " + attempt.id()
+					+ "; grant activation still requires an explicit resume";
+		});
+	}
+
+	public String confirmProductBudgetReview(String evidence) {
+		requireEvidence(evidence);
+		return transaction.execute(status -> {
+			ProductBudgetGuard guard = lockProductBudgetGuard();
+			long unresolved = unresolvedAnomalies();
+			if (unresolved != 0) {
+				throw new IllegalStateException(
+						"Unresolved PRODUCT anomalies remain: " + unresolved);
+			}
+			Instant now = clock.instant();
+			if (!"NORMAL".equals(guard.state())) {
+				normalizeProductBudgetGuard(evidence, now);
+			}
+			return "confirmed global PRODUCT budget and fee review; "
+					+ "grant activation still requires an explicit resume";
 		});
 	}
 
@@ -275,6 +430,10 @@ public class ProductGrantMaintenanceService {
 			throw new IllegalArgumentException(
 					"Product grant per-call limits must match the runtime resource contract");
 		}
+		if (!ProductLiveContract.PRODUCT_BUDGET_SCOPE.equals(spec.budgetScope())) {
+			throw new IllegalArgumentException(
+					"PRODUCT grants must use the single global budget scope");
+		}
 	}
 
 	private Optional<ExistingGrant> lockGrant(String grantKey) {
@@ -291,7 +450,67 @@ public class ProductGrantMaintenanceService {
 			.optional();
 	}
 
-	private CommittedUsage committedUsage(String budgetScope) {
+	private void lockGrantById(UUID grantId) {
+		jdbc.sql("select id from live_grant where id = :id for update")
+			.param("id", grantId)
+			.query(UUID.class)
+			.single();
+	}
+
+	private ProductBudgetGuard lockProductBudgetGuard() {
+		return jdbc.sql("""
+				select state, state_reason
+				from product_budget_guard
+				where id = 1
+				for update
+				""")
+			.query((rs, row) -> new ProductBudgetGuard(rs.getString("state"),
+					rs.getString("state_reason")))
+			.single();
+	}
+
+	private ProductBudgetGuard productBudgetGuard() {
+		return jdbc.sql("""
+				select state, state_reason
+				from product_budget_guard
+				where id = 1
+				""")
+			.query((rs, row) -> new ProductBudgetGuard(rs.getString("state"),
+					rs.getString("state_reason")))
+			.single();
+	}
+
+	private AttemptResolutionRow loadAttemptResolution(UUID attemptId) {
+		return jdbc.sql(ATTEMPT_RESOLUTION_SQL)
+			.param("attemptId", attemptId)
+			.query(this::attemptResolutionRow)
+			.optional()
+			.orElseThrow(() -> new IllegalStateException("Product Live Attempt does not exist"));
+	}
+
+	private AttemptResolutionRow lockAttemptResolution(UUID attemptId) {
+		return jdbc.sql(ATTEMPT_RESOLUTION_SQL + " for update of a, g")
+			.param("attemptId", attemptId)
+			.query(this::attemptResolutionRow)
+			.single();
+	}
+
+	private AttemptResolutionRow attemptResolutionRow(java.sql.ResultSet rs, int row)
+			throws java.sql.SQLException {
+		return new AttemptResolutionRow(rs.getObject("id", UUID.class),
+				rs.getString("usage_state"),
+				rs.getLong("reserved_input_tokens"),
+				rs.getInt("reserved_output_tokens"),
+				rs.getBigDecimal("reserved_cost_usd"),
+				rs.getBigDecimal("cache_hit_input_usd_per_token"),
+				rs.getBigDecimal("cache_miss_input_usd_per_token"),
+				rs.getBigDecimal("output_usd_per_token"),
+				rs.getString("environment"), rs.getString("budget_scope"),
+				rs.getObject("grant_id", UUID.class),
+				rs.getString("resolution_state"), rs.getString("anomaly_state"));
+	}
+
+	private CommittedUsage committedUsage() {
 		return jdbc.sql("""
 				select count(*) as used_calls,
 					coalesce(sum(case when a.cost_state = 'KNOWN' then a.actual_cost_usd
@@ -299,24 +518,78 @@ public class ProductGrantMaintenanceService {
 					count(*) filter (where a.usage_state = 'UNKNOWN') as unknown_reservations
 				from model_attempt a
 				join live_grant g on g.id = a.grant_id
-				where g.environment = 'PRODUCT' and g.budget_scope = :budgetScope
+				where g.environment = 'PRODUCT'
 				""")
-			.param("budgetScope", budgetScope)
 			.query((rs, row) -> new CommittedUsage(rs.getLong("used_calls"),
 					rs.getBigDecimal("committed_cost"),
 					rs.getLong("unknown_reservations")))
 			.single();
 	}
 
-	private BigDecimal cachedCost(BigDecimal cacheHitRate, BigDecimal cacheMissRate,
-			int inputTokens, int cachedInputTokens, BigDecimal outputRate, int outputTokens) {
-		return cacheHitRate.multiply(BigDecimal.valueOf(cachedInputTokens), MathContext.DECIMAL128)
-			.add(cacheMissRate.multiply(BigDecimal.valueOf(inputTokens - cachedInputTokens),
-					MathContext.DECIMAL128), MathContext.DECIMAL128)
-			.add(outputRate.multiply(BigDecimal.valueOf(outputTokens), MathContext.DECIMAL128),
-					MathContext.DECIMAL128)
-			.setScale(12, RoundingMode.CEILING);
+	private long unresolvedAnomalies() {
+		return jdbc.sql("""
+				select count(*)
+				from model_attempt a
+				join live_grant g on g.id = a.grant_id
+				where g.environment = 'PRODUCT' and a.anomaly_state = 'UNRESOLVED'
+				""")
+			.query(Long.class)
+			.single();
 	}
+
+	private void normalizeProductBudgetGuard(String evidence, Instant now) {
+		jdbc.sql("""
+				update product_budget_guard
+				set state = 'NORMAL',
+					state_reason = null,
+					review_note = :evidence,
+					reviewed_at = :now,
+					updated_at = :now
+				where id = 1
+				""")
+			.param("evidence", evidence.strip())
+			.param("now", Timestamp.from(now))
+			.update();
+	}
+
+	private void freezeProductBudget(UUID grantId, Instant now) {
+		jdbc.sql("""
+				update product_budget_guard
+				set state = 'FROZEN',
+					state_reason = 'Automatic global PRODUCT freeze after a usage anomaly.',
+					updated_at = :now
+				where id = 1
+				""")
+			.param("now", Timestamp.from(now))
+			.update();
+		jdbc.sql("""
+				update live_grant
+				set state = 'FROZEN',
+					state_reason = 'Automatic global PRODUCT freeze after a usage anomaly.',
+					updated_at = :now
+				where id = :id and state = 'ACTIVE'
+				""")
+			.param("now", Timestamp.from(now))
+			.param("id", grantId)
+			.update();
+	}
+
+	private void requireEvidence(String evidence) {
+		if (evidence == null || evidence.isBlank() || evidence.length() > 500) {
+			throw new IllegalArgumentException("Bounded reliable evidence is required");
+		}
+	}
+
+	private static final String ATTEMPT_RESOLUTION_SQL = """
+			select a.id, a.usage_state, a.reserved_input_tokens, a.reserved_output_tokens,
+				a.reserved_cost_usd, a.cache_hit_input_usd_per_token,
+				a.cache_miss_input_usd_per_token, a.output_usd_per_token,
+				a.resolution_state, a.anomaly_state, g.environment, g.budget_scope,
+				g.id as grant_id
+			from model_attempt a
+			join live_grant g on g.id = a.grant_id
+			where a.id = :attemptId
+			""";
 
 	public record GrantSpec(String grantKey, String budgetScope, Instant validFrom, Instant expiresAt,
 			int maxCalls, int maxInputTokens, int maxOutputTokens, long deadlineMs,
@@ -349,7 +622,12 @@ public class ProductGrantMaintenanceService {
 	}
 
 	private record AttemptResolutionRow(UUID id, String usageState,
+			long reservedInputTokens, int reservedOutputTokens, BigDecimal reservedCostUsd,
 			BigDecimal cacheHitInputUsdPerToken, BigDecimal cacheMissInputUsdPerToken,
-			BigDecimal outputUsdPerToken, String environment, String budgetScope, UUID grantId) {
+			BigDecimal outputUsdPerToken, String environment, String budgetScope, UUID grantId,
+			String resolutionState, String anomalyState) {
+	}
+
+	private record ProductBudgetGuard(String state, String stateReason) {
 	}
 }

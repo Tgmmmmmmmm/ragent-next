@@ -1,6 +1,7 @@
 package dev.ragent.next.chat;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.time.Duration;
 import java.util.ArrayList;
@@ -12,6 +13,7 @@ import dev.ragent.next.chat.ChatModelClient.ChatModelRequest;
 import dev.ragent.next.chat.ChatModelClient.Completed;
 import dev.ragent.next.chat.ChatModelClient.Failed;
 import dev.ragent.next.chat.ChatModelClient.FailureKind;
+import dev.ragent.next.chat.ChatModelClient.PreparedRequest;
 import dev.ragent.next.chat.ChatModelClient.Text;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
@@ -29,7 +31,7 @@ class WebClientChatModelClientTests {
 
 			assertThat(text(events)).isEqualTo("AB");
 			assertThat(events.getLast())
-				.isEqualTo(new Completed(new ChatModelClient.Usage(true, 11, 2)));
+				.isEqualTo(new Completed(new ChatModelClient.Usage(true, 11, 2, 3)));
 			assertThat(stub.requestCount()).isEqualTo(1);
 			assertThat(stub.requests().getFirst().path()).isEqualTo("/chat/completions");
 			String body = stub.requests().getFirst().body();
@@ -93,7 +95,50 @@ class WebClientChatModelClientTests {
 						"[DONE]")))) {
 			List<ChatModelEvent> events = collect(call(stub.baseUrl(), Duration.ofSeconds(3)));
 			assertThat(events.getLast())
-				.isEqualTo(new Completed(new ChatModelClient.Usage(true, 11, 2)));
+				.isEqualTo(new Completed(new ChatModelClient.Usage(true, 11, 2, 3)));
+		}
+	}
+
+	@Test
+	void rejectsIncompleteInconsistentOrContradictoryUsageAsAnAnomaly() throws Exception {
+		List<String> invalidUsage = List.of(
+				"{\"prompt_tokens\":11,\"completion_tokens\":2,\"total_tokens\":13,"
+						+ "\"prompt_cache_hit_tokens\":3}",
+				"{\"prompt_tokens\":11,\"completion_tokens\":2,\"total_tokens\":14,"
+						+ "\"prompt_cache_hit_tokens\":3,\"prompt_cache_miss_tokens\":8}",
+				"{\"prompt_tokens\":11,\"completion_tokens\":2,\"total_tokens\":13,"
+						+ "\"prompt_cache_hit_tokens\":-1,\"prompt_cache_miss_tokens\":12}",
+				"{\"prompt_tokens\":2147483648,\"completion_tokens\":2,"
+						+ "\"total_tokens\":2147483650,\"prompt_cache_hit_tokens\":0,"
+						+ "\"prompt_cache_miss_tokens\":2147483648}",
+				"{\"prompt_tokens\":11,\"completion_tokens\":2,\"total_tokens\":13,"
+						+ "\"prompt_cache_hit_tokens\":3,\"prompt_cache_miss_tokens\":8,"
+						+ "\"prompt_tokens_details\":{\"cached_tokens\":4}}");
+		for (String usage : invalidUsage) {
+			try (var stub = DeterministicOpenAiStub.start((exchange, request) ->
+					DeterministicOpenAiStub.sse(exchange, List.of(
+							DeterministicOpenAiStub.roleChunk(),
+							DeterministicOpenAiStub.textChunk("A"),
+							DeterministicOpenAiStub.stopChunk(),
+							usageFrame(usage), "[DONE]")))) {
+				assertFailed(collect(call(stub.baseUrl(), Duration.ofSeconds(3))),
+						FailureKind.USAGE_ANOMALY);
+				assertThat(stub.requestCount()).isEqualTo(1);
+			}
+		}
+
+		try (var stub = DeterministicOpenAiStub.start((exchange, request) ->
+				DeterministicOpenAiStub.sse(exchange, List.of(
+						DeterministicOpenAiStub.roleChunk(),
+						DeterministicOpenAiStub.textChunk("A"),
+						DeterministicOpenAiStub.stopChunk(),
+						DeterministicOpenAiStub.usageChunk(),
+						usageFrame("{\"prompt_tokens\":12,\"completion_tokens\":2,"
+								+ "\"total_tokens\":14,\"prompt_cache_hit_tokens\":3,"
+								+ "\"prompt_cache_miss_tokens\":9}"),
+						"[DONE]")))) {
+			assertFailed(collect(call(stub.baseUrl(), Duration.ofSeconds(3))),
+					FailureKind.USAGE_ANOMALY);
 		}
 	}
 
@@ -124,7 +169,8 @@ class WebClientChatModelClientTests {
 		try (var stub = DeterministicOpenAiStub.start((exchange, request) -> DeterministicOpenAiStub.sse(exchange,
 				List.of(DeterministicOpenAiStub.roleChunk(), DeterministicOpenAiStub.textChunk("A"),
 						DeterministicOpenAiStub.stopChunk(), malformedUsage, "[DONE]")))) {
-			assertFailed(collect(call(stub.baseUrl(), Duration.ofSeconds(3))), FailureKind.FAILED);
+			assertFailed(collect(call(stub.baseUrl(), Duration.ofSeconds(3))),
+					FailureKind.USAGE_ANOMALY);
 			assertThat(stub.requestCount()).isEqualTo(1);
 		}
 	}
@@ -244,6 +290,50 @@ class WebClientChatModelClientTests {
 	}
 
 	@Test
+	void boundsTheActualSerializedProviderBodyByDroppingTheOldestCompleteTurns() throws Exception {
+		WebClientChatModelClient client = new WebClientChatModelClient("http://127.0.0.1:1",
+				"deepseek-flash", "Synthetic system prompt.", "test-only",
+				Duration.ofSeconds(3), Duration.ofSeconds(3), 4096);
+		ChatModelRequest request = new ChatModelRequest("Current \"quoted\" \\\\ 汉字",
+				List.of(new ChatStore.TurnRecord("\u0001".repeat(12_000), "old"),
+						new ChatStore.TurnRecord("\u0001".repeat(10_000), "new")));
+
+		try (var stub = DeterministicOpenAiStub.start((exchange, body) ->
+				DeterministicOpenAiStub.sse(exchange, List.of(
+						DeterministicOpenAiStub.roleChunk(),
+						DeterministicOpenAiStub.textChunk("A"),
+						DeterministicOpenAiStub.stopChunkWithUsage(), "[DONE]")))) {
+			WebClientChatModelClient real = new WebClientChatModelClient(stub.baseUrl(),
+					"deepseek-flash", "Synthetic system prompt.", "test-only",
+					Duration.ofSeconds(3), Duration.ofSeconds(3), 4096);
+			PreparedRequest prepared = real.prepare(request, 32768);
+
+			assertThat(prepared.request().history()).containsExactly(
+					new ChatStore.TurnRecord("\u0001".repeat(10_000), "new"));
+			assertThat(prepared.body().length)
+				.isLessThanOrEqualTo(WebClientChatModelClient.MAX_PROVIDER_REQUEST_BYTES);
+			assertThat(text(collect(real.start(prepared, Duration.ofSeconds(3))))).isEqualTo("A");
+			assertThat(stub.requests().getFirst().bodyByteCount()).isEqualTo(prepared.body().length);
+			assertThat(stub.requests().getFirst().body()).contains("\\u0001", "\\\"", "\\\\", "汉字");
+		}
+	}
+
+	@Test
+	void rejectsANonProviderFittingCurrentMessageBeforeAnyHttpRequest() throws Exception {
+		try (var stub = DeterministicOpenAiStub.start((exchange, request) ->
+				DeterministicOpenAiStub.sse(exchange, List.of()))) {
+			WebClientChatModelClient real = new WebClientChatModelClient(stub.baseUrl(),
+					"deepseek-flash", "Synthetic system prompt.", "test-only",
+					Duration.ofSeconds(3), Duration.ofSeconds(3), 4096);
+			assertThatThrownBy(() -> real.prepare(new ChatModelRequest(
+					"\u0001".repeat(22_000), List.of()), 32768))
+				.isInstanceOfSatisfying(ChatApiException.class, exception ->
+						assertThat(exception.code()).isEqualTo("context_too_large"));
+			assertThat(stub.requestCount()).isZero();
+		}
+	}
+
+	@Test
 	void totalDeadlineClosesTheTransport() throws Exception {
 		try (var stub = BlockingOpenAiServer.start(List.of(DeterministicOpenAiStub.roleChunk()))) {
 			ChatModelCall call = call(stub.baseUrl(), Duration.ofSeconds(3), Duration.ofMillis(500));
@@ -315,6 +405,12 @@ class WebClientChatModelClientTests {
 
 	private static void assertFailed(List<ChatModelEvent> events, FailureKind kind) {
 		assertThat(events.getLast()).isEqualTo(new Failed(kind));
+	}
+
+	private static String usageFrame(String usage) {
+		return "{\"id\":\"chatcmpl-stub\",\"object\":\"chat.completion.chunk\","
+				+ "\"created\":1,\"model\":\"deepseek-flash\",\"choices\":[],"
+				+ "\"usage\":" + usage + "}";
 	}
 
 	private static String text(List<ChatModelEvent> events) {

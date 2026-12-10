@@ -124,7 +124,7 @@ class InstanceOwnershipLifecycleTests {
 		UUID instanceId = guard.instanceId();
 		UUID conversationId = UUID.randomUUID();
 		chatService.start(account(), new ChatRequest(conversationId, UUID.randomUUID(), true,
-				"Synthetic active shutdown"));
+				"Synthetic active shutdown", null, "STUB", false));
 		assertThat(blockingStub.awaitRequest()).isTrue();
 
 		ExecutorService closer = Executors.newSingleThreadExecutor();
@@ -179,7 +179,7 @@ class InstanceOwnershipLifecycleTests {
 		UUID instanceId = activeContext.getBean(SingleInstanceGuard.class).instanceId();
 		activeContext.getBean(ChatService.class)
 			.start(account(), new ChatRequest(UUID.randomUUID(), UUID.randomUUID(), true,
-					"Synthetic stalled shutdown"));
+					"Synthetic stalled shutdown", null, "STUB", false));
 		assertThat(blockingStub.awaitRequest()).isTrue();
 
 		ExecutorService closer = Executors.newSingleThreadExecutor();
@@ -209,7 +209,7 @@ class InstanceOwnershipLifecycleTests {
 		UUID conversationId = UUID.randomUUID();
 		activeContext.getBean(ChatService.class)
 			.start(account(), new ChatRequest(conversationId, UUID.randomUUID(), true,
-					"Synthetic held start permit"));
+					"Synthetic held start permit", null, "FAKE", false));
 		assertThat(startEntered.await(5, TimeUnit.SECONDS)).isTrue();
 
 		long startedAt = System.nanoTime();
@@ -261,7 +261,7 @@ class InstanceOwnershipLifecycleTests {
 		UUID runId = UUID.randomUUID();
 
 		chatService.start(account(), new ChatRequest(conversationId, runId, true,
-				"Synthetic active transport"));
+				"Synthetic active transport", null, "STUB", false));
 		assertThat(blockingStub.awaitRequest()).isTrue();
 
 		UUID pausedConversationId = UUID.randomUUID();
@@ -567,6 +567,21 @@ class InstanceOwnershipLifecycleTests {
 
 		@Override
 		public ChatModelCall start(ChatModelRequest request, Duration timeout) {
+			return startAfterGate();
+		}
+
+		@Override
+		public ChatModelCall start(ChatModelClient.PreparedRequest request, Duration timeout) {
+			return startAfterGate();
+		}
+
+		@Override
+		public ChatModelClient.PreparedRequest prepare(ChatModelRequest request,
+				int maxInputTokens) {
+			return delegate.prepare(request, maxInputTokens);
+		}
+
+		private ChatModelCall startAfterGate() {
 			CountDownLatch entered = HeldStartConfiguration.startEntered;
 			if (entered != null) {
 				entered.countDown();

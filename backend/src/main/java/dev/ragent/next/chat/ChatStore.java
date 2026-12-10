@@ -8,6 +8,7 @@ import java.util.UUID;
 
 import dev.ragent.next.chat.ChatModelClient.ChatModelRequest;
 import dev.ragent.next.chat.ChatModelClient.DispatchProfile;
+import dev.ragent.next.chat.ChatModelClient.PreparedRequest;
 import dev.ragent.next.chat.ChatModelClient.Usage;
 
 public interface ChatStore {
@@ -34,6 +35,11 @@ public interface ChatStore {
 
 	DispatchAttempt prepareAttempt(AcceptedRun acceptedRun, ChatModelRequest request,
 			DispatchProfile dispatchProfile);
+
+	default DispatchAttempt prepareAttempt(AcceptedRun acceptedRun, PreparedRequest request,
+			DispatchProfile dispatchProfile) {
+		return prepareAttempt(acceptedRun, request.request(), dispatchProfile);
+	}
 
 	void dispatchStarted(DispatchAttempt attempt);
 

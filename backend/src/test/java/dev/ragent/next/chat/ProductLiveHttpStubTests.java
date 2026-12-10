@@ -1,0 +1,299 @@
+package dev.ragent.next.chat;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import java.io.IOException;
+import java.math.BigDecimal;
+import java.sql.Timestamp;
+import java.time.Duration;
+import java.util.List;
+import java.util.UUID;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Import;
+import org.springframework.context.annotation.Primary;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.web.servlet.MockMvc;
+import tools.jackson.databind.ObjectMapper;
+
+@SpringBootTest(properties = "app.chat.deadline=5s")
+@AutoConfigureMockMvc
+@ActiveProfiles("test")
+@Import(ProductLiveHttpStubTests.ProductStubConfiguration.class)
+@Timeout(20)
+class ProductLiveHttpStubTests extends PostgresIntegrationTest {
+
+	@Autowired
+	private MockMvc mockMvc;
+
+	@Autowired
+	private ObjectMapper objectMapper;
+
+	@Autowired
+	private ChatStore store;
+
+	@Autowired
+	private ChatProperties properties;
+
+	@Autowired
+	private DeterministicOpenAiStub stub;
+
+	@BeforeEach
+	void resetProductState() {
+		jdbc.sql("""
+				update product_budget_guard
+				set state = 'NORMAL', state_reason = null, review_note = null,
+					reviewed_at = null, updated_at = now()
+				where id = 1
+				""").update();
+		jdbc.sql("delete from live_grant").update();
+		Timestamp now = Timestamp.from(java.time.Instant.now());
+		jdbc.sql("""
+				insert into live_grant
+					(id, grant_key, environment, provider, model, data_policy, state,
+						valid_from, expires_at, max_calls, max_input_tokens_per_call,
+						max_output_tokens_per_call, max_cost_usd, input_usd_per_token,
+						output_usd_per_token, deadline_ms, budget_scope, rate_source,
+						rate_verified_on, cache_hit_input_usd_per_token,
+						cache_miss_input_usd_per_token, created_at, updated_at)
+				values (:id, :grantKey, 'PRODUCT', :provider, :model, :dataPolicy, 'ACTIVE',
+					:validFrom, :expiresAt, 10, :maxInput, :maxOutput, 1.00,
+					:cacheMiss, :output, :deadline, :scope, :rateSource, CURRENT_DATE,
+					:cacheHit, :cacheMiss, :now, :now)
+				""")
+			.param("id", UUID.randomUUID())
+			.param("grantKey", ProductLiveContract.MODEL + "-stub")
+			.param("provider", ProductLiveContract.PROVIDER_HOST)
+			.param("model", ProductLiveContract.MODEL)
+			.param("dataPolicy", ProductLiveContract.DATA_POLICY)
+			.param("validFrom", Timestamp.from(java.time.Instant.now().minusSeconds(10)))
+			.param("expiresAt", Timestamp.from(java.time.Instant.now().plusSeconds(3600)))
+			.param("maxInput", properties.maxInputTokens())
+			.param("maxOutput", properties.maxOutputTokens())
+			.param("cacheHit", ProductLiveContract.PEAK_CACHE_HIT_INPUT_USD_PER_TOKEN)
+			.param("cacheMiss", ProductLiveContract.PEAK_CACHE_MISS_INPUT_USD_PER_TOKEN)
+			.param("output", ProductLiveContract.PEAK_OUTPUT_USD_PER_TOKEN)
+			.param("deadline", properties.deadline().toMillis())
+			.param("scope", ProductLiveContract.PRODUCT_BUDGET_SCOPE)
+			.param("rateSource", ProductLiveContract.RATE_SOURCE)
+			.param("now", now)
+			.update();
+		stub.reset((exchange, request) -> DeterministicOpenAiStub.sse(exchange, List.of(
+				DeterministicOpenAiStub.roleChunk(),
+				DeterministicOpenAiStub.textChunk("Synthetic product"),
+				DeterministicOpenAiStub.stopChunkWithUsage(), "[DONE]")));
+	}
+
+	@Test
+	void liveDispatchRequiresAConfirmationBoundToTheCurrentMode() throws Exception {
+		ChatTestSupport.CsrfProof csrf = ChatTestSupport.nonce(mockMvc, objectMapper);
+		UUID conversationId = UUID.randomUUID();
+		UUID runId = UUID.randomUUID();
+		ChatRequest unconfirmed = new ChatRequest(conversationId, runId, true,
+				"Synthetic unconfirmed Live request", null, "LIVE", false);
+		mockMvc.perform(ChatTestSupport.chatRequest("/api/chat", csrf, unconfirmed, objectMapper))
+			.andExpect(status().isBadRequest());
+		assertThat(count("select count(*) from chat_run")).isZero();
+		assertThat(count("select count(*) from model_attempt")).isZero();
+		assertThat(stub.requestCount()).isZero();
+
+		ChatRequest mismatched = new ChatRequest(UUID.randomUUID(), UUID.randomUUID(), true,
+				"Synthetic mismatched mode", null, "FAKE", false);
+		mockMvc.perform(ChatTestSupport.chatRequest("/api/chat", csrf, mismatched, objectMapper))
+			.andExpect(status().isBadRequest());
+		assertThat(count("select count(*) from chat_run")).isZero();
+		assertThat(count("select count(*) from model_attempt")).isZero();
+		assertThat(stub.requestCount()).isZero();
+	}
+
+	@Test
+	void confirmedLiveRequestUsesTheDurableAttemptAndExactRateSnapshot() throws Exception {
+		UUID conversationId = UUID.randomUUID();
+		UUID runId = UUID.randomUUID();
+		ChatTestSupport.StreamResult result = ChatTestSupport.stream(mockMvc, objectMapper,
+				ChatTestSupport.nonce(mockMvc, objectMapper), conversationId, runId, true,
+				"Synthetic confirmed Live");
+
+		List<ChatTestSupport.Event> events = ChatTestSupport.events(result.body(), objectMapper);
+		assertThat(events.getLast().name()).isEqualTo("done");
+		assertThat(stub.requestCount()).isEqualTo(1);
+		assertThat(jdbc.sql("""
+				select actual_cost_usd, input_tokens, output_tokens, cached_input_tokens
+				from model_attempt where run_id = :runId
+				""")
+			.param("runId", runId)
+			.query((rs, row) -> new Settlement(rs.getBigDecimal("actual_cost_usd"),
+					rs.getLong("input_tokens"), rs.getInt("output_tokens"),
+					rs.getInt("cached_input_tokens")))
+			.single())
+			.isEqualTo(new Settlement(new BigDecimal("0.000004818000"), 11, 2, 3));
+	}
+
+	@Test
+	void malformedProviderUsageFreezesTheGlobalProductDomainBeforeAnotherDispatch() throws Exception {
+		String malformed = "{\"id\":\"chatcmpl-stub\",\"object\":\"chat.completion.chunk\","
+				+ "\"created\":1,\"model\":\"deepseek-flash\",\"choices\":[],"
+				+ "\"usage\":{\"prompt_tokens\":\"bad\",\"completion_tokens\":2}}";
+		stub.reset((exchange, request) -> DeterministicOpenAiStub.sse(exchange, List.of(
+				DeterministicOpenAiStub.roleChunk(),
+				DeterministicOpenAiStub.textChunk("Synthetic anomaly"),
+				DeterministicOpenAiStub.stopChunk(), malformed, "[DONE]")));
+		UUID firstConversation = UUID.randomUUID();
+		UUID firstRun = UUID.randomUUID();
+		ChatTestSupport.StreamResult failed = ChatTestSupport.stream(mockMvc, objectMapper,
+				ChatTestSupport.nonce(mockMvc, objectMapper), firstConversation, firstRun, true,
+				"Synthetic malformed usage");
+		assertThat(ChatTestSupport.events(failed.body(), objectMapper).getLast().data()
+			.path("code").asText()).isEqualTo("provider_usage_anomaly");
+		assertThat(jdbc.sql("""
+				select provider_failure_code, anomaly_state
+				from model_attempt where run_id = :runId
+				""")
+			.param("runId", firstRun)
+			.query((rs, row) -> new Anomaly(rs.getString("provider_failure_code"),
+					rs.getString("anomaly_state")))
+			.single()).isEqualTo(new Anomaly("provider_usage_anomaly", "UNRESOLVED"));
+		assertThat(jdbc.sql("select state from product_budget_guard where id = 1")
+			.query(String.class).single()).isEqualTo("FROZEN");
+
+		int attemptsBefore = count("select count(*) from model_attempt");
+		ChatTestSupport.StreamResult rejected = ChatTestSupport.stream(mockMvc, objectMapper,
+				ChatTestSupport.nonce(mockMvc, objectMapper), UUID.randomUUID(), UUID.randomUUID(),
+				true, "Synthetic blocked after anomaly");
+		assertThat(ChatTestSupport.events(rejected.body(), objectMapper).getLast().data()
+			.path("code").asText()).isEqualTo("product_budget_frozen");
+		assertThat(count("select count(*) from model_attempt")).isEqualTo(attemptsBefore);
+		assertThat(stub.requestCount()).isEqualTo(1);
+	}
+
+	@Test
+	void validUsageBeyondTheReservationIsRecordedAndFreezesTheProductDomain() throws Exception {
+		stub.reset((exchange, request) -> DeterministicOpenAiStub.sse(exchange, List.of(
+				DeterministicOpenAiStub.roleChunk(),
+				DeterministicOpenAiStub.textChunk("Synthetic over reservation"),
+				DeterministicOpenAiStub.stopChunk(),
+				usageFrame(11, 5000, 3, 8),
+				"[DONE]")));
+		UUID runId = UUID.randomUUID();
+		ChatTestSupport.StreamResult result = ChatTestSupport.stream(mockMvc, objectMapper,
+				ChatTestSupport.nonce(mockMvc, objectMapper), UUID.randomUUID(), runId, true,
+				"Synthetic over-reservation usage");
+
+		assertThat(ChatTestSupport.events(result.body(), objectMapper).getLast().data()
+			.path("code").asText()).isEqualTo("budget_anomaly");
+		assertThat(jdbc.sql("""
+				select usage_state, cost_state, actual_cost_usd, reserved_cost_usd, anomaly_state
+				from model_attempt where run_id = :runId
+				""")
+			.param("runId", runId)
+			.query((rs, row) -> new OverReservation(rs.getString("usage_state"),
+					rs.getString("cost_state"), rs.getBigDecimal("actual_cost_usd"),
+					rs.getBigDecimal("reserved_cost_usd"), rs.getString("anomaly_state")))
+			.single())
+			.satisfies(row -> {
+				assertThat(row.usageState()).isEqualTo("KNOWN");
+				assertThat(row.costState()).isEqualTo("KNOWN");
+				assertThat(row.actualCost()).isGreaterThan(row.reservedCost());
+				assertThat(row.anomalyState()).isEqualTo("UNRESOLVED");
+			});
+		assertThat(jdbc.sql("select state from product_budget_guard where id = 1")
+			.query(String.class).single()).isEqualTo("FROZEN");
+		assertThat(stub.requestCount()).isEqualTo(1);
+	}
+
+	@Test
+	void absentUsageRemainsOrdinaryUnknownWithoutFreezingTheProductDomain() throws Exception {
+		stub.reset((exchange, request) -> DeterministicOpenAiStub.sse(exchange, List.of(
+				DeterministicOpenAiStub.roleChunk(),
+				DeterministicOpenAiStub.textChunk("Synthetic unknown usage"),
+				DeterministicOpenAiStub.stopChunk(),
+				"[DONE]")));
+		UUID runId = UUID.randomUUID();
+		ChatTestSupport.StreamResult result = ChatTestSupport.stream(mockMvc, objectMapper,
+				ChatTestSupport.nonce(mockMvc, objectMapper), UUID.randomUUID(), runId, true,
+				"Synthetic absent usage");
+
+		assertThat(ChatTestSupport.events(result.body(), objectMapper).getLast().name())
+			.isEqualTo("done");
+		assertThat(jdbc.sql("select usage_state from model_attempt where run_id = :runId")
+			.param("runId", runId)
+			.query(String.class)
+			.single()).isEqualTo("UNKNOWN");
+		assertThat(jdbc.sql("select state from product_budget_guard where id = 1")
+			.query(String.class).single()).isEqualTo("NORMAL");
+	}
+
+	@Test
+	void exhaustedGlobalCallBudgetRejectsTheNextRequestBeforeAttemptOrHttp() throws Exception {
+		jdbc.sql("update live_grant set max_calls = 1 where environment = 'PRODUCT'")
+			.update();
+		ChatTestSupport.stream(mockMvc, objectMapper,
+				ChatTestSupport.nonce(mockMvc, objectMapper), UUID.randomUUID(), UUID.randomUUID(),
+				true, "Synthetic consume the only slot");
+		assertThat(stub.requestCount()).isEqualTo(1);
+		assertThat(count("select count(*) from model_attempt")).isEqualTo(1);
+
+		ChatTestSupport.StreamResult rejected = ChatTestSupport.stream(mockMvc, objectMapper,
+				ChatTestSupport.nonce(mockMvc, objectMapper), UUID.randomUUID(), UUID.randomUUID(),
+				true, "Synthetic rejected after exhausted budget");
+		assertThat(ChatTestSupport.events(rejected.body(), objectMapper).getLast().data()
+			.path("code").asText()).isEqualTo("budget_exhausted");
+		assertThat(count("select count(*) from model_attempt")).isEqualTo(1);
+		assertThat(stub.requestCount()).isEqualTo(1);
+	}
+
+	private static String usageFrame(int prompt, int completion, int hit, int miss) {
+		return "{\"id\":\"chatcmpl-stub\",\"object\":\"chat.completion.chunk\","
+				+ "\"created\":1,\"model\":\"deepseek-flash\",\"choices\":[],"
+				+ "\"usage\":{\"prompt_tokens\":" + prompt + ",\"completion_tokens\":"
+				+ completion + ",\"total_tokens\":" + (prompt + completion)
+				+ ",\"prompt_cache_hit_tokens\":" + hit
+				+ ",\"prompt_cache_miss_tokens\":" + miss + "}}";
+	}
+
+	private int count(String sql) {
+		return jdbc.sql(sql).query(Integer.class).single();
+	}
+
+	private record Settlement(BigDecimal cost, long input, int output, int cached) {
+	}
+
+	private record Anomaly(String failureCode, String anomalyState) {
+	}
+
+	private record OverReservation(String usageState, String costState, BigDecimal actualCost,
+			BigDecimal reservedCost, String anomalyState) {
+	}
+
+	@TestConfiguration
+	static class ProductStubConfiguration {
+
+		@Bean(destroyMethod = "close")
+		DeterministicOpenAiStub productOpenAiStub() throws IOException {
+			return DeterministicOpenAiStub.start((exchange, request) ->
+					DeterministicOpenAiStub.fail(exchange, 500, "not_configured"));
+		}
+
+		@Bean
+		@Primary
+		ChatModelClient productStubChatModelClient(DeterministicOpenAiStub productOpenAiStub,
+				ChatProperties chatProperties) {
+			WebClientChatModelClient delegate = new WebClientChatModelClient(
+					productOpenAiStub.baseUrl(), ProductLiveContract.MODEL,
+					"Synthetic product system prompt.", "test-only", Duration.ofSeconds(3),
+					Duration.ofSeconds(3), chatProperties.maxOutputTokens());
+			return new GrantedChatModelClient(delegate, ChatMode.LIVE,
+					ProductLiveContract.MODEL + "-stub", ProductLiveContract.PROVIDER_HOST,
+					ProductLiveContract.MODEL, "Synthetic product system prompt.",
+					chatProperties.deadline(), ProductLiveContract.DATA_POLICY);
+		}
+	}
+}

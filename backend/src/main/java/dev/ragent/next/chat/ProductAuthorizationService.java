@@ -58,7 +58,8 @@ public class ProductAuthorizationService {
 		BigDecimal available = status.maxCostUsd().subtract(usage.committedCost());
 		int callsRemaining = status.maxCalls() - Math.toIntExact(Math.min(
 				Integer.MAX_VALUE, usage.usedCalls()));
-		String authorizationState = authorizationState(status, available, callsRemaining);
+		String authorizationState = authorizationState(status, available, callsRemaining,
+				productBudgetState());
 		return new ChatStatusView(mode.name(), mode != ChatMode.LIVE,
 				mode == ChatMode.LIVE, status.provider(), status.model(), status.dataPolicy(),
 				authorizationState, status.validFrom(), status.expiresAt(), (long) status.maxCalls(),
@@ -80,7 +81,8 @@ public class ProductAuthorizationService {
 		BigDecimal available = grant.maxCostUsd().subtract(usage.committedCost());
 		int callsRemaining = grant.maxCalls() - Math.toIntExact(Math.min(
 				Integer.MAX_VALUE, usage.usedCalls()));
-		if (!"ACTIVE".equals(authorizationState(grant, available, callsRemaining))) {
+		if (!"ACTIVE".equals(authorizationState(grant, available, callsRemaining,
+				productBudgetState()))) {
 			throw new IllegalStateException(
 					"Product Live requires an active, unexpired product grant with available budget");
 		}
@@ -136,11 +138,9 @@ public class ProductAuthorizationService {
 					count(*) filter (where a.usage_state = 'UNKNOWN') as unknown_reservations
 				from model_attempt a
 				join live_grant g on g.id = a.grant_id
-				where (:product and g.environment = 'PRODUCT' and g.budget_scope = :budgetScope)
-					or (not :product and a.grant_id = :grantId)
+				where (:product and g.environment = 'PRODUCT') or (not :product and a.grant_id = :grantId)
 				""")
 			.param("product", product)
-			.param("budgetScope", grant.budgetScope())
 			.param("grantId", grant.id())
 			.query((rs, row) -> new Usage(rs.getLong("used_calls"),
 					rs.getBigDecimal("settled_cost"), rs.getBigDecimal("reserved_cost"),
@@ -148,7 +148,12 @@ public class ProductAuthorizationService {
 			.single();
 	}
 
-	private String authorizationState(GrantStatus grant, BigDecimal available, int callsRemaining) {
+	private String authorizationState(GrantStatus grant, BigDecimal available, int callsRemaining,
+			String productBudgetState) {
+		if (ProductLiveContract.ENVIRONMENT.equals(grant.environment())
+				&& !"NORMAL".equals(productBudgetState)) {
+			return "FROZEN";
+		}
 		if ("REVOKED".equals(grant.state())) {
 			return "REVOKED";
 		}
@@ -175,6 +180,12 @@ public class ProductAuthorizationService {
 			return "INVALID_RATES";
 		}
 		return "ACTIVE";
+	}
+
+	private String productBudgetState() {
+		return jdbc.sql("select state from product_budget_guard where id = 1")
+			.query(String.class)
+			.single();
 	}
 
 	private record GrantStatus(java.util.UUID id, String environment, String dataPolicy,

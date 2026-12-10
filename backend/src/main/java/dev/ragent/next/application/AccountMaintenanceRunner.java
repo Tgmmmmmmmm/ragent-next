@@ -145,8 +145,20 @@ public class AccountMaintenanceRunner implements ApplicationRunner {
 					productGrants.changeState(required(properties.grantKey(), "grant-key"),
 							"FROZEN", reason());
 			case "resume-product-grant" ->
-					productGrants.changeState(required(properties.grantKey(), "grant-key"),
-							"ACTIVE", reason());
+					productGrants.resume(required(properties.grantKey(), "grant-key"),
+							required(properties.evidence(), "evidence"));
+			case "append-product-grant-budget" ->
+					productGrants.appendBudget(required(properties.grantKey(), "grant-key"),
+							requiredInt(properties.additionalCalls(), "additional-calls"),
+							requiredDecimal(properties.additionalCostUsd(), "additional-cost-usd"),
+							required(properties.evidence(), "evidence"));
+			case "confirm-product-budget-review" ->
+					productGrants.confirmProductBudgetReview(
+							required(properties.evidence(), "evidence"));
+			case "resolve-product-anomaly" ->
+					productGrants.resolveProductAnomaly(
+							uuid(properties.attemptId(), "attempt-id"),
+							required(properties.evidence(), "evidence"));
 			case "resolve-unknown-attempt" -> {
 				UUID attemptId = uuid(properties.attemptId(), "attempt-id");
 				String evidence = required(properties.evidence(), "evidence");

@@ -59,10 +59,11 @@ final class ChatTestSupport {
 		MvcResult result = mockMvc.perform(request)
 			.andExpect(status().isOk())
 			.andReturn();
-		String token = objectMapper.readTree(result.getResponse().getContentAsString(StandardCharsets.UTF_8))
-			.path("token")
-			.asText();
-		return new CsrfProof(token, result.getResponse().getCookie("XSRF-TOKEN"));
+		JsonNode body = objectMapper.readTree(
+				result.getResponse().getContentAsString(StandardCharsets.UTF_8));
+		String token = body.path("token").asText();
+		String mode = body.path("mode").asText();
+		return new CsrfProof(token, result.getResponse().getCookie("XSRF-TOKEN"), mode);
 	}
 
 	static LoginResult login(MockMvc mockMvc, ObjectMapper objectMapper, String username, String password)
@@ -92,8 +93,15 @@ final class ChatTestSupport {
 
 	static MockHttpServletRequestBuilder chatRequest(String path, CsrfProof csrf, UUID conversationId, UUID runId,
 			boolean newConversation, String message, ObjectMapper objectMapper) throws Exception {
-		return chatRequest(path, csrf, new ChatRequest(conversationId, runId, newConversation, message),
+		return chatRequest(path, csrf, confirmedRequest(csrf, conversationId, runId, newConversation,
+				message, null),
 				objectMapper);
+	}
+
+	private static ChatRequest confirmedRequest(CsrfProof csrf, UUID conversationId, UUID runId,
+			boolean newConversation, String message, String fixtureId) {
+		return new ChatRequest(conversationId, runId, newConversation, message, fixtureId,
+				csrf.mode(), "LIVE".equals(csrf.mode()));
 	}
 
 	static MockHttpServletRequestBuilder chatRequest(String path, CsrfProof csrf, ChatRequest request,
@@ -118,7 +126,8 @@ final class ChatTestSupport {
 			throws Exception {
 		MvcResult result = mockMvc
 			.perform(chatRequest("/api/chat", csrf,
-					new ChatRequest(conversationId, runId, newConversation, message, fixtureId), objectMapper))
+					confirmedRequest(csrf, conversationId, runId, newConversation, message, fixtureId),
+					objectMapper))
 			.andExpect(request().asyncStarted())
 			.andReturn();
 		result.getAsyncResult(5_000);
@@ -222,7 +231,7 @@ final class ChatTestSupport {
 			.collect(Collectors.joining());
 	}
 
-	record CsrfProof(String token, Cookie cookie) {
+	record CsrfProof(String token, Cookie cookie, String mode) {
 	}
 
 	record LoginResult(MvcResult result, MockHttpSession session) {

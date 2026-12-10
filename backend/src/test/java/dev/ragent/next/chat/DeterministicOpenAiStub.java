@@ -24,7 +24,8 @@ final class DeterministicOpenAiStub implements AutoCloseable {
 		void handle(HttpExchange exchange, int requestNumber) throws IOException, InterruptedException;
 	}
 
-	record CapturedRequest(String method, String path, String body, String authorization, String connection) {
+	record CapturedRequest(String method, String path, String body, int bodyByteCount,
+			String authorization, String connection) {
 	}
 
 	private final HttpServer server;
@@ -39,8 +40,9 @@ final class DeterministicOpenAiStub implements AutoCloseable {
 		server = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
 		server.createContext("/", exchange -> {
 			int requestNumber = requestCount.incrementAndGet();
+			byte[] rawBody = exchange.getRequestBody().readAllBytes();
 			requests.add(new CapturedRequest(exchange.getRequestMethod(), exchange.getRequestURI().getPath(),
-					new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8),
+					new String(rawBody, StandardCharsets.UTF_8), rawBody.length,
 					exchange.getRequestHeaders().getFirst("Authorization"),
 					exchange.getRequestHeaders().getFirst("Connection")));
 			try {
@@ -140,14 +142,18 @@ final class DeterministicOpenAiStub implements AutoCloseable {
 	static String usageChunk() {
 		return "{\"id\":\"chatcmpl-stub\",\"object\":\"chat.completion.chunk\",\"created\":1,"
 				+ "\"model\":\"deepseek-flash\",\"choices\":[],"
-				+ "\"usage\":{\"prompt_tokens\":11,\"completion_tokens\":2,\"total_tokens\":13}}";
+				+ "\"usage\":{\"prompt_tokens\":11,\"completion_tokens\":2,\"total_tokens\":13,"
+				+ "\"prompt_cache_hit_tokens\":3,\"prompt_cache_miss_tokens\":8,"
+				+ "\"prompt_tokens_details\":{\"cached_tokens\":3}}}";
 	}
 
 	static String stopChunkWithUsage() {
 		return "{\"id\":\"chatcmpl-stub\",\"object\":\"chat.completion.chunk\",\"created\":1,"
 				+ "\"model\":\"deepseek-flash\",\"choices\":[{\"index\":0,\"delta\":{},"
 				+ "\"finish_reason\":\"stop\"}],"
-				+ "\"usage\":{\"prompt_tokens\":11,\"completion_tokens\":2,\"total_tokens\":13}}";
+				+ "\"usage\":{\"prompt_tokens\":11,\"completion_tokens\":2,\"total_tokens\":13,"
+				+ "\"prompt_cache_hit_tokens\":3,\"prompt_cache_miss_tokens\":8,"
+				+ "\"prompt_tokens_details\":{\"cached_tokens\":3}}}";
 	}
 
 	private static String chunk(String choiceFields) {

@@ -11,6 +11,7 @@ final class ProductLiveContract {
 	static final String MODEL = "deepseek-flash";
 	static final String ENVIRONMENT = "PRODUCT";
 	static final String DATA_POLICY = "PRODUCT_NON_SENSITIVE";
+	static final String PRODUCT_BUDGET_SCOPE = "product-global";
 	static final String EGRESS_MODE = "compose-restricted-tls";
 
 	// DeepSeek official peak cache-hit input is USD 0.006/M tokens,
@@ -19,7 +20,7 @@ final class ProductLiveContract {
 	static final BigDecimal PEAK_CACHE_MISS_INPUT_USD_PER_TOKEN = new BigDecimal("0.0000003");
 	static final BigDecimal PEAK_OUTPUT_USD_PER_TOKEN = new BigDecimal("0.0000012");
 
-	static final LocalDate RATE_VERIFIED_ON = LocalDate.of(2026, 12, 10);
+	static final LocalDate RATE_VERIFIED_ON = LocalDate.of(2026, 12, 11);
 	static final String RATE_SOURCE =
 			"https://api-docs.deepseek.com/quick_start/pricing/ "
 					+ "and https://api-docs.deepseek.com/api/create-chat-completion/";

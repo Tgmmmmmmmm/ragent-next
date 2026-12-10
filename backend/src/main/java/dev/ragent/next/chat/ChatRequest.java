@@ -10,10 +10,17 @@ public record ChatRequest(
 		@NotNull UUID runId,
 		@NotNull Boolean newConversation,
 		@NotBlank String message,
-		String fixtureId) {
+		String fixtureId,
+		@NotBlank String confirmedMode,
+		@NotNull Boolean externalProviderConfirmed) {
 
 	public ChatRequest(UUID conversationId, UUID runId, Boolean newConversation, String message) {
-		this(conversationId, runId, newConversation, message, null);
+		this(conversationId, runId, newConversation, message, null, "FAKE", false);
+	}
+
+	public ChatRequest(UUID conversationId, UUID runId, Boolean newConversation, String message,
+			String fixtureId) {
+		this(conversationId, runId, newConversation, message, fixtureId, "FAKE", false);
 	}
 
 	public boolean startsConversation() {

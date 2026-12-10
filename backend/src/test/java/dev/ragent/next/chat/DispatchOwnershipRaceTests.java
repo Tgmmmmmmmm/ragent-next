@@ -20,6 +20,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BooleanSupplier;
+import java.util.function.Supplier;
 
 import dev.ragent.next.RagentNextApplication;
 import dev.ragent.next.identity.AccountPrincipal;
@@ -103,8 +104,8 @@ class DispatchOwnershipRaceTests {
 		UUID conversationId = UUID.randomUUID();
 		UUID runId = UUID.randomUUID();
 
-		chatService.start(account(), new ChatRequest(conversationId, runId, true,
-				"Synthetic T2 committed then lost"));
+		chatService.start(account(),
+				request(conversationId, runId, "Synthetic T2 committed then lost"));
 		assertThat(gate.awaitCommitted()).isTrue();
 		terminateBackend(guard.lockBackendPid());
 		await(() -> !guard.isReady(), Duration.ofSeconds(5));
@@ -145,7 +146,7 @@ class DispatchOwnershipRaceTests {
 		MODE.set(GateMode.ROLLBACK_BEFORE_COMMIT);
 		UUID failedRun = UUID.randomUUID();
 		UUID failedConversation = UUID.randomUUID();
-		chatService.start(account(), new ChatRequest(failedConversation, failedRun, true,
+		chatService.start(account(), request(failedConversation, failedRun,
 				"Synthetic T2 rollback after staged write"));
 		await(() -> runFailed(jdbc, failedRun), Duration.ofSeconds(5));
 		assertThat(STAGED_ATTEMPTS.get()).isEqualTo(1);
@@ -155,7 +156,7 @@ class DispatchOwnershipRaceTests {
 		MODE.set(GateMode.THROW_AFTER_COMMIT);
 		UUID uncertainRun = UUID.randomUUID();
 		UUID uncertainConversation = UUID.randomUUID();
-		chatService.start(account(), new ChatRequest(uncertainConversation, uncertainRun, true,
+		chatService.start(account(), request(uncertainConversation, uncertainRun,
 				"Synthetic T2 uncertain commit"));
 		await(() -> runFailed(jdbc, uncertainRun), Duration.ofSeconds(5));
 		assertThat(attemptCount(jdbc, uncertainRun)).isEqualTo(1);
@@ -175,8 +176,8 @@ class DispatchOwnershipRaceTests {
 		installDeferredCommitFailure(jdbc);
 		Long observedCommitFailures;
 		try {
-			chatService.start(account(), new ChatRequest(conversationId, runId, true,
-					"Synthetic database commit failure"));
+			chatService.start(account(),
+					request(conversationId, runId, "Synthetic database commit failure"));
 			await(() -> runFailed(jdbc, runId), Duration.ofSeconds(5));
 			observedCommitFailures = jdbc.sql("""
 					select last_value from synthetic_commit_failure_observed
@@ -211,8 +212,8 @@ class DispatchOwnershipRaceTests {
 		BEFORE_T2_RUN.set(runId);
 		BEFORE_T2_GATE.set(beforeT2);
 
-		chatService.start(account(), new ChatRequest(conversationId, runId, true,
-				"Synthetic loss before final T2 permit"));
+		chatService.start(account(),
+				request(conversationId, runId, "Synthetic loss before final T2 permit"));
 		assertThat(beforeT2.awaitEntered()).isTrue();
 		terminateBackend(guard.lockBackendPid());
 		await(() -> !guard.isReady(), Duration.ofSeconds(5));
@@ -243,8 +244,8 @@ class DispatchOwnershipRaceTests {
 		START_GATE.set(startGate);
 		ExecutorService lossVerifier = Executors.newSingleThreadExecutor();
 		try {
-			chatService.start(account(), new ChatRequest(conversationId, runId, true,
-					"Synthetic final start permit wins"));
+			chatService.start(account(),
+					request(conversationId, runId, "Synthetic final start permit wins"));
 			assertThat(startGate.awaitEntered()).isTrue();
 			terminateBackend(guard.lockBackendPid());
 			Future<?> verification = lossVerifier.submit(guard::verifyLock);
@@ -290,11 +291,10 @@ class DispatchOwnershipRaceTests {
 				statement.execute();
 			}
 			installGrantContentionTrigger(jdbc);
-			chatService.start(account(), new ChatRequest(firstConversation, firstRun, true,
-					"Synthetic concurrent T2 first"));
+			chatService.start(account(),
+					request(firstConversation, firstRun, "Synthetic concurrent T2 first"));
 			chatService.start(account(secondAccountId, "synthetic-concurrent-account"),
-					new ChatRequest(secondConversation, secondRun, true,
-							"Synthetic concurrent T2 second"));
+					request(secondConversation, secondRun, "Synthetic concurrent T2 second"));
 			assertThat(prepareGate.awaitEntered()).isTrue();
 			assertThat(jdbc.sql("""
 					select count(*) from chat_run
@@ -418,6 +418,10 @@ class DispatchOwnershipRaceTests {
 	private static AccountPrincipal account(UUID accountId, String username) {
 		return new AccountPrincipal(accountId, username, PostgresIntegrationTest.TEST_PASSWORD_HASH,
 				true, 0);
+	}
+
+	private static ChatRequest request(UUID conversationId, UUID runId, String message) {
+		return new ChatRequest(conversationId, runId, true, message, null, "STUB", false);
 	}
 
 	private static int attemptCount(JdbcClient jdbc, UUID runId) {
@@ -594,6 +598,20 @@ class DispatchOwnershipRaceTests {
 		public ChatStore.DispatchAttempt prepareAttempt(ChatStore.AcceptedRun acceptedRun,
 				ChatModelClient.ChatModelRequest request,
 				ChatModelClient.DispatchProfile dispatchProfile) {
+			return prepareAttemptGated(acceptedRun,
+					() -> super.prepareAttempt(acceptedRun, request, dispatchProfile));
+		}
+
+		@Override
+		public ChatStore.DispatchAttempt prepareAttempt(ChatStore.AcceptedRun acceptedRun,
+				ChatModelClient.PreparedRequest request,
+				ChatModelClient.DispatchProfile dispatchProfile) {
+			return prepareAttemptGated(acceptedRun,
+					() -> super.prepareAttempt(acceptedRun, request, dispatchProfile));
+		}
+
+		private ChatStore.DispatchAttempt prepareAttemptGated(ChatStore.AcceptedRun acceptedRun,
+				Supplier<ChatStore.DispatchAttempt> operation) {
 			StageGate prepareGate = PREPARE_GATE.get();
 			if (prepareGate != null) {
 				prepareGate.enter();
@@ -616,11 +634,10 @@ class DispatchOwnershipRaceTests {
 											"Synthetic rollback after staged T2");
 								}
 							});
-					return super.prepareAttempt(acceptedRun, request, dispatchProfile);
+					return operation.get();
 				});
 			}
-			ChatStore.DispatchAttempt attempt = super.prepareAttempt(acceptedRun, request,
-					dispatchProfile);
+			ChatStore.DispatchAttempt attempt = operation.get();
 			if (MODE.get() == GateMode.THROW_AFTER_COMMIT) {
 				throw new IllegalStateException("Synthetic uncertain commit result");
 			}
@@ -659,6 +676,22 @@ class DispatchOwnershipRaceTests {
 				gate.enter();
 			}
 			return delegate.start(request, timeout);
+		}
+
+		@Override
+		public ChatModelCall start(ChatModelClient.PreparedRequest request, Duration timeout) {
+			starts.incrementAndGet();
+			StartGate gate = START_GATE.get();
+			if (gate != null) {
+				gate.enter();
+			}
+			return delegate.start(request, timeout);
+		}
+
+		@Override
+		public ChatModelClient.PreparedRequest prepare(ChatModelRequest request,
+				int maxInputTokens) {
+			return delegate.prepare(request, maxInputTokens);
 		}
 
 		@Override

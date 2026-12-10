@@ -27,7 +27,10 @@ alter table live_grant
 
 update live_grant
 set deadline_ms = 30000,
-    budget_scope = grant_key,
+    budget_scope = case
+        when environment = 'PRODUCT' then 'product-global'
+        else grant_key
+    end,
     cache_hit_input_usd_per_token = input_usd_per_token,
     cache_miss_input_usd_per_token = input_usd_per_token;
 
@@ -40,6 +43,8 @@ alter table live_grant
 alter table live_grant
     add constraint live_grant_deadline_valid check (deadline_ms > 0),
     add constraint live_grant_budget_scope_not_blank check (btrim(budget_scope) <> ''),
+    add constraint live_grant_product_budget_scope
+        check (environment <> 'PRODUCT' or budget_scope = 'product-global'),
     add constraint live_grant_cache_rates_nonnegative
         check (cache_hit_input_usd_per_token >= 0
             and cache_miss_input_usd_per_token >= 0),
@@ -59,13 +64,47 @@ alter table live_grant
 create index live_grant_budget_scope_idx
     on live_grant (environment, budget_scope);
 
+create unique index live_grant_one_active_product_idx
+    on live_grant (environment)
+    where environment = 'PRODUCT' and state = 'ACTIVE';
+
+create table product_budget_guard (
+    id smallint primary key,
+    state varchar(16) not null,
+    state_reason varchar(500),
+    review_note varchar(500),
+    reviewed_at timestamptz,
+    updated_at timestamptz not null,
+    constraint product_budget_guard_singleton check (id = 1),
+    constraint product_budget_guard_state_valid check (state in ('NORMAL', 'FROZEN')),
+    constraint product_budget_guard_review_metadata
+        check (
+            (review_note is null and reviewed_at is null)
+            or (review_note is not null and btrim(review_note) <> '' and reviewed_at is not null)
+        )
+);
+
+insert into product_budget_guard (id, state, updated_at)
+values (1, 'NORMAL', now());
+
 alter table model_attempt
     add column cached_input_tokens bigint,
     add column cache_hit_input_usd_per_token numeric(18, 12),
     add column cache_miss_input_usd_per_token numeric(18, 12),
     add column resolution_state varchar(32) not null default 'NONE',
     add column resolution_note varchar(500),
-    add column resolved_at timestamptz;
+    add column resolved_at timestamptz,
+    add column anomaly_state varchar(16) not null default 'NONE',
+    add column anomaly_note varchar(500),
+    add column anomaly_resolved_at timestamptz;
+
+alter table model_attempt
+    drop constraint model_attempt_provider_result_valid;
+
+alter table model_attempt
+    add constraint model_attempt_provider_result_valid
+        check (provider_result is null
+            or provider_result in ('SUCCEEDED', 'REJECTED', 'FAILED', 'UNKNOWN', 'USAGE_ANOMALY'));
 
 update model_attempt
 set cache_hit_input_usd_per_token = input_usd_per_token,
@@ -93,4 +132,17 @@ alter table model_attempt
             or (resolution_note is not null
                 and btrim(resolution_note) <> ''
                 and resolved_at is not null)
+        ),
+    add constraint model_attempt_anomaly_valid
+        check (anomaly_state in ('NONE', 'UNRESOLVED', 'RESOLVED')),
+    add constraint model_attempt_anomaly_metadata
+        check (
+            anomaly_state <> 'RESOLVED'
+            or (anomaly_note is not null
+                and btrim(anomaly_note) <> ''
+                and anomaly_resolved_at is not null)
         );
+
+create index model_attempt_unresolved_product_anomaly_idx
+    on model_attempt (anomaly_state)
+    where anomaly_state = 'UNRESOLVED';
