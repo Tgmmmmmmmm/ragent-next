@@ -14,7 +14,12 @@ import java.util.UUID;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BooleanSupplier;
 
 import dev.ragent.next.RagentNextApplication;
@@ -24,18 +29,29 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.springframework.boot.WebApplicationType;
 import org.springframework.boot.builder.SpringApplicationBuilder;
+import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.ConfigurableApplicationContext;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Primary;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
+import org.springframework.transaction.PlatformTransactionManager;
 
 @Timeout(60)
 class InstanceOwnershipLifecycleTests {
 
+	private static final AtomicReference<CountDownLatch> STALLED_WORKER_EXIT =
+			new AtomicReference<>();
 	private ConfigurableApplicationContext activeContext;
 	private BlockingOpenAiServer blockingStub;
 
 	@AfterEach
 	void closeResources() {
+		CountDownLatch stalledExit = STALLED_WORKER_EXIT.getAndSet(null);
+		if (stalledExit != null) {
+			stalledExit.countDown();
+		}
+		StalledExitConfiguration.workerEntered = null;
 		if (activeContext != null) {
 			activeContext.close();
 		}
@@ -86,6 +102,92 @@ class InstanceOwnershipLifecycleTests {
 	}
 
 	@Test
+	void cleanShutdownWithAnActiveTransportKeepsOccupancyUntilDrainThenAllowsRestart()
+			throws Exception {
+		String databaseUrl = PostgresTestSupport.createIsolatedDatabase("ragent_clean_exit");
+		blockingStub = BlockingOpenAiServer.start(List.of(
+				DeterministicOpenAiStub.roleChunk(),
+				DeterministicOpenAiStub.textChunk("Synthetic active shutdown")));
+		activeContext = startWeb(databaseUrl, blockingStub.baseUrl());
+		JdbcClient jdbc = JdbcClient.create(dataSource(databaseUrl));
+		insertAccount(jdbc);
+		ChatService chatService = activeContext.getBean(ChatService.class);
+		SingleInstanceGuard guard = activeContext.getBean(SingleInstanceGuard.class);
+		UUID instanceId = guard.instanceId();
+		UUID conversationId = UUID.randomUUID();
+		chatService.start(account(), new ChatRequest(conversationId, UUID.randomUUID(), true,
+				"Synthetic active shutdown"));
+		assertThat(blockingStub.awaitRequest()).isTrue();
+
+		ExecutorService closer = Executors.newSingleThreadExecutor();
+		try (Connection occupancyLock = DriverManager.getConnection(databaseUrl,
+				PostgresTestSupport.username(), PostgresTestSupport.password())) {
+			occupancyLock.setAutoCommit(false);
+			try (var statement = occupancyLock.prepareStatement("""
+					select instance_id from ragent_runtime.instance_occupancy
+					where id = 1 for update
+					""");
+					var result = statement.executeQuery()) {
+				assertThat(result.next()).isTrue();
+				assertThat(result.getObject(1, UUID.class)).isEqualTo(instanceId);
+			}
+			Future<?> closing = closer.submit(activeContext::close);
+			assertThat(blockingStub.awaitClientClosed()).isTrue();
+			assertThat(currentOccupancy(jdbc)).contains(instanceId);
+			assertThat(closing.isDone()).isFalse();
+			occupancyLock.rollback();
+			closing.get(15, TimeUnit.SECONDS);
+		}
+		finally {
+			closer.shutdownNow();
+		}
+		activeContext = null;
+		assertThat(currentOccupancy(jdbc)).isEmpty();
+
+		ConfigurableApplicationContext replacement = startWeb(databaseUrl, blockingStub.baseUrl());
+		try {
+			assertThat(replacement.getBean(SingleInstanceGuard.class).isReady()).isTrue();
+		}
+		finally {
+			replacement.close();
+		}
+		assertThat(currentOccupancy(jdbc)).isEmpty();
+	}
+
+	@Test
+	void unconfirmedWorkerExitRetainsOccupancyAfterShutdownTimesOut() throws Exception {
+		String databaseUrl = PostgresTestSupport.createIsolatedDatabase("ragent_stalled_exit");
+		blockingStub = BlockingOpenAiServer.start(List.of(
+				DeterministicOpenAiStub.roleChunk(),
+				DeterministicOpenAiStub.textChunk("Synthetic stalled shutdown")));
+		CountDownLatch workerEntered = new CountDownLatch(1);
+		CountDownLatch workerRelease = new CountDownLatch(1);
+		STALLED_WORKER_EXIT.set(workerRelease);
+		StalledExitConfiguration.workerEntered = workerEntered;
+		activeContext = startWeb(databaseUrl, blockingStub.baseUrl(), "250ms",
+				StalledExitConfiguration.class);
+		JdbcClient jdbc = JdbcClient.create(dataSource(databaseUrl));
+		insertAccount(jdbc);
+		UUID instanceId = activeContext.getBean(SingleInstanceGuard.class).instanceId();
+		activeContext.getBean(ChatService.class)
+			.start(account(), new ChatRequest(UUID.randomUUID(), UUID.randomUUID(), true,
+					"Synthetic stalled shutdown"));
+		assertThat(blockingStub.awaitRequest()).isTrue();
+
+		ExecutorService closer = Executors.newSingleThreadExecutor();
+		try {
+			Future<?> closing = closer.submit(activeContext::close);
+			assertThat(workerEntered.await(10, TimeUnit.SECONDS)).isTrue();
+			closing.get(15, TimeUnit.SECONDS);
+			assertThat(currentOccupancy(jdbc)).contains(instanceId);
+		}
+		finally {
+			workerRelease.countDown();
+			closer.shutdownNow();
+		}
+	}
+
+	@Test
 	void losingTheActiveTransportLockBlocksTakeoverUntilExactManualRelease() throws Exception {
 		String databaseUrl = PostgresTestSupport.createIsolatedDatabase("ragent_active_guard");
 		blockingStub = BlockingOpenAiServer.start(List.of(
@@ -120,6 +222,9 @@ class InstanceOwnershipLifecycleTests {
 			.param("attemptId", pausedAttempt.id())
 			.query(java.math.BigDecimal.class)
 			.single();
+		// The maintenance runner records the live-lock rejection without exiting in this test mode.
+		runMaintenance(databaseUrl, "release-instance", instanceAId.toString());
+		assertThat(currentOccupancy(jdbc)).contains(instanceAId);
 
 		terminateBackend(instanceA.lockBackendPid());
 		await(() -> !instanceA.isReady(), Duration.ofSeconds(5));
@@ -217,6 +322,11 @@ class InstanceOwnershipLifecycleTests {
 	}
 
 	private ConfigurableApplicationContext startWeb(String databaseUrl, String stubUrl) {
+		return startWeb(databaseUrl, stubUrl, "3s");
+	}
+
+	private ConfigurableApplicationContext startWeb(String databaseUrl, String stubUrl,
+			String shutdownTimeout, Class<?>... sources) {
 		String mode = stubUrl == null ? "fake" : "stub";
 		String[] arguments = {
 				"--spring.profiles.active=instance-ownership-test",
@@ -229,7 +339,7 @@ class InstanceOwnershipLifecycleTests {
 				"--app.chat.deadline=5s",
 				"--app.chat.revocation-observation-interval=50ms",
 				"--app.runtime.instance-lock-check-interval=50ms",
-				"--app.runtime.shutdown-timeout=3s",
+				"--app.runtime.shutdown-timeout=" + shutdownTimeout,
 				"--app.chat.stub.base-url=" + (stubUrl == null ? "http://127.0.0.1:1" : stubUrl),
 				"--app.chat.stub.allowed-host=127.0.0.1",
 				"--app.chat.stub.model=deepseek-flash",
@@ -244,7 +354,11 @@ class InstanceOwnershipLifecycleTests {
 				"--app.chat.stub.connect-timeout=2s",
 				"--app.chat.stub.response-timeout=3s"
 		};
-		return new SpringApplicationBuilder(RagentNextApplication.class)
+		SpringApplicationBuilder application = new SpringApplicationBuilder(RagentNextApplication.class);
+		if (sources.length > 0) {
+			application.sources(sources);
+		}
+		return application
 			.web(WebApplicationType.SERVLET)
 			.run(arguments);
 	}
@@ -353,6 +467,45 @@ class InstanceOwnershipLifecycleTests {
 			Thread.sleep(25);
 		}
 		assertThat(condition.getAsBoolean()).isTrue();
+	}
+
+	@TestConfiguration
+	static class StalledExitConfiguration {
+
+		private static volatile CountDownLatch workerEntered;
+
+		@Bean
+		@Primary
+		ChatStore stalledChatStore(JdbcClient jdbc, PlatformTransactionManager transactionManager,
+				ChatProperties properties, Clock clock) {
+			return new StalledChatStore(jdbc, transactionManager, properties, clock);
+		}
+	}
+
+	static final class StalledChatStore extends JdbcChatStore {
+
+		StalledChatStore(JdbcClient jdbc, PlatformTransactionManager transactionManager,
+				ChatProperties properties, Clock clock) {
+			super(jdbc, transactionManager, properties, clock);
+		}
+
+		@Override
+		public void workerExited(ChatStore.AcceptedRun acceptedRun) {
+			CountDownLatch entered = StalledExitConfiguration.workerEntered;
+			if (entered != null) {
+				entered.countDown();
+			}
+			CountDownLatch release = STALLED_WORKER_EXIT.get();
+			if (release != null) {
+				try {
+					release.await();
+				}
+				catch (InterruptedException exception) {
+					Thread.currentThread().interrupt();
+				}
+			}
+			super.workerExited(acceptedRun);
+		}
 	}
 
 	private record AttemptMarker(String providerResult, java.math.BigDecimal reservedCost) {
