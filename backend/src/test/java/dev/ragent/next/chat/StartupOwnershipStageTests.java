@@ -205,8 +205,17 @@ class StartupOwnershipStageTests {
 	private static int instanceLockPid(JdbcClient jdbc) {
 		return jdbc.sql("""
 				select pid from pg_locks
-				where locktype = 'advisory' and granted
+				where locktype = 'advisory'
+					and database = (
+						select oid from pg_database where datname = current_database()
+					)
+					and classid = cast(:classId as oid)
+					and objid = cast(:objectId as oid)
+					and objsubid = 1
+					and granted
 				""")
+			.param("classId", ChatDatabase.INSTANCE_LOCK_KEY >>> 32)
+			.param("objectId", ChatDatabase.INSTANCE_LOCK_KEY & 0xffffffffL)
 			.query(Integer.class)
 			.single();
 	}
