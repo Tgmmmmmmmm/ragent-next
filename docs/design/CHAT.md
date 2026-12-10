@@ -1,12 +1,14 @@
-# Chat — v0.0.2 已发布基线与 v0.1.0 已批准设计
+# Chat — v0.1.0 已发布行为与验收基线
 
-v0.0.1 First Chat 和 v0.0.2 Local Chat 已发布，其合同分别由 FIRST-01–07 和 LOCAL-01–12
-保留并继续用于适用回归。v0.0.2 的 F-04/F-05/F-06 已完成，Tag/Release 已发布，尚未部署。
+v0.0.1 First Chat、v0.0.2 Local Chat 和 v0.1.0 Minimal Chat 已发布，其合同分别由
+FIRST-01–07 和 LOCAL-01–12 保留并继续用于适用回归。v0.0.2 的 F-04/F-05/F-06 已完成，
+Tag/Release 已发布，尚未部署。
 v0.1.0 Minimal Chat 的 A–H 设计已经维护者批准；F-07 已确定 WebClient + Reactor Netty，
 接入现有 Chat 生命周期并从 main `c6e405407420a0cc68768c26272f5da6d3d18945` 合并。
 F-08 已实现受控模式，并从 main `9e087f2684295532ba25dd42560df4c5126798ee` 合并、
-DONE；F-09 第一阶段正在进行非 Live 验收、候选制品和 Live 专项授权准备，完整 MIN
-验收仍待实际 Live 证据。任务和验收事实以实际 Issue/PR、Git、CI 和发布制品为准。
+DONE。v0.1.0 发布源码为 `06e00c2e7e1a95000f4495728e48ec1794f240a0`，Tag/Release 为
+`v0.1.0`。实际受控 Live、输出中 Stop、容量回收和平台记录已确认；MIN-11/MIN-12 关闭，
+供应商账单金额保持 `UNCONFIRMED`。任务和验收事实以实际 Issue/PR、Git、CI 和发布制品为准。
 
 ## v0.0.1 First Chat（RELEASED）
 
@@ -242,7 +244,7 @@ LOCAL 编号保持不变。下表 F-04/F-05 适用子断言已 DONE；F-06 独�
 | LOCAL-11 | 多轮、New Chat、会话过期/容量/历史错误及明确失败。 | 取消后继续、Stop/Stopping 和目标终态；Playwright 覆盖完整用户链路。 | F-04/F-05 DONE |
 | LOCAL-12 | NOT_RUN；仅 F-06 版本验收。 | 精确 SHA、干净构建、逐文件哈希、移除候选标签后独立加载、真实 Nginx 启动停止及隔离。 | F-06 DONE / v0.0.2 RELEASED |
 
-## v0.1.0 Minimal Chat（DESIGN_APPROVED / F-08 DONE / F-09 ACCEPTANCE_PREP）
+## v0.1.0 Minimal Chat（RELEASED / F-09 DONE）
 
 ### 范围与模式
 
@@ -300,7 +302,8 @@ runtime grant 必须显式绑定 `allowedFixtures` 和 `deadline`。允许列表
 且全部属于服务端批准 fixture；UI 只显示该列表，服务端拒绝列表外的 fixture。grant
 deadline 必须与 `app.chat.deadline` 完全一致，否则 Live 启动失败。该约束编号为 B-04。
 本地 Stub 已通过真实 Nginx、首段、多轮、usage、取消/socket 退出、物理请求计数和外网
-隔离。真实 Live、凭据和 Provider 请求仍为 NOT_RUN，MIN-11 不是 PASS。
+隔离。受控 Live 已通过真实首段、多轮、取消/容量回收、物理计数、known/unknown usage
+及 Provider 平台记录确认；实际账单金额仍为 `UNCONFIRMED`。
 
 候选若隐藏显式终止证据，不能证明物理请求次数、取消或有界读取，依赖内部 API，需要
 额外代理解析或自制响应式框架，直接淘汰。若同协议两者均不合格，暂停并提报备选，不无限
@@ -446,8 +449,9 @@ fallback 和 auth refresh 必须为 0。连接建立前失败时 gateway 计数�
 
 ### MIN 验收矩阵
 
-完整验收尚未完成。F-07 已记录适用框架、协议、错误和资源子项的实际证据，但在精确 PR
-CI 与独立审查完成前不将任一 MIN 项声明为最终 PASS。
+F-09 最终验收已完成：FIRST、LOCAL、MIN-01–12 均通过。MIN-11 使用
+F09-LIVE-003-B/F09-LIVE-004 的实际 Provider 与 App-path 平台记录；MIN-12 使用已发布
+v0.1.0 Tag/Release 及同一已验制品。供应商账单金额不冒充已知数据。
 
 | ID | 通过条件 |
 |---|---|
@@ -472,11 +476,10 @@ CI 与独立审查完成前不将任一 MIN 项声明为最终 PASS。
 ### 任务顺序与剩余决策
 
 任务顺序固定为 F-07 框架准入与最小模型边界 → F-08 受控 Minimal Chat → F-09 正式验收
-与发布准备。只有前一任务 DONE 并获得下一任务独立授权才开始；当前 F-07、F-08 DONE，
-F-09 第一阶段已获授权并正在进行非 Live 验收、候选制品和 Live 专项授权准备。
-F-09 不包含 Tag/Release 或部署授权。实际 Live 调用、最终 Tag/Release 和部署分别批准。
+与发布。F-07/F-08/F-09 均 DONE；v0.1.0 Tag/Release 已按独立授权发布。
+部署未获授权，发布不构成部署或 SLA 承诺。
 
 已固定的事实包括：DeepSeek Provider、`api.deepseek.com/chat/completions` endpoint、
-`deepseek-flash` 模型、thinking disabled 和高期非缓存费率估算。尚未确定的事实包括：
-受限出口实现、只读 secret 注入点和具体 Live grant。验证若要求改变协议、资源、安全或费用合同，须提交实证、
+`deepseek-flash` 模型、thinking disabled、高期非缓存费率估算、受限 Nginx TLS 网关和
+只读 secret 流程。实际 Live grant 每次仍须单独批准。若要求改变协议、资源、安全或费用合同，须提交实证、
 最小替代方案和影响，由维护者决定，不能降低门禁。
