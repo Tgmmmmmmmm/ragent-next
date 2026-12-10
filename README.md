@@ -2,7 +2,7 @@
 
 本地优先的 Chat、知识工程（RAG）与 Agent 平台，同时作为 AI 辅助软件研发的研究项目。
 
-**当前状态：v0.0.1 First Chat、v0.0.2 Local Chat 与 v0.1.0 Minimal Chat 已正式发布；F-10 DONE，F-11 实施中。**
+**当前状态：v0.0.1、v0.0.2 与 v0.1.0 已发布；F-10、F-11 已合并 DONE；F-12 候选完成中。**
 v0.0.1 以 `v0.0.1` Tag 和 GitHub Release 发布。F-04 增加服务端内存多轮会话、
 成功历史、最小 Run、幂等、TTL、有界执行和新会话 UI；仍仅允许本地合成数据，不调用
 真实模型或外部服务。F-05 增加独立 Cancel、Stop/Stopping、唯一终态竞争和实际
@@ -18,9 +18,11 @@ Live 配置、固定合成 fixture、保守调用预算和模式/usage UI；F-08
 v0.2.0 Reliable Chat 第五轮最终设计审批稿 Rev.1 已获维护者批准。F-10 已通过
 PR #27 合并到 main `1ce5d7729d0abb7f23411c9ac0f8a62fe14113e7`，提供 Spring
 Security Session 认证、PostgreSQL、账户隔离、持久会话/历史与刷新/重启恢复。
-F-11 正在同一基线上实现持久 Attempt、Stub 合成授权/预算预留与结算、T1–T4
-事务边界、单实例保护和启动恢复；尚未合并或发布。默认模式仍为 Fake，真实 Live
-保持关闭。详见 [ROADMAP](docs/ROADMAP.md) 与
+F-11 已通过 PR #29 合并到 main `b5ce4fdc79df6910a00c9e974a8140db858f1421`，
+提供持久 Attempt、预算预留/结算、T1–T4、单实例保护和启动恢复。F-12 在 Issue #30 /
+`f-12/reliable-chat-product` 完成产品授权、自由文本、安全 Markdown、重命名、资源参数、
+模式隔离和备份恢复候选。默认模式仍为 Fake，真实 Live 出站、F-13 和正式发布保持关闭。
+详见 [ROADMAP](docs/ROADMAP.md) 与
 [CHAT](docs/design/CHAT.md)。
 
 ## 固定工具链
@@ -125,6 +127,63 @@ docker compose --profile verify run --rm --no-deps account-init `
 维护命令在旧 Web 实例仍持有 advisory lock、UUID 不匹配或占用不存在时拒绝执行。
 它只解除精确实例占用，不证明远程 Provider 已停止收费，也不能恢复未知费用或自动重发。
 
+产品 Live 授权同样使用维护进程，不需要启动 Live 或读取真实 API Key。以下示例只展示
+合成参数，不代表创建有效真实费用授权，也不构成 F-13 Live 授权：
+
+```powershell
+docker compose --profile verify run --rm --no-deps account-init `
+  --spring.profiles.active=maintenance `
+  --spring.main.web-application-type=none `
+  --app.maintenance.command=upsert-product-grant `
+  --app.maintenance.grant-key=product-local `
+  --app.maintenance.budget-scope=product-local-budget `
+  --app.maintenance.valid-from=2026-12-10T00:00:00Z `
+  --app.maintenance.expires-at=2026-12-17T00:00:00Z `
+  --app.maintenance.max-calls=20 `
+  --app.maintenance.max-input-tokens=32768 `
+  --app.maintenance.max-output-tokens=4096 `
+  --app.maintenance.deadline-ms=120000 `
+  --app.maintenance.max-cost-usd=1.00
+```
+
+对已有 ACTIVE grant 再次执行 `upsert-product-grant` 会续期/调整上界，但保留同一
+`budget-scope` 下的累计调用、已结算费用和 unknown 预留；降低到已消费值以下会拒绝。
+使用命令 `product-grant-status`、`revoke-product-grant`、`freeze-product-grant` 或
+`resume-product-grant` 进行状态维护；后三者还需非敏感
+`--app.maintenance.state-reason=<reason>`。
+
+unknown 预留只能依据可靠证据显式处理。已知供应商用量时提供
+`resolve-unknown-attempt`、`--app.maintenance.attempt-id=<uuid>`、
+`--app.maintenance.input-tokens`、`--app.maintenance.output-tokens`、
+可选 `--app.maintenance.cached-input-tokens` 和非敏感证据说明；证据确认未计费时可省略
+Token，只记录证据释放预留。`unknown` 不会因重启、续期、删会话或删除账户自动清零。
+
+## PostgreSQL 备份与恢复
+
+备份前先正常停止 App，确认没有新派发、RUNNING Run 或异常实例占用。脚本使用 PostgreSQL
+17 标准 `pg_dump` custom format，默认写入被 Git 忽略的 `backups/`：
+
+```powershell
+docker compose stop app
+pwsh -NoProfile -File scripts/postgres-maintenance.ps1 -Action Backup `
+  -ComposeProject ragent-next -SourceDatabase ragent
+```
+
+恢复验证只创建新的独立数据库，不覆盖本地体验库：
+
+```powershell
+pwsh -NoProfile -File scripts/postgres-maintenance.ps1 -Action RestoreVerify `
+  -ComposeProject ragent-next -SourceDatabase ragent `
+  -BackupPath .\backups\ragent-<timestamp>.dump `
+  -RestoreDatabase ragent_restore_<timestamp>
+```
+
+脚本用 `pg_restore --exit-on-error` 恢复，验证 Flyway 历史，冻结 PRODUCT 授权，将遗留
+RUNNING 请求恢复为不自动派发的 FAILED，并保留 unknown 预留和已有实例占用。若恢复库仍有
+占用标记，脚本拒绝宣称可直接启动；必须先确认对应旧实例和 transport 已停止，再按精确
+UUID 显式解除。实际登录、双账户隔离、历史、费用、旧授权冻结和无自动重派发由
+`PostgresBackupRestoreTests` 在独立合成库中验证。备份文件和测试库不属于发布制品。
+
 启动受控 canary，并验证 control 网络可达、Fake-only 网络拒绝、本地 Fake
 仍可用：
 
@@ -191,6 +250,9 @@ internal 网络，并把固定 hostname `api.deepseek.com` 解析到 gateway；g
 独立 `provider-egress` 网络，仅按 SNI 将 `api.deepseek.com:443` TLS 透传到真实
 Provider，其他 SNI 和端口失败。gateway 自身不带该 hostname alias，避免 DNS 自循环；
 端到端 TLS 与证书校验仍由 App 完成。未证明出口、费率、预算和专项授权时不得启动。
+产品授权保存在 PostgreSQL；Launch 只传入 `RAGENT_LIVE_GRANT_KEY` 指向目标授权，不再
+读取 grant 文件。没有活动 PRODUCT grant、有效预算、精确资源匹配、受限出口或可读
+secret 时，产品 Live 启动失败并保持关闭。
 
 无凭据网络门禁可单独验证实际 allow/deny、DNS 自循环、直连绕过和连接计数：
 
@@ -211,7 +273,8 @@ Live key 只允许由维护者从宿主机变量 `RAGENT_NEXT_KEY` 在专用运�
 用户的临时目录中一个仅当前用户可读写的临时文件，并把路径赋给
 `RAGENT_LIVE_API_KEY_FILE`。Compose 只以容器内只读 secret 路径暴露该值，不能把 Key
 写入仓库、`.env`、命令参数、日志、CI 或截图。运行结束或失败时必须删除临时文件；
-不得自动重启或复用旧 grant。
+正常产品重启可继续使用数据库中的有效 grant，但不会重置累计消费、未释放预留或异常
+冻结。研发实验仍按每次精确授权独立执行，不得复用产品 grant。
 
 ## Local Chat API 与上限
 
@@ -235,10 +298,11 @@ Live key 只允许由维护者从宿主机变量 `RAGENT_NEXT_KEY` 在专用运�
 - SSE 以 `started` 开始，随后为带连续序号的 `chunk`，最终为一个 `done`、
   `cancelled` 或 `error`。`done` 可包含 known/unknown 输入与输出 Token；Stop 使用
   独立请求，不先中止原流。
-- 输入 trim 后最多 500 个 Unicode code point；请求体边界为 16 KiB，Spring 应用入口
+- 输入 trim 后最多 8,000 个 Unicode code point；请求体边界为 128 KiB，Spring 应用入口
   与 Nginx 均拒绝超限请求。
-- Fake 输出最多 2,000 个 Unicode code point，并以最多 32 code point 的非空块传输；
-  客户端累计最多读取 32 KiB。
+- 输出最多 16,000 个 Unicode code point，并以最多 32 code point 的非空块传输；
+  客户端累计最多读取 256 KiB。服务端与客户端共同限制 chunk/事件数量、UTF-8 和 JSON
+  转义后的体积。
 - 服务端最多保存 32 个未删除会话（全局）、每会话 20 个成功 Turn 和 40 个 Run；
   成功 Turn 与 Run 终态持久化到 PostgreSQL，不因页面刷新、退出登录、服务重启或
   会话空闲自动删除。达到容量上限明确拒绝并提示维护，不静默淘汰历史。
@@ -246,11 +310,16 @@ Live key 只允许由维护者从宿主机变量 `RAGENT_NEXT_KEY` 在专用运�
   worker；每会话 1 个执行槽且无等待队列。
 - 页面刷新、新标签页或应用重启后重新登录可恢复成功历史；`New chat` 创建新的持久
   会话，不删除旧会话。停止或失败 Run 不提交 Turn；历史只包含完整成功 Turn。
-- Fake/Stub 应用 deadline 为 10 秒；SSE emitter 和浏览器超时为 15 秒。Live 设计
-  基线为 30/35/40 秒、Nginx 45 秒，连接与上游读取另有边界。
-- 第四轮 Live grant 数值仅作为历史 v0.1.0 合同保留；F-11 仍不开放 Live。
-  F-11 已为 Stub 引入隔离的合成授权、持久 Attempt、派发前预留、known 幂等结算和
-  unknown 预留保留；产品授权、真实 Provider 和最终参数仍由 F-12/F-13 单独处理。
+- Fake/Stub 保持短 deadline/E2E 配置。产品候选统一为 Live deadline 120 秒、
+  emitter 125 秒、浏览器 130 秒、Nginx 130 秒；单次输入 Token 32,768、输出 Token
+  4,096。真实 Live 并发 1、单会话并发 1、零等待队列。
+- F-12 产品授权使用持久 PRODUCT grant 和独立 `budget_scope`；研发 Stub grant 使用
+  `STUB_SYNTHETIC`，两者不能互借。真实调用只能经持久 Attempt/T2 预留进入既有 T3/T4，
+  正常重启保留累计消费，旧备份恢复会冻结 PRODUCT 授权。
+- `GET /api/chat/status` 展示模式、Provider/模型、授权状态、到期、估算已结算费用、
+  未释放预留、可用估算和 unknown 数；供应商实际账单始终为 `UNCONFIRMED`，不冒充本地估算。
+- `PATCH /api/conversations/{id}` 支持手动重命名。默认标题仍取首条成功用户消息的有界
+  截取，不调用模型生成标题。
 - 浏览器不自动重试；缺少 `done`、超时、空输出和协议错误均显示为不完整或失败。
 
 ## 测试命令
@@ -264,7 +333,9 @@ cd backend
 
 后端测试使用真实 PostgreSQL。实际验收路径是 CI Build & Test 的 job-level
 `postgres:17` service，以及 Compose `backend-test` 的 Compose PostgreSQL 服务。
-Testcontainers 默认测试库路径已实现，但 runtime 尚未运行，保持 `NOT_RUN`。
+F-12 标准化 `PostgresBackupRestoreTests` 还要求同主版本 `pg_dump/pg_restore` 17；
+CI 与 `Dockerfile.backend-test` 从 PostgreSQL 官方 apt 仓库安装客户端。Testcontainers
+自动启动路径在本轮当前宿主未运行，保持 `NOT_RUN`，不替代 Compose/外部 PostgreSQL 证据。
 也可显式指向外部测试库：
 
 ```powershell
@@ -282,11 +353,11 @@ docker compose --profile verify build backend-test
 docker compose --profile verify run --rm backend-test
 ```
 
-F-10 已合并的 V1、F-11 已审查候选 V2 migration 保持不变。F-11 修复使用 V3 migration
-为 `chat_run` 增加实例归属；实例占用本身位于独立 bootstrap schema
-`ragent_runtime`，先于 Flyway/恢复建立且不写入业务 migration 历史。已有旧 F-10
-候选测试库应使用仅含合成数据的独立库重建，不要关闭 Flyway 校验或跳过 migration
-验证，也不得删除正式迁移历史。
+已合并 V1/V2/V3 保持不变；F-12 只使用 V4 前向 migration 增加 Conversation 模式、
+产品授权/费率/预算 scope 和 unknown 处置元数据。实例占用本身位于独立 bootstrap schema
+`ragent_runtime`，先于 Flyway/恢复建立且不写入业务 migration 历史。已有旧测试库应
+使用仅含合成数据的独立库验证升级，不要关闭 Flyway 校验或跳过 migration 验证，也不得
+删除正式迁移历史。
 
 前端依赖、检查与构建：
 
@@ -404,23 +475,23 @@ commit/tree、app image ID 和 Nginx image ID。Tag/Release 必须由维护者�
   部署未获授权。
 - F-10 已合并，提供本地账户认证、账户隔离、PostgreSQL 持久会话/历史、刷新与重启
   恢复；本地运行须先创建账户。
-- F-11 候选提供每 Run 唯一持久 Attempt、Stub 合成授权、派发前事务预留、known/unknown
-  费用状态、幂等结算、PostgreSQL advisory lock + 持久实例占用，以及不重发的启动恢复。
-  T1/T2 在短事务中验证实例身份，并以统一本地执行许可协调 T1/T2 提交边界、模型实际启动
-  和 LOST/停止；确认失锁后立即关闭新许可并关闭已有 transport。候选尚未合并或发布。
-- 未建立真实模型 SDK、产品 Live 授权、F-12 产品参数、RAG 或 Agent 等后续模块；
-  Live 模式继续保持 fail-closed 关闭。
+- F-11 已合并，提供每 Run 唯一持久 Attempt、派发前事务预留、known/unknown 费用状态、
+  幂等结算、PostgreSQL advisory lock + 持久实例占用及不重发的启动恢复。
+- F-12 候选增加持久 PRODUCT 授权和费率快照、单一真实 T2-T4 路径、模式隔离上下文、
+  8000/16000 字符与 32768/4096 Token 等资源上界、安全 Markdown、复制、重命名和实际
+  异库备份恢复。候选仍等待独立只读审查和合并批准。
+- 本轮未读取真实 Key、未创建生效真实费用授权、未启动真实模型出站，也未开始 F-13。
 - v0.0.1、v0.0.2、v0.1.0 Tag/Release 已完成，均未部署。发布不等于部署，
   也不构成生产运行或 SLA 承诺。
-- v0.2.0 Reliable Chat 设计已批准；F-10 已合并，F-11 候选实现持久预算与可靠执行基础，
-  产品 Live、F-12 产品化和 F-13 正式验收仍待后续授权。
+- v0.2.0 Reliable Chat 设计已批准；F-10/F-11 已合并，F-12 产品化候选等待独立审查，
+  真实产品 Live 与 F-13 正式验收仍待后续授权。
 
 | 文档 | 权威职责 |
 | --- | --- |
 | [PRODUCT](docs/PRODUCT.md) | 产品目标、边界与研究方向 |
 | [ROADMAP](docs/ROADMAP.md) | 版本交付、技术引入时机和验收 |
 | [ARCHITECTURE](docs/ARCHITECTURE.md) | 架构、技术取舍与已批准演进合同 |
-| [CHAT](docs/design/CHAT.md) | Chat 行为、安全与验收（v0.1.0 已发布；v0.2.0 已批准未实施） |
+| [CHAT](docs/design/CHAT.md) | Chat 行为、安全与验收（v0.1.0 已发布；v0.2.0 F-10/F-11 DONE，F-12 候选） |
 | [F-07 ADMISSION](docs/F-07-ADMISSION.md) | 框架选型决定、依赖和回归证据 |
 | [F-09 RELEASE](docs/F-09-RELEASE.md) | v0.1.0 发布身份、Live 验收和账单限制 |
 | [DEVELOPMENT](docs/DEVELOPMENT.md) | 协作、授权、Git、测试及交付规则 |

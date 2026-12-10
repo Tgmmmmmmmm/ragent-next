@@ -37,11 +37,11 @@
 不承诺关键词过滤识别所有敏感信息。Codex 不得借用产品授权进行研发实验；设计批准与
 权威文档同步不提前开放 Live。
 
-v0.2.0 阶段授权状态（2026-12-10）：第五轮设计 Rev.1 `APPROVED`；F-10 已合并 DONE。
-维护者已启动 F-11，并授予 72 小时有界权限：必要 fetch/Main 同步、F-11 Issue/任务分支、
-范围内代码与文档、依赖下载、真实 PostgreSQL/Stub 测试、stage/commit、push 任务分支和
-创建 PR。F-12/F-13、真实模型、产品 Live、直接推 main、force push、合并、Tag/Release
-与部署仍 `NOT AUTHORIZED`。后续任务按明确仓库/远端、期限、范围与操作执行。
+v0.2.0 阶段授权状态（2026-12-10）：第五轮设计 Rev.1 `APPROVED`；F-10、F-11 已合并
+DONE。维护者已启动 F-12，并授予 72 小时有界权限：必要 fetch/Main 同步、F-12 Issue/任务
+分支、范围内代码与文档、依赖下载、真实 PostgreSQL/Stub 测试、stage/commit、push 任务
+分支和创建 PR。F-13、真实模型调用、产品 Live 出站、直接推 main、force push、合并、
+Tag/Release 与部署仍 `NOT AUTHORIZED`。完成候选后停止并等待独立只读审查。
 
 ## GitHub 与证据
 

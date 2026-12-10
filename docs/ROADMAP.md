@@ -36,10 +36,10 @@ app-path 平台记录均已验证；MIN-11 与 MIN-12 关闭。实际供应商�
 v0.2.0 Reliable Chat 第五轮最终设计审批稿 Rev.1 已获维护者批准
 （`ROUND_5_DESIGN_APPROVED`）：接受产品范围、D1–D11、F-10–F-13、REL-01–12 验收及
 参数验证机制。F-10 已通过 PR #27 合并到 main
-`1ce5d7729d0abb7f23411c9ac0f8a62fe14113e7`，F-10 任务 DONE。F-11 已由维护者授权
-启动（Issue #28），正在同一基线实现持久 Attempt、Stub 合成授权与预算、可靠事务和
-单实例恢复；F-11 候选尚未合并，正式 REL 验收仍未完成。F-12/F-13 未开始。真实模型、
-产品 Live、合并、Tag/Release、部署与直接推 main 仍未授权。
+`1ce5d7729d0abb7f23411c9ac0f8a62fe14113e7`，F-10 任务 DONE。F-11 已通过 PR #29
+合并到 main `b5ce4fdc79df6910a00c9e974a8140db858f1421`。F-12 已按维护者 72 小时授权
+在 Issue #30 实现产品授权、自由文本、安全 Markdown、重命名、资源参数和备份恢复候选；
+独立审查及合并尚未完成。F-13、真实模型、产品 Live 出站调用、Tag/Release 与部署仍未授权。
 
 | ID | 状态 / 前置 | 任务与退出条件 |
 |---|---|---|
@@ -53,8 +53,8 @@ v0.2.0 Reliable Chat 第五轮最终设计审批稿 Rev.1 已获维护者批准
 | F-08 | DONE | 受控 Minimal Chat：Fake 默认、Stub 和显式 fail-closed Live 模式、安全拓扑、只读 secret、固定合成 fixture、预算、取消/超时、UI 模式和 usage 已合并；Stub via Nginx、物理请求计数及外网隔离通过，精确 PR CI 与增量独立审查通过。真实 Live 未启动，MIN-11 未运行。 |
 | F-09 | DONE / v0.1.0 RELEASED | 正式验收与发布：FIRST/LOCAL/MIN-01–12 完成，受控 DeepSeek Live 与平台记录确认，v0.1.0 Release 已发布；未部署。实际供应商账单金额保持 `UNCONFIRMED`。 |
 | F-10 | DONE | 认证与持久聊天基础已从 PR #27/审查 Head `2532059710bac6de88a9e05e6a43190b0612d089` 合并；提供 Spring Security Session、账户隔离、PostgreSQL 持久 Conversation/Run/Turn、认证会话管理和持久结果查询。 |
-| F-11 | IN_PROGRESS / PR pending | 可靠执行与持久预算：每 Run 唯一 Attempt、T1–T4 短事务、派发前持久预留、known/unknown 费用状态、幂等结算、单实例和重启恢复；使用真实 PG + Stub 合成数据验证。仍不开放真实产品调用。 |
-| F-12 | NOT_STARTED / 待授权 | Reliable Chat 产品化：持久产品授权、自由文本、安全 Markdown、代码复制、重命名、预算展示、资源参数、备份恢复。退出条件：完整候选产品，具备申请专项 Live 验收条件。 |
+| F-11 | DONE | PR #29 已合并到 main `b5ce4fdc79df6910a00c9e974a8140db858f1421`；提供持久 Attempt、T1–T4、派发前预留、known/unknown 费用、幂等结算、单实例和重启恢复。 |
+| F-12 | IN_PROGRESS / 独立审查待办 | Reliable Chat 产品化：持久产品授权、单一真实执行路径、自由文本、安全 Markdown、代码复制、重命名、预算展示、资源参数、上下文隔离和备份恢复。完成后停止，等待独立审查和合并批准。 |
 | F-13 | NOT_STARTED / 待授权 | 正式验收与发布：完整 REL、适用历史回归、独立审查、专项 Live、精确 Main 与实际制品。退出条件：单独批准后正式发布 v0.2.0。 |
 
 F-01 是短准备工作，不是 Bootstrap 版本。初始仓库尚未存在时允许经明确授权提交并推送基线；首个代码任务采用分支与 PR。没有远端/CI 时如实记录缺口并请求明确替代方案，不能以长期本地闭门开发代替计划。F-04 开工前已先合并 v0.0.2 文档交接；v0.1.0 文档交接合并只形成 F-07 进入门禁，不构成框架试验、代码实施、依赖引入、Live、验收、合并或发布授权。即使文档合同已同步，仍须维护者另行授权 F-07。
@@ -87,7 +87,7 @@ F-01 是短准备工作，不是 Bootstrap 版本。初始仓库尚未存在时�
 详细 Chat 行为、协议、安全与验收矩阵以 [CHAT](design/CHAT.md) 为准。上述合同不代表
 实现事实；框架准入结果、真实调用能力和验收状态不得由文档自动继承。
 
-### v0.2.0 已批准合同基线（第五轮 Rev.1；F-10 DONE，F-11 实施中）
+### v0.2.0 已批准合同基线（第五轮 Rev.1；F-10、F-11 DONE，F-12 候选）
 
 - 已批准合同 D1–D11：D1 身份认证（Spring Security 标准 Session、成熟 PasswordEncoder、
   禁用/重置后旧 Session 失效）；D2 私有数据隔离（服务端认证身份验证所有权，跨账户

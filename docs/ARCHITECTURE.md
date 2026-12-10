@@ -62,7 +62,7 @@ F-09 已完成，v0.1.0 Tag/Release 已发布；部署未获授权。Release 不
 
 开发可使用 IDE/前台 Maven 与 Vite 命令（模型相关运行须满足隔离）；受控集成和首版交付优先 Compose + 同源 UI/API（Spring Boot 提供 React 静态资源）。宿主端口只绑定 loopback；容器网络按实际隔离验证。Compose/框架负责生命周期，必要包装保持薄；不继承 Win32/C# 启动器，不自建 PID/锁/进程身份系统。使用独立 Compose 项目和资源名，不操作旧项目。
 
-## v0.2.0 已批准架构合同（第五轮 Rev.1 / F-10 DONE / F-11 实施中）
+## v0.2.0 已批准架构合同（第五轮 Rev.1 / F-10、F-11 DONE / F-12 候选）
 
 保持模块化单体、单应用实例、单 Maven 后端工程及独立前端工程。React/TypeScript 经同源
 REST + POST SSE 访问 Spring MVC/Security。Identity 负责账户及认证，Chat 负责会话、
@@ -141,7 +141,7 @@ Netty、受限 Nginx Gateway 继续复用；Compose 为本地交付方式。
   WebFlux 服务端架构、通用 Provider SPI、工作流框架或分布式执行系统。依赖具体版本
   须在首次引入前核实兼容性、安全、许可证，不进行无目的全栈升级。
 
-F-10 已合并并交付认证、账户隔离和持久聊天基础。F-11 候选在同一模块化单体中增加
+F-10 已合并并交付认证、账户隔离和持久聊天基础。F-11 已合并并在同一模块化单体中增加
 `live_grant`、`model_attempt`、T2 派发准入、known/unknown 费用结算、PostgreSQL
 session advisory lock、持久实例占用和 guarded recovery；Stub 只使用明确标记的合成
 授权，Fake 不消费真实预算，产品 Live 仍关闭。
@@ -157,7 +157,14 @@ session advisory lock、持久实例占用和 guarded recovery；Stub 只使用�
 数据库事务提交与 Provider HTTP 发送之间不存在 Provider 支持的原子 fencing。T2 提交后、
 发送前若已感知失锁则禁止调用；若失锁尚未被感知且请求可能已发送，则保留 Attempt 和
 保守预留，不自动重发。不能把受控测试中的零请求扩大解释为任意瞬时失锁下的绝对
-分布式 exactly-once 保证。F-12/F-13 仍未开始。
+分布式 exactly-once 保证。F-12 已进入产品化候选，真实 Live 出站仍关闭。
+
+F-12 通过 V4 前向 migration 保持 V1/V2/V3 不变，增加 Conversation 模式、PRODUCT
+授权政策与 budget scope、缓存命中/未命中费率快照、Attempt cached-token 和显式
+unknown 处理元数据。产品 Live 使用数据库 grant key；旧的 grant 文件与进程内预算已移除。
+T1 在持久事务中选择完整最近成功 Turn 连续窗口，拒绝上下文模式下错配或单 Turn 截断；
+T2 强制 PRODUCT/STUB_SYNTHETIC 环境、数据政策、目标、deadline、Token 上界和费率匹配。
+备份恢复恢复遗留 Run 为不自动派发终态、冻结 PRODUCT 授权、保留 unknown 预留和占用标记。
 
 `SingleInstanceGuard` 内使用一个公平本地读写执行许可关闭实例内竞争：T1、T2 和
 `ModelClient.start` 在读取许可内先确认未感知 LOST，再执行各自的最终边界。T1/T2 的读取
@@ -181,7 +188,7 @@ advisory lock（T1）→ 账户记录 → Conversation/Run → Grant → Attempt
   缺 DONE 的负结果、JDK HttpClient 重放及 Flow 并发缺陷只作历史线索；真实模型、网络和
   预算能力不得由依赖选型或设计批准继承。
 - v0.2.0 已批准 D1–D11（见上），按 F-10–F-13 与 REL-01–12 验收执行；F-10 已合并，
-  F-11 候选待增量审查，F-12/F-13 未开始。优先 PostgreSQL、Spring JDBC、Flyway；
+  F-11 已合并，F-12 处于独立审查前候选阶段。优先 PostgreSQL、Spring JDBC、Flyway；
   数据库约束和短事务保护一致性，不在外部调用中持长事务。不修改已发布 migration；
   真实 PG 验证约束/并发。单实例、重启未知结果不盲重发；持久预算保守预留、
   usage/费用未知不当零。
