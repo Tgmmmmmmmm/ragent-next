@@ -1,0 +1,214 @@
+package dev.ragent.next.chat;
+
+import java.sql.Timestamp;
+import java.time.Clock;
+import java.time.Instant;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
+
+@Service
+public class ConversationService {
+
+	private static final int MAX_PAGE_SIZE = 50;
+	private static final int MAX_PAGE = 100_000;
+
+	private final JdbcClient jdbc;
+	private final TransactionTemplate transaction;
+	private final ChatProperties properties;
+	private final Clock clock;
+
+	public ConversationService(JdbcClient jdbc, PlatformTransactionManager transactionManager,
+			ChatProperties properties, Clock clock) {
+		this.jdbc = jdbc;
+		this.transaction = new TransactionTemplate(transactionManager);
+		this.properties = properties;
+		this.clock = clock;
+	}
+
+	public ConversationView create(UUID accountId) {
+		return transaction.execute(status -> {
+			ChatDatabase.lockAdmission(jdbc);
+			Integer conversations = jdbc.sql(
+					"select count(*) from conversation where deleted_at is null")
+				.query(Integer.class)
+				.single();
+			if (conversations >= properties.maxConversations()) {
+				throw ChatApiException.capacity("The conversation limit is exhausted.", null);
+			}
+			UUID id = UUID.randomUUID();
+			Instant now = clock.instant();
+			jdbc.sql("""
+					insert into conversation
+						(id, account_id, title, history_code_points, created_at, updated_at)
+					values (:id, :accountId, 'New chat', 0, :now, :now)
+					""")
+				.param("id", id)
+				.param("accountId", accountId)
+				.param("now", Timestamp.from(now))
+				.update();
+			return new ConversationView(id, "New chat", now, now);
+		});
+	}
+
+	public PageResult<ConversationView> list(UUID accountId, int page, int size) {
+		validatePaging(page, size);
+		Long total = jdbc.sql("""
+				select count(*) from conversation
+				where account_id = :accountId and deleted_at is null
+				""")
+			.param("accountId", accountId)
+			.query(Long.class)
+			.single();
+		List<ConversationView> items = jdbc.sql("""
+				select id, title, created_at, updated_at
+				from conversation
+				where account_id = :accountId and deleted_at is null
+				order by updated_at desc, id
+				limit :limit offset :offset
+				""")
+			.param("accountId", accountId)
+			.param("limit", size)
+			.param("offset", (long) page * size)
+			.query((rs, row) -> new ConversationView(rs.getObject("id", UUID.class),
+					rs.getString("title"), rs.getTimestamp("created_at").toInstant(),
+					rs.getTimestamp("updated_at").toInstant()))
+			.list();
+		return new PageResult<>(List.copyOf(items), total, page, size);
+	}
+
+	public PageResult<TurnView> turns(UUID accountId, UUID conversationId, int page, int size) {
+		validatePaging(page, size);
+		requireConversation(accountId, conversationId);
+		Long total = jdbc.sql("""
+				select count(*) from chat_turn where conversation_id = :conversationId
+				""")
+			.param("conversationId", conversationId)
+			.query(Long.class)
+			.single();
+		List<TurnView> items = jdbc.sql("""
+				select sequence, user_message, assistant_message, created_at
+				from chat_turn
+				where conversation_id = :conversationId
+				order by sequence asc
+				limit :limit offset :offset
+				""")
+			.param("conversationId", conversationId)
+			.param("limit", size)
+			.param("offset", (long) page * size)
+			.query((rs, row) -> new TurnView(rs.getInt("sequence"), rs.getString("user_message"),
+					rs.getString("assistant_message"), rs.getTimestamp("created_at").toInstant()))
+			.list();
+		return new PageResult<>(List.copyOf(items), total, page, size);
+	}
+
+	public void delete(UUID accountId, UUID conversationId) {
+		transaction.executeWithoutResult(status -> {
+			Optional<UUID> existing = jdbc.sql("""
+					select id from conversation
+					where id = :conversationId
+						and account_id = :accountId
+						and deleted_at is null
+					for update
+					""")
+				.param("conversationId", conversationId)
+				.param("accountId", accountId)
+				.query(UUID.class)
+				.optional();
+			if (existing.isEmpty()) {
+				throw ChatApiException.notFound(null);
+			}
+			Timestamp now = Timestamp.from(clock.instant());
+			jdbc.sql("""
+					update chat_run
+					set status = 'CANCELLED', failure_code = 'conversation_deleted', ended_at = :now
+					where conversation_id = :conversationId and status = 'RUNNING'
+					""")
+				.param("now", now)
+				.param("conversationId", conversationId)
+				.update();
+			jdbc.sql("delete from chat_turn where conversation_id = :conversationId")
+				.param("conversationId", conversationId)
+				.update();
+			jdbc.sql("""
+					update conversation
+					set title = null, history_code_points = 0, deleted_at = :now, updated_at = :now
+					where id = :conversationId
+					""")
+				.param("now", now)
+				.param("conversationId", conversationId)
+				.update();
+		});
+	}
+
+	public RunView run(UUID accountId, UUID conversationId, UUID runId) {
+		requireConversation(accountId, conversationId);
+		Optional<RunRow> run = jdbc.sql("""
+				select status, failure_code from chat_run
+				where id = :runId
+					and conversation_id = :conversationId
+					and account_id = :accountId
+				""")
+			.param("runId", runId)
+			.param("conversationId", conversationId)
+			.param("accountId", accountId)
+			.query((rs, row) -> new RunRow(rs.getString("status"), rs.getString("failure_code")))
+			.optional();
+		if (run.isEmpty()) {
+			throw ChatApiException.runNotFound(runId);
+		}
+		String userMessage = null;
+		String assistantMessage = null;
+		if ("SUCCEEDED".equals(run.get().status())) {
+			Optional<ChatStore.TurnRecord> turn = jdbc.sql("""
+					select user_message, assistant_message from chat_turn
+					where run_id = :runId and conversation_id = :conversationId
+					""")
+				.param("runId", runId)
+				.param("conversationId", conversationId)
+				.query((rs, row) -> new ChatStore.TurnRecord(rs.getString("user_message"),
+						rs.getString("assistant_message")))
+				.optional();
+			if (turn.isPresent()) {
+				userMessage = turn.get().userMessage();
+				assistantMessage = turn.get().assistantMessage();
+			}
+		}
+		return new RunView(runId, conversationId, run.get().status(), run.get().failureCode(),
+				userMessage, assistantMessage);
+	}
+
+	private void requireConversation(UUID accountId, UUID conversationId) {
+		boolean exists = jdbc.sql("""
+				select exists (
+					select 1 from conversation
+					where id = :conversationId
+						and account_id = :accountId
+						and deleted_at is null
+				)
+				""")
+			.param("conversationId", conversationId)
+			.param("accountId", accountId)
+			.query(Boolean.class)
+			.single();
+		if (!exists) {
+			throw ChatApiException.notFound(null);
+		}
+	}
+
+	private void validatePaging(int page, int size) {
+		if (page < 0 || page > MAX_PAGE || size < 1 || size > MAX_PAGE_SIZE) {
+			throw ChatApiException.badRequest("invalid_pagination",
+					"page must be between 0 and " + MAX_PAGE + " and size between 1 and " + MAX_PAGE_SIZE + ".");
+		}
+	}
+
+	private record RunRow(String status, String failureCode) {
+	}
+
+}

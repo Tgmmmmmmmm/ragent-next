@@ -5,6 +5,26 @@ const chatOrigin = new URL(
   process.env.PLAYWRIGHT_BASE_URL ?? 'http://127.0.0.1:8080',
 ).origin
 
+async function login(page: import('@playwright/test').Page) {
+  await page.getByLabel('Username').fill('e2e-user')
+  await page.getByLabel('Password').fill('synthetic-e2e-password')
+  await page.getByRole('button', { name: 'Sign in' }).click()
+  await expect(page.locator('button.new-chat-button')).toBeVisible()
+}
+
+async function newChat(page: import('@playwright/test').Page) {
+  const [response] = await Promise.all([
+    page.waitForResponse(
+      (candidate) =>
+        candidate.url().endsWith('/api/conversations') &&
+        candidate.request().method() === 'POST',
+    ),
+    page.locator('button.new-chat-button').click(),
+  ])
+  expect(response.ok()).toBe(true)
+  await expect(page.getByTestId('assistant-message')).toHaveCount(0)
+}
+
 test('streams a synthetic answer through the real Fake Chat app', async ({
   page,
 }) => {
@@ -14,6 +34,8 @@ test('streams a synthetic answer through the real Fake Chat app', async ({
 
   const pageResponse = await page.goto('/')
   expect(pageResponse?.headers()['server']).toBe('nginx')
+  await login(page)
+  await newChat(page)
   await page.evaluate(() => {
     let firstChunkStatus: string | null = null
     const inspect = () => {
@@ -38,7 +60,7 @@ test('streams a synthetic answer through the real Fake Chat app', async ({
     inspect()
   })
 
-  await page.getByLabel('Message').fill(firstQuestion)
+  await page.getByRole('textbox', { name: 'Message' }).fill(firstQuestion)
   await page.getByRole('button', { name: 'Send' }).click()
 
   await expect(page.getByTestId('assistant-message').last()).toContainText(
@@ -58,7 +80,13 @@ test('streams a synthetic answer through the real Fake Chat app', async ({
     page.getByTestId('assistant-message').last().locator('b'),
   ).toHaveCount(0)
 
-  await page.getByLabel('Message').fill(secondQuestion)
+  await page.reload()
+  await expect(page.getByTestId('assistant-message').last()).toContainText(
+    firstQuestion,
+  )
+  await expect(page.getByTestId('chat-status')).toHaveText('Ready')
+
+  await page.getByRole('textbox', { name: 'Message' }).fill(secondQuestion)
   await page.getByRole('button', { name: 'Send' }).click()
   await expect(page.getByTestId('assistant-message')).toHaveCount(2)
   await expect(page.getByTestId('chat-status')).toHaveText('Complete')
@@ -69,11 +97,10 @@ test('streams a synthetic answer through the real Fake Chat app', async ({
     'latest=Synthetic manual question',
   )
 
-  await page.getByRole('button', { name: 'New chat' }).click()
-  await expect(page.getByTestId('assistant-message')).toHaveCount(0)
+  await newChat(page)
   await expect(page.getByTestId('chat-status')).toHaveText('Ready')
 
-  await page.getByLabel('Message').fill('Synthetic isolated question')
+  await page.getByRole('textbox', { name: 'Message' }).fill('Synthetic isolated question')
   await page.getByRole('button', { name: 'Send' }).click()
   await expect(page.getByTestId('assistant-message')).toHaveCount(1)
   await expect(page.getByTestId('chat-status')).toHaveText('Complete')
@@ -118,6 +145,8 @@ test('stops visible output, returns to capacity, and continues from prior succes
   page,
 }) => {
   await page.goto('/')
+  await login(page)
+  await newChat(page)
   await page.evaluate(() => {
     let stoppingSeen = false
     const inspect = () => {
@@ -136,13 +165,13 @@ test('stops visible output, returns to capacity, and continues from prior succes
   })
 
   const successfulQuestion = 'Synthetic successful first message'
-  await page.getByLabel('Message').fill(successfulQuestion)
+  await page.getByRole('textbox', { name: 'Message' }).fill(successfulQuestion)
   await page.getByRole('button', { name: 'Send' }).click()
   await expect(page.getByTestId('chat-status')).toHaveText('Complete')
 
   const stoppedQuestion =
     'Synthetic response that should be stopped ' + 'x'.repeat(450)
-  await page.getByLabel('Message').fill(stoppedQuestion)
+  await page.getByRole('textbox', { name: 'Message' }).fill(stoppedQuestion)
   await page.getByRole('button', { name: 'Send' }).click()
   await expect(page.getByTestId('assistant-message').last()).toContainText(
     'Fake response to: Synthetic response that should be stopped',
@@ -161,7 +190,7 @@ test('stops visible output, returns to capacity, and continues from prior succes
   ).toBe('true')
 
   const continuationQuestion = 'Synthetic continuation after cancel'
-  await page.getByLabel('Message').fill(continuationQuestion)
+  await page.getByRole('textbox', { name: 'Message' }).fill(continuationQuestion)
   await page.getByRole('button', { name: 'Send' }).click()
   await expect(page.getByTestId('chat-status')).toHaveText('Complete')
   await expect(page.getByTestId('assistant-message').last()).toContainText(

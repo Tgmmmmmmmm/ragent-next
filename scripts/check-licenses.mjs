@@ -22,12 +22,20 @@ const licenseAliases = new Map([
   ['The Apache Software License, Version 2.0', 'Apache-2.0'],
   ['Eclipse Distribution License - v 1.0', 'BSD-3-Clause'],
   ['EDL 1.0', 'BSD-3-Clause'],
+  ['Eclipse Public License 1.0', 'EPL-1.0'],
   ['Eclipse Public License v2.0', 'EPL-2.0'],
   ['EPL 2.0', 'EPL-2.0'],
   ['MIT License', 'MIT'],
+  ['The MIT License', 'MIT'],
 ]);
 
 const normalizeLicense = (license) => licenseAliases.get(license.trim()) ?? license.trim();
+
+// JUnit 4 is reachable only through Testcontainers' test scope. Keep the
+// exception pinned to that artifact instead of allowing EPL-1.0 globally.
+const artifactLicenseExceptions = new Map([
+  ['junit:junit', new Set(['EPL-1.0'])],
+]);
 
 function isAllowedExpression(expression) {
   // Parentheses are not needed by the current manifests. A nested or malformed
@@ -71,9 +79,13 @@ for (const line of mavenLines) {
   const licenses = licensePrefix
     ? [...licensePrefix.matchAll(/\(([^)]*)\)/g)].map((match) => normalizeLicense(match[1]))
     : [];
-  const packageName = line.match(/\(([^()]+:[^()]+)\)\s+-/)?.[1] ?? line.trim();
+  const packageName = line.match(/\(([A-Za-z0-9_.-]+:[A-Za-z0-9_.-]+):[^()\s]+/)?.[1]
+    ?? line.trim();
 
-  if (licenses.length === 0 || !licenses.some((license) => allowedLicenses.has(license))) {
+  const artifactException = artifactLicenseExceptions.get(packageName);
+  const allowed = licenses.some((license) => allowedLicenses.has(license))
+    || (artifactException && licenses.some((license) => artifactException.has(license)));
+  if (licenses.length === 0 || !allowed) {
     failures.push(`${packageName}: no allowed Maven license (${licenses.join(', ') || 'missing'})`);
   }
 }

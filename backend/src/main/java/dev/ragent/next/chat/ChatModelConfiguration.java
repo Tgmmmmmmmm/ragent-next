@@ -17,6 +17,10 @@ class ChatModelConfiguration {
 	ChatModelClient chatModelClient(ChatModeProperties modeProperties, StubModelProperties stubProperties,
 			LiveModelProperties liveProperties, ChatProperties chatProperties,
 			ChatUiProperties uiProperties, DeterministicFakeResponder fakeResponder, Clock clock) {
+		if (modeProperties.mode() == ChatMode.LIVE) {
+			throw new IllegalStateException(
+					"Live mode is disabled until F-11/F-12 implements the persistent grant and budget contract");
+		}
 		validateTimeouts(modeProperties.mode(), chatProperties, uiProperties);
 		if (modeProperties.mode() == ChatMode.LIVE && chatProperties.maxConcurrent() != 1) {
 			throw new IllegalStateException("Live mode requires max-concurrent=1");

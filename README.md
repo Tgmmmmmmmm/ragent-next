@@ -15,9 +15,10 @@ Live 配置、固定合成 fixture、保守调用预算和模式/usage UI；F-08
 `06e00c2e7e1a95000f4495728e48ec1794f240a0` 正式发布，Tag/Release 为 `v0.1.0`；
 受控 Live 与平台记录已确认，实际账单金额保持 `UNCONFIRMED`。旧项目
 `ragent-next-legacy` 独立保留，本项目不继承其代码、配置、历史或通过记录。
-v0.2.0 Reliable Chat 第五轮最终设计审批稿 Rev.1 已获维护者批准（仅批准设计）：目标为
-认证、私有会话、持久化、预算与恢复；F-10–F-13 尚未开始，当前可运行能力与默认模式仍
-为 v0.1.0。设计批准与文档同步不开放真实产品调用。详见 [ROADMAP](docs/ROADMAP.md) 与
+v0.2.0 Reliable Chat 第五轮最终设计审批稿 Rev.1 已获维护者批准（仅批准设计）。
+F-10 候选已实现认证与持久聊天基础：Spring Security Session 认证、PostgreSQL、
+账户隔离、持久会话/历史与刷新/重启恢复；尚未合并或发布。默认模式仍为 Fake，
+真实 Live 在 F-10 候选中保持关闭。详见 [ROADMAP](docs/ROADMAP.md) 与
 [CHAT](docs/design/CHAT.md)。
 
 ## 固定工具链
@@ -37,6 +38,10 @@ v0.2.0 Reliable Chat 第五轮最终设计审批稿 Rev.1 已获维护者批准�
 | Playwright | 1.65.2 |
 | Playwright container Node | 26.14.0（官方镜像内置，仅测试 runner） |
 | Spring Security | 7.2.0 |
+| PostgreSQL | 17 |
+| Flyway | 12.11.0 |
+| Testcontainers | 1.21.3 |
+| ArchUnit | 1.4.1 |
 | Nginx（非特权入口） | 1.30.6 |
 | CycloneDX Maven Plugin | 2.9.1 |
 | Maven Dependency Plugin | 3.9.0 |
@@ -69,9 +74,32 @@ tokenizer 或供应商内部协议开销证明。外部受限出口、只读 sec
 docker compose up --build --detach --wait
 ```
 
-打开 `http://127.0.0.1:8080`。宿主端口只绑定 loopback；应用容器仅位于 internal
-网络，由 `cap_drop: ALL`、只读根文件系统、非 root 用户和
-`no-new-privileges` 约束。
+首次启动先创建本地演示账户（仅合成口令）：
+
+```powershell
+docker compose --profile verify run --rm account-init
+```
+
+打开 `http://127.0.0.1:8080`，使用 `e2e-user` / `synthetic-e2e-password` 登录。
+宿主端口只绑定 loopback；应用和 PostgreSQL 容器仅位于 internal 网络，应用由
+`cap_drop: ALL`、只读根文件系统、非 root 用户和 `no-new-privileges` 约束。
+PostgreSQL 数据保存在 Compose 命名卷中，`docker compose down` 保留数据；
+`docker compose down -v` 会删除该卷及全部本地聊天数据。
+
+本地账户由受控维护命令创建、禁用或重置口令（不在 Web 暴露管理后台）。命令读取
+`RAGENT_MAINTENANCE_PASSWORD`，口令须为 12–128 字符且不会写入数据库明文：
+
+```powershell
+$env:RAGENT_MAINTENANCE_PASSWORD = 'synthetic-local-password'
+docker compose --profile verify run --rm -e RAGENT_MAINTENANCE_PASSWORD `
+  account-init --spring.profiles.active=maintenance `
+  --spring.main.web-application-type=none `
+  --app.maintenance.command=create-account --app.maintenance.username=alice
+```
+
+将 `create-account` 替换为 `disable-account`（无需口令）或 `reset-password` 即可
+维护已有账户。`ensure-account` 用于可重复的合成演示初始化。维护进程不执行迁移或
+全局 Run 恢复；先启动 Web 应用完成迁移，再执行维护命令。
 
 启动受控 canary，并验证 control 网络可达、Fake-only 网络拒绝、本地 Fake
 仍可用：
@@ -162,11 +190,21 @@ Live key 只允许由维护者从宿主机变量 `RAGENT_NEXT_KEY` 在专用运�
 
 ## Local Chat API 与上限
 
+- 认证：`POST /api/auth/login`（表单参数 `username`、`password` 与 CSRF header）建立
+  HttpOnly Session；`GET /api/auth/me` 查询当前账户；`POST /api/auth/logout` 退出。
+  账户禁用或口令重置后旧 Session 立即失效；登录失败保护有界。Live 在 F-10 候选中
+  fail-closed 关闭。
+- 私有会话：`POST /api/conversations` 新建；`GET /api/conversations` 列出当前账户
+  会话；`GET /api/conversations/{id}/turns` 分页读取成功历史；
+  `GET /api/conversations/{id}/runs/{runId}` 查询持久 Run 结果；
+  `DELETE /api/conversations/{id}` 删除聊天正文与标题并保留必要无正文 Run 记录。
+  跨账户私有资源统一视为不存在（404）。
 - `GET /api/chat/nonce` 返回 Spring Security CSRF header、参数名和 token，以及只读
   `mode`、`syntheticDataOnly`、浏览器超时和固定 fixture；不返回 endpoint、模型或凭据。
-- `POST /api/chat` 接收
-  `{"conversationId":"UUID","runId":"UUID","newConversation":true,"message":"..."}`；
-  Live 另带服务端批准的 `fixtureId`，并通过 `text/event-stream` 返回。
+- `POST /api/chat` 需要已认证 Session，接收
+  `{"conversationId":"UUID","runId":"UUID","newConversation":false,"message":"..."}`，
+  并通过 `text/event-stream` 返回。UI 先显式创建会话；`newConversation` 保留兼容
+  语义，仍由服务端校验账户所有权。
 - `POST /api/chat/cancel` 接收
   `{"conversationId":"UUID","runId":"UUID"}`，返回取消竞争后的实际终态。
 - SSE 以 `started` 开始，随后为带连续序号的 `chunk`，最终为一个 `done`、
@@ -176,17 +214,17 @@ Live key 只允许由维护者从宿主机变量 `RAGENT_NEXT_KEY` 在专用运�
   与 Nginx 均拒绝超限请求。
 - Fake 输出最多 2,000 个 Unicode code point，并以最多 32 code point 的非空块传输；
   客户端累计最多读取 32 KiB。
-- 服务端最多保存 32 个临时会话、每会话 20 个成功 Turn 和 40 个 Run；空闲 30 分钟
-  后清理，Fake/Stub 最多 2 个全局 worker，显式 Live 为 1 个；每会话 1 个执行槽且
-  无等待队列。
-- 页面刷新、新标签页或 New Chat 创建新会话；服务重启丢失全部聊天状态。
+- 服务端最多保存 32 个未删除会话（全局）、每会话 20 个成功 Turn 和 40 个 Run；
+  成功 Turn 与 Run 终态持久化到 PostgreSQL，不因页面刷新、退出登录、服务重启或
+  会话空闲自动删除。达到容量上限明确拒绝并提示维护，不静默淘汰历史。
+  登录 Session 空闲 30 分钟失效，但持久聊天历史仍保留。Fake/Stub 最多 2 个全局
+  worker；每会话 1 个执行槽且无等待队列。
+- 页面刷新、新标签页或应用重启后重新登录可恢复成功历史；`New chat` 创建新的持久
+  会话，不删除旧会话。停止或失败 Run 不提交 Turn；历史只包含完整成功 Turn。
 - Fake/Stub 应用 deadline 为 10 秒；SSE emitter 和浏览器超时为 15 秒。Live 设计
   基线为 30/35/40 秒、Nginx 45 秒，连接与上游读取另有边界。
-- Live grant 必须绑定允许 fixture 和总 deadline，最多 4 次物理 POST、15 分钟、
-  每次输入 4096 / 输出 512 Token、总费用
-  0.10 USD；按 DeepSeek 高峰期非缓存费率换算的保守预留下限为输入
-  0.0000003 USD/Token、输出 0.0000012 USD/Token。预算在派发前预留，拒绝不派发，
-  未知结果不退还；本地预算和脱敏 usage 不是供应商绝对扣费保证。
+- 第四轮 Live grant 数值仅作为历史 v0.1.0 合同保留；F-10 候选不开放 Live。
+  F-11/F-12 将按已批准 D6/D7 实现持久授权与预算，届时重新核定数值。
 - 浏览器不自动重试；缺少 `done`、超时、空输出和协议错误均显示为不完整或失败。
 
 ## 测试命令
@@ -197,6 +235,30 @@ Live key 只允许由维护者从宿主机变量 `RAGENT_NEXT_KEY` 在专用运�
 cd backend
 .\mvnw.cmd --batch-mode --no-transfer-progress -DskipTests package
 ```
+
+后端测试使用真实 PostgreSQL。实际验收路径是 CI Build & Test 的 job-level
+`postgres:17` service，以及 Compose `backend-test` 的 Compose PostgreSQL 服务。
+Testcontainers 默认测试库路径已实现，但 runtime 尚未运行，保持 `NOT_RUN`。
+也可显式指向外部测试库：
+
+```powershell
+$env:RAGENT_TEST_DB_URL = 'jdbc:postgresql://127.0.0.1:5432/ragent_test'
+$env:RAGENT_TEST_DB_USER = 'ragent'
+$env:RAGENT_TEST_DB_PASSWORD = 'ragent'
+cd backend
+.\mvnw.cmd --batch-mode --no-transfer-progress test
+```
+
+Compose 内执行完整适用后端门禁：
+
+```powershell
+docker compose --profile verify build backend-test
+docker compose --profile verify run --rm backend-test
+```
+
+V1 migration 在 F-10 候选期内因缺陷修复发生过变更。已有旧候选测试库应安全重建
+（仅含合成数据），不要关闭 Flyway 校验或跳过 migration 验证；正式合并后不得这样
+处理已发布数据。
 
 前端依赖、检查与构建：
 
@@ -312,12 +374,14 @@ commit/tree、app image ID 和 Nginx image ID。Tag/Release 必须由维护者�
 - v0.1.0 的 WebClient + Reactor Netty 技术路径已由 F-07 合并；F-08 增加受控
   Fake/Stub/Live 模式；默认仍只运行 Fake。受控 Live、Tag 和 Release 已按独立授权完成，
   部署未获授权。
-- 会话不跨刷新、新标签页或服务重启恢复，也不提供多用户隔离或认证。
-- 未建立数据库、真实模型 SDK、RAG 或 Agent 等未来模块。
+- F-10 候选提供本地账户认证、账户隔离、PostgreSQL 持久会话/历史、刷新与重启恢复；
+  尚未合并或发布，运行须先创建本地账户。
+- 未建立真实模型 SDK、Attempt、持久预算、产品 Live 授权、RAG 或 Agent 等后续模块；
+  Live 模式在 F-10 候选中 fail-closed 关闭。
 - v0.0.1、v0.0.2、v0.1.0 Tag/Release 已完成，均未部署。发布不等于部署，
   也不构成生产运行或 SLA 承诺。
-- v0.2.0 Reliable Chat 设计已批准、尚未实现；本仓库目前不提供认证、持久化、持久预算
-  或恢复能力。
+- v0.2.0 Reliable Chat 设计已批准；F-10 候选实现认证与持久聊天基础，持久预算、
+  产品 Live、完整恢复与正式发布留待 F-11–F-13。
 
 | 文档 | 权威职责 |
 | --- | --- |

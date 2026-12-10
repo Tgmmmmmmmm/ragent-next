@@ -22,6 +22,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
@@ -33,7 +34,8 @@ import tools.jackson.databind.ObjectMapper;
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
-class ChatControllerTests {
+@Import(LegacyChatTestConfiguration.class)
+class ChatControllerTests extends PostgresIntegrationTest {
 
 	@Autowired
 	private MockMvc mockMvc;
@@ -69,8 +71,8 @@ class ChatControllerTests {
 		assertThat(events.getLast().data().path("chunks").asLong()).isEqualTo(chunks);
 		assertThat(ChatTestSupport.streamText(events))
 			.isEqualTo("Fake response to: Synthetic streaming question");
-		assertThat(store.status(conversationId, runId)).contains(RunStatus.SUCCEEDED);
-		ChatTestSupport.await(() -> !store.hasActiveExecution(conversationId));
+		assertThat(store.status(TEST_ACCOUNT_ID, conversationId, runId)).contains(RunStatus.SUCCEEDED);
+		ChatTestSupport.await(() -> !store.hasActiveExecution(TEST_ACCOUNT_ID, conversationId));
 	}
 
 	@Test
@@ -83,7 +85,7 @@ class ChatControllerTests {
 
 		ChatTestSupport.stream(mockMvc, objectMapper, ChatTestSupport.nonce(mockMvc, objectMapper),
 				conversationId, firstRun, true, "Synthetic first");
-		ChatTestSupport.await(() -> !store.hasActiveExecution(conversationId));
+		ChatTestSupport.await(() -> !store.hasActiveExecution(TEST_ACCOUNT_ID, conversationId));
 
 		ChatTestSupport.StreamResult second = ChatTestSupport.stream(mockMvc, objectMapper,
 				ChatTestSupport.nonce(mockMvc, objectMapper), conversationId, secondRun, false,
@@ -91,15 +93,15 @@ class ChatControllerTests {
 		assertThat(ChatTestSupport.streamText(ChatTestSupport.events(second.body(), objectMapper)))
 			.contains("history=1")
 			.contains("latest=Synthetic first");
-		ChatTestSupport.await(() -> !store.hasActiveExecution(conversationId));
+		ChatTestSupport.await(() -> !store.hasActiveExecution(TEST_ACCOUNT_ID, conversationId));
 
 		ChatTestSupport.StreamResult other = ChatTestSupport.stream(mockMvc, objectMapper,
 				ChatTestSupport.nonce(mockMvc, objectMapper), otherConversation, otherRun, true,
 				"Synthetic isolated");
 		assertThat(ChatTestSupport.streamText(ChatTestSupport.events(other.body(), objectMapper)))
 			.doesNotContain("history=");
-		assertThat(store.history(conversationId)).hasValueSatisfying(history -> assertThat(history).hasSize(2));
-		ChatTestSupport.await(() -> !store.hasActiveExecution(otherConversation));
+		assertThat(store.history(TEST_ACCOUNT_ID, conversationId)).hasValueSatisfying(history -> assertThat(history).hasSize(2));
+		ChatTestSupport.await(() -> !store.hasActiveExecution(TEST_ACCOUNT_ID, otherConversation));
 	}
 
 	@Test
@@ -109,7 +111,7 @@ class ChatControllerTests {
 		String message = "Synthetic idempotency";
 		ChatTestSupport.stream(mockMvc, objectMapper, ChatTestSupport.nonce(mockMvc, objectMapper),
 				conversationId, runId, true, message);
-		ChatTestSupport.await(() -> !store.hasActiveExecution(conversationId));
+		ChatTestSupport.await(() -> !store.hasActiveExecution(TEST_ACCOUNT_ID, conversationId));
 
 		ChatTestSupport.CsrfProof csrf = ChatTestSupport.nonce(mockMvc, objectMapper);
 		MvcResult duplicate = mockMvc
@@ -142,6 +144,7 @@ class ChatControllerTests {
 				.header(HttpHeaders.ORIGIN, ORIGIN)
 				.header(CSRF_HEADER, csrf.token())
 				.cookie(csrf.cookie())
+				.with(ChatTestSupport.account())
 				.contentType(MediaType.APPLICATION_JSON)
 				.content("{\"message\":\"missing ids\"}"))
 			.andExpect(status().isBadRequest())
@@ -152,6 +155,7 @@ class ChatControllerTests {
 				.header(HttpHeaders.ORIGIN, ORIGIN)
 				.header(CSRF_HEADER, csrf.token())
 				.cookie(csrf.cookie())
+				.with(ChatTestSupport.account())
 				.contentType(MediaType.APPLICATION_JSON)
 				.content("{\"conversationId\":\"not-a-uuid\",\"runId\":\"bad\","
 						+ "\"newConversation\":true,\"message\":\"synthetic\"}"))
@@ -162,6 +166,7 @@ class ChatControllerTests {
 				.header(HttpHeaders.ORIGIN, ORIGIN)
 				.header(CSRF_HEADER, csrf.token())
 				.cookie(csrf.cookie())
+				.with(ChatTestSupport.account())
 				.contentType(MediaType.APPLICATION_JSON)
 				.content("{\"conversationId\":\"" + UUID.randomUUID() + "\",\"runId\":\""
 						+ UUID.randomUUID() + "\",\"newConversation\":false,"
@@ -194,7 +199,7 @@ class ChatControllerTests {
 				ChatTestSupport.nonce(mockMvc, objectMapper), conversationId, UUID.randomUUID(), true,
 				"😀".repeat(500));
 		assertThat(accepted.body()).contains("event:done");
-		ChatTestSupport.await(() -> !store.hasActiveExecution(conversationId));
+		ChatTestSupport.await(() -> !store.hasActiveExecution(TEST_ACCOUNT_ID, conversationId));
 	}
 
 	@Test
@@ -205,8 +210,8 @@ class ChatControllerTests {
 				conversationId, runId, true, "x".repeat(20 * 1024), objectMapper))
 			.andExpect(status().is(413))
 			.andExpect(content().string(containsString("request_too_large")));
-		assertThat(store.status(conversationId, runId)).isEmpty();
-		assertThat(store.history(conversationId)).isEmpty();
+		assertThat(store.status(TEST_ACCOUNT_ID, conversationId, runId)).isEmpty();
+		assertThat(store.history(TEST_ACCOUNT_ID, conversationId)).isEmpty();
 	}
 
 	@Test
@@ -218,8 +223,8 @@ class ChatControllerTests {
 				"x".repeat(20 * 1024), objectMapper))
 			.andExpect(status().is(413))
 			.andExpect(content().string(containsString("request_too_large")));
-		assertThat(store.status(conversationId, runId)).isEmpty();
-		assertThat(store.history(conversationId)).isEmpty();
+		assertThat(store.status(TEST_ACCOUNT_ID, conversationId, runId)).isEmpty();
+		assertThat(store.history(TEST_ACCOUNT_ID, conversationId)).isEmpty();
 	}
 
 	@Test

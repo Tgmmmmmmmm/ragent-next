@@ -49,6 +49,20 @@ jobs:
     name: Build & Test
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:17-alpine@sha256:cc4e2396139bef278ab10859a6c70354cdf388d845381a01ca0aadce12f104c0
+        env:
+          POSTGRES_USER: ragent
+          POSTGRES_PASSWORD: ragent
+          POSTGRES_DB: ragent
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U ragent -d ragent"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -73,6 +87,14 @@ jobs:
           java-version: 21
           cache: maven
           cache-dependency-path: backend/pom.xml
+
+      - name: Test backend with PostgreSQL
+        working-directory: backend
+        env:
+          RAGENT_TEST_DB_URL: jdbc:postgresql://127.0.0.1:5432/ragent
+          RAGENT_TEST_DB_USER: ragent
+          RAGENT_TEST_DB_PASSWORD: ragent
+        run: ./mvnw --batch-mode --no-transfer-progress test
 
       - name: Test dependency scan guard
         run: node --test scripts/check-maven-dependency-scan.test.mjs
@@ -175,6 +197,9 @@ jobs:
       - name: Run backend tests in isolated network
         run: docker compose --profile verify run --rm backend-test
 
+      - name: Create the synthetic E2E account
+        run: docker compose --profile verify run --rm account-init
+
       - name: Run Playwright Node and browser in isolated network
         run: docker compose --profile verify run --rm e2e
 
@@ -206,6 +231,11 @@ jobs:
         run: >-
           docker compose -f compose.yaml -f compose.stub.yaml
           --profile verify --profile stub run --rm isolation-check
+
+      - name: Create the synthetic Stub E2E account
+        run: >-
+          docker compose -f compose.yaml -f compose.stub.yaml
+          --profile verify --profile stub run --rm account-init
 
       - name: Build Stub Playwright runner
         run: >-

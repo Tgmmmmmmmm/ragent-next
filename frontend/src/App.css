@@ -221,3 +221,175 @@ button:disabled {
   color: #991b1b;
   font-size: 0.92rem;
 }
+
+input {
+  width: 100%;
+  padding: 0.9rem 1rem;
+  border: 1px solid #aebbb3;
+  border-radius: 0.75rem;
+  background: #fff;
+  color: inherit;
+  font: inherit;
+}
+
+input:focus-visible {
+  outline: 3px solid rgba(15, 118, 110, 0.3);
+  outline-offset: 2px;
+}
+
+.login-shell {
+  display: grid;
+  min-height: 100vh;
+  place-items: center;
+  padding: 1.5rem;
+}
+
+.login-panel {
+  width: min(28rem, 100%);
+  padding: clamp(1.5rem, 5vw, 2.5rem);
+  border: 1px solid #d8dfda;
+  border-radius: 1.25rem;
+  background: rgba(255, 255, 255, 0.92);
+  box-shadow: 0 1.5rem 3rem rgba(28, 49, 39, 0.08);
+}
+
+.login-form {
+  display: grid;
+  gap: 0.65rem;
+  margin-top: 1.4rem;
+}
+
+.login-form label:not(:first-child) {
+  margin-top: 0.6rem;
+}
+
+.login-form button {
+  margin-top: 0.8rem;
+}
+
+.app-shell {
+  display: grid;
+  grid-template-columns: minmax(15rem, 19rem) minmax(0, 1fr);
+  gap: clamp(1rem, 3vw, 2rem);
+  align-items: start;
+  max-width: 84rem;
+  margin: 0 auto;
+  padding: clamp(1rem, 3vw, 2.5rem);
+}
+
+.sidebar {
+  display: grid;
+  gap: 1.1rem;
+  padding: 1.25rem;
+  border: 1px solid #d8dfda;
+  border-radius: 1.25rem;
+  background: rgba(255, 255, 255, 0.78);
+}
+
+.sidebar h1 {
+  margin: 0.1rem 0 0.4rem;
+  font-size: 1.5rem;
+}
+
+.signed-in {
+  margin: 0;
+  color: #526159;
+  font-size: 0.92rem;
+  overflow-wrap: anywhere;
+}
+
+.new-chat-button {
+  width: 100%;
+}
+
+.conversation-list {
+  display: grid;
+  gap: 0.45rem;
+  max-height: 55vh;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.conversation-list li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.35rem;
+  align-items: center;
+}
+
+.conversation-item {
+  min-width: 0;
+  padding: 0.7rem 0.85rem;
+  border-radius: 0.7rem;
+  color: #17473f;
+  background: #edf4f1;
+  text-align: left;
+}
+
+.conversation-item span {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.conversation-item.active {
+  color: #fff;
+  background: #0f766e;
+}
+
+.delete-conversation {
+  min-width: 0;
+  padding: 0.45rem 0.55rem;
+  color: #991b1b;
+  background: #fee2e2;
+  font-size: 0.78rem;
+}
+
+.delete-conversation:hover:not(:disabled) {
+  background: #fecaca;
+}
+
+.sidebar-footer {
+  display: grid;
+  gap: 0.8rem;
+  padding-top: 0.9rem;
+  border-top: 1px solid #e1e6e2;
+}
+
+.sidebar-footer p {
+  margin: 0;
+  color: #526159;
+  font-size: 0.82rem;
+}
+
+.sidebar-footer button {
+  width: 100%;
+}
+
+.chat-panel {
+  min-width: 0;
+}
+
+.page-header h2 {
+  margin: 0.2rem 0 0.5rem;
+  overflow-wrap: anywhere;
+}
+
+.history-status,
+.empty-state {
+  margin: 1.2rem 0;
+  color: #66736c;
+}
+
+@media (max-width: 52rem) {
+  .app-shell {
+    grid-template-columns: 1fr;
+  }
+
+  .conversation-list {
+    max-height: 14rem;
+  }
+}

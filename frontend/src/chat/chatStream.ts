@@ -558,7 +558,11 @@ export async function requestChat(
   }
   if (!response.ok) {
     const problem = await responseProblem(response)
-    throw new ChatStreamError('request_rejected', problem.message, 'rejected')
+    throw new ChatStreamError(
+      response.status === 401 ? 'unauthorized' : 'request_rejected',
+      problem.message,
+      'rejected',
+    )
   }
 
   callbacks.onAccepted?.()
@@ -594,6 +598,13 @@ export async function requestCancel(
   })
   if (!response.ok) {
     const problem = await responseProblem(response)
+    if (response.status === 401) {
+      throw new ChatStreamError(
+        'unauthorized',
+        'The local session has expired.',
+        'rejected',
+      )
+    }
     throw new ChatStreamError(
       'cancel_rejected',
       `The Stop request did not return a known result. ${problem.message}`,

@@ -34,9 +34,9 @@ import tools.jackson.databind.ObjectMapper;
 		"app.chat.deadline=3s"
 })
 @AutoConfigureMockMvc
-@Import(ChatServicePhysicalExitTests.GatedExitConfiguration.class)
+@Import({ ChatServicePhysicalExitTests.GatedExitConfiguration.class, LegacyChatTestConfiguration.class })
 @Timeout(20)
-class ChatServicePhysicalExitTests {
+class ChatServicePhysicalExitTests extends PostgresIntegrationTest {
 
 	@Autowired
 	private MockMvc mockMvc;
@@ -59,22 +59,22 @@ class ChatServicePhysicalExitTests {
 				"Synthetic transport exit");
 
 		assertThat(completed.body()).contains("event:done");
-		assertThat(store.status(firstConversation, firstRun)).contains(RunStatus.SUCCEEDED);
-		assertThat(store.hasActiveExecution(firstConversation)).isTrue();
+		assertThat(store.status(TEST_ACCOUNT_ID, firstConversation, firstRun)).contains(RunStatus.SUCCEEDED);
+		assertThat(store.hasActiveExecution(TEST_ACCOUNT_ID, firstConversation)).isTrue();
 
 		mockMvc.perform(ChatTestSupport.chatRequest(ChatTestSupport.nonce(mockMvc, objectMapper),
 				UUID.randomUUID(), UUID.randomUUID(), true, "Synthetic capacity held", objectMapper))
 			.andExpect(status().isTooManyRequests());
 
 		modelClient.allowTransportExit();
-		ChatTestSupport.await(() -> !store.hasActiveExecution(firstConversation));
+		ChatTestSupport.await(() -> !store.hasActiveExecution(TEST_ACCOUNT_ID, firstConversation));
 
 		UUID nextConversation = UUID.randomUUID();
 		ChatTestSupport.StreamResult next = ChatTestSupport.stream(mockMvc, objectMapper,
 				ChatTestSupport.nonce(mockMvc, objectMapper), nextConversation, UUID.randomUUID(), true,
 				"Synthetic after transport exit");
 		assertThat(next.body()).contains("event:done");
-		ChatTestSupport.await(() -> !store.hasActiveExecution(nextConversation));
+		ChatTestSupport.await(() -> !store.hasActiveExecution(TEST_ACCOUNT_ID, nextConversation));
 	}
 
 	@TestConfiguration

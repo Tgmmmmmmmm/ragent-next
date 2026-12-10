@@ -21,8 +21,8 @@ import tools.jackson.databind.ObjectMapper;
 		"app.chat.chunk-delay=0ms"
 })
 @AutoConfigureMockMvc
-@Import(ChatFailureLifecycleTests.FailingFakeConfiguration.class)
-class ChatFailureLifecycleTests {
+@Import({ ChatFailureLifecycleTests.FailingFakeConfiguration.class, LegacyChatTestConfiguration.class })
+class ChatFailureLifecycleTests extends PostgresIntegrationTest {
 
 	@Autowired
 	private MockMvc mockMvc;
@@ -42,10 +42,10 @@ class ChatFailureLifecycleTests {
 
 		ChatTestSupport.stream(mockMvc, objectMapper, ChatTestSupport.nonce(mockMvc, objectMapper),
 				conversationId, firstRun, true, "Synthetic first");
-		ChatTestSupport.await(() -> !store.hasActiveExecution(conversationId));
+		ChatTestSupport.await(() -> !store.hasActiveExecution(TEST_ACCOUNT_ID, conversationId));
 		ChatTestSupport.stream(mockMvc, objectMapper, ChatTestSupport.nonce(mockMvc, objectMapper),
 				conversationId, UUID.randomUUID(), false, "Synthetic second");
-		ChatTestSupport.await(() -> !store.hasActiveExecution(conversationId));
+		ChatTestSupport.await(() -> !store.hasActiveExecution(TEST_ACCOUNT_ID, conversationId));
 
 		ChatTestSupport.StreamResult failed = ChatTestSupport.stream(mockMvc, objectMapper,
 				ChatTestSupport.nonce(mockMvc, objectMapper), conversationId, failedRun, false,
@@ -53,9 +53,9 @@ class ChatFailureLifecycleTests {
 		List<ChatTestSupport.Event> failedEvents = ChatTestSupport.events(failed.body(), objectMapper);
 		assertThat(failedEvents.getLast().name()).isEqualTo("error");
 		assertThat(failedEvents).extracting(ChatTestSupport.Event::name).doesNotContain("done");
-		assertThat(store.status(conversationId, failedRun)).contains(RunStatus.FAILED);
-		assertThat(store.history(conversationId)).hasValueSatisfying(history -> assertThat(history).hasSize(2));
-		ChatTestSupport.await(() -> !store.hasActiveExecution(conversationId));
+		assertThat(store.status(TEST_ACCOUNT_ID, conversationId, failedRun)).contains(RunStatus.FAILED);
+		assertThat(store.history(TEST_ACCOUNT_ID, conversationId)).hasValueSatisfying(history -> assertThat(history).hasSize(2));
+		ChatTestSupport.await(() -> !store.hasActiveExecution(TEST_ACCOUNT_ID, conversationId));
 
 		ChatTestSupport.StreamResult finalResult = ChatTestSupport.stream(mockMvc, objectMapper,
 				ChatTestSupport.nonce(mockMvc, objectMapper), conversationId, finalRun, false,
@@ -64,8 +64,8 @@ class ChatFailureLifecycleTests {
 			.contains("history=2")
 			.contains("latest=Synthetic second")
 			.doesNotContain("Synthetic third fails");
-		assertThat(store.status(conversationId, finalRun)).contains(RunStatus.SUCCEEDED);
-		ChatTestSupport.await(() -> !store.hasActiveExecution(conversationId));
+		assertThat(store.status(TEST_ACCOUNT_ID, conversationId, finalRun)).contains(RunStatus.SUCCEEDED);
+		ChatTestSupport.await(() -> !store.hasActiveExecution(TEST_ACCOUNT_ID, conversationId));
 	}
 
 	@TestConfiguration

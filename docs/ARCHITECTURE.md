@@ -78,6 +78,12 @@ Netty、受限 Nginx Gateway 继续复用；Compose 为本地交付方式。
   管理后台、JWT、OAuth、SSO、独立认证服务或 Spring Session/Redis。账户禁用或密码
   重置后旧 Session 不得继续获得业务权限；已派发执行按现有取消生命周期安全收尾并保留
   费用记录。
+- 账户撤销协调（N2）：禁用与改密由应用层协调器在同一个数据库短事务内完成：Identity
+  只更新账户状态、口令哈希与会话版本，Chat 通过自身拥有的 Run 撤销接口处理目标账户
+  活动 Run；Identity 不持有 Chat SQL 或 Schema 知识，不使用两个独立提交规避模块边界。
+  维护命令入口位于 application 层，不放入 Identity，避免 identity→application→chat→
+  identity 包级循环。锁顺序统一为账户记录→活动 Run，Chat 准入与成功提交同样先锁账户
+  再锁会话，避免死锁。
 - 隔离与数据模型（D2/D3）：每个私有资源操作均根据服务端认证身份验证所有权，客户端
   UUID 只用于定位和幂等，不是授权；跨账户私有资源拒绝。PostgreSQL + Spring JDBC
   （优先标准 JdbcClient/JdbcTemplate）+ Flyway 及数据库约束。六个核心逻辑实体：
@@ -97,7 +103,9 @@ Netty、受限 Nginx Gateway 继续复用；Compose 为本地交付方式。
   或保留未知预留，实际 transport 与 worker 退出后才释放容量）。已接收 Run ID 不得
   再次派发；重复请求可返回冲突，由客户端查询持久结果；旧请求不得隐式重建已删除会话。
   不承诺跨 PostgreSQL/Provider 分布式 exactly-once；禁止隐藏重试、fallback、auth
-  refresh 或隐式工具调用。
+  refresh 或隐式工具调用。主实例使用单一有界调度观察当前活动 Run 的终态/账户版本，
+  发现撤销时复用现有 ChatExecutionTask.cancel 与 transport 关闭；不建每 Run 常驻线程、
+  事件总线或额外服务。
 - 持久 Live 授权与预算（D6/D7）：唯一真实 Provider 路径沿用
   `https://api.deepseek.com/chat/completions`、`deepseek-flash`、thinking disabled，
   F-12 须核实当前可用性/规格/费率。以一个有效的产品运行授权为主，持久绑定目标、数据
@@ -118,7 +126,9 @@ Netty、受限 Nginx Gateway 继续复用；Compose 为本地交付方式。
   恢复须幂等，不自动重跑、不恢复部分生成、不继续旧后台任务。RUNNING 且无可能派发
   Attempt → FAILED（确定未派发）；RUNNING 且有可能派发 Attempt → FAILED（Provider
   结果未知）；已 SUCCEEDED/CANCELLED/FAILED 保留业务终态；未结算或未知费用保留保守
-  预留；数据库不可用拒绝新派发；数据不一致或预算异常禁止 Live。保持 Compose 单实例，
+  预留；终态已提交但未记录 worker 正常退出的遗留 Run 只写明确的恢复标记，保留原终态
+  与合法历史，不伪造 worker 退出证据；数据库不可用拒绝新派发；数据不一致或预算异常
+  禁止 Live。保持 Compose 单实例，
   验证 PostgreSQL 标准互斥保护（advisory lock 为候选）的适用性；不自建分布式锁、
   leader election、故障接管或进程监管器。Flyway 版本迁移，不修改已发布 migration；
   备份使用 PostgreSQL 标准 pg_dump/pg_restore，备份前停止新 Live 派发并完成执行收尾，

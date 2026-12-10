@@ -18,11 +18,16 @@ import java.util.stream.Collectors;
 
 import jakarta.servlet.http.Cookie;
 
+import dev.ragent.next.identity.AccountPrincipal;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors;
+import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.test.web.servlet.request.RequestPostProcessor;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
@@ -35,14 +40,44 @@ final class ChatTestSupport {
 	private ChatTestSupport() {
 	}
 
+	static RequestPostProcessor account() {
+		AccountPrincipal principal = new AccountPrincipal(PostgresIntegrationTest.TEST_ACCOUNT_ID,
+				PostgresIntegrationTest.TEST_USERNAME, PostgresIntegrationTest.TEST_PASSWORD_HASH, true, 0);
+		return SecurityMockMvcRequestPostProcessors.authentication(
+				new UsernamePasswordAuthenticationToken(principal, null, principal.getAuthorities()));
+	}
+
 	static CsrfProof nonce(MockMvc mockMvc, ObjectMapper objectMapper) throws Exception {
-		MvcResult result = mockMvc.perform(get("/api/chat/nonce").header(HttpHeaders.HOST, HOST))
+		return nonce(mockMvc, objectMapper, null);
+	}
+
+	static CsrfProof nonce(MockMvc mockMvc, ObjectMapper objectMapper, MockHttpSession session) throws Exception {
+		var request = get("/api/chat/nonce").header(HttpHeaders.HOST, HOST);
+		if (session != null) {
+			request.session(session);
+		}
+		MvcResult result = mockMvc.perform(request)
 			.andExpect(status().isOk())
 			.andReturn();
 		String token = objectMapper.readTree(result.getResponse().getContentAsString(StandardCharsets.UTF_8))
 			.path("token")
 			.asText();
 		return new CsrfProof(token, result.getResponse().getCookie("XSRF-TOKEN"));
+	}
+
+	static LoginResult login(MockMvc mockMvc, ObjectMapper objectMapper, String username, String password)
+			throws Exception {
+		CsrfProof csrf = nonce(mockMvc, objectMapper);
+		MvcResult result = mockMvc.perform(post("/api/auth/login")
+				.header(HttpHeaders.HOST, HOST)
+				.header(HttpHeaders.ORIGIN, ORIGIN)
+				.header(CSRF_HEADER, csrf.token())
+				.cookie(csrf.cookie())
+				.contentType(MediaType.APPLICATION_FORM_URLENCODED)
+				.param("username", username)
+				.param("password", password))
+			.andReturn();
+		return new LoginResult(result, (MockHttpSession) result.getRequest().getSession(false));
 	}
 
 	static MockHttpServletRequestBuilder chatRequest(MockMvc mockMvc, ObjectMapper objectMapper, CsrfProof csrf,
@@ -68,6 +103,7 @@ final class ChatTestSupport {
 			.header(HttpHeaders.ORIGIN, ORIGIN)
 			.header(CSRF_HEADER, csrf.token())
 			.cookie(csrf.cookie())
+			.with(account())
 			.contentType(MediaType.APPLICATION_JSON)
 			.content(objectMapper.writeValueAsString(request));
 	}
@@ -109,6 +145,7 @@ final class ChatTestSupport {
 			.header(HttpHeaders.ORIGIN, ORIGIN)
 			.header(CSRF_HEADER, csrf.token())
 			.cookie(csrf.cookie())
+			.with(account())
 			.contentType(MediaType.APPLICATION_JSON)
 			.content(objectMapper.writeValueAsString(new ChatCancelRequest(conversationId, runId)));
 	}
@@ -186,6 +223,9 @@ final class ChatTestSupport {
 	}
 
 	record CsrfProof(String token, Cookie cookie) {
+	}
+
+	record LoginResult(MvcResult result, MockHttpSession session) {
 	}
 
 	record StreamResult(String body, byte[] bytes) {

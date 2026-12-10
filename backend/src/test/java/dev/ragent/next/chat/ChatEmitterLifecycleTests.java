@@ -12,6 +12,7 @@ import org.junit.jupiter.api.Timeout;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Import;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import tools.jackson.databind.ObjectMapper;
@@ -20,8 +21,9 @@ import tools.jackson.databind.ObjectMapper;
 		"app.chat.chunk-delay=500ms"
 })
 @AutoConfigureMockMvc
+@Import(LegacyChatTestConfiguration.class)
 @Timeout(15)
-class ChatEmitterLifecycleTests {
+class ChatEmitterLifecycleTests extends PostgresIntegrationTest {
 
 	@Autowired
 	private MockMvc mockMvc;
@@ -45,11 +47,11 @@ class ChatEmitterLifecycleTests {
 
 		result.getRequest().getAsyncContext().complete();
 
-		ChatTestSupport.await(() -> store.status(conversationId, runId)
+		ChatTestSupport.await(() -> store.status(TEST_ACCOUNT_ID, conversationId, runId)
 			.filter(status -> status == RunStatus.CANCELLED)
 			.isPresent());
-		ChatTestSupport.await(() -> !store.hasActiveExecution(conversationId));
-		assertThat(store.history(conversationId))
+		ChatTestSupport.await(() -> !store.hasActiveExecution(TEST_ACCOUNT_ID, conversationId));
+		assertThat(store.history(TEST_ACCOUNT_ID, conversationId))
 			.hasValueSatisfying(history -> assertThat(history).isEmpty());
 	}
 
@@ -65,9 +67,9 @@ class ChatEmitterLifecycleTests {
 		result.getAsyncResult(5_000);
 		mockMvc.perform(asyncDispatch(result)).andExpect(status().isOk());
 
-		assertThat(store.status(conversationId, runId)).contains(RunStatus.SUCCEEDED);
-		ChatTestSupport.await(() -> !store.hasActiveExecution(conversationId));
-		assertThat(store.history(conversationId))
+		assertThat(store.status(TEST_ACCOUNT_ID, conversationId, runId)).contains(RunStatus.SUCCEEDED);
+		ChatTestSupport.await(() -> !store.hasActiveExecution(TEST_ACCOUNT_ID, conversationId));
+		assertThat(store.history(TEST_ACCOUNT_ID, conversationId))
 			.hasValueSatisfying(history -> assertThat(history).hasSize(1));
 	}
 

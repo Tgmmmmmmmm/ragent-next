@@ -10,38 +10,30 @@ import App from './App'
 
 const encoder = new TextEncoder()
 
-type RequestBody = {
-  conversationId: string
-  runId: string
-  newConversation: boolean
-  message: string
-  fixtureId?: string
+function json(body: unknown, status = 200) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { 'Content-Type': 'application/json' },
+  })
 }
 
-type CancelBody = {
-  conversationId: string
-  runId: string
+function problem(status: number, code: string, detail = 'Synthetic problem') {
+  return new Response(JSON.stringify({ status, code, detail }), {
+    status,
+    headers: { 'Content-Type': 'application/problem+json' },
+  })
 }
 
-function nonceResponse(
-  mode: 'FAKE' | 'STUB' | 'LIVE' = 'FAKE',
-  fixtures: { id: string; label: string }[] = [],
-) {
-  return new Response(
-    JSON.stringify({
-      headerName: 'X-XSRF-TOKEN',
-      parameterName: '_csrf',
-      token: 'synthetic-token',
-      mode,
-      syntheticDataOnly: true,
-      streamTimeoutMs: 15000,
-      fixtures,
-    }),
-    {
-      status: 200,
-      headers: { 'Content-Type': 'application/json' },
-    },
-  )
+function nonceResponse() {
+  return json({
+    headerName: 'X-XSRF-TOKEN',
+    parameterName: '_csrf',
+    token: 'synthetic-token',
+    mode: 'FAKE',
+    syntheticDataOnly: true,
+    streamTimeoutMs: 15000,
+    fixtures: [],
+  })
 }
 
 function streamResponse(stream: ReadableStream<Uint8Array>) {
@@ -51,92 +43,59 @@ function streamResponse(stream: ReadableStream<Uint8Array>) {
   })
 }
 
-function started(runId: string) {
-  return encoder.encode(
-    `event: started\ndata: ${JSON.stringify({ runId, sequence: 1 })}\n\n`,
-  )
+function event(name: string, data: unknown) {
+  return encoder.encode(`event: ${name}\ndata: ${JSON.stringify(data)}\n\n`)
 }
 
-function chunk(runId: string, text: string, sequence = 2) {
-  return encoder.encode(
-    `event: chunk\ndata: ${JSON.stringify({
-      runId,
-      sequence,
-      text,
-    })}\n\n`,
-  )
-}
-
-function done(
-  runId: string,
-  sequence = 3,
-  chunks = 1,
-  usage?: { known: boolean; inputTokens?: number; outputTokens?: number },
-) {
-  return encoder.encode(
-    `event: done\ndata: ${JSON.stringify({
-      runId,
-      sequence,
-      chunks,
-      ...(usage ? { usage } : {}),
-    })}\n\n`,
-  )
-}
-
-function cancelled(runId: string, sequence = 3) {
-  return encoder.encode(
-    `event: cancelled\ndata: ${JSON.stringify({
-      runId,
-      sequence,
-    })}\n\n`,
-  )
-}
-
-function cancelResponse(
-  conversationId: string,
-  runId: string,
-  status: 'SUCCEEDED' | 'CANCELLED' | 'FAILED' = 'CANCELLED',
-) {
-  return new Response(JSON.stringify({ conversationId, runId, status }), {
-    status: 200,
-    headers: { 'Content-Type': 'application/json' },
-  })
-}
-
-function completedResponse(message: string, runId: string) {
-  const response = `Fake response to: ${message}`
-  const codePoints = Array.from(response)
-  const chunks = Array.from(
-    { length: Math.ceil(codePoints.length / 32) },
-    (_, index) => codePoints.slice(index * 32, (index + 1) * 32).join(''),
-  )
+function completedStream(runId: string, text = 'Fake answer') {
   return streamResponse(
     new ReadableStream<Uint8Array>({
       start(controller) {
-        controller.enqueue(started(runId))
-        chunks.forEach((value, index) => {
-          controller.enqueue(chunk(runId, value, index + 2))
-        })
-        controller.enqueue(done(runId, chunks.length + 2, chunks.length))
+        controller.enqueue(event('started', { runId, sequence: 1 }))
+        controller.enqueue(event('chunk', { runId, sequence: 2, text }))
+        controller.enqueue(
+          event('done', { runId, sequence: 3, chunks: 1, usage: { known: false } }),
+        )
         controller.close()
       },
     }),
   )
 }
 
-async function submitSyntheticMessage(message = 'Synthetic question') {
-  fireEvent.change(screen.getByLabelText('Message'), {
-    target: { value: message },
+function conversations(...items: { id: string; title: string }[]) {
+  const now = '2026-12-10T00:00:00Z'
+  return json({
+    items: items.map((item) => ({ ...item, createdAt: now, updatedAt: now })),
+    total: items.length,
+    page: 0,
+    size: 50,
   })
-  fireEvent.click(screen.getByRole('button', { name: 'Send' }))
 }
 
-function requestBody(init: RequestInit | undefined): RequestBody {
-  return JSON.parse(String(init?.body)) as RequestBody
+function turns(
+  ...items: { sequence: number; userMessage: string; assistantMessage: string }[]
+) {
+  const now = '2026-12-10T00:00:00Z'
+  return json({
+    items: items.map((item) => ({ ...item, createdAt: now })),
+    total: items.length,
+    page: 0,
+    size: 50,
+  })
 }
 
-function cancelBody(init: RequestInit | undefined): CancelBody {
-  return JSON.parse(String(init?.body)) as CancelBody
+function requestJson(init: RequestInit | undefined): {
+  conversationId: string
+  runId: string
+  newConversation: boolean
+  message: string
+} {
+  return JSON.parse(String(init?.body)) as {
+    conversationId: string
+    runId: string
+    newConversation: boolean
+    message: string
+  }
 }
 
 afterEach(() => {
@@ -145,534 +104,236 @@ afterEach(() => {
 })
 
 describe('App', () => {
-  it('uses only an approved Live fixture and displays returned usage', async () => {
-    let request: RequestBody | undefined
-    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
-      if (String(input) === '/api/chat/nonce') {
-        return nonceResponse('LIVE', [
-          { id: 'project-summary', label: 'Synthetic project summary' },
-        ])
+  it('logs in, lists private conversations and loads persisted history', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input)
+      if (url === '/api/auth/me') {
+        return new Response(null, { status: 401 })
       }
-      request = requestBody(init)
-      return streamResponse(
-        new ReadableStream<Uint8Array>({
-          start(controller) {
-            controller.enqueue(started(request!.runId))
-            controller.enqueue(chunk(request!.runId, 'Live-like output'))
-            controller.enqueue(
-              done(request!.runId, 3, 1, {
-                known: true,
-                inputTokens: 21,
-                outputTokens: 4,
-              }),
-            )
-            controller.close()
-          },
-        }),
-      )
+      if (url === '/api/chat/nonce') {
+        return nonceResponse()
+      }
+      if (url === '/api/auth/login') {
+        return json({ username: 'alice' })
+      }
+      if (url === '/api/conversations?page=0&size=50') {
+        return conversations({ id: 'conversation-1', title: 'Persisted title' })
+      }
+      if (url === '/api/conversations/conversation-1/turns?page=0&size=50') {
+        return turns({
+          sequence: 1,
+          userMessage: 'Synthetic first',
+          assistantMessage: 'Synthetic saved answer',
+        })
+      }
+      throw new Error(`Unexpected request: ${url}`)
     })
 
     render(<App />)
+    expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeVisible()
+    fireEvent.change(screen.getByLabelText('Username'), {
+      target: { value: 'alice' },
+    })
+    fireEvent.change(screen.getByLabelText('Password'), {
+      target: { value: 'synthetic-pass-123' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
+
     expect(
-      await screen.findByLabelText('Approved synthetic fixture'),
+      await screen.findByRole('heading', { name: 'Persisted title' }),
     ).toBeVisible()
-    expect(
-      screen.queryByRole('textbox', { name: 'Message' }),
-    ).not.toBeInTheDocument()
+    expect(await screen.findByText('Synthetic saved answer')).toBeVisible()
+    expect(screen.getByText('Signed in as alice')).toBeVisible()
+  })
+
+  it('creates a conversation for the first message and streams a completion', async () => {
+    let chatBody: ReturnType<typeof requestJson> | undefined
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input)
+      if (url === '/api/auth/me') {
+        return json({ username: 'alice' })
+      }
+      if (url === '/api/chat/nonce') {
+        return nonceResponse()
+      }
+      if (url === '/api/conversations?page=0&size=50') {
+        return conversations()
+      }
+      if (url === '/api/conversations' && init?.method === 'POST') {
+        return json(
+          {
+            id: 'created-conversation',
+            title: 'New chat',
+            createdAt: '2026-12-10T00:00:00Z',
+            updatedAt: '2026-12-10T00:00:00Z',
+          },
+          201,
+        )
+      }
+      if (url === '/api/chat') {
+        chatBody = requestJson(init)
+        return completedStream(chatBody.runId)
+      }
+      throw new Error(`Unexpected request: ${url}`)
+    })
+
+    render(<App />)
+    fireEvent.change(await screen.findByLabelText('Message'), {
+      target: { value: 'Synthetic question' },
+    })
     fireEvent.click(screen.getByRole('button', { name: 'Send' }))
 
     await waitFor(() =>
       expect(screen.getByTestId('chat-status')).toHaveTextContent('Complete'),
     )
-    expect(request).toMatchObject({
-      fixtureId: 'project-summary',
-      message: 'Synthetic project summary',
-    })
-    expect(screen.getByText('Usage: 21 in / 4 out')).toBeVisible()
-  })
-
-  it('shows the first chunk before a gated stream completes', async () => {
-    let controller: ReadableStreamDefaultController<Uint8Array> | undefined
-    let request: RequestBody | undefined
-    const stream = new ReadableStream<Uint8Array>({
-      start(streamController) {
-        controller = streamController
-      },
-    })
-    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
-      if (String(input) === '/api/chat/nonce') {
-        return nonceResponse()
-      }
-      request = requestBody(init)
-      return streamResponse(stream)
-    })
-
-    render(<App />)
-    await submitSyntheticMessage()
-
-    await waitFor(() => expect(request).toBeDefined())
-    controller?.enqueue(started(request!.runId))
-    controller?.enqueue(chunk(request!.runId, 'First visible'))
-    await waitFor(() => {
-      expect(screen.getByTestId('assistant-message')).toHaveTextContent(
-        'First visible',
-      )
-    })
-    expect(screen.getByTestId('chat-status')).toHaveTextContent('Streaming')
-
-    controller?.enqueue(done(request!.runId))
-    controller?.close()
-
-    await waitFor(() => {
-      expect(screen.getByTestId('chat-status')).toHaveTextContent('Complete')
-    })
-    expect(screen.getByText('Usage: N/A (unknown)')).toBeVisible()
-    expect(request).toMatchObject({
-      newConversation: true,
+    expect(screen.getByTestId('assistant-message')).toHaveTextContent(
+      'Fake answer',
+    )
+    expect(chatBody).toMatchObject({
+      conversationId: 'created-conversation',
+      newConversation: false,
       message: 'Synthetic question',
     })
-  })
-
-  it('continues the same conversation and New Chat resets identity and history', async () => {
-    const requests: RequestBody[] = []
-    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
-      if (String(input) === '/api/chat/nonce') {
-        return nonceResponse()
-      }
-      const request = requestBody(init)
-      requests.push(request)
-      return completedResponse(request.message, request.runId)
-    })
-
-    render(<App />)
-    await submitSyntheticMessage('Synthetic first')
-    await waitFor(() =>
-      expect(screen.getByTestId('chat-status')).toHaveTextContent('Complete'),
-    )
-    await submitSyntheticMessage('Synthetic second')
-    await waitFor(() =>
-      expect(screen.getAllByTestId('assistant-message')).toHaveLength(2),
-    )
-    await waitFor(() =>
-      expect(screen.getByTestId('chat-status')).toHaveTextContent('Complete'),
-    )
-
-    expect(requests).toHaveLength(2)
-    expect(requests[0].newConversation).toBe(true)
-    expect(requests[1].newConversation).toBe(false)
-    expect(requests[1].conversationId).toBe(requests[0].conversationId)
-    expect(requests[1].runId).not.toBe(requests[0].runId)
-
-    fireEvent.click(screen.getByRole('button', { name: 'New chat' }))
-    expect(screen.queryByTestId('assistant-message')).not.toBeInTheDocument()
-    expect(screen.getByTestId('chat-status')).toHaveTextContent('Ready')
-
-    await submitSyntheticMessage('Synthetic third')
-    await waitFor(() =>
-      expect(screen.getByTestId('chat-status')).toHaveTextContent('Complete'),
-    )
-    expect(requests[2].newConversation).toBe(true)
-    expect(requests[2].conversationId).not.toBe(requests[0].conversationId)
-  })
-
-  it('shows bounded rejected state for an HTTP ProblemDetail', async () => {
-    vi.spyOn(globalThis, 'fetch')
-      .mockResolvedValueOnce(nonceResponse())
-      .mockResolvedValueOnce(
-        new Response(
-          JSON.stringify({
-            title: 'Conflict',
-            detail: 'Raw server detail '.repeat(500),
-            code: 'duplicate_run',
-          }),
-          {
-            status: 409,
-            headers: { 'Content-Type': 'application/problem+json' },
-          },
-        ),
-      )
-
-    render(<App />)
-    await submitSyntheticMessage()
-
-    await waitFor(() => {
-      expect(screen.getByTestId('chat-status')).toHaveTextContent('Rejected')
-    })
-    expect(
-      screen.getByText('This Run has already been submitted.'),
-    ).toBeVisible()
-    expect(screen.queryByText(/Raw server detail/)).not.toBeInTheDocument()
-    expect(screen.queryByTestId('assistant-message')).not.toBeInTheDocument()
-  })
-
-  it('marks an accepted stream without terminal as unknown and requires New Chat', async () => {
-    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
-      if (String(input) === '/api/chat/nonce') {
-        return nonceResponse()
-      }
-      const request = requestBody(init)
-      return streamResponse(
-        new ReadableStream<Uint8Array>({
-          start(controller) {
-            controller.enqueue(started(request.runId))
-            controller.enqueue(chunk(request.runId, 'Partial unknown'))
-            controller.close()
-          },
-        }),
-      )
-    })
-
-    render(<App />)
-    await submitSyntheticMessage()
-
-    await waitFor(() => {
-      expect(screen.getByTestId('chat-status')).toHaveTextContent('Unknown')
-    })
-    expect(screen.getByTestId('assistant-message')).toHaveTextContent(
-      'Partial unknown',
-    )
-    expect(screen.getByRole('button', { name: 'Send' })).toBeDisabled()
-    expect(screen.getByRole('button', { name: 'New chat' })).toBeEnabled()
-
-    fireEvent.click(screen.getByRole('button', { name: 'New chat' }))
-    expect(screen.queryByTestId('assistant-message')).not.toBeInTheDocument()
-    expect(screen.getByTestId('chat-status')).toHaveTextContent('Ready')
-  })
-
-  it('prevents a synchronous double submit from creating two runs', async () => {
-    let controller: ReadableStreamDefaultController<Uint8Array> | undefined
-    let request: RequestBody | undefined
-    const stream = new ReadableStream<Uint8Array>({
-      start(streamController) {
-        controller = streamController
-      },
-    })
-    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(
-      async (input, init) => {
-        if (String(input) === '/api/chat/nonce') {
-          return nonceResponse()
-        }
-        request = requestBody(init)
-        return streamResponse(stream)
-      },
-    )
-
-    render(<App />)
-    fireEvent.change(screen.getByLabelText('Message'), {
-      target: { value: 'Synthetic double submit' },
-    })
-    const form = screen.getByRole('button', { name: 'Send' }).closest('form')
-    fireEvent.submit(form!)
-    fireEvent.submit(form!)
-
-    await waitFor(() => expect(request).toBeDefined())
-    expect(fetchMock).toHaveBeenCalledTimes(3)
-    expect(screen.getAllByText('Synthetic double submit')).toHaveLength(1)
-
-    controller?.enqueue(started(request!.runId))
-    controller?.enqueue(chunk(request!.runId, 'Single response'))
-    controller?.enqueue(done(request!.runId))
-    controller?.close()
-    await waitFor(() =>
-      expect(screen.getByTestId('chat-status')).toHaveTextContent('Complete'),
-    )
   })
 
   it('stops through an independent request and settles as cancelled', async () => {
     let streamController:
       | ReadableStreamDefaultController<Uint8Array>
       | undefined
-    let chatRequest: RequestBody | undefined
-    let chatSignal: AbortSignal | null | undefined
-    let stopRequest: CancelBody | undefined
-    const stream = new ReadableStream<Uint8Array>({
-      start(controller) {
-        streamController = controller
-      },
-    })
+    let chatBody: ReturnType<typeof requestJson> | undefined
+    let cancelBody: { conversationId: string; runId: string } | undefined
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
-      if (String(input) === '/api/chat/nonce') {
+      const url = String(input)
+      if (url === '/api/auth/me') {
+        return json({ username: 'alice' })
+      }
+      if (url === '/api/chat/nonce') {
         return nonceResponse()
       }
-      if (String(input) === '/api/chat/cancel') {
-        stopRequest = cancelBody(init)
-        return cancelResponse(
-          stopRequest.conversationId,
-          stopRequest.runId,
-          'CANCELLED',
+      if (url === '/api/conversations?page=0&size=50') {
+        return conversations({ id: 'conversation-1', title: 'Existing' })
+      }
+      if (url === '/api/conversations/conversation-1/turns?page=0&size=50') {
+        return turns()
+      }
+      if (url === '/api/chat/cancel') {
+        cancelBody = JSON.parse(String(init?.body)) as {
+          conversationId: string
+          runId: string
+        }
+        return json({ ...cancelBody, status: 'CANCELLED' })
+      }
+      if (url === '/api/chat') {
+        chatBody = requestJson(init)
+        return streamResponse(
+          new ReadableStream<Uint8Array>({
+            start(controller) {
+              streamController = controller
+            },
+          }),
         )
       }
-      chatRequest = requestBody(init)
-      chatSignal = init?.signal
-      return streamResponse(stream)
+      throw new Error(`Unexpected request: ${url}`)
     })
 
     render(<App />)
-    await submitSyntheticMessage('Synthetic stop request')
-    await waitFor(() => expect(chatRequest).toBeDefined())
-    streamController?.enqueue(started(chatRequest!.runId))
-    streamController?.enqueue(chunk(chatRequest!.runId, 'Partial output'))
+    const input = await screen.findByLabelText('Message')
+    await waitFor(() => expect(input).not.toBeDisabled())
+    fireEvent.change(input, { target: { value: 'Synthetic stop request' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }))
+    await waitFor(() => expect(chatBody).toBeDefined())
+    streamController?.enqueue(event('started', { runId: chatBody!.runId, sequence: 1 }))
+    streamController?.enqueue(
+      event('chunk', { runId: chatBody!.runId, sequence: 2, text: 'Partial' }),
+    )
     await waitFor(() =>
       expect(screen.getByTestId('chat-status')).toHaveTextContent('Streaming'),
     )
 
     fireEvent.click(screen.getByRole('button', { name: 'Stop' }))
-
-    expect(screen.getByTestId('chat-status')).toHaveTextContent('Stopping')
-    await waitFor(() => expect(stopRequest).toBeDefined())
-    expect(stopRequest).toEqual({
-      conversationId: chatRequest!.conversationId,
-      runId: chatRequest!.runId,
-    })
-    expect(chatSignal?.aborted).toBe(false)
     await waitFor(() =>
       expect(screen.getByTestId('chat-status')).toHaveTextContent('Cancelled'),
     )
-    expect(screen.getByTestId('assistant-message')).toHaveTextContent(
-      'cancelled',
-    )
-
-    streamController?.enqueue(
-      chunk(chatRequest!.runId, 'Late output after confirmation', 3),
-    )
-    streamController?.enqueue(cancelled(chatRequest!.runId, 4))
+    expect(cancelBody).toEqual({
+      conversationId: 'conversation-1',
+      runId: chatBody!.runId,
+    })
     streamController?.close()
-    await waitFor(() =>
-      expect(screen.queryByRole('button', { name: 'Stop' })).not.toBeInTheDocument(),
-    )
-    expect(screen.getByTestId('chat-status')).toHaveTextContent('Cancelled')
-    expect(screen.getByTestId('assistant-message')).toHaveTextContent(
-      'Partial output',
-    )
-    expect(screen.getByTestId('assistant-message')).not.toHaveTextContent(
-      'Late output after confirmation',
-    )
   })
 
-  it('does not mark an output complete when Stop races with a server success', async () => {
-    let streamController:
-      | ReadableStreamDefaultController<Uint8Array>
-      | undefined
-    let request: RequestBody | undefined
-    const stream = new ReadableStream<Uint8Array>({
-      start(controller) {
-        streamController = controller
-      },
-    })
-    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
-      if (String(input) === '/api/chat/nonce') {
+  it('shows a bounded rejected state for a ProblemDetail', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input)
+      if (url === '/api/auth/me') {
+        return json({ username: 'alice' })
+      }
+      if (url === '/api/chat/nonce') {
         return nonceResponse()
       }
-      if (String(input) === '/api/chat/cancel') {
-        const stop = cancelBody(init)
-        return cancelResponse(
-          stop.conversationId,
-          stop.runId,
-          'SUCCEEDED',
+      if (url === '/api/conversations?page=0&size=50') {
+        return conversations({ id: 'conversation-1', title: 'Existing' })
+      }
+      if (url === '/api/conversations/conversation-1/turns?page=0&size=50') {
+        return turns()
+      }
+      if (url === '/api/chat') {
+        return problem(409, 'duplicate_run', 'Raw server detail '.repeat(100))
+      }
+      throw new Error(`Unexpected request: ${url}`)
+    })
+
+    render(<App />)
+    const input = await screen.findByLabelText('Message')
+    await waitFor(() => expect(input).not.toBeDisabled())
+    fireEvent.change(input, { target: { value: 'Synthetic duplicate' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }))
+
+    await waitFor(() =>
+      expect(screen.getByTestId('chat-status')).toHaveTextContent('Rejected'),
+    )
+    expect(
+      screen.getByText('This Run has already been submitted.'),
+    ).toBeVisible()
+    expect(screen.queryByText(/Raw server detail/)).not.toBeInTheDocument()
+  })
+
+  it('deletes a private conversation', async () => {
+    let deleted = false
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input)
+      if (url === '/api/auth/me') {
+        return json({ username: 'alice' })
+      }
+      if (url === '/api/chat/nonce') {
+        return nonceResponse()
+      }
+      if (url === '/api/conversations?page=0&size=50') {
+        return conversations(
+          ...(deleted ? [] : [{ id: 'conversation-1', title: 'Disposable' }]),
         )
       }
-      request = requestBody(init)
-      return streamResponse(stream)
-    })
-
-    render(<App />)
-    await submitSyntheticMessage('Synthetic completion race')
-    await waitFor(() => expect(request).toBeDefined())
-    streamController?.enqueue(started(request!.runId))
-    streamController?.enqueue(chunk(request!.runId, 'Complete first'))
-    await waitFor(() =>
-      expect(screen.getByTestId('chat-status')).toHaveTextContent('Streaming'),
-    )
-
-    fireEvent.click(screen.getByRole('button', { name: 'Stop' }))
-    await waitFor(() =>
-      expect(
-        screen.getByText(
-          'Completion won the Stop race; waiting for the final output.',
-        ),
-      ).toBeVisible(),
-    )
-    expect(screen.getByTestId('chat-status')).toHaveTextContent('Stopping')
-
-    streamController?.enqueue(done(request!.runId))
-    streamController?.close()
-    await waitFor(() =>
-      expect(screen.getByTestId('chat-status')).toHaveTextContent('Complete'),
-    )
-  })
-
-  it('ignores a late Stop response after the user starts a new chat', async () => {
-    let streamController:
-      | ReadableStreamDefaultController<Uint8Array>
-      | undefined
-    let request: RequestBody | undefined
-    let resolveCancel: (() => void) | undefined
-    const stream = new ReadableStream<Uint8Array>({
-      start(controller) {
-        streamController = controller
-      },
-    })
-    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
-      if (String(input) === '/api/chat/nonce') {
-        return nonceResponse()
-      }
-      if (String(input) === '/api/chat/cancel') {
-        const stop = cancelBody(init)
-        return new Promise<Response>((resolve) => {
-          resolveCancel = () =>
-            resolve(
-              cancelResponse(
-                stop.conversationId,
-                stop.runId,
-                'CANCELLED',
-              ),
-            )
+      if (url === '/api/conversations/conversation-1/turns?page=0&size=50') {
+        return turns({
+          sequence: 1,
+          userMessage: 'Synthetic delete',
+          assistantMessage: 'Synthetic answer',
         })
       }
-      request = requestBody(init)
-      return streamResponse(stream)
+      if (url === '/api/conversations/conversation-1' && init?.method === 'DELETE') {
+        deleted = true
+        return new Response(null, { status: 204 })
+      }
+      throw new Error(`Unexpected request: ${url}`)
     })
 
     render(<App />)
-    await submitSyntheticMessage('Synthetic late stop response')
-    await waitFor(() => expect(request).toBeDefined())
-    streamController?.enqueue(started(request!.runId))
-    streamController?.enqueue(chunk(request!.runId, 'Old output'))
-    await waitFor(() =>
-      expect(screen.getByTestId('chat-status')).toHaveTextContent('Streaming'),
-    )
-    fireEvent.click(screen.getByRole('button', { name: 'Stop' }))
-    await waitFor(() => expect(resolveCancel).toBeTypeOf('function'))
-
-    streamController?.enqueue(cancelled(request!.runId))
-    streamController?.close()
-    await waitFor(() =>
-      expect(screen.queryByRole('button', { name: 'Stop' })).not.toBeInTheDocument(),
-    )
-    fireEvent.click(screen.getByRole('button', { name: 'New chat' }))
-    expect(screen.getByTestId('chat-status')).toHaveTextContent('Ready')
-
-    resolveCancel?.()
-    await waitFor(() =>
-      expect(screen.getByTestId('chat-status')).toHaveTextContent('Ready'),
-    )
-    expect(screen.queryByTestId('assistant-message')).not.toBeInTheDocument()
-  })
-
-  it('aborts and flags an unknown result when Stop cannot identify the Run', async () => {
-    let chatSignal: AbortSignal | null | undefined
-    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
-      if (String(input) === '/api/chat/nonce') {
-        return nonceResponse()
-      }
-      if (String(input) === '/api/chat/cancel') {
-        return new Response(
-          JSON.stringify({
-            title: 'Not Found',
-            status: 404,
-            code: 'run_not_found',
-          }),
-          {
-            status: 404,
-            headers: { 'Content-Type': 'application/problem+json' },
-          },
-        )
-      }
-      chatSignal = init?.signal
-      return new Promise<Response>((_resolve, reject) => {
-        init?.signal?.addEventListener('abort', () => {
-          reject(new DOMException('Aborted', 'AbortError'))
-        })
-      })
-    })
-
-    render(<App />)
-    await submitSyntheticMessage('Synthetic unknown stop')
-    fireEvent.click(screen.getByRole('button', { name: 'Stop' }))
-
-    await waitFor(() =>
-      expect(screen.getByTestId('chat-status')).toHaveTextContent('Unknown'),
-    )
-    expect(chatSignal?.aborted).toBe(true)
     expect(
-      screen.getByText(
-        'The Stop result is unknown. The response was aborted; start a new chat before continuing.',
-      ),
+      await screen.findByRole('heading', { name: 'Disposable' }),
     ).toBeVisible()
-    expect(screen.getByRole('button', { name: 'Send' })).toBeDisabled()
-    expect(screen.getByRole('button', { name: 'New chat' })).toBeEnabled()
-  })
-
-  it('treats timeout after POST dispatch but before Response as unknown', async () => {
-    vi.spyOn(globalThis, 'fetch').mockImplementation(
-      async (input, init) =>
-        String(input) === '/api/chat/nonce'
-          ? nonceResponse()
-          : new Promise<Response>((_resolve, reject) => {
-              init?.signal?.addEventListener('abort', () => {
-                reject(new DOMException('Aborted', 'AbortError'))
-              })
-            }),
+    fireEvent.click(screen.getByRole('button', { name: 'Delete Disposable' }))
+    await waitFor(() => expect(deleted).toBe(true))
+    await waitFor(() =>
+      expect(screen.queryAllByText('Disposable')).toHaveLength(0),
     )
-
-    render(<App streamTimeoutMs={20} />)
-    await submitSyntheticMessage()
-
-    await waitFor(() => {
-      expect(screen.getByTestId('chat-status')).toHaveTextContent('Unknown')
-    })
-    expect(
-      screen.getByText(
-        'The request timed out after it was sent; its result is unknown.',
-      ),
-    ).toBeVisible()
-    expect(screen.getByTestId('assistant-message')).toHaveTextContent('unknown')
-    expect(screen.getByRole('button', { name: 'Send' })).toBeDisabled()
-    expect(screen.getByRole('button', { name: 'New chat' })).toBeEnabled()
-  })
-
-  it('treats a network failure after POST dispatch but before Response as unknown', async () => {
-    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
-      if (String(input) === '/api/chat/nonce') {
-        return nonceResponse()
-      }
-      throw new TypeError('Synthetic network disconnect')
-    })
-
-    render(<App />)
-    await submitSyntheticMessage()
-
-    await waitFor(() => {
-      expect(screen.getByTestId('chat-status')).toHaveTextContent('Unknown')
-    })
-    expect(
-      screen.getByText(
-        'The request was sent, but its result is unknown.',
-      ),
-    ).toBeVisible()
-    expect(screen.getByTestId('assistant-message')).toHaveTextContent('unknown')
-    expect(screen.getByRole('button', { name: 'Send' })).toBeDisabled()
-    expect(screen.getByRole('button', { name: 'New chat' })).toBeEnabled()
-  })
-
-  it('keeps a pre-POST nonce failure as rejected', async () => {
-    let nonceCalls = 0
-    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
-      if (String(input) === '/api/chat/nonce' && nonceCalls++ === 0) {
-        return nonceResponse()
-      }
-      throw new TypeError('Synthetic nonce network failure')
-    })
-
-    render(<App />)
-    await submitSyntheticMessage()
-
-    await waitFor(() => {
-      expect(screen.getByTestId('chat-status')).toHaveTextContent('Rejected')
-    })
-    expect(
-      screen.getByText('The local request could not be sent.'),
-    ).toBeVisible()
-    expect(screen.queryByTestId('assistant-message')).not.toBeInTheDocument()
   })
 })

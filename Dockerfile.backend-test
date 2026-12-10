@@ -11,6 +11,9 @@ WORKDIR /workspace/backend
 COPY --chown=app:app backend/pom.xml backend/mvnw backend/mvnw.cmd ./
 COPY --chown=app:app backend/.mvn .mvn
 RUN chmod +x mvnw \
+    && ./mvnw --batch-mode --no-transfer-progress \
+       org.apache.maven.plugins:maven-dependency-plugin:3.9.0:get \
+       -Dartifact=org.junit.vintage:junit-vintage-engine:6.1.3 \
     && ./mvnw --batch-mode --no-transfer-progress -DskipTests test
 
 COPY --chown=app:app backend/src ./src

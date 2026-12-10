@@ -9,6 +9,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Import;
 import org.springframework.test.web.servlet.MockMvc;
 import tools.jackson.databind.ObjectMapper;
 
@@ -17,7 +18,8 @@ import tools.jackson.databind.ObjectMapper;
 		"app.chat.chunk-delay=100ms"
 })
 @AutoConfigureMockMvc
-class ChatDeadlineTests {
+@Import(LegacyChatTestConfiguration.class)
+class ChatDeadlineTests extends PostgresIntegrationTest {
 
 	@Autowired
 	private MockMvc mockMvc;
@@ -41,9 +43,9 @@ class ChatDeadlineTests {
 		assertThat(events.getLast().name()).isEqualTo("error");
 		assertThat(events.getLast().data().path("code").asText()).isEqualTo("deadline_exceeded");
 		assertThat(events).extracting(ChatTestSupport.Event::name).doesNotContain("done");
-		assertThat(store.status(conversationId, runId)).contains(RunStatus.FAILED);
-		assertThat(store.history(conversationId)).hasValueSatisfying(history -> assertThat(history).isEmpty());
-		ChatTestSupport.await(() -> !store.hasActiveExecution(conversationId));
+		assertThat(store.status(TEST_ACCOUNT_ID, conversationId, runId)).contains(RunStatus.FAILED);
+		assertThat(store.history(TEST_ACCOUNT_ID, conversationId)).hasValueSatisfying(history -> assertThat(history).isEmpty());
+		ChatTestSupport.await(() -> !store.hasActiveExecution(TEST_ACCOUNT_ID, conversationId));
 	}
 
 }

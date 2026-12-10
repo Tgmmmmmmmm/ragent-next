@@ -21,8 +21,8 @@ import tools.jackson.databind.ObjectMapper;
 		"app.chat.chunk-delay=0ms"
 })
 @AutoConfigureMockMvc
-@Import(ChatWireBoundaryTests.MaximumFakeResponseConfiguration.class)
-class ChatWireBoundaryTests {
+@Import({ ChatWireBoundaryTests.MaximumFakeResponseConfiguration.class, LegacyChatTestConfiguration.class })
+class ChatWireBoundaryTests extends PostgresIntegrationTest {
 
 	@Autowired
 	private MockMvc mockMvc;
@@ -48,7 +48,7 @@ class ChatWireBoundaryTests {
 		assertThat(events.stream().filter(event -> event.name().equals("chunk"))).hasSize(63);
 		assertThat(events.getLast().data().path("chunks").asInt()).isEqualTo(63);
 		assertThat(result.bytes().length).isLessThanOrEqualTo(32 * 1024);
-		ChatTestSupport.await(() -> !store.hasActiveExecution(conversationId));
+		ChatTestSupport.await(() -> !store.hasActiveExecution(TEST_ACCOUNT_ID, conversationId));
 	}
 
 	@TestConfiguration

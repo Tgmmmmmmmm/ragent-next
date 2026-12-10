@@ -8,9 +8,15 @@ services:
       dockerfile: Dockerfile
     environment:
       SERVER_ADDRESS: 0.0.0.0
+      RAGENT_DB_URL: jdbc:postgresql://postgres:5432/ragent
+      RAGENT_DB_USER: ragent
+      RAGENT_DB_PASSWORD: ragent
       APP_SECURITY_ALLOWEDHOSTS: "127.0.0.1:8080,localhost:8080,app:8080,proxy:8080,172.28.0.2:8080"
       APP_SECURITY_ALLOWEDORIGINS: "http://127.0.0.1:8080,http://localhost:8080,http://proxy:8080,http://172.28.0.2:8080"
       APP_CHAT_CHUNKDELAY: 150ms
+    depends_on:
+      postgres:
+        condition: service_healthy
     read_only: true
     tmpfs:
       - /tmp:size=32m,mode=1777
@@ -24,6 +30,63 @@ services:
     networks:
       fake-only:
         ipv4_address: 172.28.0.2
+
+  postgres:
+    image: postgres:17-alpine@sha256:cc4e2396139bef278ab10859a6c70354cdf388d845381a01ca0aadce12f104c0
+    environment:
+      POSTGRES_USER: ragent
+      POSTGRES_PASSWORD: ragent
+      POSTGRES_DB: ragent
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    read_only: true
+    tmpfs:
+      - /run/postgresql:size=16m,mode=1777
+      - /tmp:size=16m,mode=1777
+    security_opt:
+      - no-new-privileges:true
+    restart: "no"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ragent -d ragent"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    networks:
+      fake-only:
+        ipv4_address: 172.28.0.4
+
+  account-init:
+    profiles:
+      - verify
+    image: ragent-next:${RAGENT_VERSION:-dev}
+    build:
+      context: .
+      dockerfile: Dockerfile
+    command:
+      - --spring.main.web-application-type=none
+      - --spring.profiles.active=maintenance
+      - --app.maintenance.command=ensure-account
+      - --app.maintenance.username=e2e-user
+    environment:
+      RAGENT_DB_URL: jdbc:postgresql://postgres:5432/ragent
+      RAGENT_DB_USER: ragent
+      RAGENT_DB_PASSWORD: ragent
+      RAGENT_MAINTENANCE_PASSWORD: synthetic-e2e-password
+    depends_on:
+      app:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m,mode=1777
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    restart: "no"
+    networks:
+      - fake-only
 
   proxy:
     image: nginxinc/nginx-unprivileged:stable-alpine@sha256:f5116ed4606f3eb015dd4a8e28cb9b351476dc0ad4bc6e9f93b19cec130cdf03
@@ -142,10 +205,15 @@ services:
     environment:
       RAGENT_CANARY_URL: http://172.29.0.10:8080
       RAGENT_APP_URL: http://172.28.0.2:8080
+      RAGENT_TEST_DB_URL: jdbc:postgresql://postgres:5432/ragent
+      RAGENT_TEST_DB_USER: ragent
+      RAGENT_TEST_DB_PASSWORD: ragent
     depends_on:
       app:
         condition: service_healthy
       canary-target:
+        condition: service_healthy
+      postgres:
         condition: service_healthy
     cap_drop:
       - ALL
@@ -192,3 +260,6 @@ networks:
     ipam:
       config:
         - subnet: 172.29.0.0/24
+
+volumes:
+  postgres-data:
