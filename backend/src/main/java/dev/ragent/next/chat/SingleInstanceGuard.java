@@ -7,6 +7,9 @@ import java.sql.Statement;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.util.UUID;
+import java.util.concurrent.locks.Lock;
+import java.util.concurrent.locks.ReentrantReadWriteLock;
+import java.util.function.Supplier;
 
 import javax.sql.DataSource;
 
@@ -44,7 +47,10 @@ public final class SingleInstanceGuard {
 	private final Clock clock;
 	private final boolean enabled;
 	private final UUID instanceId;
-	private State state = State.NEW;
+	private final Object lockConnectionMonitor = new Object();
+	private final ReentrantReadWriteLock executionPermits = new ReentrantReadWriteLock(true);
+	private volatile State state = State.NEW;
+	private volatile boolean permitsClosed;
 	private Connection lockConnection;
 
 	@Autowired
@@ -124,13 +130,32 @@ public final class SingleInstanceGuard {
 	}
 
 	public synchronized void requireReady() {
-		if (state != State.READY) {
-			throw ChatApiException.unavailable("Chat runtime is not available.");
+		withExecutionPermit(() -> null);
+	}
+
+	<T> T withExecutionPermit(Supplier<T> operation) {
+		Lock permit = executionPermits.readLock();
+		permit.lock();
+		boolean ownershipLost = false;
+		try {
+			if (permitsClosed || state != State.READY) {
+				throw ChatApiException.unavailable("Chat runtime is not available.");
+			}
+			if (enabled && (!lockHealthy() || !persistentOwnershipHealthy())) {
+				permitsClosed = true;
+				ownershipLost = true;
+			}
+			else {
+				return operation.get();
+			}
 		}
-		if (enabled && (!lockHealthy() || !persistentOwnershipHealthy())) {
+		finally {
+			permit.unlock();
+		}
+		if (ownershipLost) {
 			markLost();
-			throw ChatApiException.unavailable("The single-instance database lock was lost.");
 		}
+		throw ChatApiException.unavailable("The single-instance database lock was lost.");
 	}
 
 	@Scheduled(fixedDelayString = "${app.runtime.instance-lock-check-interval:1s}")
@@ -146,15 +171,37 @@ public final class SingleInstanceGuard {
 		}
 	}
 
-	synchronized void beginShutdown() {
-		if (state == State.READY) {
-			state = State.STOPPING;
+	void beginShutdown() {
+		permitsClosed = true;
+		Lock permit = executionPermits.writeLock();
+		permit.lock();
+		try {
+			synchronized (this) {
+				if (state == State.READY) {
+					state = State.STOPPING;
+				}
+			}
+		}
+		finally {
+			permit.unlock();
 		}
 	}
 
 	synchronized boolean completeShutdown(boolean workersDrained) {
+		Lock permit = executionPermits.writeLock();
+		permit.lock();
+		try {
+			return completeShutdownWhilePermitsClosed(workersDrained);
+		}
+		finally {
+			permit.unlock();
+		}
+	}
+
+	private boolean completeShutdownWhilePermitsClosed(boolean workersDrained) {
 		if (!enabled) {
 			state = State.CLOSED;
+			permitsClosed = true;
 			return true;
 		}
 		if (state != State.READY && state != State.STOPPING) {
@@ -168,6 +215,7 @@ public final class SingleInstanceGuard {
 				return false;
 			}
 			state = State.CLOSED;
+			permitsClosed = true;
 			closeLockConnection();
 			return true;
 		}
@@ -188,7 +236,7 @@ public final class SingleInstanceGuard {
 
 	boolean isReady() {
 		synchronized (this) {
-			return state == State.READY
+			return state == State.READY && !permitsClosed
 					&& (!enabled || (lockHealthy() && persistentOwnershipHealthy()));
 		}
 	}
@@ -226,34 +274,42 @@ public final class SingleInstanceGuard {
 	}
 
 	private boolean persistentOwnershipHealthy() {
-		try {
-			occupancy.assertOwned(lockConnection, instanceId);
-			return true;
-		}
-		catch (RuntimeException exception) {
-			return false;
+		synchronized (lockConnectionMonitor) {
+			try {
+				occupancy.assertOwned(lockConnection, instanceId);
+				return true;
+			}
+			catch (RuntimeException exception) {
+				return false;
+			}
 		}
 	}
 
 	private boolean lockHealthy() {
-		try {
-			return lockConnection != null && !lockConnection.isClosed() && lockConnection.isValid(2);
-		}
-		catch (SQLException exception) {
-			return false;
+		synchronized (lockConnectionMonitor) {
+			try {
+				return lockConnection != null && !lockConnection.isClosed() && lockConnection.isValid(2);
+			}
+			catch (SQLException exception) {
+				return false;
+			}
 		}
 	}
 
 	private void markLost() {
-		if (state != State.LOST) {
-			log.error("Single-instance runtime lock was lost; new dispatch is disabled");
+		permitsClosed = true;
+		synchronized (this) {
+			if (state != State.LOST) {
+				log.error("Single-instance runtime lock was lost; new dispatch is disabled");
+			}
+			state = State.LOST;
+			closeLockConnection();
 		}
-		state = State.LOST;
-		closeLockConnection();
 	}
 
 	@PreDestroy
 	synchronized void close() {
+		permitsClosed = true;
 		closeLockConnection();
 		if (state != State.CLOSED && state != State.LOST) {
 			state = State.LOST;
@@ -261,22 +317,24 @@ public final class SingleInstanceGuard {
 	}
 
 	private void closeLockConnection() {
-		if (lockConnection == null) {
-			return;
-		}
-		try {
-			lockConnection.close();
-		}
-		catch (SQLException exception) {
-			if (state == State.LOST) {
-				log.debug("Single-instance lock connection was already terminated", exception);
+		synchronized (lockConnectionMonitor) {
+			if (lockConnection == null) {
+				return;
 			}
-			else {
-				log.warn("Unable to close the single-instance lock connection", exception);
+			try {
+				lockConnection.close();
 			}
-		}
-		finally {
-			lockConnection = null;
+			catch (SQLException exception) {
+				if (state == State.LOST) {
+					log.debug("Single-instance lock connection was already terminated", exception);
+				}
+				else {
+					log.warn("Unable to close the single-instance lock connection", exception);
+				}
+			}
+			finally {
+				lockConnection = null;
+			}
 		}
 	}
 }

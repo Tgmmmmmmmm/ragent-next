@@ -406,8 +406,8 @@ commit/tree、app image ID 和 Nginx image ID。Tag/Release 必须由维护者�
   恢复；本地运行须先创建账户。
 - F-11 候选提供每 Run 唯一持久 Attempt、Stub 合成授权、派发前事务预留、known/unknown
   费用状态、幂等结算、PostgreSQL advisory lock + 持久实例占用，以及不重发的启动恢复。
-  T1/T2 在短事务中验证实例身份；确认失锁后禁止新派发并关闭已有 transport。候选尚未
-  合并或发布。
+  T1/T2 在短事务中验证实例身份，并以统一本地执行许可协调 T1/T2 提交边界、模型实际启动
+  和 LOST/停止；确认失锁后立即关闭新许可并关闭已有 transport。候选尚未合并或发布。
 - 未建立真实模型 SDK、产品 Live 授权、F-12 产品参数、RAG 或 Agent 等后续模块；
   Live 模式继续保持 fail-closed 关闭。
 - v0.0.1、v0.0.2、v0.1.0 Tag/Release 已完成，均未部署。发布不等于部署，

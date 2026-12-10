@@ -113,12 +113,17 @@ class SingleInstanceGuardTests {
 		AccountPrincipal account = new AccountPrincipal(PostgresIntegrationTest.TEST_ACCOUNT_ID,
 				PostgresIntegrationTest.TEST_USERNAME, PostgresIntegrationTest.TEST_PASSWORD_HASH,
 				true, 0);
+		UUID runId = UUID.randomUUID();
 		assertThatThrownBy(() -> chatService.start(account,
-				new ChatRequest(UUID.randomUUID(), UUID.randomUUID(), true, "Synthetic lock loss")))
+				new ChatRequest(UUID.randomUUID(), runId, true, "Synthetic lock loss")))
 			.isInstanceOfSatisfying(ChatApiException.class, exception -> {
 				assertThat(exception.status().value()).isEqualTo(503);
 				assertThat(exception.code()).isEqualTo("chat_runtime_unavailable");
 			});
+		assertThat(jdbc.sql("select count(*) from chat_run where id = :runId")
+			.param("runId", runId)
+			.query(Integer.class)
+			.single()).isZero();
 	}
 
 	private static String createIsolatedDatabase() {

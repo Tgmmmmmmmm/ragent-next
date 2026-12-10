@@ -664,6 +664,15 @@ FIRST、LOCAL、MIN 历史 PASS 仍为原版本事实，不回溯修改。第五
   `release-instance` 维护命令解除；该操作不删除 Run、Attempt、预算、历史或 Grant。
 - T2 提交后、实际发送前若失锁已感知则零发送；若失锁在发送前尚未被感知，请求按可能
   派发保守记录，不假定零费用且不自动重发。PostgreSQL 与 Provider 之间没有原子 fencing。
+- 本地执行许可是进程内公平读写锁：T1、T2 与 `ModelClient.start` 取得读取许可后先检查
+  READY/锁健康，再执行最终边界；失锁立即关闭新许可并发布 LOST，正常停止和 CLOSED
+  转换先关闭新许可并取得写许可等待已获胜短临界区结束。
+  T1/T2 许可覆盖事务模板直至实际提交结果返回；启动许可覆盖 `start` 的实际订阅/派发并
+  返回，不覆盖 T3 网络等待、完整流读取或 T4 收尾。已获胜的启动边界按可能派发处理；失锁
+  后仍执行现有 transport 取消和 T4 结算/未知预留保留。
+- 数据库短事务锁顺序为占用记录 `FOR SHARE` → 可选准入 advisory lock → 账户记录 →
+  Conversation/Run → Grant → Attempt。本地执行许可不嵌套数据库长事务，T3/T4 不持有
+  读取许可，避免把网络生命周期包入全局临界区。
 
 在现有测试体系内增长：单元测试（状态、预算、上下文、SSE/前端）；Testcontainers 真实
 PG（事务、约束、权限、并发、迁移、恢复）；Fake/Stub 浏览器 E2E（真实 Nginx、认证、

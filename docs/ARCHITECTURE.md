@@ -159,6 +159,16 @@ session advisory lock、持久实例占用和 guarded recovery；Stub 只使用�
 保守预留，不自动重发。不能把受控测试中的零请求扩大解释为任意瞬时失锁下的绝对
 分布式 exactly-once 保证。F-12/F-13 仍未开始。
 
+`SingleInstanceGuard` 内使用一个公平本地读写执行许可关闭实例内竞争：T1、T2 和
+`ModelClient.start` 在读取许可内先确认未感知 LOST，再执行各自的最终边界。T1/T2 的读取
+许可持续到 Spring 事务模板返回，即覆盖真实提交或提交异常；模型读取许可只覆盖
+`ModelClient.start` 启动并返回，不覆盖网络等待、流式读取或 worker 生命周期。确认失锁
+立即关闭新许可并发布不可逆 LOST，已获胜的短临界区按原结果完成；正常停止先关闭新许可，
+再由写许可等待这些短临界区结束。因此不会通过持续新请求饿死 LOST 处理。数据库锁顺序
+保持为：占用记录 `FOR SHARE`（T1/T2）→ 可选准入
+advisory lock（T1）→ 账户记录 → Conversation/Run → Grant → Attempt；T4 收尾不使用
+本地执行读取许可，也不依赖新准入。
+
 ## 演进约束
 
 - 模块化单体，未来按需建立 identity、conversation、execution、model、chat、files、knowledge、rag、tools、memory、agent、evaluation；此表不是目录清单。禁止循环依赖、跨域写表、访问内部 Repository。实际出现边界再自动验证。

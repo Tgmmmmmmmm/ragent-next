@@ -11,6 +11,7 @@ import java.util.concurrent.FutureTask;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Supplier;
 
 import dev.ragent.next.chat.ChatModelClient.ChatModelCall;
 import dev.ragent.next.chat.ChatModelClient.ChatModelEvent;
@@ -71,17 +72,17 @@ public class ChatService {
 			if (!accepting) {
 				throw ChatApiException.unavailable("Chat runtime is shutting down.");
 			}
-			requireRuntimeReady();
 			return startAdmitted(account, request);
 		}
 	}
 
 	private SseEmitter startAdmitted(AccountPrincipal account, ChatRequest request) {
 		String message = normalize(request.message());
-		message = modelClient.prepareMessage(request, message);
-		ChatStore.AcceptedRun acceptedRun = store.accept(account.id(), account.sessionVersion(),
-				request.conversationId(), request.runId(), request.startsConversation(), message,
-				currentOwnership());
+		String admittedMessage = modelClient.prepareMessage(request, message);
+		ChatStore.AcceptedRun acceptedRun = withExecutionPermit(
+				() -> store.accept(account.id(), account.sessionVersion(), request.conversationId(),
+						request.runId(), request.startsConversation(), admittedMessage,
+						currentOwnership()));
 		if (!capacity.tryAcquire(properties.maxConcurrent())) {
 			store.rollback(acceptedRun);
 			throw ChatApiException.capacity("The local chat execution capacity is exhausted.", request.runId());
@@ -206,10 +207,8 @@ public class ChatService {
 		});
 	}
 
-	private void requireRuntimeReady() {
-		if (instanceGuard != null) {
-			instanceGuard.requireReady();
-		}
+	private <T> T withExecutionPermit(Supplier<T> operation) {
+		return instanceGuard == null ? operation.get() : instanceGuard.withExecutionPermit(operation);
 	}
 
 	private ChatStore.InstanceOwnership currentOwnership() {
@@ -298,7 +297,8 @@ public class ChatService {
 			}
 			ChatModelRequest modelRequest = new ChatModelRequest(run.message(), run.history());
 			try {
-				attempt = store.prepareAttempt(run, modelRequest, modelClient.dispatchProfile());
+				attempt = withExecutionPermit(
+						() -> store.prepareAttempt(run, modelRequest, modelClient.dispatchProfile()));
 			}
 			catch (ChatApiException exception) {
 				failAndReport(run, emitter, exception.code(), sequence);
@@ -311,8 +311,15 @@ public class ChatService {
 			}
 			// T2 is committed. A later cancel may race the physical call, but the
 			// Attempt remains conservatively possible-dispatch in every case.
-			requireRuntimeReady();
-			call = modelClient.start(modelRequest, remaining);
+			try {
+				Duration dispatchTimeout = remaining;
+				call = withExecutionPermit(() -> modelClient.start(modelRequest, dispatchTimeout));
+			}
+			catch (ChatApiException exception) {
+				settleUnknownUnlessCompleted(attempt);
+				failAndReport(run, emitter, exception.code(), sequence);
+				return;
+			}
 			store.dispatchStarted(attempt);
 			chunks = new ChunkWriter(run, emitter, deadlineNanos);
 			while (true) {
