@@ -1,11 +1,12 @@
-package dev.ragent.next.identity;
+package dev.ragent.next.application;
 
 import java.time.Clock;
 import java.util.Locale;
 import java.util.UUID;
 import java.util.regex.Pattern;
 
-import dev.ragent.next.application.AccountChatCoordinator;
+import dev.ragent.next.identity.AccountMaintenanceProperties;
+import dev.ragent.next.identity.AccountRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.ApplicationArguments;

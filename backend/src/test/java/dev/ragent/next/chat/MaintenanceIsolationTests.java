@@ -15,6 +15,7 @@ import org.springframework.boot.builder.SpringApplicationBuilder;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.core.env.Environment;
+import org.springframework.scheduling.annotation.ScheduledAnnotationBeanPostProcessor;
 
 @SpringBootTest
 class MaintenanceIsolationTests extends PostgresIntegrationTest {
@@ -57,6 +58,8 @@ class MaintenanceIsolationTests extends PostgresIntegrationTest {
 		try {
 			assertThat(maintenance.getBeanNamesForType(Flyway.class)).isEmpty();
 			assertThat(maintenance.getBeanNamesForType(RunRecovery.class)).isEmpty();
+			assertThat(maintenance.getBeanNamesForType(ScheduledAnnotationBeanPostProcessor.class))
+				.isEmpty();
 			assertThat(jdbc.sql("select enabled from account where id = :id")
 				.param("id", maintenanceTarget)
 				.query(Boolean.class)

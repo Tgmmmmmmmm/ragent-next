@@ -81,7 +81,9 @@ Netty、受限 Nginx Gateway 继续复用；Compose 为本地交付方式。
 - 账户撤销协调（N2）：禁用与改密由应用层协调器在同一个数据库短事务内完成：Identity
   只更新账户状态、口令哈希与会话版本，Chat 通过自身拥有的 Run 撤销接口处理目标账户
   活动 Run；Identity 不持有 Chat SQL 或 Schema 知识，不使用两个独立提交规避模块边界。
-  锁顺序统一为账户记录→活动 Run，Chat 准入与成功提交同样先锁账户再锁会话，避免死锁。
+  维护命令入口位于 application 层，不放入 Identity，避免 identity→application→chat→
+  identity 包级循环。锁顺序统一为账户记录→活动 Run，Chat 准入与成功提交同样先锁账户
+  再锁会话，避免死锁。
 - 隔离与数据模型（D2/D3）：每个私有资源操作均根据服务端认证身份验证所有权，客户端
   UUID 只用于定位和幂等，不是授权；跨账户私有资源拒绝。PostgreSQL + Spring JDBC
   （优先标准 JdbcClient/JdbcTemplate）+ Flyway 及数据库约束。六个核心逻辑实体：
