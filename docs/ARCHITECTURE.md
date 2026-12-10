@@ -62,6 +62,77 @@ F-09 已完成，v0.1.0 Tag/Release 已发布；部署未获授权。Release 不
 
 开发可使用 IDE/前台 Maven 与 Vite 命令（模型相关运行须满足隔离）；受控集成和首版交付优先 Compose + 同源 UI/API（Spring Boot 提供 React 静态资源）。宿主端口只绑定 loopback；容器网络按实际隔离验证。Compose/框架负责生命周期，必要包装保持薄；不继承 Win32/C# 启动器，不自建 PID/锁/进程身份系统。使用独立 Compose 项目和资源名，不操作旧项目。
 
+## v0.2.0 已批准架构合同（第五轮 Rev.1 / 未实施）
+
+保持模块化单体、单应用实例、单 Maven 后端工程及独立前端工程。React/TypeScript 经同源
+REST + POST SSE 访问 Spring MVC/Security。Identity 负责账户及认证，Chat 负责会话、
+执行、预算和模型调用；Run、Attempt、Budget 是 Chat 内部业务概念，不各自建设通用平台。
+JDBC 短事务连接本地 PostgreSQL；现有 ModelClient、Fake/Stub/Live、WebClient/Reactor
+Netty、受限 Nginx Gateway 继续复用；Compose 为本地交付方式。
+
+- 认证（D1）：Spring Security 标准 Session 认证；用户名、密码与成熟 PasswordEncoder
+  （此前讨论优先 BCrypt，具体实现按标准能力核定）。Session 保存在应用内存，重启后
+  重新登录；Cookie 使用 HttpOnly、
+  SameSite 并适配实际本地 HTTP 拓扑。保留 loopback、Host/Origin、同源及 CSRF 防护，
+  登录失败保护有界。维护者以受控本地命令初始化/创建、禁用账户及重置密码；不建设
+  管理后台、JWT、OAuth、SSO、独立认证服务或 Spring Session/Redis。账户禁用或密码
+  重置后旧 Session 不得继续获得业务权限；已派发执行按现有取消生命周期安全收尾并保留
+  费用记录。
+- 隔离与数据模型（D2/D3）：每个私有资源操作均根据服务端认证身份验证所有权，客户端
+  UUID 只用于定位和幂等，不是授权；跨账户私有资源拒绝。PostgreSQL + Spring JDBC
+  （优先标准 JdbcClient/JdbcTemplate）+ Flyway 及数据库约束。六个核心逻辑实体：
+  Account（身份、密码哈希、账户状态）、Conversation（所有者、标题、模式、时间）、
+  Turn（完整成功 user/assistant 消息对）、Run（请求身份、幂等、业务终态、失败原因）、
+  Attempt（可能派发状态、用量、预留及结算）、LiveGrant（授权范围、目标、期限、额度、
+  费率）。关系：Account 1:N Conversation，Conversation 1:N Run，Run 0..1 成功 Turn，
+  Run 0..1 Attempt，LiveGrant 1:N Attempt。金额用精确十进制数。不持久保存失败输入、
+  取消后部分回答、SSE chunk、原始模型响应和完整模型请求日志；删除会话删除聊天正文
+  与标题，必要无正文执行记录、幂等标识与费用记录独立保留。
+- 执行与幂等（D4/D5）：保留 RUNNING、SUCCEEDED、CANCELLED、FAILED；RUNNING 只能成功
+  转换到一个终态，终态不可反转；SUCCEEDED 与完整 Turn 原子提交，CANCELLED/FAILED 不
+  提交 Turn。四阶段：T1 接收 Run（认证、所有权、幂等、容量及上下文检查，持久
+  RUNNING）；T2 派发准入（再次检查 Run、授权、期限及预算，持久创建唯一 Attempt 并
+  预留额度，事务提交成功后才允许 ModelClient.start()）；T3 模型网络执行（不持长事务
+  或业务锁，竞争唯一业务终态，成功原子提交完整 Turn）；T4 费用及物理收尾（幂等结算
+  或保留未知预留，实际 transport 与 worker 退出后才释放容量）。已接收 Run ID 不得
+  再次派发；重复请求可返回冲突，由客户端查询持久结果；旧请求不得隐式重建已删除会话。
+  不承诺跨 PostgreSQL/Provider 分布式 exactly-once；禁止隐藏重试、fallback、auth
+  refresh 或隐式工具调用。
+- 持久 Live 授权与预算（D6/D7）：唯一真实 Provider 路径沿用
+  `https://api.deepseek.com/chat/completions`、`deepseek-flash`、thinking disabled，
+  F-12 须核实当前可用性/规格/费率。以一个有效的产品运行授权为主，持久绑定目标、数据
+  政策、生效/到期时间、累计调用次数、单次 Token、费用上限及费率、deadline、状态；
+  可撤销，异常可冻结。API Key 通过维护者受控只读 secret 文件注入，不保存至数据库、
+  浏览器、Git 或 AI 上下文。共享预算：可用额度 = 授权额度 - 已结算费用 - 未释放预留；
+  每次真实派发前以数据库短事务原子预留，预算不足拒绝；known usage 按授权费率快照
+  估算幂等结算，unknown usage 持续占用保守预留（单次未知费用不必冻结整个 Live，只要
+  余额覆盖后续请求且无安全异常）；超预留、额外请求或异常用量冻结 Live 并人工处理；
+  重启、会话删除、账户删除、授权续期不得隐式清零累计消费及未知预留。
+- 上下文与资源（D8）：持久历史与模型上下文分离；先计入 System Prompt 及当前输入，
+  再从最近成功 Turn 向前选择可完整容纳的连续历史，最后按时间顺序发送；不截断单个
+  Turn、不自动摘要；失败、取消、部分结果不进入成功上下文。优先复用保守 UTF-8 字节
+  估算，不视为精确 tokenizer。明确取消会话空闲 30 分钟自动删除机制：持久会话不因
+  空闲、退出登录或重启删除；达到容量上限优先明确拒绝并提示维护，不静默淘汰历史或
+  有效幂等记录。
+- 恢复与单实例（D10/D11）：启动时先迁移、检查一致性及恢复遗留 Run，再开放 Chat；
+  恢复须幂等，不自动重跑、不恢复部分生成、不继续旧后台任务。RUNNING 且无可能派发
+  Attempt → FAILED（确定未派发）；RUNNING 且有可能派发 Attempt → FAILED（Provider
+  结果未知）；已 SUCCEEDED/CANCELLED/FAILED 保留业务终态；未结算或未知费用保留保守
+  预留；数据库不可用拒绝新派发；数据不一致或预算异常禁止 Live。保持 Compose 单实例，
+  验证 PostgreSQL 标准互斥保护（advisory lock 为候选）的适用性；不自建分布式锁、
+  leader election、故障接管或进程监管器。Flyway 版本迁移，不修改已发布 migration；
+  备份使用 PostgreSQL 标准 pg_dump/pg_restore，备份前停止新 Live 派发并完成执行收尾，
+  备份包括账户、会话、历史、Run、Attempt、授权；备份不进 Git、CI 日志或 AI 上下文。
+  实际恢复到独立数据库验证登录、历史、隔离、预算及迁移；从备份恢复后旧 Live 授权
+  必须冻结或失效，经维护者确认后重新显式授权；正常重启无需重新授权。由受支持的备份
+  恢复流程强制执行；不声称数据库能够识别宿主绕过流程的任意磁盘快照回滚。
+- 依赖边界：引入 Spring Security、PostgreSQL、Spring JDBC、Flyway、Testcontainers、
+  ArchUnit 与一个成熟的 React Markdown 渲染库；不引入 Spring AI、JPA、Redis、MQ、
+  WebFlux 服务端架构、通用 Provider SPI、工作流框架或分布式执行系统。依赖具体版本
+  须在首次引入前核实兼容性、安全、许可证，不进行无目的全栈升级。
+
+以上为已批准设计合同，不是已交付能力；当前运行架构仍为 v0.1.0，F-10–F-13 尚未开始。
+
 ## 演进约束
 
 - 模块化单体，未来按需建立 identity、conversation、execution、model、chat、files、knowledge、rag、tools、memory、agent、evaluation；此表不是目录清单。禁止循环依赖、跨域写表、访问内部 Repository。实际出现边界再自动验证。
@@ -70,7 +141,7 @@ F-09 已完成，v0.1.0 Tag/Release 已发布；部署未获授权。Release 不
 - v0.1.0 唯一生产路径为 WebClient + Reactor Netty；Spring AI/落选依赖已清理。旧 Spring AI
   缺 DONE 的负结果、JDK HttpClient 重放及 Flow 并发缺陷只作历史线索；真实模型、网络和
   预算能力不得由依赖选型或设计批准继承。
-- v0.2.0 优先 PostgreSQL、Spring JDBC、Flyway；数据库约束和短事务保护一致性，不在外部调用中持长事务。不修改已发布 migration；真实 PG 验证约束/并发。单实例、重启未知结果不盲重发；持久预算保守预留、usage/费用未知不当零。
+- v0.2.0 已批准 D1–D11（见上），按 F-10–F-13 与 REL-01–12 验收执行，当前均未开始。优先 PostgreSQL、Spring JDBC、Flyway；数据库约束和短事务保护一致性，不在外部调用中持长事务。不修改已发布 migration；真实 PG 验证约束/并发。单实例、重启未知结果不盲重发；持久预算保守预留、usage/费用未知不当零。
 - v0.3.0 才引入 pgvector，先精确检索基线；文件名不作路径，限制资源，授权过滤前置于外部模型/精排；版本激活原子、撤权立即生效；来源可定位。v0.4.0 实验后选择混合/精排/ANN 等。
 - Agent 工具选择不等于授权；验证完整参数、作用域、次数、费用、时间。审批与完整参数和有效期绑定、一次性消费；未知副作用不重试；恢复重新授权。长期记忆支持隔离、删除和更正。
 

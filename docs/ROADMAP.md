@@ -9,7 +9,7 @@
 | v0.0.1 First Chat | 浏览器一问一答 Fake 增量聊天 | 初始化、首轮 Chat 与隔离 | 首段早于结束、完整文本、基本错误/有界执行、本地访问与 Fake 隔离、E2E、可运行包 |
 | v0.0.2 Local Chat | 临时多轮、取消、失败显示 | 内存会话、Run、事件、幂等和 TTL | 唯一终态、取消与异常竞争、历史与有界状态、浏览器回归 |
 | v0.1.0 Minimal Chat | 一个受控真实 Provider 的本地合成聊天 | 基于真实 Chat 契约做框架准入、网络/费用边界 | Stub 契约及实际有界 Live 证据，完整本地 Chat 回归；无 Live 仅明确 Fake RC，不宣称正式 v0.1.0 |
-| v0.2.0 Reliable Chat | 认证、私有会话、持久化、预算、恢复 | schema、权限、事务、幂等/attempt、重放、单实例、备份 | 真实 PG、访问隔离、预算预留、未知费用/结果、恢复及备份；未就绪不开放真实产品调用 |
+| v0.2.0 Reliable Chat | 认证、私有会话、持久化、预算、恢复、备份 | 第五轮 Rev.1 已批准：D1–D11、F-10–F-13、REL-01–12、参数验证机制 | REL-01–12 全部适用 PASS、适用历史回归、实际运行制品与有界专项真实 Live；未就绪不开放真实产品调用 |
 | v0.3.0 Basic RAG | 上传 TXT/Markdown、摄取、向量检索、带引用问答 | 文件/ACL/文档版本、Embedding、证据和基线 Eval | 授权过滤、原子激活、失败清理、更新/删除/撤权、可定位引用、拒答、真实 PG 与实际授权实验 |
 | v0.4.0 Advanced RAG | 策略对照与检索优化 | 固定数据集、指标、预算及对照条件 | Recall/MRR/NDCG、引用/拒答、延迟/费用；报告负结果，不为达标降低 ACL |
 | v0.5.0 Basic Agent | 单 Agent、只读知识和模拟订单工具 | 框架试验、限步预算、工具参数与授权、任务集 | 有界执行、拒绝越权、取消和失败、任务成功以实际事实评估 |
@@ -33,6 +33,14 @@ Fake/Stub/显式 Live 配置、固定合成 fixture、预算和 UI，并从 main
 app-path 平台记录均已验证；MIN-11 与 MIN-12 关闭。实际供应商账单金额保持
 `UNCONFIRMED`。发布未部署。任务和验收事实以实际 Issue/PR、Git、CI 和发布制品为准。
 
+v0.2.0 Reliable Chat 第五轮最终设计审批稿 Rev.1 已获维护者批准
+（`ROUND_5_DESIGN_APPROVED`）：接受产品范围、D1–D11、F-10–F-13、REL-01–12 验收及
+参数验证机制；仅批准设计，不授权任何仓库操作或实施。F-10–F-13 均未开始，REL 全部
+`NOT_RUN`。当前任务为权威文档同步（`DOCUMENT_SYNC_AUTHORIZED`）：仅允许指定文档的
+本地编辑和必要只读检查；Git 写入、远端操作、代码实施、真实模型调用、合并与发布均
+未授权（`IMPLEMENTATION_NOT_AUTHORIZED`）。已知研发基线 main 为
+`15e704db56adfb7a36fea32076ce06667386c7dc`；远端实时 HEAD 以实际仓库为准。
+
 | ID | 状态 / 前置 | 任务与退出条件 |
 |---|---|---|
 | F-01 | DONE | 最小初始化：新独立仓库、固定工具链可构建、Wrapper/锁文件、基本测试与 CI 实际运行，README 记录命令。 |
@@ -44,6 +52,10 @@ app-path 平台记录均已验证；MIN-11 与 MIN-12 关闭。实际供应商�
 | F-07 | DONE | 框架准入与最小模型边界：已淘汰 Spring AI 2.1.0，确定 WebClient + Reactor Netty；统一 Fake 与 Adapter 的 ChatService、Store、执行和 SSE 路径，完成明确终止、无重试、不可重置 deadline、有界读取、取消与真实 transport 退出及适用错误映射。已合并到 main `c6e405407420a0cc68768c26272f5da6d3d18945`。 |
 | F-08 | DONE | 受控 Minimal Chat：Fake 默认、Stub 和显式 fail-closed Live 模式、安全拓扑、只读 secret、固定合成 fixture、预算、取消/超时、UI 模式和 usage 已合并；Stub via Nginx、物理请求计数及外网隔离通过，精确 PR CI 与增量独立审查通过。真实 Live 未启动，MIN-11 未运行。 |
 | F-09 | DONE / v0.1.0 RELEASED | 正式验收与发布：FIRST/LOCAL/MIN-01–12 完成，受控 DeepSeek Live 与平台记录确认，v0.1.0 Release 已发布；未部署。实际供应商账单金额保持 `UNCONFIRMED`。 |
+| F-10 | NOT_STARTED / 待授权 | 认证与持久聊天基础：PG/JDBC/Flyway/Testcontainers、认证、所有权、持久 Conversation/Run/Turn、基础会话管理。退出条件：真实 PG 上可登录、多轮、持久历史、账户隔离的 Fake Chat。前置：权威文档同步完成并通过独立审查，维护者另行授权 F-10。 |
+| F-11 | NOT_STARTED / 待授权 | 可靠执行与持久预算：Attempt、事务、唯一终态、持久幂等、预算预留、取消竞争、单实例、重启恢复。退出条件：真实 PG + Stub 验证可靠链路；仍不开放真实产品调用。 |
+| F-12 | NOT_STARTED / 待授权 | Reliable Chat 产品化：持久产品授权、自由文本、安全 Markdown、代码复制、重命名、预算展示、资源参数、备份恢复。退出条件：完整候选产品，具备申请专项 Live 验收条件。 |
+| F-13 | NOT_STARTED / 待授权 | 正式验收与发布：完整 REL、适用历史回归、独立审查、专项 Live、精确 Main 与实际制品。退出条件：单独批准后正式发布 v0.2.0。 |
 
 F-01 是短准备工作，不是 Bootstrap 版本。初始仓库尚未存在时允许经明确授权提交并推送基线；首个代码任务采用分支与 PR。没有远端/CI 时如实记录缺口并请求明确替代方案，不能以长期本地闭门开发代替计划。F-04 开工前已先合并 v0.0.2 文档交接；v0.1.0 文档交接合并只形成 F-07 进入门禁，不构成框架试验、代码实施、依赖引入、Live、验收、合并或发布授权。即使文档合同已同步，仍须维护者另行授权 F-07。
 
@@ -75,6 +87,35 @@ F-01 是短准备工作，不是 Bootstrap 版本。初始仓库尚未存在时�
 详细 Chat 行为、协议、安全与验收矩阵以 [CHAT](design/CHAT.md) 为准。上述合同不代表
 实现事实；框架准入结果、真实调用能力和验收状态不得由文档自动继承。
 
+### v0.2.0 已批准合同基线（第五轮 Rev.1，均未实施）
+
+- 已批准合同 D1–D11：D1 身份认证（Spring Security 标准 Session、成熟 PasswordEncoder、
+  禁用/重置后旧 Session 失效）；D2 私有数据隔离（服务端认证身份验证所有权，跨账户
+  私有资源拒绝）；D3 持久数据模型（PostgreSQL、Spring JDBC、Flyway；
+  Account/Conversation/Turn/Run/Attempt/LiveGrant 六实体）；D4 业务状态与幂等
+  （RUNNING 唯一转终态，已接收 Run ID 不重复派发）；D5 短事务与模型派发（T1–T4，
+  先提交 Attempt 与预留再 ModelClient.start()，不承诺跨系统 exactly-once）；D6 持久
+  Live 授权（唯一 Provider 路径与模型沿用 F-09 基线，F-12 须核实）；D7 持久预算
+  （共享预算，known 幂等结算、unknown 保守预留）；D8 上下文与资源管理（System Prompt
+  计入预算，最近成功 Turn 连续窗口；取消会话空闲 30 分钟自动删除机制，持久会话不因
+  空闲/退出登录/重启删除，容量有界）；D9 API 与产品体验（REST +
+  POST SSE 延续，认证与会话管理能力，安全 Markdown；具体 URL/JSON 不冻结）；D10 异常
+  恢复与单实例（启动恢复遗留 Run，不自动重跑）；D11 迁移、备份和恢复（Flyway、
+  pg_dump/pg_restore，恢复后旧 Live 授权冻结或失效）。详细合同以
+  [CHAT](design/CHAT.md) 为准。
+- 旧合同替代：进程内预算→持久预算；15 分钟/4 次 POST/0.10 USD→持久有界授权；会话空闲
+  TTL→持久会话；刷新即丢失→持久结果查询；UNKNOWN 必须 New Chat→确定上下文后允许
+  继续；两个固定合成 fixture→产品模式取消；仅合成数据→研发保留、产品扩大至非敏感
+  普通文本；旧资源数值统一重新核定。FIRST/LOCAL/MIN 历史 PASS 仍为原版本事实，不回溯
+  修改；被替代旧断言标明替代关系，不要求同时满足冲突合同。
+- 候选参数未冻结：输入/输出字符、Token、请求体、总 deadline、Session 空闲期限等扩大
+  值为候选，须按核定事项在对应任务前验证；单实例、并发 1、零队列已批准。未核定的
+  依赖版本、物理 Schema、资源参数、模型规格和费率不得标为已验证。
+- 前置与退出门禁：F-10 前置为权威文档同步完成并通过独立审查；各任务退出条件见任务
+  表；REL-01–12 验收矩阵与参数验证机制见 [CHAT](design/CHAT.md)。正式发布要求完整
+  当期验收、适用历史回归、实际运行制品和有界真实 Live 证据；必需 FAIL/NOT_RUN 阻断
+  发布；合并、发布与部署仍分别单独批准。
+
 ## 3. 引入时间表（阶段，不是日历工期）
 
 | 内容 | 最早引入 / 触发条件 | 不提前做 |
@@ -98,6 +139,7 @@ F-01 是短准备工作，不是 Bootstrap 版本。初始仓库尚未存在时�
 | Spring Security | 首次本地访问防护需要时选用；正式认证 v0.2.0 | 自制认证协议 |
 | PostgreSQL、Spring JDBC、Flyway、Testcontainers | v0.2.0，开始持久化功能 | 之前建库/表；H2 替代 PG 特有语义 |
 | 预算持久化、物理 attempt、重启恢复、备份恢复 | v0.2.0，真实产品调用与发布前 | 未知结果重跑、自动接管 |
+| 安全 Markdown 渲染、代码复制 | v0.2.0 F-12 产品化前 | 原始 HTML、自动加载外部图片、代码执行 |
 | pgvector、Embedding、文件、TXT/Markdown、RAG Eval | v0.3.0 | 提前验证向量库、PDF/OCR 全覆盖 |
 | 改写、混合检索/RRF、精排、ANN（按实测） | v0.4.0 | 全策略强制上线 |
 | Agent 框架试验、工具注册、Agent Eval | v0.5.0 | 多 Agent、通用编排 |
