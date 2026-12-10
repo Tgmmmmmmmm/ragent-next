@@ -136,7 +136,7 @@ docker compose --profile verify run --rm --no-deps account-init `
   --spring.main.web-application-type=none `
   --app.maintenance.command=upsert-product-grant `
   --app.maintenance.grant-key=product-local `
-  --app.maintenance.budget-scope=product-local-budget `
+  --app.maintenance.budget-scope=product-global `
   --app.maintenance.valid-from=2026-12-10T00:00:00Z `
   --app.maintenance.expires-at=2026-12-17T00:00:00Z `
   --app.maintenance.max-calls=20 `
@@ -146,17 +146,24 @@ docker compose --profile verify run --rm --no-deps account-init `
   --app.maintenance.max-cost-usd=1.00
 ```
 
-对已有 ACTIVE grant 再次执行 `upsert-product-grant` 会续期/调整上界，但保留同一
-`budget-scope` 下的累计调用、已结算费用和 unknown 预留；降低到已消费值以下会拒绝。
-使用命令 `product-grant-status`、`revoke-product-grant`、`freeze-product-grant` 或
-`resume-product-grant` 进行状态维护；后三者还需非敏感
-`--app.maintenance.state-reason=<reason>`。
+全部 PRODUCT Grant 强制使用单一 `product-global` 预算域。新建、撤销、切换或续期
+Grant 都共享累计调用、已结算费用、unknown 预留和全局异常状态；降低到已消费值以下
+会拒绝，且同一时间只允许一个 ACTIVE PRODUCT Grant。对已有 ACTIVE Grant 再次执行
+`upsert-product-grant` 会续期/调整上界但保留累计消费；显式追加额度使用
+`append-product-grant-budget`、`--app.maintenance.additional-calls`、
+`--app.maintenance.additional-cost-usd` 和非敏感 `--app.maintenance.evidence`。
+使用 `product-grant-status`、`revoke-product-grant` 或 `freeze-product-grant` 进行
+状态维护；撤销与冻结还需 `--app.maintenance.state-reason=<reason>`。ACTIVE 只能通过
+`resume-product-grant` 和明确的 `--app.maintenance.evidence` 恢复，REVOKED 不能普通恢复。
 
 unknown 预留只能依据可靠证据显式处理。已知供应商用量时提供
 `resolve-unknown-attempt`、`--app.maintenance.attempt-id=<uuid>`、
 `--app.maintenance.input-tokens`、`--app.maintenance.output-tokens`、
 可选 `--app.maintenance.cached-input-tokens` 和非敏感证据说明；证据确认未计费时可省略
 Token，只记录证据释放预留。`unknown` 不会因重启、续期、删会话或删除账户自动清零。
+收到但非法、不一致或超预留言的 Provider usage 会保留费用并以未解决异常冻结整个
+PRODUCT 域。逐条以 `resolve-product-anomaly` 和证据完成审查后，仍需使用
+`confirm-product-budget-review` 明确确认恢复备份或全局费用一致性，再显式 resume。
 
 ## PostgreSQL 备份与恢复
 
@@ -166,8 +173,11 @@ Token，只记录证据释放预留。`unknown` 不会因重启、续期、删�
 ```powershell
 docker compose stop app
 pwsh -NoProfile -File scripts/postgres-maintenance.ps1 -Action Backup `
-  -ComposeProject ragent-next -SourceDatabase ragent
+  -ComposeProject ragent-next -SourceDatabase ragent -ConfirmAppStopped
 ```
+若确有已确认停止的遗留实例占用需要作为恢复证据保留，可通过直连合成 PostgreSQL 容器并
+同时提供 `-PreserveStoppedOccupancy` 与精确 `-ExpectedOccupancyInstanceId <uuid>`；
+脚本不会清除该记录。普通备份仍拒绝 RUNNING Run 和活动实例锁。
 
 恢复验证只创建新的独立数据库，不覆盖本地体验库：
 
@@ -178,11 +188,13 @@ pwsh -NoProfile -File scripts/postgres-maintenance.ps1 -Action RestoreVerify `
   -RestoreDatabase ragent_restore_<timestamp>
 ```
 
-脚本用 `pg_restore --exit-on-error` 恢复，验证 Flyway 历史，冻结 PRODUCT 授权，将遗留
-RUNNING 请求恢复为不自动派发的 FAILED，并保留 unknown 预留和已有实例占用。若恢复库仍有
-占用标记，脚本拒绝宣称可直接启动；必须先确认对应旧实例和 transport 已停止，再按精确
-UUID 显式解除。实际登录、双账户隔离、历史、费用、旧授权冻结和无自动重派发由
-`PostgresBackupRestoreTests` 在独立合成库中验证。备份文件和测试库不属于发布制品。
+脚本用 `pg_restore --exit-on-error` 恢复，验证 Flyway 历史，冻结 PRODUCT Grant 和全局
+预算门，将遗留 RUNNING 请求恢复为不自动派发的 FAILED，并保留 unknown 预留和已有实例占用。
+若恢复库仍有占用标记，脚本输出 `webStartup=BLOCKED`；必须先确认对应旧实例和 transport
+已停止，再按精确 UUID 显式解除。恢复后的普通 resume 或新授权不能绕过全局费用审查。
+实际登录、双账户隔离、历史、费用、旧授权冻结和无自动重派发由
+`PostgresBackupRestoreTests` 在独立合成库中验证；支持脚本本身的备份恢复也需在独立合成
+Compose/PG 环境执行。备份文件和测试库不属于发布制品。
 
 启动受控 canary，并验证 control 网络可达、Fake-only 网络拒绝、本地 Fake
 仍可用：
@@ -313,9 +325,10 @@ Live key 只允许由维护者从宿主机变量 `RAGENT_NEXT_KEY` 在专用运�
 - Fake/Stub 保持短 deadline/E2E 配置。产品候选统一为 Live deadline 120 秒、
   emitter 125 秒、浏览器 130 秒、Nginx 130 秒；单次输入 Token 32,768、输出 Token
   4,096。真实 Live 并发 1、单会话并发 1、零等待队列。
-- F-12 产品授权使用持久 PRODUCT grant 和独立 `budget_scope`；研发 Stub grant 使用
-  `STUB_SYNTHETIC`，两者不能互借。真实调用只能经持久 Attempt/T2 预留进入既有 T3/T4，
-  正常重启保留累计消费，旧备份恢复会冻结 PRODUCT 授权。
+- F-12 产品授权使用持久 PRODUCT grant，并以唯一 `product-global` scope 串行化全局累计
+  调用、费用、unknown 和异常门；研发 Stub grant 使用 `STUB_SYNTHETIC`，两者不能互借。
+  真实调用只能经持久 Attempt/T2 预留进入既有 T3/T4，正常重启、切换或新建 Grant 保留
+  累计消费，旧备份恢复会冻结 PRODUCT Grant 和全局预算门。
 - `GET /api/chat/status` 展示模式、Provider/模型、授权状态、到期、估算已结算费用、
   未释放预留、可用估算和 unknown 数；供应商实际账单始终为 `UNCONFIRMED`，不冒充本地估算。
 - `PATCH /api/conversations/{id}` 支持手动重命名。默认标题仍取首条成功用户消息的有界

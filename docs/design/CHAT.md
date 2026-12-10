@@ -499,7 +499,7 @@ v0.1.0 Tag/Release 及同一已验制品。供应商账单金额不冒充已知�
 
 ### F-12 核定与实现候选
 
-2026-12-10 根据 DeepSeek 官方
+2026-12-11 根据 DeepSeek 官方
 [Models & Pricing](https://api-docs.deepseek.com/quick_start/pricing/) 与
 [Chat Completions API](https://api-docs.deepseek.com/api/create-chat-completion/) 核定：
 
@@ -509,7 +509,8 @@ v0.1.0 Tag/Release 及同一已验制品。供应商账单金额不冒充已知�
 - 请求固定 `stream=true`、`stream_options.include_usage=true`、
   `thinking.type=disabled`。官方以 SSE data-only 帧流式返回，最后 token usage 附在
   `[DONE]` 前最后一个 choice 上；usage 可包含 `prompt_cache_hit_tokens` 与
-  `prompt_cache_miss_tokens`。
+  `prompt_cache_miss_tokens`。收到非空 usage 时必须完整校验 prompt/completion、命中/
+  未命中、total 及重复缓存字段的一致性；完全未收到 usage 才是普通 unknown。
 - 费率快照采用官方高峰非缓存保守值：缓存命中输入 USD 0.006/百万 Token、未命中输入
   USD 0.30/百万 Token、输出 USD 1.20/百万 Token。本地估算不声明等于供应商实际账单。
 - F-12 候选统一资源为输入 8,000 code points、输出 16,000 code points、输入 Token
@@ -517,12 +518,15 @@ v0.1.0 Tag/Release 及同一已验制品。供应商账单金额不冒充已知�
   30 分钟；Live 并发保持 1、单会话并发 1、零等待队列。
 - 持久 `live_grant` 绑定 PRODUCT 环境、非敏感普通文本数据政策、目标/模型、生效/到期、
   累计调用/费用上界、单次 Token、deadline、缓存命中/未命中/输出费率快照和
-  `budget_scope`。研发 `STUB_SYNTHETIC` 授权与 PRODUCT 授权在派发事务中强制隔离。
+  `budget_scope`。全部 PRODUCT Grant 使用唯一 `product-global` 域，共享累计调用、费用、
+  unknown 和全局异常门；研发 `STUB_SYNTHETIC` 授权与 PRODUCT 授权在派发事务中强制隔离。
 - 旧 Live grant 文件、进程内 `ChatCallBudget` 和可绕过持久预算的入口已移除。真实调用
   只能经 T2 持久预留、T3 唯一终态和 T4 幂等结算；单次 unknown 保留预留但不冻结全部
   Live，超预留、异常用量或证据不一致冻结授权并要求显式维护处理。
 - 对话增加 `mode` 并纳入账户查询与上下文读取；Fake/Stub 历史不会进入 Live 上下文。
-  上下文先计入 System Prompt 与当前输入，再从最近成功 Turn 向前选择连续完整窗口。
+  上下文先计入 System Prompt 与当前输入，再从最近成功 Turn 向前选择连续完整窗口；
+  Provider 请求使用与实际 HTTP 发送相同的 JSON 序列化字节，并在 128 KiB 上限内从最旧
+  完整 Turn 开始缩减，System/current 不可容纳时派发前拒绝。
 - UI 使用 `react-markdown@10.1.0`（MIT），禁用原始 HTML、自动外部图片和危险链接协议；
   支持代码块复制、手动重命名、首条成功消息有界标题，以及模式、授权、到期、估算费用、
   未释放预留、unknown 数和“供应商账单 UNCONFIRMED”展示。

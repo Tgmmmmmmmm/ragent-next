@@ -160,11 +160,16 @@ session advisory lock、持久实例占用和 guarded recovery；Stub 只使用�
 分布式 exactly-once 保证。F-12 已进入产品化候选，真实 Live 出站仍关闭。
 
 F-12 通过 V4 前向 migration 保持 V1/V2/V3 不变，增加 Conversation 模式、PRODUCT
-授权政策与 budget scope、缓存命中/未命中费率快照、Attempt cached-token 和显式
-unknown 处理元数据。产品 Live 使用数据库 grant key；旧的 grant 文件与进程内预算已移除。
+授权政策与唯一 `product-global` budget scope、全局异常门、缓存命中/未命中费率快照、
+Attempt cached-token/anomaly 和显式 unknown 处理元数据。产品 Live 使用数据库 grant
+key；旧的 grant 文件与进程内预算已移除。不同 PRODUCT Grant 共享累计调用、费用、
+unknown 与异常状态，数据库约束禁止第二预算 scope，并限制同一时间仅一个 ACTIVE Grant。
 T1 在持久事务中选择完整最近成功 Turn 连续窗口，拒绝上下文模式下错配或单 Turn 截断；
-T2 强制 PRODUCT/STUB_SYNTHETIC 环境、数据政策、目标、deadline、Token 上界和费率匹配。
-备份恢复恢复遗留 Run 为不自动派发终态、冻结 PRODUCT 授权、保留 unknown 预留和占用标记。
+T2 强制 PRODUCT/STUB_SYNTHETIC 环境、数据政策、目标、deadline、Token 上界和费率匹配，
+并在全局 PRODUCT 锁下串行聚合预留。Provider 请求以最终 HTTP 序列化字节复核定长窗口；
+收到非空 usage 后严格校验缓存、prompt、completion 与 total 一致性，异常保留预留并冻结
+全局 PRODUCT 域。备份恢复将遗留 Run 转为不自动派发终态、冻结 PRODUCT Grant 与全局门、
+保留 unknown 预留和占用标记。
 
 `SingleInstanceGuard` 内使用一个公平本地读写执行许可关闭实例内竞争：T1、T2 和
 `ModelClient.start` 在读取许可内先确认未感知 LOST，再执行各自的最终边界。T1/T2 的读取

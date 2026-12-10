@@ -1,6 +1,7 @@
 package dev.ragent.next.chat;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -13,6 +14,8 @@ import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.UUID;
 
+import javax.sql.DataSource;
+
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.DisplayName;
@@ -24,12 +27,14 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import tools.jackson.databind.ObjectMapper;
 
 @SpringBootTest
 @AutoConfigureMockMvc
+@ActiveProfiles("test")
 @DisplayName("REL-11 standard PostgreSQL backup and isolated restore")
 class PostgresBackupRestoreTests {
 
@@ -41,6 +46,7 @@ class PostgresBackupRestoreTests {
 	private static final UUID UNKNOWN_RUN_ID = UUID.randomUUID();
 	private static final UUID RUNNING_RUN_ID = UUID.randomUUID();
 	private static final UUID GRANT_ID = UUID.randomUUID();
+	private static final UUID OLD_INSTANCE_ID = UUID.randomUUID();
 	private static final Path DUMP = createDump();
 	private static final String RESTORED_URL = createRestoredDatabase();
 
@@ -52,6 +58,9 @@ class PostgresBackupRestoreTests {
 
 	@Autowired
 	private JdbcClient jdbc;
+
+	@Autowired
+	private DataSource dataSource;
 
 	@DynamicPropertySource
 	static void restoredDatabaseProperties(DynamicPropertyRegistry registry) {
@@ -114,9 +123,35 @@ class PostgresBackupRestoreTests {
 			.param("id", RUNNING_RUN_ID)
 			.query(Integer.class)
 			.single()).isZero();
-		assertThat(jdbc.sql("select to_regclass('ragent_runtime.instance_occupancy') is null")
-			.query(Boolean.class)
-			.single()).isTrue();
+		assertThat(jdbc.sql("""
+				select instance_id
+				from ragent_runtime.instance_occupancy where id = 1
+				""")
+			.query(UUID.class)
+			.single()).isEqualTo(OLD_INSTANCE_ID);
+
+		InstanceOccupancyStore occupancy = new InstanceOccupancyStore(dataSource);
+		try (var connection = dataSource.getConnection()) {
+			assertThatThrownBy(() -> occupancy.claim(connection, UUID.randomUUID(),
+					Instant.now()))
+				.isInstanceOf(IllegalStateException.class)
+				.hasMessageContaining("occupancy is still active");
+		}
+		occupancy.releaseForMaintenance(OLD_INSTANCE_ID);
+		assertThat(jdbc.sql("select count(*) from ragent_runtime.instance_occupancy")
+			.query(Integer.class)
+			.single()).isZero();
+		UUID replacementInstanceId = UUID.randomUUID();
+		try (var connection = dataSource.getConnection()) {
+			occupancy.claim(connection, replacementInstanceId, Instant.now());
+			assertThat(occupancy.current(connection)).contains(replacementInstanceId);
+		}
+		assertThat(jdbc.sql("select state from product_budget_guard where id = 1")
+			.query(String.class)
+			.single()).isEqualTo("FROZEN");
+		assertThat(jdbc.sql("select count(*) from model_attempt where usage_state = 'UNKNOWN'")
+			.query(Integer.class)
+			.single()).isEqualTo(1);
 	}
 
 	@AfterAll
@@ -218,7 +253,7 @@ class PostgresBackupRestoreTests {
 							cache_miss_input_usd_per_token, created_at, updated_at)
 					values (?, 'backup-product', 'PRODUCT', 'api.deepseek.com', 'deepseek-flash',
 						'PRODUCT_NON_SENSITIVE', 'ACTIVE', ?, ?, 2, 32768, 4096, 1.00,
-						0.0000003, 0.0000012, 120000, 'backup-budget',
+						0.0000003, 0.0000012, 120000, 'product-global',
 						'https://api-docs.deepseek.com/quick_start/pricing/', CURRENT_DATE,
 						0.000000006, 0.0000003, ?, ?)
 					""")) {
@@ -228,6 +263,20 @@ class PostgresBackupRestoreTests {
 				statement.setTimestamp(4, Timestamp.from(now));
 				statement.setTimestamp(5, Timestamp.from(now));
 				statement.executeUpdate();
+			}
+			try (var statement = connection.createStatement()) {
+				statement.execute("create schema if not exists ragent_runtime");
+				statement.execute("""
+						create table ragent_runtime.instance_occupancy (
+							id smallint primary key,
+							instance_id uuid not null,
+							acquired_at timestamptz not null,
+							constraint instance_occupancy_singleton check (id = 1)
+						)
+						""");
+				statement.execute("""
+						insert into ragent_runtime.instance_occupancy (id, instance_id, acquired_at)
+						values (1, '""" + OLD_INSTANCE_ID + "', now())");
 			}
 			try (var statement = connection.prepareStatement("""
 					insert into model_attempt
@@ -311,6 +360,13 @@ class PostgresBackupRestoreTests {
 							state_reason = 'Restored backup requires explicit authorization review',
 							updated_at = now()
 						where environment = 'PRODUCT' and state = 'ACTIVE'
+						""");
+				statement.executeUpdate("""
+						update product_budget_guard
+						set state = 'FROZEN',
+							state_reason = 'Restored backup requires explicit fee and authorization review',
+							updated_at = now()
+						where id = 1
 						""");
 			}
 			connection.commit();

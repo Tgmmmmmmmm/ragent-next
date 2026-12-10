@@ -6,6 +6,8 @@ param(
     [string]$ComposeProject = 'ragent-next',
     [string]$PostgresContainer,
     [switch]$ConfirmAppStopped,
+    [switch]$PreserveStoppedOccupancy,
+    [string]$ExpectedOccupancyInstanceId,
     [string]$SourceDatabase = 'ragent',
     [string]$BackupPath,
     [string]$RestoreDatabase
@@ -95,14 +97,32 @@ if ($Action -eq 'Backup') {
     if (Test-Path -LiteralPath $BackupPath) {
         throw "Backup path already exists: $BackupPath"
     }
+    if (-not $ConfirmAppStopped) {
+        throw 'ConfirmAppStopped is required before a maintenance backup'
+    }
+
+    $lockAvailable = (Invoke-Postgres -Database $SourceDatabase `
+        -Sql 'select pg_try_advisory_lock(23152722451515731)').Trim()
+    if ($lockAvailable -ne 't') {
+        throw 'A Web runtime still holds the persistent instance advisory lock'
+    }
 
     $occupancyTable = (Invoke-Postgres -Database $SourceDatabase `
         -Sql "select coalesce(to_regclass('ragent_runtime.instance_occupancy')::text, '')").Trim()
+    $occupancyId = ''
     if ($occupancyTable -ne '') {
         $occupancyCount = (Invoke-Postgres -Database $SourceDatabase `
             -Sql 'select count(*) from ragent_runtime.instance_occupancy').Trim()
         if ([int]$occupancyCount -ne 0) {
-            throw 'Persistent instance occupancy is still active; stop the app cleanly and resolve abnormal ownership before backup'
+            if (-not $PreserveStoppedOccupancy) {
+                throw 'Persistent instance occupancy exists; use PreserveStoppedOccupancy only after confirming the exact old app is stopped'
+            }
+            $occupancyId = (Invoke-Postgres -Database $SourceDatabase `
+                -Sql 'select instance_id from ragent_runtime.instance_occupancy where id = 1').Trim()
+            if ([string]::IsNullOrWhiteSpace($ExpectedOccupancyInstanceId) -or
+                $occupancyId -ne $ExpectedOccupancyInstanceId.Trim()) {
+                throw 'ExpectedOccupancyInstanceId must exactly match the preserved stopped occupancy'
+            }
         }
     }
     $runningRuns = (Invoke-Postgres -Database $SourceDatabase `
@@ -130,6 +150,9 @@ if ($Action -eq 'Backup') {
     Write-Output "backup=$BackupPath"
     Write-Output "bytes=$($info.Length)"
     Write-Output "sha256=$hash"
+    if ($occupancyId -ne '') {
+        Write-Output "occupancy=PRESERVED_IN_BACKUP instanceId=$occupancyId"
+    }
     exit 0
 }
 
@@ -177,6 +200,18 @@ set state = 'FROZEN',
     state_reason = 'Restored backup requires explicit authorization review',
     updated_at = now()
 where environment = 'PRODUCT' and state = 'ACTIVE';
+
+do $$
+begin
+    if to_regclass('product_budget_guard') is not null then
+        update product_budget_guard
+        set state = 'FROZEN',
+            state_reason = 'Restored backup requires explicit fee and authorization review',
+            updated_at = now()
+        where id = 1;
+    end if;
+end
+$$;
 '@
 
     $failedMigrations = (Invoke-Postgres -Database $RestoreDatabase `
@@ -188,17 +223,24 @@ where environment = 'PRODUCT' and state = 'ACTIVE';
         -Sql 'select version from flyway_schema_history where success order by installed_rank desc limit 1').Trim()
     $occupancyTable = (Invoke-Postgres -Database $RestoreDatabase `
         -Sql "select coalesce(to_regclass('ragent_runtime.instance_occupancy')::text, '')").Trim()
+    $restoredOccupancyId = ''
     if ($occupancyTable -ne '') {
         $occupancyCount = (Invoke-Postgres -Database $RestoreDatabase `
             -Sql 'select count(*) from ragent_runtime.instance_occupancy').Trim()
         if ([int]$occupancyCount -ne 0) {
-            throw 'Restored occupancy still exists; do not start the restored app until its exact old instance is confirmed stopped and explicitly released'
+            $restoredOccupancyId = (Invoke-Postgres -Database $RestoreDatabase `
+                -Sql 'select instance_id from ragent_runtime.instance_occupancy where id = 1').Trim()
         }
     }
     Write-Output "restoredDatabase=$RestoreDatabase"
     Write-Output "flywayVersion=$latestVersion"
     Write-Output 'productGrants=FROZEN'
-    Write-Output 'occupancy=PRESERVED_IF_PRESENT'
+    if ($restoredOccupancyId -ne '') {
+        Write-Output "occupancy=PRESERVED instanceId=$restoredOccupancyId webStartup=BLOCKED"
+    }
+    else {
+        Write-Output 'occupancy=ABSENT'
+    }
 }
 finally {
     try {
