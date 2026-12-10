@@ -185,19 +185,19 @@ class ChatControllerTests extends PostgresIntegrationTest {
 	}
 
 	@Test
-	void rejectsBlankAndOversizedMessagesAndAcceptsFiveHundredCodePoints() throws Exception {
+	void rejectsBlankAndOversizedMessagesAndAcceptsEightThousandCodePoints() throws Exception {
 		mockMvc.perform(ChatTestSupport.chatRequest(ChatTestSupport.nonce(mockMvc, objectMapper),
 				UUID.randomUUID(), UUID.randomUUID(), true, " ", objectMapper))
 			.andExpect(status().isBadRequest());
 
 		mockMvc.perform(ChatTestSupport.chatRequest(ChatTestSupport.nonce(mockMvc, objectMapper),
-				UUID.randomUUID(), UUID.randomUUID(), true, "😀".repeat(501), objectMapper))
+				UUID.randomUUID(), UUID.randomUUID(), true, "😀".repeat(8001), objectMapper))
 			.andExpect(status().isBadRequest());
 
 		UUID conversationId = UUID.randomUUID();
 		ChatTestSupport.StreamResult accepted = ChatTestSupport.stream(mockMvc, objectMapper,
 				ChatTestSupport.nonce(mockMvc, objectMapper), conversationId, UUID.randomUUID(), true,
-				"😀".repeat(500));
+				"😀".repeat(8000));
 		assertThat(accepted.body()).contains("event:done");
 		ChatTestSupport.await(() -> !store.hasActiveExecution(TEST_ACCOUNT_ID, conversationId));
 	}
@@ -207,7 +207,7 @@ class ChatControllerTests extends PostgresIntegrationTest {
 		UUID conversationId = UUID.randomUUID();
 		UUID runId = UUID.randomUUID();
 		mockMvc.perform(ChatTestSupport.chatRequest(ChatTestSupport.nonce(mockMvc, objectMapper),
-				conversationId, runId, true, "x".repeat(20 * 1024), objectMapper))
+				conversationId, runId, true, "x".repeat(129 * 1024), objectMapper))
 			.andExpect(status().is(413))
 			.andExpect(content().string(containsString("request_too_large")));
 		assertThat(store.status(TEST_ACCOUNT_ID, conversationId, runId)).isEmpty();
@@ -220,7 +220,7 @@ class ChatControllerTests extends PostgresIntegrationTest {
 		UUID runId = UUID.randomUUID();
 		mockMvc.perform(ChatTestSupport.chatRequest("/api/%63hat",
 				ChatTestSupport.nonce(mockMvc, objectMapper), conversationId, runId, true,
-				"x".repeat(20 * 1024), objectMapper))
+				"x".repeat(129 * 1024), objectMapper))
 			.andExpect(status().is(413))
 			.andExpect(content().string(containsString("request_too_large")));
 		assertThat(store.status(TEST_ACCOUNT_ID, conversationId, runId)).isEmpty();
@@ -285,12 +285,14 @@ class ChatControllerTests extends PostgresIntegrationTest {
 		List<String> fields = new ArrayList<>(nonce.propertyNames());
 
 		assertThat(fields).containsExactlyInAnyOrder("headerName", "parameterName", "token", "mode",
-				"syntheticDataOnly", "streamTimeoutMs", "fixtures");
+				"syntheticDataOnly", "externalProviderTransmission", "provider", "model",
+				"dataPolicy", "streamTimeoutMs", "maxInputCodePoints", "maxOutputCodePoints",
+				"fixtures");
 		assertThat(nonce.path("mode").asText()).isEqualTo("FAKE");
 		assertThat(nonce.path("syntheticDataOnly").asBoolean()).isTrue();
 		assertThat(nonce.path("fixtures").isArray()).isTrue();
 		assertThat(fields).noneMatch(field -> field.toLowerCase().contains("endpoint")
-				|| field.toLowerCase().contains("model") || field.toLowerCase().contains("key"));
+				|| field.toLowerCase().contains("key"));
 	}
 
 }

@@ -164,8 +164,9 @@ class ChatServiceTests {
 	}
 
 	private ChatProperties properties() {
-		return new ChatProperties(500, 2000, 32, 2, 32, 20, 40, 640, 1280, 50000,
-				Duration.ZERO, Duration.ofSeconds(10), Duration.ofSeconds(15));
+		return new ChatProperties(8000, 16000, 32768, 4096, 32, 2, 32, 20, 40, 640,
+				1280, 480000, Duration.ZERO, Duration.ofSeconds(10),
+				Duration.ofSeconds(15));
 	}
 
 }

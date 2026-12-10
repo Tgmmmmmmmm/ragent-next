@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.asyncDispatch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.request;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -88,6 +89,19 @@ class OwnershipIntegrationTests extends PostgresIntegrationTest {
 				.readTree(result.getResponse().getContentAsString(StandardCharsets.UTF_8))
 				.path("total")
 				.asLong()).isZero());
+		mockMvc.perform(patch("/api/conversations/{id}", conversationId)
+				.header(HttpHeaders.HOST, ChatTestSupport.HOST)
+				.header(HttpHeaders.ORIGIN, ChatTestSupport.ORIGIN)
+				.header(ChatTestSupport.CSRF_HEADER, createCsrf.token())
+				.cookie(createCsrf.cookie())
+				.session(alice)
+				.contentType(MediaType.APPLICATION_JSON)
+				.content("{\"title\":\"Private renamed title\"}"))
+			.andExpect(status().isOk())
+			.andExpect(result -> assertThat(objectMapper
+				.readTree(result.getResponse().getContentAsString(StandardCharsets.UTF_8))
+				.path("title")
+				.asText()).isEqualTo("Private renamed title"));
 		mockMvc.perform(get("/api/conversations/{id}/turns", conversationId)
 				.header(HttpHeaders.HOST, ChatTestSupport.HOST)
 				.session(bob))
@@ -97,6 +111,15 @@ class OwnershipIntegrationTests extends PostgresIntegrationTest {
 				.session(bob))
 			.andExpect(status().isNotFound());
 		ChatTestSupport.CsrfProof bobCsrf = ChatTestSupport.nonce(mockMvc, objectMapper, bob);
+		mockMvc.perform(patch("/api/conversations/{id}", conversationId)
+				.header(HttpHeaders.HOST, ChatTestSupport.HOST)
+				.header(HttpHeaders.ORIGIN, ChatTestSupport.ORIGIN)
+				.header(ChatTestSupport.CSRF_HEADER, bobCsrf.token())
+				.cookie(bobCsrf.cookie())
+				.session(bob)
+				.contentType(MediaType.APPLICATION_JSON)
+				.content("{\"title\":\"Cross-account rename\"}"))
+			.andExpect(status().isNotFound());
 		mockMvc.perform(delete("/api/conversations/{id}", conversationId)
 				.header(HttpHeaders.HOST, ChatTestSupport.HOST)
 				.header(HttpHeaders.ORIGIN, ChatTestSupport.ORIGIN)

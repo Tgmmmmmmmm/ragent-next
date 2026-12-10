@@ -66,7 +66,7 @@ class StartupOwnershipStageTests {
 		try {
 			assertThat(gate.awaitReached()).isTrue();
 			JdbcClient jdbc = JdbcClient.create(dataSource(databaseUrl));
-			assertThat(migrationCount(jdbc)).isEqualTo(3);
+			assertThat(migrationCount(jdbc)).isEqualTo(4);
 			UUID runId = insertRunningRun(jdbc);
 			int migrations = migrationCount(jdbc);
 

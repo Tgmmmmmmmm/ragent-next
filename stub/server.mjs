@@ -33,7 +33,7 @@ const server = createServer((request, response) => {
   }
 
   requests++
-  readBody(request, 16 * 1024)
+  readBody(request, 128 * 1024)
     .then((body) => {
       let payload
       try {
@@ -46,7 +46,7 @@ const server = createServer((request, response) => {
         payload.model !== 'deepseek-flash' ||
         !Number.isInteger(payload.max_tokens) ||
         payload.max_tokens < 1 ||
-        payload.max_tokens > 512 ||
+        payload.max_tokens > 4096 ||
         Object.hasOwn(payload, 'max_completion_tokens') ||
         payload.thinking?.type !== 'disabled' ||
         !Array.isArray(payload.messages)

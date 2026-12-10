@@ -289,7 +289,13 @@ final class WebClientChatModelClient implements ChatModelClient {
 				if (inputTokens == null || outputTokens == null) {
 					throw protocolError("invalid usage");
 				}
-				usage = new ChatModelClient.Usage(true, inputTokens, outputTokens);
+				Integer cachedInputTokens = integerOrNull(
+						usageNode.path("prompt_cache_hit_tokens"));
+				if (cachedInputTokens != null && cachedInputTokens > inputTokens) {
+					throw protocolError("invalid cached input usage");
+				}
+				usage = new ChatModelClient.Usage(true, inputTokens, outputTokens,
+						cachedInputTokens);
 			}
 			if (choices.isEmpty()) {
 				return;

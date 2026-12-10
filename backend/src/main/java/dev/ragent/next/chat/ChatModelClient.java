@@ -8,7 +8,8 @@ interface ChatModelClient {
 	ChatModelCall start(ChatModelRequest request, Duration timeout);
 
 	default DispatchProfile dispatchProfile() {
-		return new DispatchProfile(mode(), null, "local", "deterministic-fake", "");
+		return new DispatchProfile(mode(), null, "local", "deterministic-fake", "",
+				Duration.ZERO, "NONE");
 	}
 
 	default String prepareMessage(ChatRequest request, String normalizedMessage) {
@@ -27,7 +28,14 @@ interface ChatModelClient {
 	}
 
 	record DispatchProfile(ChatMode mode, String grantKey, String provider, String model,
-			String systemPrompt) {
+			String systemPrompt, Duration deadline, String dataPolicy) {
+
+		DispatchProfile(ChatMode mode, String grantKey, String provider, String model,
+				String systemPrompt) {
+			this(mode, grantKey, provider, model, systemPrompt, Duration.ofSeconds(30),
+					mode == ChatMode.STUB ? "SYNTHETIC_ONLY"
+							: mode == ChatMode.LIVE ? "PRODUCT_NON_SENSITIVE" : "NONE");
+		}
 
 		boolean budgeted() {
 			return grantKey != null && !grantKey.isBlank();
@@ -56,10 +64,15 @@ interface ChatModelClient {
 	record Failed(FailureKind kind) implements ChatModelEvent {
 	}
 
-	record Usage(boolean known, Integer inputTokens, Integer outputTokens) {
+	record Usage(boolean known, Integer inputTokens, Integer outputTokens,
+			Integer cachedInputTokens) {
+
+		Usage(boolean known, Integer inputTokens, Integer outputTokens) {
+			this(known, inputTokens, outputTokens, null);
+		}
 
 		static Usage unknown() {
-			return new Usage(false, null, null);
+			return new Usage(false, null, null, null);
 		}
 	}
 

@@ -43,7 +43,7 @@ class WebClientChatModelClientTests {
 			assertThat(stub.requests().getFirst().authorization()).isEqualTo("Bearer test-only");
 			assertThat(stub.requests().getFirst().connection()).isEqualTo("close");
 			assertThat(body).contains("\"model\":\"deepseek-flash\"");
-			assertThat(body).contains("\"max_tokens\":512");
+			assertThat(body).contains("\"max_tokens\":4096");
 			assertThat(body).doesNotContain("\"max_completion_tokens\"");
 			assertThat(body).contains("\"stream_options\":{\"include_usage\":true}");
 			assertThat(body).contains("\"thinking\":{\"type\":\"disabled\"}");
@@ -283,7 +283,7 @@ class WebClientChatModelClientTests {
 
 	private static ChatModelCall call(String baseUrl, Duration responseTimeout, Duration modelTimeout) {
 		WebClientChatModelClient client = new WebClientChatModelClient(baseUrl, "deepseek-flash",
-				"Synthetic system prompt.", "test-only", responseTimeout, responseTimeout, 512);
+				"Synthetic system prompt.", "test-only", responseTimeout, responseTimeout, 4096);
 		return client.start(new ChatModelRequest("Synthetic question.",
 				List.of(new ChatStore.TurnRecord("Synthetic prior", "Synthetic answer"))),
 				modelTimeout);

@@ -30,7 +30,7 @@ import org.springframework.web.filter.OncePerRequestFilter;
 @Order(Ordered.HIGHEST_PRECEDENCE + 10)
 public class ChatRequestBodyLimitFilter extends OncePerRequestFilter {
 
-	static final int MAX_REQUEST_BODY_BYTES = 16 * 1024;
+	static final int MAX_REQUEST_BODY_BYTES = 128 * 1024;
 
 	@Override
 	protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain filterChain)

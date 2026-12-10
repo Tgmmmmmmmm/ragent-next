@@ -34,7 +34,7 @@ class ChatWireBoundaryTests extends PostgresIntegrationTest {
 	private ChatStore store;
 
 	@Test
-	void keepsTheWorstLegalSuccessfulStreamWithin65EventsAnd32KiB() throws Exception {
+	void keepsTheWorstLegalSuccessfulStreamWithin502EventsAnd256KiB() throws Exception {
 		UUID conversationId = UUID.randomUUID();
 		UUID runId = UUID.randomUUID();
 		ChatTestSupport.StreamResult result = ChatTestSupport.stream(mockMvc, objectMapper,
@@ -42,12 +42,12 @@ class ChatWireBoundaryTests extends PostgresIntegrationTest {
 				"Synthetic maximum");
 
 		List<ChatTestSupport.Event> events = ChatTestSupport.events(result.body(), objectMapper);
-		assertThat(events).hasSize(65);
+		assertThat(events).hasSize(502);
 		assertThat(events.getFirst().name()).isEqualTo("started");
 		assertThat(events.getLast().name()).isEqualTo("done");
-		assertThat(events.stream().filter(event -> event.name().equals("chunk"))).hasSize(63);
-		assertThat(events.getLast().data().path("chunks").asInt()).isEqualTo(63);
-		assertThat(result.bytes().length).isLessThanOrEqualTo(32 * 1024);
+		assertThat(events.stream().filter(event -> event.name().equals("chunk"))).hasSize(500);
+		assertThat(events.getLast().data().path("chunks").asInt()).isEqualTo(500);
+		assertThat(result.bytes().length).isLessThanOrEqualTo(256 * 1024);
 		ChatTestSupport.await(() -> !store.hasActiveExecution(TEST_ACCOUNT_ID, conversationId));
 	}
 
@@ -60,7 +60,7 @@ class ChatWireBoundaryTests extends PostgresIntegrationTest {
 			return new DeterministicFakeResponder(properties) {
 				@Override
 				public List<String> chunks(String message, List<ChatStore.TurnRecord> history) {
-					String response = "\u0001".repeat(2000);
+					String response = "\u0001".repeat(16000);
 					List<String> chunks = new ArrayList<>();
 					for (int start = 0; start < response.length(); start += 32) {
 						chunks.add(response.substring(start, Math.min(start + 32, response.length())));

@@ -267,7 +267,9 @@ class InstanceOwnershipLifecycleTests {
 		UUID pausedConversationId = UUID.randomUUID();
 		ChatStore.AcceptedRun paused = store.accept(PostgresIntegrationTest.TEST_ACCOUNT_ID, 0,
 				pausedConversationId, UUID.randomUUID(), true, "Synthetic possible dispatch",
-				new ChatStore.InstanceOwnership(instanceAId, true));
+				new ChatStore.InstanceOwnership(instanceAId, true),
+				new ChatStore.ContextPolicy(modelClient.mode(),
+						modelClient.dispatchProfile().systemPrompt(), 32768));
 		ChatStore.DispatchAttempt pausedAttempt = store.prepareAttempt(paused,
 				new ChatModelClient.ChatModelRequest("Synthetic possible dispatch", List.of()),
 				modelClient.dispatchProfile());
@@ -401,8 +403,8 @@ class InstanceOwnershipLifecycleTests {
 				"--app.chat.stub.dummy-key=dummy-local-key",
 				"--app.chat.stub.grant-key=instance-ownership-stub",
 				"--app.chat.stub.max-calls=8",
-				"--app.chat.stub.max-input-tokens=4096",
-				"--app.chat.stub.max-output-tokens=512",
+				"--app.chat.stub.max-input-tokens=32768",
+				"--app.chat.stub.max-output-tokens=4096",
 				"--app.chat.stub.max-cost-usd=1.00",
 				"--app.chat.stub.input-usd-per-token=0.000001",
 				"--app.chat.stub.output-usd-per-token=0.000002",

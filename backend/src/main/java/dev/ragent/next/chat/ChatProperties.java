@@ -12,8 +12,10 @@ import org.springframework.validation.annotation.Validated;
 @Validated
 @ConfigurationProperties("app.chat")
 public record ChatProperties(
-		@Min(1) @Max(500) int maxInputCodePoints,
-		@Min(1) @Max(2000) int maxOutputCodePoints,
+		@Min(1) @Max(8000) int maxInputCodePoints,
+		@Min(1) @Max(16000) int maxOutputCodePoints,
+		@Min(1) @Max(32768) int maxInputTokens,
+		@Min(1) @Max(4096) int maxOutputTokens,
 		@Min(32) @Max(32) int chunkCodePoints,
 		@Min(1) @Max(2) int maxConcurrent,
 		@Min(1) @Max(32) int maxConversations,
@@ -21,7 +23,7 @@ public record ChatProperties(
 		@Min(1) @Max(40) int maxRunsPerConversation,
 		@Min(1) @Max(640) int maxGlobalTurns,
 		@Min(1) @Max(1280) int maxGlobalRuns,
-		@Min(1) @Max(50000) int maxHistoryCodePoints,
+		@Min(1) @Max(480000) int maxHistoryCodePoints,
 		@NotNull Duration chunkDelay,
 		@NotNull Duration deadline,
 		@NotNull Duration emissionTimeout) {
@@ -42,6 +44,9 @@ public record ChatProperties(
 		if (maxHistoryCodePoints < maxTurnsPerConversation
 				* (maxInputCodePoints + maxOutputCodePoints)) {
 			throw new IllegalArgumentException("History capacity is smaller than the approved turn and text limits");
+		}
+		if (maxOutputTokens > 32768) {
+			throw new IllegalArgumentException("Output token limit exceeds the model contract");
 		}
 	}
 

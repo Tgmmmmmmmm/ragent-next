@@ -37,7 +37,6 @@ import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 public class ChatService {
 
 	private static final Logger log = LoggerFactory.getLogger(ChatService.class);
-	private static final int MAX_DOWNSTREAM_CHUNKS = 64;
 
 	private final ChatProperties properties;
 	private final ChatModelClient modelClient;
@@ -79,10 +78,12 @@ public class ChatService {
 	private SseEmitter startAdmitted(AccountPrincipal account, ChatRequest request) {
 		String message = normalize(request.message());
 		String admittedMessage = modelClient.prepareMessage(request, message);
+		ChatModelClient.DispatchProfile profile = modelClient.dispatchProfile();
 		ChatStore.AcceptedRun acceptedRun = withExecutionPermit(
 				() -> store.accept(account.id(), account.sessionVersion(), request.conversationId(),
 						request.runId(), request.startsConversation(), admittedMessage,
-						currentOwnership()));
+						currentOwnership(), new ChatStore.ContextPolicy(profile.mode(),
+								profile.systemPrompt(), properties.maxInputTokens())));
 		if (!capacity.tryAcquire(properties.maxConcurrent())) {
 			store.rollback(acceptedRun);
 			throw ChatApiException.capacity("The local chat execution capacity is exhausted.", request.runId());
@@ -394,7 +395,7 @@ public class ChatService {
 					String answer = chunks.output();
 					if (answer.isEmpty()
 							|| answer.codePointCount(0, answer.length()) > properties.maxOutputCodePoints()
-							|| chunks.count() > MAX_DOWNSTREAM_CHUNKS
+							|| chunks.count() > maxDownstreamChunks()
 							|| !store.succeed(run, answer)) {
 						closeAndAwait(call);
 						if (!store.isRunning(run)) {
@@ -524,6 +525,10 @@ public class ChatService {
 	private Duration remaining(long deadlineNanos) {
 		long remaining = deadlineNanos - System.nanoTime();
 		return remaining <= 0 ? Duration.ZERO : Duration.ofNanos(remaining);
+	}
+
+	private int maxDownstreamChunks() {
+		return properties.maxOutputCodePoints() / properties.chunkCodePoints() + 1;
 	}
 
 	private void closeAndAwait(ChatModelCall call) {
@@ -682,7 +687,7 @@ public class ChatService {
 			if (!store.isRunning(run)) {
 				return false;
 			}
-			if (chunks >= MAX_DOWNSTREAM_CHUNKS) {
+			if (chunks >= maxDownstreamChunks()) {
 				return false;
 			}
 			int available = pending.codePointCount(0, pending.length());

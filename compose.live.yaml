@@ -4,12 +4,13 @@ services:
   app:
     environment:
       APP_CHAT_MODE: live
-      APP_CHAT_DEADLINE: 30s
-      APP_CHAT_EMISSION_TIMEOUT: 35s
-      APP_CHAT_UI_STREAM_TIMEOUT: 40s
+      APP_CHAT_DEADLINE: 120s
+      APP_CHAT_EMISSION_TIMEOUT: 125s
+      APP_CHAT_UI_STREAM_TIMEOUT: 130s
       APP_CHAT_MAX_CONCURRENT: "1"
-      SPRING_MVC_ASYNC_REQUEST_TIMEOUT: 35s
-      APP_CHAT_LIVE_GRANT_FILE: /run/secrets/live-grant
+      SPRING_MVC_ASYNC_REQUEST_TIMEOUT: 125s
+      APP_CHAT_LIVE_GRANT_KEY: ${RAGENT_LIVE_GRANT_KEY:?RAGENT_LIVE_GRANT_KEY is required}
+      APP_CHAT_LIVE_EGRESS_MODE: compose-restricted-tls
       APP_CHAT_LIVE_API_KEY_FILE: /run/secrets/deepseek-api-key
     depends_on:
       egress-gateway:
@@ -17,7 +18,6 @@ services:
     extra_hosts:
       - "api.deepseek.com:172.28.0.10"
     secrets:
-      - live-grant
       - deepseek-api-key
     networks:
       fake-only:
@@ -75,8 +75,6 @@ services:
         ipv4_address: 172.28.0.11
 
 secrets:
-  live-grant:
-    file: ${RAGENT_LIVE_GRANT_FILE:?RAGENT_LIVE_GRANT_FILE is required}
   deepseek-api-key:
     file: ${RAGENT_LIVE_API_KEY_FILE:?RAGENT_LIVE_API_KEY_FILE is required}
 

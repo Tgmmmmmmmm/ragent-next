@@ -114,6 +114,7 @@
 				<configuration>
 					<systemPropertyVariables>
 						<spring.profiles.active>test</spring.profiles.active>
+						<spring.test.context.cache.maxSize>8</spring.test.context.cache.maxSize>
 					</systemPropertyVariables>
 				</configuration>
 				<dependencies>
