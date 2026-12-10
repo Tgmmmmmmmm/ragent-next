@@ -76,6 +76,8 @@ jobs:
 
       - name: Test backend with PostgreSQL
         working-directory: backend
+        env:
+          DOCKER_HOST: unix:///var/run/docker.sock
         run: ./mvnw --batch-mode --no-transfer-progress test
 
       - name: Test dependency scan guard
