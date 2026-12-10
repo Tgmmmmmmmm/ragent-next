@@ -92,12 +92,14 @@ PostgreSQL 数据保存在 Compose 命名卷中，`docker compose down` 保留�
 ```powershell
 $env:RAGENT_MAINTENANCE_PASSWORD = 'synthetic-local-password'
 docker compose --profile verify run --rm -e RAGENT_MAINTENANCE_PASSWORD `
-  account-init --spring.main.web-application-type=none `
+  account-init --spring.profiles.active=maintenance `
+  --spring.main.web-application-type=none `
   --app.maintenance.command=create-account --app.maintenance.username=alice
 ```
 
 将 `create-account` 替换为 `disable-account`（无需口令）或 `reset-password` 即可
-维护已有账户。`ensure-account` 用于可重复的合成演示初始化。
+维护已有账户。`ensure-account` 用于可重复的合成演示初始化。维护进程不执行迁移或
+全局 Run 恢复；先启动 Web 应用完成迁移，再执行维护命令。
 
 启动受控 canary，并验证 control 网络可达、Fake-only 网络拒绝、本地 Fake
 仍可用：
@@ -234,8 +236,10 @@ cd backend
 .\mvnw.cmd --batch-mode --no-transfer-progress -DskipTests package
 ```
 
-后端测试使用真实 PostgreSQL。CI 在 Linux Docker 上通过 Testcontainers 启动
-`postgres:17`；也可显式指向外部测试库：
+后端测试使用真实 PostgreSQL。实际验收路径是 CI Build & Test 的 job-level
+`postgres:17` service，以及 Compose `backend-test` 的 Compose PostgreSQL 服务。
+Testcontainers 默认测试库路径已实现，但 runtime 尚未运行，保持 `NOT_RUN`。
+也可显式指向外部测试库：
 
 ```powershell
 $env:RAGENT_TEST_DB_URL = 'jdbc:postgresql://127.0.0.1:5432/ragent_test'
@@ -251,6 +255,10 @@ Compose 内执行完整适用后端门禁：
 docker compose --profile verify build backend-test
 docker compose --profile verify run --rm backend-test
 ```
+
+V1 migration 在 F-10 候选期内因缺陷修复发生过变更。已有旧候选测试库应安全重建
+（仅含合成数据），不要关闭 Flyway 校验或跳过 migration 验证；正式合并后不得这样
+处理已发布数据。
 
 前端依赖、检查与构建：
 
