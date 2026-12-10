@@ -101,6 +101,30 @@ class AuthIntegrationTests extends PostgresIntegrationTest {
 	}
 
 	@Test
+	void successfulLoginResetsTheFailureWindow() throws Exception {
+		createAccount("recover-login", "synthetic-recover-password");
+		for (int attempt = 0; attempt < 9; attempt++) {
+			assertThat(ChatTestSupport.login(mockMvc, objectMapper, "recover-login", "wrong-password")
+				.result()
+				.getResponse()
+				.getStatus()).isEqualTo(401);
+		}
+		assertThat(ChatTestSupport.login(mockMvc, objectMapper, "recover-login",
+				"synthetic-recover-password").result().getResponse().getStatus()).isEqualTo(200);
+
+		for (int attempt = 0; attempt < 10; attempt++) {
+			assertThat(ChatTestSupport.login(mockMvc, objectMapper, "recover-login", "wrong-password")
+				.result()
+				.getResponse()
+				.getStatus()).isEqualTo(401);
+		}
+		assertThat(ChatTestSupport.login(mockMvc, objectMapper, "recover-login", "wrong-password")
+			.result()
+			.getResponse()
+			.getStatus()).isEqualTo(429);
+	}
+
+	@Test
 	void disablingAnAccountInvalidatesItsExistingSession() throws Exception {
 		UUID accountId = createAccount("disableuser", "synthetic-disable-password");
 		ChatTestSupport.LoginResult login = ChatTestSupport.login(mockMvc, objectMapper, "disableuser",

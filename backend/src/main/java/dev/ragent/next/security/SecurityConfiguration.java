@@ -55,10 +55,6 @@ public class SecurityConfiguration {
 							java.util.Map.of("username", authentication.getName()));
 				})
 				.failureHandler((request, response, exception) -> {
-					String username = request.getParameter("username");
-					if (username != null && !username.isBlank()) {
-						loginAttemptGuard.recordFailure(username.strip().toLowerCase(java.util.Locale.ROOT));
-					}
 					problem(response, objectMapper, HttpStatus.UNAUTHORIZED, "invalid_credentials",
 							"The username or password is invalid.");
 				})
@@ -112,8 +108,8 @@ public class SecurityConfiguration {
 			if ("POST".equalsIgnoreCase(request.getMethod())
 					&& "/api/auth/login".equals(request.getRequestURI())) {
 				String username = request.getParameter("username");
-				if (username != null
-						&& guard.locked(username.strip().toLowerCase(java.util.Locale.ROOT))) {
+				if (username != null && !username.isBlank()
+						&& !guard.beginAttempt(username.strip().toLowerCase(java.util.Locale.ROOT))) {
 					problem(response, objectMapper, HttpStatus.TOO_MANY_REQUESTS, "login_locked",
 							"Too many failed login attempts. Try again later.");
 					return;
