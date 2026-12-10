@@ -37,19 +37,19 @@ public class JdbcChatStore implements ChatStore {
 	}
 
 	@Override
-	public AcceptedRun accept(UUID accountId, UUID conversationId, UUID runId, boolean startsConversation,
-			String message) {
+	public AcceptedRun accept(UUID accountId, int accountVersion, UUID conversationId, UUID runId,
+			boolean startsConversation, String message) {
 		return Objects.requireNonNull(transaction.execute(status -> acceptInTransaction(accountId,
-				conversationId, runId, startsConversation, message)));
+				accountVersion, conversationId, runId, startsConversation, message)));
 	}
 
-	private AcceptedRun acceptInTransaction(UUID accountId, UUID conversationId, UUID runId,
-			boolean startsConversation, String message) {
+	private AcceptedRun acceptInTransaction(UUID accountId, int accountVersion, UUID conversationId,
+			UUID runId, boolean startsConversation, String message) {
 		ChatDatabase.lockAdmission(jdbc);
 		Instant now = clock.instant();
 		String fingerprint = fingerprint(message, startsConversation);
 		AccountRow account = lockAccount(accountId)
-			.filter(AccountRow::enabled)
+			.filter(row -> row.enabled() && row.sessionVersion() == accountVersion)
 			.orElseThrow(() -> ChatApiException.accountRevoked(runId));
 
 		Optional<ExistingRun> existing = jdbc.sql("""

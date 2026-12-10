@@ -20,8 +20,8 @@ final class InMemoryChatStore implements ChatStore {
 	}
 
 	@Override
-	public AcceptedRun accept(UUID accountId, UUID conversationId, UUID runId, boolean startsConversation,
-			String message) {
+	public AcceptedRun accept(UUID accountId, int accountVersion, UUID conversationId, UUID runId,
+			boolean startsConversation, String message) {
 		synchronized (lock) {
 			ConversationState conversation = conversations.get(conversationId);
 			if (conversation != null && !conversation.accountId.equals(accountId)) {

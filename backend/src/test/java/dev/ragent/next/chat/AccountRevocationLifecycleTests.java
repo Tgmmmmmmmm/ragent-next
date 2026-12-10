@@ -1,18 +1,28 @@
 package dev.ragent.next.chat;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.asyncDispatch;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.request;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 
-import dev.ragent.next.identity.AccountLifecycleService;
+import dev.ragent.next.application.AccountChatCoordinator;
+import dev.ragent.next.chat.ChatModelClient.ChatModelCall;
+import dev.ragent.next.chat.ChatModelClient.ChatModelEvent;
+import dev.ragent.next.chat.ChatModelClient.ChatModelRequest;
+import dev.ragent.next.chat.ChatModelClient.Failed;
+import dev.ragent.next.chat.ChatModelClient.FailureKind;
+import dev.ragent.next.identity.AccountPrincipal;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
@@ -30,11 +40,12 @@ import tools.jackson.databind.ObjectMapper;
 
 @SpringBootTest(properties = {
 		"app.chat.max-concurrent=1",
-		"app.chat.chunk-delay=0ms"
+		"app.chat.chunk-delay=0ms",
+		"app.chat.revocation-observation-interval=50ms"
 })
 @AutoConfigureMockMvc
-@Import(AccountRevocationLifecycleTests.GatedFakeConfiguration.class)
-@Timeout(20)
+@Import(AccountRevocationLifecycleTests.BlockingConfiguration.class)
+@Timeout(25)
 class AccountRevocationLifecycleTests extends PostgresIntegrationTest {
 
 	@Autowired
@@ -50,122 +61,110 @@ class AccountRevocationLifecycleTests extends PostgresIntegrationTest {
 	private ConversationService conversations;
 
 	@Autowired
-	private AccountLifecycleService accountLifecycle;
+	private AccountChatCoordinator accountChatCoordinator;
 
 	@Autowired
 	private PasswordEncoder passwordEncoder;
 
 	@Autowired
-	private ChunkGate chunkGate;
+	private ChatService chatService;
+
+	@Autowired
+	private BlockingModelClient modelClient;
 
 	@BeforeEach
-	void resetGate() {
-		chunkGate.reset();
+	void resetModelClient() {
+		modelClient.reset();
 	}
 
 	@Test
-	void disablingAnAccountCancelsOpenSseAndKeepsTheWorkerSlotUntilExit() throws Exception {
+	void disablingAnAccountDrivesCancellationThroughTheRunningWorker() throws Exception {
 		UUID conversationId = UUID.randomUUID();
 		UUID runId = UUID.randomUUID();
-		chunkGate.block();
-		try {
-			MvcResult active = start(conversationId, runId);
-			assertThat(chunkGate.awaitRequested()).isTrue();
+		MvcResult active = start(conversationId, runId);
+		assertThat(modelClient.awaitEntered()).isTrue();
 
-			assertThat(accountLifecycle.disable(TEST_USERNAME)).isTrue();
+		assertThat(accountChatCoordinator.disable(TEST_USERNAME)).isTrue();
 
-			assertThat(store.status(TEST_ACCOUNT_ID, conversationId, runId)).contains(RunStatus.CANCELLED);
-			assertThat(store.terminal(TEST_ACCOUNT_ID, conversationId, runId))
-				.contains(new ChatStore.RunTerminal(RunStatus.CANCELLED, "account_disabled"));
-			assertThat(turnCount(conversationId)).isZero();
-			assertThat(workerExited(runId)).isFalse();
-			assertThat(store.hasActiveExecution(TEST_ACCOUNT_ID, conversationId)).isTrue();
-
-			chunkGate.release();
-			active.getAsyncResult(5_000);
-			MvcResult dispatched = mockMvc.perform(asyncDispatch(active)).andExpect(status().isOk()).andReturn();
-			List<ChatTestSupport.Event> events = ChatTestSupport.events(
-					dispatched.getResponse().getContentAsString(StandardCharsets.UTF_8), objectMapper);
-			assertThat(events.getFirst().name()).isEqualTo("started");
-			assertThat(events.getLast().name()).isEqualTo("cancelled");
-			assertThat(events).extracting(ChatTestSupport.Event::name).doesNotContain("done", "error");
-			ChatTestSupport.await(() -> !store.hasActiveExecution(TEST_ACCOUNT_ID, conversationId));
-			assertThat(workerExited(runId)).isTrue();
-			assertThat(turnCount(conversationId)).isZero();
-		}
-		finally {
-			chunkGate.release();
-		}
+		assertCancelledBeforeManualRelease(conversationId, runId, active, "account_disabled");
 	}
 
 	@Test
-	void resettingAPasswordCancelsOpenSseWithoutCommittingATurn() throws Exception {
+	void resettingAPasswordDrivesCancellationThroughTheRunningWorker() throws Exception {
 		UUID conversationId = UUID.randomUUID();
 		UUID runId = UUID.randomUUID();
-		chunkGate.block();
-		try {
-			MvcResult active = start(conversationId, runId);
-			assertThat(chunkGate.awaitRequested()).isTrue();
+		MvcResult active = start(conversationId, runId);
+		assertThat(modelClient.awaitEntered()).isTrue();
 
-			assertThat(accountLifecycle.resetPassword(TEST_USERNAME,
-					passwordEncoder.encode("synthetic-new-test-password"))).isTrue();
+		assertThat(accountChatCoordinator.resetPassword(TEST_USERNAME,
+				passwordEncoder.encode("synthetic-new-test-password"))).isTrue();
 
-			assertThat(store.status(TEST_ACCOUNT_ID, conversationId, runId)).contains(RunStatus.CANCELLED);
-			assertThat(store.terminal(TEST_ACCOUNT_ID, conversationId, runId))
-				.contains(new ChatStore.RunTerminal(RunStatus.CANCELLED, "credentials_reset"));
-			assertThat(store.succeed(run(runId, conversationId), "Late answer")).isFalse();
-			assertThat(turnCount(conversationId)).isZero();
-			assertThat(workerExited(runId)).isFalse();
-
-			chunkGate.release();
-			active.getAsyncResult(5_000);
-			MvcResult dispatched = mockMvc.perform(asyncDispatch(active)).andExpect(status().isOk()).andReturn();
-			assertThat(ChatTestSupport.events(
-					dispatched.getResponse().getContentAsString(StandardCharsets.UTF_8), objectMapper)
-				.getLast()
-				.name()).isEqualTo("cancelled");
-			ChatTestSupport.await(() -> !store.hasActiveExecution(TEST_ACCOUNT_ID, conversationId));
-			assertThat(workerExited(runId)).isTrue();
-			assertThat(turnCount(conversationId)).isZero();
-		}
-		finally {
-			chunkGate.release();
-		}
+		assertThat(store.succeed(run(runId, conversationId), "Late answer")).isFalse();
+		assertCancelledBeforeManualRelease(conversationId, runId, active, "credentials_reset");
 	}
 
 	@Test
-	void deletingAnActiveConversationCancelsOpenSseAndRejectsLateSuccess() throws Exception {
+	void deletingAnActiveConversationDrivesCancellationThroughTheRunningWorker() throws Exception {
 		UUID conversationId = UUID.randomUUID();
 		UUID runId = UUID.randomUUID();
-		chunkGate.block();
-		try {
-			MvcResult active = start(conversationId, runId);
-			assertThat(chunkGate.awaitRequested()).isTrue();
+		MvcResult active = start(conversationId, runId);
+		assertThat(modelClient.awaitEntered()).isTrue();
 
-			conversations.delete(TEST_ACCOUNT_ID, conversationId);
+		conversations.delete(TEST_ACCOUNT_ID, conversationId);
 
-			assertThat(store.status(TEST_ACCOUNT_ID, conversationId, runId)).contains(RunStatus.CANCELLED);
-			assertThat(store.terminal(TEST_ACCOUNT_ID, conversationId, runId))
-				.contains(new ChatStore.RunTerminal(RunStatus.CANCELLED, "conversation_deleted"));
-			assertThat(store.succeed(run(runId, conversationId), "Late answer")).isFalse();
-			assertThat(turnCount(conversationId)).isZero();
-			assertThat(workerExited(runId)).isFalse();
-			assertThat(store.hasActiveExecution(TEST_ACCOUNT_ID, conversationId)).isTrue();
+		assertThat(store.succeed(run(runId, conversationId), "Late answer")).isFalse();
+		assertCancelledBeforeManualRelease(conversationId, runId, active, "conversation_deleted");
+	}
 
-			chunkGate.release();
-			active.getAsyncResult(5_000);
-			MvcResult dispatched = mockMvc.perform(asyncDispatch(active)).andExpect(status().isOk()).andReturn();
-			assertThat(ChatTestSupport.events(
-					dispatched.getResponse().getContentAsString(StandardCharsets.UTF_8), objectMapper)
-				.getLast()
-				.name()).isEqualTo("cancelled");
-			ChatTestSupport.await(() -> !store.hasActiveExecution(TEST_ACCOUNT_ID, conversationId));
-			assertThat(workerExited(runId)).isTrue();
-			assertThat(turnCount(conversationId)).isZero();
-		}
-		finally {
-			chunkGate.release();
-		}
+	@Test
+	void requestAuthenticatedBeforePasswordResetCannotAdmitAfterVersionChange() {
+		AccountPrincipal stale = new AccountPrincipal(TEST_ACCOUNT_ID, TEST_USERNAME,
+				TEST_PASSWORD_HASH, true, 0);
+		UUID conversationId = UUID.randomUUID();
+		UUID runId = UUID.randomUUID();
+
+		assertThat(accountChatCoordinator.resetPassword(TEST_USERNAME,
+				passwordEncoder.encode("synthetic-new-test-password"))).isTrue();
+
+		assertThatThrownBy(() -> chatService.start(stale,
+				new ChatRequest(conversationId, runId, true, "Synthetic stale session")))
+			.isInstanceOfSatisfying(ChatApiException.class, exception -> {
+				assertThat(exception.status().value()).isEqualTo(401);
+				assertThat(exception.code()).isEqualTo("account_revoked");
+			});
+		assertThat(jdbc.sql("select count(*) from chat_run where id = :runId")
+			.param("runId", runId)
+			.query(Integer.class)
+			.single()).isZero();
+		assertThat(modelClient.calls()).isZero();
+	}
+
+	private void assertCancelledBeforeManualRelease(UUID conversationId, UUID runId, MvcResult active,
+			String failureCode) throws Exception {
+		assertThat(store.status(TEST_ACCOUNT_ID, conversationId, runId)).contains(RunStatus.CANCELLED);
+		assertThat(store.terminal(TEST_ACCOUNT_ID, conversationId, runId))
+			.contains(new ChatStore.RunTerminal(RunStatus.CANCELLED, failureCode));
+		assertThat(turnCount(conversationId)).isZero();
+		assertThat(workerExited(runId)).isFalse();
+		assertThat(store.hasActiveExecution(TEST_ACCOUNT_ID, conversationId)).isTrue();
+		assertThat(modelClient.awaitClosed()).isTrue();
+		assertThat(workerExited(runId)).isFalse();
+		assertThat(store.hasActiveExecution(TEST_ACCOUNT_ID, conversationId)).isTrue();
+
+		modelClient.allowTransportExit();
+		active.getAsyncResult(10_000);
+		MvcResult dispatched = mockMvc.perform(asyncDispatch(active))
+			.andExpect(status().isOk())
+			.andReturn();
+		List<ChatTestSupport.Event> events = ChatTestSupport.events(
+				dispatched.getResponse().getContentAsString(StandardCharsets.UTF_8), objectMapper);
+		assertThat(events.getFirst().name()).isEqualTo("started");
+		assertThat(events.getLast().name()).isEqualTo("cancelled");
+		assertThat(events).extracting(ChatTestSupport.Event::name).doesNotContain("done", "error");
+		assertThat(modelClient.closed()).isTrue();
+		ChatTestSupport.await(() -> !store.hasActiveExecution(TEST_ACCOUNT_ID, conversationId));
+		assertThat(workerExited(runId)).isTrue();
+		assertThat(turnCount(conversationId)).isZero();
 	}
 
 	private MvcResult start(UUID conversationId, UUID runId) throws Exception {
@@ -196,66 +195,105 @@ class AccountRevocationLifecycleTests extends PostgresIntegrationTest {
 	}
 
 	@TestConfiguration
-	static class GatedFakeConfiguration {
-
-		@Bean
-		ChunkGate chunkGate() {
-			return new ChunkGate();
-		}
+	static class BlockingConfiguration {
 
 		@Bean
 		@Primary
-		DeterministicFakeResponder gatedResponder(ChatProperties properties, ChunkGate gate) {
-			return new DeterministicFakeResponder(properties) {
-				@Override
-				public List<String> chunks(String message, List<ChatStore.TurnRecord> history) {
-					gate.awaitRequestedAndRelease();
-					return super.chunks(message, history);
-				}
-			};
+		BlockingModelClient blockingModelClient() {
+			return new BlockingModelClient();
 		}
 
 	}
 
-	static final class ChunkGate {
+	static final class BlockingModelClient implements ChatModelClient {
 
-		private volatile CountDownLatch requested = new CountDownLatch(0);
-		private volatile CountDownLatch release = new CountDownLatch(0);
-		private volatile boolean blocking;
+		private final List<BlockingCall> calls = new CopyOnWriteArrayList<>();
 
-		void block() {
-			requested = new CountDownLatch(1);
-			release = new CountDownLatch(1);
-			blocking = true;
+		@Override
+		public ChatModelCall start(ChatModelRequest request, Duration timeout) {
+			BlockingCall call = new BlockingCall();
+			calls.add(call);
+			return call;
 		}
 
-		boolean awaitRequested() throws InterruptedException {
-			return requested.await(2, TimeUnit.SECONDS);
+		boolean awaitEntered() throws InterruptedException {
+			long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+			while (latest() == null && System.nanoTime() < deadline) {
+				Thread.sleep(10);
+			}
+			BlockingCall latest = latest();
+			return latest != null && latest.awaitEntered();
 		}
 
-		void awaitRequestedAndRelease() {
-			if (!blocking) {
-				return;
+		boolean closed() {
+			BlockingCall latest = latest();
+			return latest != null && latest.closed.get();
+		}
+
+		boolean awaitClosed() throws InterruptedException {
+			long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+			while (!closed() && System.nanoTime() < deadline) {
+				Thread.sleep(10);
 			}
-			requested.countDown();
-			try {
-				if (!release.await(5, TimeUnit.SECONDS)) {
-					throw new IllegalStateException("Synthetic revocation gate was not released");
-				}
-			}
-			catch (InterruptedException exception) {
-				Thread.currentThread().interrupt();
-				throw new IllegalStateException("Synthetic revocation gate was interrupted", exception);
+			return closed();
+		}
+
+		void allowTransportExit() {
+			BlockingCall latest = latest();
+			if (latest != null) {
+				latest.allowTransportExit();
 			}
 		}
 
-		void release() {
-			blocking = false;
-			release.countDown();
+		int calls() {
+			return calls.size();
 		}
 
 		void reset() {
-			release();
+			calls.forEach(call -> {
+				call.close();
+				call.allowTransportExit();
+			});
+			calls.clear();
+		}
+
+		private BlockingCall latest() {
+			return calls.isEmpty() ? null : calls.getLast();
+		}
+
+	}
+
+	private static final class BlockingCall implements ChatModelCall {
+
+		private final CountDownLatch entered = new CountDownLatch(1);
+		private final CountDownLatch release = new CountDownLatch(1);
+		private final CountDownLatch transportExit = new CountDownLatch(1);
+		private final AtomicBoolean closed = new AtomicBoolean();
+
+		private boolean awaitEntered() throws InterruptedException {
+			return entered.await(5, TimeUnit.SECONDS);
+		}
+
+		@Override
+		public ChatModelEvent next(Duration timeout) throws InterruptedException {
+			entered.countDown();
+			release.await(10, TimeUnit.SECONDS);
+			return new Failed(FailureKind.FAILED);
+		}
+
+		@Override
+		public void awaitTransportExit() throws InterruptedException {
+			transportExit.await(10, TimeUnit.SECONDS);
+		}
+
+		private void allowTransportExit() {
+			transportExit.countDown();
+		}
+
+		@Override
+		public void close() {
+			closed.set(true);
+			release.countDown();
 		}
 
 	}

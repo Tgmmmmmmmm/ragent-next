@@ -28,7 +28,7 @@ class MaintenanceIsolationTests extends PostgresIntegrationTest {
 	@Test
 	void maintenanceContextDoesNotMigrateOrRecoverTheRunningWebInstance() {
 		UUID conversationId = UUID.randomUUID();
-		ChatStore.AcceptedRun active = store.accept(TEST_ACCOUNT_ID, conversationId, UUID.randomUUID(), true,
+		ChatStore.AcceptedRun active = store.accept(TEST_ACCOUNT_ID, 0, conversationId, UUID.randomUUID(), true,
 				"Synthetic active during maintenance");
 		UUID maintenanceTarget = UUID.randomUUID();
 		jdbc.sql("""

@@ -7,8 +7,8 @@ import java.util.UUID;
 
 public interface ChatStore {
 
-	AcceptedRun accept(UUID accountId, UUID conversationId, UUID runId, boolean startsConversation,
-			String message);
+	AcceptedRun accept(UUID accountId, int accountVersion, UUID conversationId, UUID runId,
+			boolean startsConversation, String message);
 
 	void rollback(AcceptedRun acceptedRun);
 

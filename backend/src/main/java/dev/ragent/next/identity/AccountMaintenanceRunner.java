@@ -5,6 +5,7 @@ import java.util.Locale;
 import java.util.UUID;
 import java.util.regex.Pattern;
 
+import dev.ragent.next.application.AccountChatCoordinator;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.ApplicationArguments;
@@ -26,7 +27,7 @@ public class AccountMaintenanceRunner implements ApplicationRunner {
 
 	private final AccountMaintenanceProperties properties;
 	private final AccountRepository accounts;
-	private final AccountLifecycleService lifecycle;
+	private final AccountChatCoordinator coordinator;
 	private final PasswordEncoder passwordEncoder;
 	private final Clock clock;
 	private final ApplicationContext context;
@@ -34,11 +35,11 @@ public class AccountMaintenanceRunner implements ApplicationRunner {
 	private final JdbcClient jdbc;
 
 	public AccountMaintenanceRunner(AccountMaintenanceProperties properties, AccountRepository accounts,
-			AccountLifecycleService lifecycle, PasswordEncoder passwordEncoder, Clock clock,
+			AccountChatCoordinator coordinator, PasswordEncoder passwordEncoder, Clock clock,
 			ApplicationContext context, Environment environment, JdbcClient jdbc) {
 		this.properties = properties;
 		this.accounts = accounts;
-		this.lifecycle = lifecycle;
+		this.coordinator = coordinator;
 		this.passwordEncoder = passwordEncoder;
 		this.clock = clock;
 		this.context = context;
@@ -88,12 +89,12 @@ public class AccountMaintenanceRunner implements ApplicationRunner {
 				}
 			}
 			case "disable-account" -> {
-				if (!lifecycle.disable(username)) {
+				if (!coordinator.disable(username)) {
 					throw new IllegalStateException("Account does not exist");
 				}
 			}
 			case "reset-password" -> {
-				if (!lifecycle.resetPassword(username, passwordHash())) {
+				if (!coordinator.resetPassword(username, passwordHash())) {
 					throw new IllegalStateException("Account does not exist");
 				}
 			}

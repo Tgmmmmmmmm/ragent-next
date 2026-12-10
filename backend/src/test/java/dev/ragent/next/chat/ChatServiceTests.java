@@ -60,7 +60,7 @@ class ChatServiceTests {
 	void cancelDoesNotWaitForInFlightChunkAndTerminalRejectsNewOutput() throws Exception {
 		ChatProperties properties = properties();
 		InMemoryChatStore store = store(properties);
-		ChatStore.AcceptedRun run = store.accept(ACCOUNT.id(), UUID.randomUUID(), UUID.randomUUID(), true,
+		ChatStore.AcceptedRun run = store.accept(ACCOUNT.id(), ACCOUNT.sessionVersion(), UUID.randomUUID(), UUID.randomUUID(), true,
 				"Synthetic in-flight chunk");
 		ChatService service = service(properties, store);
 		SseEmitter emitter = mock(SseEmitter.class);
@@ -100,7 +100,7 @@ class ChatServiceTests {
 	void disconnectDoesNotWaitForInFlightChunkAndTerminalRejectsNewOutput() throws Exception {
 		ChatProperties properties = properties();
 		InMemoryChatStore store = store(properties);
-		ChatStore.AcceptedRun run = store.accept(ACCOUNT.id(), UUID.randomUUID(), UUID.randomUUID(), true,
+		ChatStore.AcceptedRun run = store.accept(ACCOUNT.id(), ACCOUNT.sessionVersion(), UUID.randomUUID(), UUID.randomUUID(), true,
 				"Synthetic disconnect during send");
 		ChatService service = service(properties, store);
 		SseEmitter emitter = mock(SseEmitter.class);
@@ -143,7 +143,7 @@ class ChatServiceTests {
 		InMemoryChatStore store = store(properties);
 		UUID conversationId = UUID.randomUUID();
 		UUID runId = UUID.randomUUID();
-		ChatStore.AcceptedRun run = store.accept(ACCOUNT.id(), conversationId, runId, true,
+		ChatStore.AcceptedRun run = store.accept(ACCOUNT.id(), ACCOUNT.sessionVersion(), conversationId, runId, true,
 				"Synthetic canceled chunk");
 		ChatService service = service(properties, store);
 		SseEmitter emitter = mock(SseEmitter.class);

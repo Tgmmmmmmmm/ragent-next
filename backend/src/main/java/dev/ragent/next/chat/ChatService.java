@@ -21,15 +21,19 @@ import dev.ragent.next.chat.ChatModelClient.FailureKind;
 import dev.ragent.next.chat.ChatModelClient.Text;
 import dev.ragent.next.chat.ChatModelClient.Usage;
 import dev.ragent.next.identity.AccountPrincipal;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.core.task.AsyncTaskExecutor;
 import org.springframework.http.MediaType;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 @Service
 public class ChatService {
 
+	private static final Logger log = LoggerFactory.getLogger(ChatService.class);
 	private static final int MAX_DOWNSTREAM_CHUNKS = 64;
 
 	private final ChatProperties properties;
@@ -51,8 +55,8 @@ public class ChatService {
 	public SseEmitter start(AccountPrincipal account, ChatRequest request) {
 		String message = normalize(request.message());
 		message = modelClient.prepareMessage(request, message);
-		ChatStore.AcceptedRun acceptedRun = store.accept(account.id(), request.conversationId(),
-				request.runId(), request.startsConversation(), message);
+		ChatStore.AcceptedRun acceptedRun = store.accept(account.id(), account.sessionVersion(),
+				request.conversationId(), request.runId(), request.startsConversation(), message);
 		if (!capacity.tryAcquire(properties.maxConcurrent())) {
 			store.rollback(acceptedRun);
 			throw ChatApiException.capacity("The local chat execution capacity is exhausted.", request.runId());
@@ -61,7 +65,8 @@ public class ChatService {
 		ChatExecutionTask execution = null;
 		try {
 			SseEmitter emitter = new SseEmitter(properties.emissionTimeout().toMillis());
-			RunKey runKey = new RunKey(acceptedRun.conversationId(), acceptedRun.runId());
+			RunKey runKey = new RunKey(acceptedRun.accountId(), acceptedRun.conversationId(),
+					acceptedRun.runId());
 			AtomicReference<ChatExecutionTask> executionReference = new AtomicReference<>();
 			AtomicBoolean streamEntered = new AtomicBoolean();
 			ChatExecutionTask task = new ChatExecutionTask(
@@ -132,12 +137,33 @@ public class ChatService {
 			throw ChatApiException.runNotFound(request.runId());
 		}
 		if (terminal.get() == RunStatus.CANCELLED) {
-			ChatExecutionTask execution = executions.get(new RunKey(request.conversationId(), request.runId()));
+			ChatExecutionTask execution = executions.get(new RunKey(account.id(),
+					request.conversationId(), request.runId()));
 			if (execution != null) {
 				execution.cancel();
 			}
 		}
 		return new ChatCancelResponse(request.conversationId(), request.runId(), terminal.get());
+	}
+
+	@Scheduled(fixedDelayString = "${app.chat.revocation-observation-interval:200ms}")
+	void observeActiveExecutions() {
+		executions.forEach((key, task) -> {
+			try {
+				Optional<RunStatus> status = store.status(key.accountId(), key.conversationId(),
+						key.runId());
+				if (status.isEmpty() || status.get() == RunStatus.CANCELLED) {
+					task.cancel();
+				}
+				else if (status.get() == RunStatus.RUNNING
+						&& !store.isRunning(key.accountId(), key.conversationId(), key.runId())) {
+					task.cancel();
+				}
+			}
+			catch (RuntimeException exception) {
+				log.warn("Active Run observation failed for {}", key, exception);
+			}
+		});
 	}
 
 	private String normalize(String rawMessage) {
@@ -520,6 +546,6 @@ public class ChatService {
 	private static final class DeadlineExceededException extends RuntimeException {
 	}
 
-	private record RunKey(UUID conversationId, UUID runId) {
+	private record RunKey(UUID accountId, UUID conversationId, UUID runId) {
 	}
 }

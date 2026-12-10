@@ -15,7 +15,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 
-import dev.ragent.next.identity.AccountLifecycleService;
+import dev.ragent.next.application.AccountChatCoordinator;
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.DisplayName;
@@ -38,7 +38,7 @@ class JdbcChatStoreTests extends PostgresIntegrationTest {
 	private Flyway flyway;
 
 	@Autowired
-	private AccountLifecycleService accountLifecycle;
+	private AccountChatCoordinator accountChatCoordinator;
 
 	@Autowired
 	private PlatformTransactionManager transactionManager;
@@ -53,7 +53,7 @@ class JdbcChatStoreTests extends PostgresIntegrationTest {
 	void succeedsExactlyOnceAndPersistsTheTurn() {
 		UUID conversationId = UUID.randomUUID();
 		UUID runId = UUID.randomUUID();
-		ChatStore.AcceptedRun run = store.accept(TEST_ACCOUNT_ID, conversationId, runId, true,
+		ChatStore.AcceptedRun run = store.accept(TEST_ACCOUNT_ID, 0, conversationId, runId, true,
 				"Synthetic first");
 
 		assertThat(store.succeed(run, "Synthetic answer")).isTrue();
@@ -69,18 +69,18 @@ class JdbcChatStoreTests extends PostgresIntegrationTest {
 	@Test
 	void failedRunCommitsNoTurnAndNextRunUsesOnlyPriorSuccesses() {
 		UUID conversationId = UUID.randomUUID();
-		ChatStore.AcceptedRun first = store.accept(TEST_ACCOUNT_ID, conversationId, UUID.randomUUID(), true,
+		ChatStore.AcceptedRun first = store.accept(TEST_ACCOUNT_ID, 0, conversationId, UUID.randomUUID(), true,
 				"Synthetic first");
 		assertThat(store.succeed(first, "First answer")).isTrue();
 		store.workerExited(first);
 
-		ChatStore.AcceptedRun failed = store.accept(TEST_ACCOUNT_ID, conversationId, UUID.randomUUID(), false,
+		ChatStore.AcceptedRun failed = store.accept(TEST_ACCOUNT_ID, 0, conversationId, UUID.randomUUID(), false,
 				"Synthetic failure");
 		assertThat(failed.history()).containsExactly(new ChatStore.TurnRecord("Synthetic first", "First answer"));
 		assertThat(store.fail(failed, "internal_error")).isTrue();
 		store.workerExited(failed);
 
-		ChatStore.AcceptedRun finalRun = store.accept(TEST_ACCOUNT_ID, conversationId, UUID.randomUUID(), false,
+		ChatStore.AcceptedRun finalRun = store.accept(TEST_ACCOUNT_ID, 0, conversationId, UUID.randomUUID(), false,
 				"Synthetic final");
 		assertThat(finalRun.history()).containsExactly(new ChatStore.TurnRecord("Synthetic first", "First answer"));
 		assertThat(store.history(TEST_ACCOUNT_ID, conversationId)).hasValueSatisfying(history ->
@@ -93,20 +93,20 @@ class JdbcChatStoreTests extends PostgresIntegrationTest {
 	void idempotencyDistinguishesDuplicateRunFromBindingConflict() {
 		UUID conversationId = UUID.randomUUID();
 		UUID runId = UUID.randomUUID();
-		ChatStore.AcceptedRun run = store.accept(TEST_ACCOUNT_ID, conversationId, runId, true,
+		ChatStore.AcceptedRun run = store.accept(TEST_ACCOUNT_ID, 0, conversationId, runId, true,
 				"Synthetic original");
-		assertThatThrownBy(() -> store.accept(TEST_ACCOUNT_ID, conversationId, runId, true, "Synthetic original"))
+		assertThatThrownBy(() -> store.accept(TEST_ACCOUNT_ID, 0, conversationId, runId, true, "Synthetic original"))
 			.isInstanceOfSatisfying(ChatApiException.class, exception -> {
 				assertThat(exception.code()).isEqualTo("duplicate_run");
 				assertThat(exception.runStatus()).isEqualTo("RUNNING");
 			});
 		assertThat(store.succeed(run, "Synthetic answer")).isTrue();
-		assertThatThrownBy(() -> store.accept(TEST_ACCOUNT_ID, conversationId, runId, true, "Synthetic original"))
+		assertThatThrownBy(() -> store.accept(TEST_ACCOUNT_ID, 0, conversationId, runId, true, "Synthetic original"))
 			.isInstanceOfSatisfying(ChatApiException.class, exception -> {
 				assertThat(exception.code()).isEqualTo("duplicate_run");
 				assertThat(exception.runStatus()).isEqualTo("SUCCEEDED");
 			});
-		assertThatThrownBy(() -> store.accept(TEST_ACCOUNT_ID, conversationId, runId, true, "Synthetic changed"))
+		assertThatThrownBy(() -> store.accept(TEST_ACCOUNT_ID, 0, conversationId, runId, true, "Synthetic changed"))
 			.isInstanceOfSatisfying(ChatApiException.class, exception ->
 					assertThat(exception.code()).isEqualTo("idempotency_conflict"));
 		store.workerExited(run);
@@ -115,22 +115,22 @@ class JdbcChatStoreTests extends PostgresIntegrationTest {
 	@Test
 	void keepsTheConversationWorkerSlotUntilPhysicalExit() {
 		UUID conversationId = UUID.randomUUID();
-		ChatStore.AcceptedRun first = store.accept(TEST_ACCOUNT_ID, conversationId, UUID.randomUUID(), true,
+		ChatStore.AcceptedRun first = store.accept(TEST_ACCOUNT_ID, 0, conversationId, UUID.randomUUID(), true,
 				"Synthetic active");
-		assertThatThrownBy(() -> store.accept(TEST_ACCOUNT_ID, conversationId, UUID.randomUUID(), false,
+		assertThatThrownBy(() -> store.accept(TEST_ACCOUNT_ID, 0, conversationId, UUID.randomUUID(), false,
 				"Synthetic concurrent"))
 			.isInstanceOfSatisfying(ChatApiException.class, exception ->
 					assertThat(exception.code()).isEqualTo("conversation_busy"));
 
 		assertThat(store.succeed(first, "Synthetic answer")).isTrue();
 		assertThat(store.hasActiveExecution(TEST_ACCOUNT_ID, conversationId)).isTrue();
-		assertThatThrownBy(() -> store.accept(TEST_ACCOUNT_ID, conversationId, UUID.randomUUID(), false,
+		assertThatThrownBy(() -> store.accept(TEST_ACCOUNT_ID, 0, conversationId, UUID.randomUUID(), false,
 				"Synthetic before exit"))
 			.isInstanceOfSatisfying(ChatApiException.class, exception ->
 					assertThat(exception.code()).isEqualTo("conversation_busy"));
 
 		store.workerExited(first);
-		ChatStore.AcceptedRun next = store.accept(TEST_ACCOUNT_ID, conversationId, UUID.randomUUID(), false,
+		ChatStore.AcceptedRun next = store.accept(TEST_ACCOUNT_ID, 0, conversationId, UUID.randomUUID(), false,
 				"Synthetic after exit");
 		assertThat(next.history()).hasSize(1);
 		store.fail(next, "cleanup");
@@ -141,7 +141,7 @@ class JdbcChatStoreTests extends PostgresIntegrationTest {
 	void cancellationAndCompletionCompeteForOneTerminalState() {
 		UUID canceledConversation = UUID.randomUUID();
 		UUID canceledRun = UUID.randomUUID();
-		ChatStore.AcceptedRun canceled = store.accept(TEST_ACCOUNT_ID, canceledConversation, canceledRun, true,
+		ChatStore.AcceptedRun canceled = store.accept(TEST_ACCOUNT_ID, 0, canceledConversation, canceledRun, true,
 				"Synthetic canceled");
 		assertThat(store.cancel(TEST_ACCOUNT_ID, canceledConversation, canceledRun)).contains(RunStatus.CANCELLED);
 		assertThat(store.succeed(canceled, "Late success")).isFalse();
@@ -151,7 +151,7 @@ class JdbcChatStoreTests extends PostgresIntegrationTest {
 
 		UUID succeededConversation = UUID.randomUUID();
 		UUID succeededRun = UUID.randomUUID();
-		ChatStore.AcceptedRun succeeded = store.accept(TEST_ACCOUNT_ID, succeededConversation, succeededRun, true,
+		ChatStore.AcceptedRun succeeded = store.accept(TEST_ACCOUNT_ID, 0, succeededConversation, succeededRun, true,
 				"Synthetic success");
 		assertThat(store.succeed(succeeded, "Committed success")).isTrue();
 		assertThat(store.cancel(TEST_ACCOUNT_ID, succeededConversation, succeededRun)).contains(RunStatus.SUCCEEDED);
@@ -171,12 +171,12 @@ class JdbcChatStoreTests extends PostgresIntegrationTest {
 			.param("now", Timestamp.from(Instant.now()))
 			.update();
 		UUID conversationId = UUID.randomUUID();
-		ChatStore.AcceptedRun run = store.accept(TEST_ACCOUNT_ID, conversationId, UUID.randomUUID(), true,
+		ChatStore.AcceptedRun run = store.accept(TEST_ACCOUNT_ID, 0, conversationId, UUID.randomUUID(), true,
 				"Synthetic owned");
 
 		assertThat(store.history(otherAccount, conversationId)).isEmpty();
 		assertThat(store.cancel(otherAccount, conversationId, run.runId())).isEmpty();
-		assertThatThrownBy(() -> store.accept(otherAccount, conversationId, UUID.randomUUID(), false,
+		assertThatThrownBy(() -> store.accept(otherAccount, 0, conversationId, UUID.randomUUID(), false,
 				"Synthetic cross-account"))
 			.isInstanceOfSatisfying(ChatApiException.class, exception -> {
 				assertThat(exception.code()).isEqualTo("conversation_not_found");
@@ -190,7 +190,7 @@ class JdbcChatStoreTests extends PostgresIntegrationTest {
 	@Test
 	void deletingAConversationClearsTextButKeepsRunMetadata() {
 		UUID conversationId = UUID.randomUUID();
-		ChatStore.AcceptedRun run = store.accept(TEST_ACCOUNT_ID, conversationId, UUID.randomUUID(), true,
+		ChatStore.AcceptedRun run = store.accept(TEST_ACCOUNT_ID, 0, conversationId, UUID.randomUUID(), true,
 				"Synthetic deletable");
 		assertThat(store.succeed(run, "Synthetic answer")).isTrue();
 		store.workerExited(run);
@@ -207,7 +207,7 @@ class JdbcChatStoreTests extends PostgresIntegrationTest {
 	@Test
 	void marksRunningRunsFailedOnRestartRecovery() {
 		UUID conversationId = UUID.randomUUID();
-		ChatStore.AcceptedRun run = store.accept(TEST_ACCOUNT_ID, conversationId, UUID.randomUUID(), true,
+		ChatStore.AcceptedRun run = store.accept(TEST_ACCOUNT_ID, 0, conversationId, UUID.randomUUID(), true,
 				"Synthetic interrupted");
 
 		new RunRecovery(jdbc, Clock.systemUTC(), flyway).recoverInterruptedRuns();
@@ -230,7 +230,7 @@ class JdbcChatStoreTests extends PostgresIntegrationTest {
 	@Test
 	void deleteFirstCancelsActiveRunAndRejectsLateSuccess() {
 		UUID conversationId = UUID.randomUUID();
-		ChatStore.AcceptedRun run = store.accept(TEST_ACCOUNT_ID, conversationId, UUID.randomUUID(), true,
+		ChatStore.AcceptedRun run = store.accept(TEST_ACCOUNT_ID, 0, conversationId, UUID.randomUUID(), true,
 				"Synthetic delete first");
 
 		conversations.delete(TEST_ACCOUNT_ID, conversationId);
@@ -251,7 +251,7 @@ class JdbcChatStoreTests extends PostgresIntegrationTest {
 	@Test
 	void successFirstThenDeleteRemovesCommittedTextButKeepsRun() {
 		UUID conversationId = UUID.randomUUID();
-		ChatStore.AcceptedRun run = store.accept(TEST_ACCOUNT_ID, conversationId, UUID.randomUUID(), true,
+		ChatStore.AcceptedRun run = store.accept(TEST_ACCOUNT_ID, 0, conversationId, UUID.randomUUID(), true,
 				"Synthetic success first");
 		assertThat(store.succeed(run, "Committed answer")).isTrue();
 		store.workerExited(run);
@@ -276,12 +276,12 @@ class JdbcChatStoreTests extends PostgresIntegrationTest {
 		UUID otherAccount = createAccount("revocation-other");
 		UUID targetConversation = UUID.randomUUID();
 		UUID otherConversation = UUID.randomUUID();
-		ChatStore.AcceptedRun target = store.accept(TEST_ACCOUNT_ID, targetConversation, UUID.randomUUID(),
+		ChatStore.AcceptedRun target = store.accept(TEST_ACCOUNT_ID, 0, targetConversation, UUID.randomUUID(),
 				true, "Synthetic target");
-		ChatStore.AcceptedRun other = store.accept(otherAccount, otherConversation, UUID.randomUUID(), true,
+		ChatStore.AcceptedRun other = store.accept(otherAccount, 0, otherConversation, UUID.randomUUID(), true,
 				"Synthetic other");
 
-		assertThat(accountLifecycle.disable(TEST_USERNAME)).isTrue();
+		assertThat(accountChatCoordinator.disable(TEST_USERNAME)).isTrue();
 
 		assertThat(store.status(TEST_ACCOUNT_ID, targetConversation, target.runId()))
 			.contains(RunStatus.CANCELLED);
@@ -296,8 +296,8 @@ class JdbcChatStoreTests extends PostgresIntegrationTest {
 
 	@Test
 	void revocationBeforeAdmissionRejectsNewRun() {
-		assertThat(accountLifecycle.disable(TEST_USERNAME)).isTrue();
-		assertThatThrownBy(() -> store.accept(TEST_ACCOUNT_ID, UUID.randomUUID(), UUID.randomUUID(), true,
+		assertThat(accountChatCoordinator.disable(TEST_USERNAME)).isTrue();
+		assertThatThrownBy(() -> store.accept(TEST_ACCOUNT_ID, 0, UUID.randomUUID(), UUID.randomUUID(), true,
 				"Synthetic revoked admission"))
 			.isInstanceOfSatisfying(ChatApiException.class, exception -> {
 				assertThat(exception.code()).isEqualTo("account_revoked");
@@ -308,11 +308,11 @@ class JdbcChatStoreTests extends PostgresIntegrationTest {
 	@Test
 	void successBeforeRevocationKeepsItsLegalTerminalStateAndTurn() {
 		UUID conversationId = UUID.randomUUID();
-		ChatStore.AcceptedRun run = store.accept(TEST_ACCOUNT_ID, conversationId, UUID.randomUUID(), true,
+		ChatStore.AcceptedRun run = store.accept(TEST_ACCOUNT_ID, 0, conversationId, UUID.randomUUID(), true,
 				"Synthetic success before revocation");
 		assertThat(store.succeed(run, "Committed answer")).isTrue();
 
-		assertThat(accountLifecycle.disable(TEST_USERNAME)).isTrue();
+		assertThat(accountChatCoordinator.disable(TEST_USERNAME)).isTrue();
 
 		assertThat(store.status(TEST_ACCOUNT_ID, conversationId, run.runId())).contains(RunStatus.SUCCEEDED);
 		assertThat(store.history(TEST_ACCOUNT_ID, conversationId)).hasValueSatisfying(history ->
@@ -325,23 +325,23 @@ class JdbcChatStoreTests extends PostgresIntegrationTest {
 	void idempotencyFingerprintIncludesNewConversationSemantic() {
 		UUID conversationId = UUID.randomUUID();
 		UUID runId = UUID.randomUUID();
-		ChatStore.AcceptedRun pending = store.accept(TEST_ACCOUNT_ID, conversationId, runId, true,
+		ChatStore.AcceptedRun pending = store.accept(TEST_ACCOUNT_ID, 0, conversationId, runId, true,
 				"Synthetic idempotent");
 
-		assertThatThrownBy(() -> store.accept(TEST_ACCOUNT_ID, conversationId, runId, true,
+		assertThatThrownBy(() -> store.accept(TEST_ACCOUNT_ID, 0, conversationId, runId, true,
 				"Synthetic idempotent"))
 			.isInstanceOfSatisfying(ChatApiException.class, exception ->
 					assertThat(exception.code()).isEqualTo("duplicate_run"));
-		assertThatThrownBy(() -> store.accept(TEST_ACCOUNT_ID, conversationId, runId, false,
+		assertThatThrownBy(() -> store.accept(TEST_ACCOUNT_ID, 0, conversationId, runId, false,
 				"Synthetic idempotent"))
 			.isInstanceOfSatisfying(ChatApiException.class, exception ->
 					assertThat(exception.code()).isEqualTo("idempotency_conflict"));
-		assertThatThrownBy(() -> store.accept(TEST_ACCOUNT_ID, conversationId, runId, true,
+		assertThatThrownBy(() -> store.accept(TEST_ACCOUNT_ID, 0, conversationId, runId, true,
 				"Synthetic changed"))
 			.isInstanceOfSatisfying(ChatApiException.class, exception ->
 					assertThat(exception.code()).isEqualTo("idempotency_conflict"));
 		ChatStore restarted = new JdbcChatStore(jdbc, transactionManager, chatProperties, clock);
-		assertThatThrownBy(() -> restarted.accept(TEST_ACCOUNT_ID, conversationId, runId, true,
+		assertThatThrownBy(() -> restarted.accept(TEST_ACCOUNT_ID, 0, conversationId, runId, true,
 				"Synthetic idempotent"))
 			.isInstanceOfSatisfying(ChatApiException.class, exception ->
 					assertThat(exception.code()).isEqualTo("duplicate_run"));
@@ -368,7 +368,7 @@ class JdbcChatStoreTests extends PostgresIntegrationTest {
 			.update())
 			.isInstanceOf(DataIntegrityViolationException.class);
 
-		ChatStore.AcceptedRun run = store.accept(TEST_ACCOUNT_ID, conversationId, UUID.randomUUID(), false,
+		ChatStore.AcceptedRun run = store.accept(TEST_ACCOUNT_ID, 0, conversationId, UUID.randomUUID(), false,
 				"Synthetic constraint owner");
 		UUID otherConversation = conversations.create(otherAccount).id();
 		assertThatThrownBy(() -> jdbc.sql("""
@@ -388,7 +388,7 @@ class JdbcChatStoreTests extends PostgresIntegrationTest {
 	@Test
 	void historySurvivesANewStoreInstance() {
 		UUID conversationId = UUID.randomUUID();
-		ChatStore.AcceptedRun run = store.accept(TEST_ACCOUNT_ID, conversationId, UUID.randomUUID(), true,
+		ChatStore.AcceptedRun run = store.accept(TEST_ACCOUNT_ID, 0, conversationId, UUID.randomUUID(), true,
 				"Synthetic durable");
 		assertThat(store.succeed(run, "Durable answer")).isTrue();
 		store.workerExited(run);
@@ -408,7 +408,7 @@ class JdbcChatStoreTests extends PostgresIntegrationTest {
 			for (int index = 0; index < 2; index++) {
 				tasks.add(() -> {
 					try {
-						return store.accept(TEST_ACCOUNT_ID, conversationId, UUID.randomUUID(), false,
+						return store.accept(TEST_ACCOUNT_ID, 0, conversationId, UUID.randomUUID(), false,
 								"Synthetic concurrent " + UUID.randomUUID());
 					}
 					catch (ChatApiException exception) {
@@ -465,6 +465,13 @@ class JdbcChatStoreTests extends PostgresIntegrationTest {
 		return jdbc.sql("select worker_exited_at is not null from chat_run where id = :runId")
 			.param("runId", run.runId())
 			.query(Boolean.class)
+			.single();
+	}
+
+	private Timestamp recoveredAt(UUID runId) {
+		return jdbc.sql("select recovered_at from chat_run where id = :runId")
+			.param("runId", runId)
+			.query(Timestamp.class)
 			.single();
 	}
 
