@@ -649,6 +649,22 @@ FIRST、LOCAL、MIN 历史 PASS 仍为原版本事实，不回溯修改。第五
 | REL-11 | Flyway、实际备份恢复及旧预算保护 | F-12 | NOT_RUN |
 | REL-12 | 专项真实 Live、完整回归及正式发布制品 | F-13 | NOT_RUN |
 
+### F-11 实例所有权实现边界
+
+- 正常启动先取得 PostgreSQL session advisory lock，再在持锁连接创建的独立
+  `ragent_runtime.instance_occupancy` 单行记录中原子登记实例 UUID。已有未解除占用时，
+  新实例不执行 Flyway、RunRecovery 或业务开放。
+- `chat_run.instance_id` 持久保存 Run 所属实例。T1/T2 在短事务中锁定占用记录并核对
+  当前实例身份；advisory lock 意外释放不会自动转移所有权。
+- STARTING 与 READY 均检测失锁。迁移/恢复阶段之间重新核实锁和实例 UUID；`markReady`
+  不能从失效状态恢复。
+- 正常停止先关闭 T1 准入、取消已有执行、等待 transport/worker 和记账完成，再删除自身
+  占用并释放锁。任一步无法确认时保留占用。
+- 异常占用只能由维护者确认旧 Web 实例及 transport 已停止后，以精确 UUID 通过
+  `release-instance` 维护命令解除；该操作不删除 Run、Attempt、预算、历史或 Grant。
+- T2 提交后、实际发送前若失锁已感知则零发送；若失锁在发送前尚未被感知，请求按可能
+  派发保守记录，不假定零费用且不自动重发。PostgreSQL 与 Provider 之间没有原子 fencing。
+
 在现有测试体系内增长：单元测试（状态、预算、上下文、SSE/前端）；Testcontainers 真实
 PG（事务、约束、权限、并发、迁移、恢复）；Fake/Stub 浏览器 E2E（真实 Nginx、认证、
 历史、多轮、Stop、恢复）；专项真实 Live（少量合成调用、Provider 记录及费用证据）。

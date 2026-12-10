@@ -143,9 +143,21 @@ Netty、受限 Nginx Gateway 继续复用；Compose 为本地交付方式。
 
 F-10 已合并并交付认证、账户隔离和持久聊天基础。F-11 候选在同一模块化单体中增加
 `live_grant`、`model_attempt`、T2 派发准入、known/unknown 费用结算、PostgreSQL
-session advisory lock 和 guarded recovery；Stub 只使用明确标记的合成授权，Fake
-不消费真实预算，产品 Live 仍关闭。该候选尚待 CI、独立审查和合并，不能据此宣称
-v0.2.0 已完成。F-12/F-13 未开始。
+session advisory lock、持久实例占用和 guarded recovery；Stub 只使用明确标记的合成
+授权，Fake 不消费真实预算，产品 Live 仍关闭。
+
+实例保护分为两层：session advisory lock 只提供正常启动互斥与失锁检测；
+`ragent_runtime.instance_occupancy` 单行 bootstrap 元数据保存精确实例 UUID，不随锁连接
+断开自动清除。新实例即使取得 advisory lock，也必须先以持锁连接原子登记占用；已有
+占用时在 Flyway/恢复前拒绝启动。T1/T2 在短事务内锁定并核对占用 UUID，`chat_run`
+持久保存所属实例。正常停止仅在业务准入关闭、执行/transport 退出及 worker 记账确认后
+清除自身占用；异常失锁或异常退出保留占用，由维护者确认旧进程和 transport 停止后按
+精确 UUID 显式解除。该流程不自动接管旧实例，也不声称 advisory lock 能证明旧进程已退出。
+
+数据库事务提交与 Provider HTTP 发送之间不存在 Provider 支持的原子 fencing。T2 提交后、
+发送前若已感知失锁则禁止调用；若失锁尚未被感知且请求可能已发送，则保留 Attempt 和
+保守预留，不自动重发。不能把受控测试中的零请求扩大解释为任意瞬时失锁下的绝对
+分布式 exactly-once 保证。F-12/F-13 仍未开始。
 
 ## 演进约束
 
@@ -155,7 +167,11 @@ v0.2.0 已完成。F-12/F-13 未开始。
 - v0.1.0 唯一生产路径为 WebClient + Reactor Netty；Spring AI/落选依赖已清理。旧 Spring AI
   缺 DONE 的负结果、JDK HttpClient 重放及 Flow 并发缺陷只作历史线索；真实模型、网络和
   预算能力不得由依赖选型或设计批准继承。
-- v0.2.0 已批准 D1–D11（见上），按 F-10–F-13 与 REL-01–12 验收执行，当前均未开始。优先 PostgreSQL、Spring JDBC、Flyway；数据库约束和短事务保护一致性，不在外部调用中持长事务。不修改已发布 migration；真实 PG 验证约束/并发。单实例、重启未知结果不盲重发；持久预算保守预留、usage/费用未知不当零。
+- v0.2.0 已批准 D1–D11（见上），按 F-10–F-13 与 REL-01–12 验收执行；F-10 已合并，
+  F-11 候选待增量审查，F-12/F-13 未开始。优先 PostgreSQL、Spring JDBC、Flyway；
+  数据库约束和短事务保护一致性，不在外部调用中持长事务。不修改已发布 migration；
+  真实 PG 验证约束/并发。单实例、重启未知结果不盲重发；持久预算保守预留、
+  usage/费用未知不当零。
 - v0.3.0 才引入 pgvector，先精确检索基线；文件名不作路径，限制资源，授权过滤前置于外部模型/精排；版本激活原子、撤权立即生效；来源可定位。v0.4.0 实验后选择混合/精排/ANN 等。
 - Agent 工具选择不等于授权；验证完整参数、作用域、次数、费用、时间。审批与完整参数和有效期绑定、一次性消费；未知副作用不重试；恢复重新授权。长期记忆支持隔离、删除和更正。
 

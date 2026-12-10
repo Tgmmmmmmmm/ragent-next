@@ -103,6 +103,28 @@ docker compose --profile verify run --rm -e RAGENT_MAINTENANCE_PASSWORD `
 维护已有账户。`ensure-account` 用于可重复的合成演示初始化。维护进程不执行迁移或
 全局 Run 恢复；先启动 Web 应用完成迁移，再执行维护命令。
 
+Web 实例正常停止时会先关闭业务准入、取消并等待执行及 transport 退出；只有确认
+worker 记账完成后才清除自身持久占用并释放 advisory lock。进程崩溃、数据库/锁连接
+中断或无法确认收尾时，占用标记 `ragent_runtime.instance_occupancy` 会保留。此时
+即使 advisory lock 已释放，新实例也会在 Flyway、Run 恢复和业务开放前 fail-closed。
+
+异常恢复必须由维护者先确认旧 Web 实例及其 transport 已停止，再使用精确旧实例 UUID
+显式解除。以下命令不会删除 Run、Attempt、预算、历史或 Grant：
+
+```powershell
+docker compose exec postgres psql -U ragent -d ragent -Atc `
+  "select instance_id from ragent_runtime.instance_occupancy where id = 1"
+
+docker compose --profile verify run --rm --no-deps account-init `
+  --spring.profiles.active=maintenance `
+  --spring.main.web-application-type=none `
+  --app.maintenance.command=release-instance `
+  --app.maintenance.instance-id=<old-instance-uuid>
+```
+
+维护命令在旧 Web 实例仍持有 advisory lock、UUID 不匹配或占用不存在时拒绝执行。
+它只解除精确实例占用，不证明远程 Provider 已停止收费，也不能恢复未知费用或自动重发。
+
 启动受控 canary，并验证 control 网络可达、Fake-only 网络拒绝、本地 Fake
 仍可用：
 
@@ -260,9 +282,11 @@ docker compose --profile verify build backend-test
 docker compose --profile verify run --rm backend-test
 ```
 
-F-10 已合并的 V1 migration 保持不变。F-11 使用 V2 migration 增加 `live_grant` 和
-`model_attempt`；已有旧 F-10 候选测试库应使用仅含合成数据的独立库重建，不要关闭
-Flyway 校验或跳过 migration 验证，也不得删除正式迁移历史。
+F-10 已合并的 V1、F-11 已审查候选 V2 migration 保持不变。F-11 修复使用 V3 migration
+为 `chat_run` 增加实例归属；实例占用本身位于独立 bootstrap schema
+`ragent_runtime`，先于 Flyway/恢复建立且不写入业务 migration 历史。已有旧 F-10
+候选测试库应使用仅含合成数据的独立库重建，不要关闭 Flyway 校验或跳过 migration
+验证，也不得删除正式迁移历史。
 
 前端依赖、检查与构建：
 
@@ -381,7 +405,9 @@ commit/tree、app image ID 和 Nginx image ID。Tag/Release 必须由维护者�
 - F-10 已合并，提供本地账户认证、账户隔离、PostgreSQL 持久会话/历史、刷新与重启
   恢复；本地运行须先创建账户。
 - F-11 候选提供每 Run 唯一持久 Attempt、Stub 合成授权、派发前事务预留、known/unknown
-  费用状态、幂等结算、PostgreSQL 单实例保护及不重发的启动恢复。候选尚未合并或发布。
+  费用状态、幂等结算、PostgreSQL advisory lock + 持久实例占用，以及不重发的启动恢复。
+  T1/T2 在短事务中验证实例身份；确认失锁后禁止新派发并关闭已有 transport。候选尚未
+  合并或发布。
 - 未建立真实模型 SDK、产品 Live 授权、F-12 产品参数、RAG 或 Agent 等后续模块；
   Live 模式继续保持 fail-closed 关闭。
 - v0.0.1、v0.0.2、v0.1.0 Tag/Release 已完成，均未部署。发布不等于部署，
