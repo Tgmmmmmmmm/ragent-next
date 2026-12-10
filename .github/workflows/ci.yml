@@ -49,6 +49,20 @@ jobs:
     name: Build & Test
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:17-alpine@sha256:cc4e2396139bef278ab10859a6c70354cdf388d845381a01ca0aadce12f104c0
+        env:
+          POSTGRES_USER: ragent
+          POSTGRES_PASSWORD: ragent
+          POSTGRES_DB: ragent
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U ragent -d ragent"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -77,7 +91,9 @@ jobs:
       - name: Test backend with PostgreSQL
         working-directory: backend
         env:
-          DOCKER_HOST: unix:///var/run/docker.sock
+          RAGENT_TEST_DB_URL: jdbc:postgresql://127.0.0.1:5432/ragent
+          RAGENT_TEST_DB_USER: ragent
+          RAGENT_TEST_DB_PASSWORD: ragent
         run: ./mvnw --batch-mode --no-transfer-progress test
 
       - name: Test dependency scan guard
