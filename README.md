@@ -15,6 +15,10 @@ Live 配置、固定合成 fixture、保守调用预算和模式/usage UI；F-08
 `06e00c2e7e1a95000f4495728e48ec1794f240a0` 正式发布，Tag/Release 为 `v0.1.0`；
 受控 Live 与平台记录已确认，实际账单金额保持 `UNCONFIRMED`。旧项目
 `ragent-next-legacy` 独立保留，本项目不继承其代码、配置、历史或通过记录。
+v0.2.0 Reliable Chat 第五轮最终设计审批稿 Rev.1 已获维护者批准（仅批准设计）：目标为
+认证、私有会话、持久化、预算与恢复；F-10–F-13 尚未开始，当前可运行能力与默认模式仍
+为 v0.1.0。设计批准与文档同步不开放真实产品调用。详见 [ROADMAP](docs/ROADMAP.md) 与
+[CHAT](docs/design/CHAT.md)。
 
 ## 固定工具链
 
@@ -312,13 +316,15 @@ commit/tree、app image ID 和 Nginx image ID。Tag/Release 必须由维护者�
 - 未建立数据库、真实模型 SDK、RAG 或 Agent 等未来模块。
 - v0.0.1、v0.0.2、v0.1.0 Tag/Release 已完成，均未部署。发布不等于部署，
   也不构成生产运行或 SLA 承诺。
+- v0.2.0 Reliable Chat 设计已批准、尚未实现；本仓库目前不提供认证、持久化、持久预算
+  或恢复能力。
 
 | 文档 | 权威职责 |
 | --- | --- |
 | [PRODUCT](docs/PRODUCT.md) | 产品目标、边界与研究方向 |
 | [ROADMAP](docs/ROADMAP.md) | 版本交付、技术引入时机和验收 |
-| [ARCHITECTURE](docs/ARCHITECTURE.md) | 当前架构与技术取舍 |
-| [CHAT](docs/design/CHAT.md) | 首版 Chat 行为、安全及验收 |
+| [ARCHITECTURE](docs/ARCHITECTURE.md) | 架构、技术取舍与已批准演进合同 |
+| [CHAT](docs/design/CHAT.md) | Chat 行为、安全与验收（v0.1.0 已发布；v0.2.0 已批准未实施） |
 | [F-07 ADMISSION](docs/F-07-ADMISSION.md) | 框架选型决定、依赖和回归证据 |
 | [F-09 RELEASE](docs/F-09-RELEASE.md) | v0.1.0 发布身份、Live 验收和账单限制 |
 | [DEVELOPMENT](docs/DEVELOPMENT.md) | 协作、授权、Git、测试及交付规则 |
