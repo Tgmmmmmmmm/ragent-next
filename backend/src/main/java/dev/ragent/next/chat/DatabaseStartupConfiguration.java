@@ -18,7 +18,9 @@ class DatabaseStartupConfiguration {
 			instanceGuard.acquireForStartup();
 			try {
 				flyway.migrate();
+				instanceGuard.requireStartupOwnership();
 				recovery.recoverInterruptedRuns();
+				instanceGuard.requireStartupOwnership();
 				instanceGuard.markReady();
 			}
 			catch (RuntimeException exception) {

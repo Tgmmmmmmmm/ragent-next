@@ -44,13 +44,14 @@ public class JdbcChatStore implements ChatStore {
 
 	@Override
 	public AcceptedRun accept(UUID accountId, int accountVersion, UUID conversationId, UUID runId,
-			boolean startsConversation, String message) {
+			boolean startsConversation, String message, InstanceOwnership ownership) {
 		return Objects.requireNonNull(transaction.execute(status -> acceptInTransaction(accountId,
-				accountVersion, conversationId, runId, startsConversation, message)));
+				accountVersion, conversationId, runId, startsConversation, message, ownership)));
 	}
 
 	private AcceptedRun acceptInTransaction(UUID accountId, int accountVersion, UUID conversationId,
-			UUID runId, boolean startsConversation, String message) {
+			UUID runId, boolean startsConversation, String message, InstanceOwnership ownership) {
+		requireOwnedInstance(runId, ownership);
 		ChatDatabase.lockAdmission(jdbc);
 		Instant now = clock.instant();
 		String fingerprint = fingerprint(message, startsConversation);
@@ -172,9 +173,9 @@ public class JdbcChatStore implements ChatStore {
 		jdbc.sql("""
 				insert into chat_run
 					(id, conversation_id, account_id, account_version, request_fingerprint,
-						status, started_at)
+						status, started_at, instance_id)
 				values (:id, :conversationId, :accountId, :accountVersion, :fingerprint,
-					'RUNNING', :now)
+					'RUNNING', :now, :instanceId)
 				""")
 			.param("id", runId)
 			.param("conversationId", conversationId)
@@ -182,6 +183,7 @@ public class JdbcChatStore implements ChatStore {
 			.param("accountVersion", account.sessionVersion())
 			.param("fingerprint", fingerprint)
 			.param("now", Timestamp.from(now))
+			.param("instanceId", ownership.instanceId())
 			.update();
 		jdbc.sql("update conversation set updated_at = :now where id = :conversationId")
 			.param("now", Timestamp.from(now))
@@ -199,7 +201,8 @@ public class JdbcChatStore implements ChatStore {
 					rs.getString("assistant_message")))
 			.list();
 		return new AcceptedRun(accountId, conversationId, runId, message, List.copyOf(history), now,
-				conversationCreated, account.sessionVersion());
+				conversationCreated, account.sessionVersion(), ownership.instanceId(),
+				ownership.required());
 	}
 
 	@Override
@@ -240,13 +243,15 @@ public class JdbcChatStore implements ChatStore {
 	private DispatchAttempt prepareAttemptInTransaction(AcceptedRun acceptedRun,
 			ChatModelRequest request, DispatchProfile dispatchProfile) {
 		Instant now = clock.instant();
+		requireOwnedInstance(acceptedRun.runId(), new InstanceOwnership(acceptedRun.instanceId(),
+				acceptedRun.ownershipRequired()));
 		Optional<AccountRow> account = lockAccount(acceptedRun.accountId());
 		if (account.isEmpty() || !account.get().enabled()
 				|| account.get().sessionVersion() != acceptedRun.accountVersion()) {
 			throw ChatApiException.accountRevoked(acceptedRun.runId());
 		}
 		RunDispatchRow run = jdbc.sql("""
-				select r.status, r.account_version, c.deleted_at
+				select r.status, r.account_version, r.instance_id, c.deleted_at
 				from chat_run r
 				join conversation c on c.id = r.conversation_id
 				where r.id = :runId
@@ -258,7 +263,7 @@ public class JdbcChatStore implements ChatStore {
 			.param("conversationId", acceptedRun.conversationId())
 			.param("accountId", acceptedRun.accountId())
 			.query((rs, row) -> new RunDispatchRow(RunStatus.valueOf(rs.getString("status")),
-					rs.getInt("account_version"),
+					rs.getInt("account_version"), rs.getObject("instance_id", UUID.class),
 					rs.getTimestamp("deleted_at") == null ? null
 							: rs.getTimestamp("deleted_at").toInstant()))
 			.optional()
@@ -269,6 +274,9 @@ public class JdbcChatStore implements ChatStore {
 		}
 		if (run.accountVersion() != acceptedRun.accountVersion()) {
 			throw ChatApiException.accountRevoked(acceptedRun.runId());
+		}
+		if (!run.instanceId().equals(acceptedRun.instanceId())) {
+			throw ChatApiException.instanceOwnershipLost(acceptedRun.runId());
 		}
 		boolean attemptExists = jdbc.sql("select exists (select 1 from model_attempt where run_id = :runId)")
 			.param("runId", acceptedRun.runId())
@@ -732,6 +740,12 @@ public class JdbcChatStore implements ChatStore {
 				"client_disconnected").filter(status -> status == RunStatus.CANCELLED).isPresent();
 	}
 
+	@Override
+	public boolean cancelForRuntimeShutdown(AcceptedRun acceptedRun) {
+		return cancelInternal(acceptedRun.accountId(), acceptedRun.conversationId(), acceptedRun.runId(),
+				"runtime_shutdown").filter(status -> status == RunStatus.CANCELLED).isPresent();
+	}
+
 	private Optional<RunStatus> cancelInternal(UUID accountId, UUID conversationId, UUID runId,
 			String failureCode) {
 		return transaction.execute(status -> {
@@ -899,12 +913,45 @@ public class JdbcChatStore implements ChatStore {
 		return count("select count(*) from conversation where deleted_at is null");
 	}
 
+	@Override
+	public boolean hasUnfinishedRuns(UUID instanceId) {
+		return jdbc.sql("""
+				select exists (
+					select 1 from chat_run
+					where instance_id = :instanceId
+						and worker_exited_at is null
+						and recovered_at is null
+				)
+				""")
+			.param("instanceId", instanceId)
+			.query(Boolean.class)
+			.single();
+	}
+
 	private int count(String sql, Object... arguments) {
 		var spec = jdbc.sql(sql);
 		for (int index = 0; index < arguments.length; index += 2) {
 			spec = spec.param((String) arguments[index], arguments[index + 1]);
 		}
 		return spec.query(Integer.class).single();
+	}
+
+	private void requireOwnedInstance(UUID runId, InstanceOwnership ownership) {
+		if (!ownership.required()) {
+			return;
+		}
+		UUID owner = jdbc.sql("""
+				select instance_id
+				from ragent_runtime.instance_occupancy
+				where id = 1
+				for share
+				""")
+			.query(UUID.class)
+			.optional()
+			.orElseThrow(() -> ChatApiException.instanceOwnershipLost(runId));
+		if (!owner.equals(ownership.instanceId())) {
+			throw ChatApiException.instanceOwnershipLost(runId);
+		}
 	}
 
 	private String fingerprint(String message, boolean startsConversation) {
@@ -967,7 +1014,8 @@ public class JdbcChatStore implements ChatStore {
 	private record AccountRow(boolean enabled, int sessionVersion) {
 	}
 
-	private record RunDispatchRow(RunStatus status, int accountVersion, Instant deletedAt) {
+	private record RunDispatchRow(RunStatus status, int accountVersion, UUID instanceId,
+			Instant deletedAt) {
 	}
 
 	private record GrantRow(UUID id, String environment, String provider, String model,

@@ -44,7 +44,10 @@ public class ChatService {
 	private final ChatCapacityLimiter capacity;
 	private final ChatStore store;
 	private final SingleInstanceGuard instanceGuard;
-	private final Map<RunKey, ChatExecutionTask> executions = new ConcurrentHashMap<>();
+	private final Map<RunKey, ActiveExecution> executions = new ConcurrentHashMap<>();
+	private final Object admissionLock = new Object();
+	private final AtomicBoolean workerBookkeepingFailed = new AtomicBoolean();
+	private boolean accepting = true;
 
 	@Autowired
 	ChatService(ChatProperties properties, ChatModelClient modelClient,
@@ -64,11 +67,21 @@ public class ChatService {
 	}
 
 	public SseEmitter start(AccountPrincipal account, ChatRequest request) {
-		requireRuntimeReady();
+		synchronized (admissionLock) {
+			if (!accepting) {
+				throw ChatApiException.unavailable("Chat runtime is shutting down.");
+			}
+			requireRuntimeReady();
+			return startAdmitted(account, request);
+		}
+	}
+
+	private SseEmitter startAdmitted(AccountPrincipal account, ChatRequest request) {
 		String message = normalize(request.message());
 		message = modelClient.prepareMessage(request, message);
 		ChatStore.AcceptedRun acceptedRun = store.accept(account.id(), account.sessionVersion(),
-				request.conversationId(), request.runId(), request.startsConversation(), message);
+				request.conversationId(), request.runId(), request.startsConversation(), message,
+				currentOwnership());
 		if (!capacity.tryAcquire(properties.maxConcurrent())) {
 			store.rollback(acceptedRun);
 			throw ChatApiException.capacity("The local chat execution capacity is exhausted.", request.runId());
@@ -87,11 +100,20 @@ public class ChatService {
 						stream(acceptedRun, emitter);
 					},
 					() -> {
-						ChatExecutionTask activeTask = executionReference.get();
-						if (activeTask != null) {
-							executions.remove(runKey, activeTask);
+						try {
+							store.workerExited(acceptedRun);
 						}
-						store.workerExited(acceptedRun);
+						catch (RuntimeException exception) {
+							workerBookkeepingFailed.set(true);
+							log.warn("Worker exit bookkeeping failed for Run {}", acceptedRun.runId(),
+									exception);
+						}
+						finally {
+							ChatExecutionTask activeTask = executionReference.get();
+							if (activeTask != null) {
+								executions.remove(runKey, new ActiveExecution(activeTask, acceptedRun));
+							}
+						}
 						if (!streamEntered.get()) {
 							try {
 								emitter.complete();
@@ -104,7 +126,7 @@ public class ChatService {
 					capacity);
 			execution = task;
 			executionReference.set(task);
-			executions.put(runKey, task);
+			executions.put(runKey, new ActiveExecution(task, acceptedRun));
 			FutureTask<Void> future = new FutureTask<>(task, null);
 			task.submitted(future);
 			Runnable disconnect = () -> {
@@ -149,10 +171,10 @@ public class ChatService {
 			throw ChatApiException.runNotFound(request.runId());
 		}
 		if (terminal.get() == RunStatus.CANCELLED) {
-			ChatExecutionTask execution = executions.get(new RunKey(account.id(),
+			ActiveExecution execution = executions.get(new RunKey(account.id(),
 					request.conversationId(), request.runId()));
 			if (execution != null) {
-				execution.cancel();
+				execution.task().cancel();
 			}
 		}
 		return new ChatCancelResponse(request.conversationId(), request.runId(), terminal.get());
@@ -161,23 +183,23 @@ public class ChatService {
 	@Scheduled(fixedDelayString = "${app.chat.revocation-observation-interval:200ms}")
 	void observeActiveExecutions() {
 		if (instanceGuard != null && !instanceGuard.isReady()) {
-			executions.values().forEach(ChatExecutionTask::cancel);
+			executions.values().forEach(execution -> execution.task().cancel());
 			return;
 		}
-		executions.forEach((key, task) -> {
+		executions.forEach((key, active) -> {
 			try {
 				Optional<RunStatus> status = store.status(key.accountId(), key.conversationId(),
 						key.runId());
 				if (status.isEmpty() || status.get() == RunStatus.CANCELLED) {
-					task.cancel();
+					active.task().cancel();
 				}
 				else if (status.get() == RunStatus.RUNNING
 						&& !store.isRunning(key.accountId(), key.conversationId(), key.runId())) {
-					task.cancel();
+					active.task().cancel();
 				}
 			}
 			catch (RuntimeException exception) {
-				task.cancel();
+				active.task().cancel();
 				log.warn("Active Run observation failed for {}; transport cancellation requested",
 						key, exception);
 			}
@@ -188,6 +210,52 @@ public class ChatService {
 		if (instanceGuard != null) {
 			instanceGuard.requireReady();
 		}
+	}
+
+	private ChatStore.InstanceOwnership currentOwnership() {
+		return instanceGuard == null
+				? new ChatStore.InstanceOwnership(ChatStore.UNBOUND_INSTANCE_ID, false)
+				: new ChatStore.InstanceOwnership(instanceGuard.instanceId(),
+						instanceGuard.persistentOwnershipRequired());
+	}
+
+	boolean shutdownAndAwait(Duration timeout) {
+		synchronized (admissionLock) {
+			accepting = false;
+			if (instanceGuard != null) {
+				instanceGuard.beginShutdown();
+			}
+		}
+		long deadline = System.nanoTime() + timeout.toNanos();
+		while (!executions.isEmpty() && System.nanoTime() < deadline) {
+			executions.forEach((key, active) -> {
+				try {
+					store.cancelForRuntimeShutdown(active.run());
+				}
+				catch (RuntimeException exception) {
+					workerBookkeepingFailed.set(true);
+					log.warn("Runtime shutdown could not cancel Run {}", key.runId(), exception);
+				}
+				active.task().cancel();
+			});
+			if (!sleep(Duration.ofMillis(25))) {
+				break;
+			}
+		}
+		boolean drained = executions.isEmpty() && !workerBookkeepingFailed.get();
+		if (drained && instanceGuard != null && instanceGuard.persistentOwnershipRequired()) {
+			try {
+				drained = !store.hasUnfinishedRuns(instanceGuard.instanceId());
+			}
+			catch (RuntimeException exception) {
+				log.warn("Runtime shutdown could not verify worker exit bookkeeping", exception);
+				drained = false;
+			}
+		}
+		if (!drained) {
+			log.warn("Runtime shutdown did not confirm all executions and bookkeeping stopped");
+		}
+		return drained;
 	}
 
 	private String normalize(String rawMessage) {
@@ -642,5 +710,8 @@ public class ChatService {
 	}
 
 	private record RunKey(UUID accountId, UUID conversationId, UUID runId) {
+	}
+
+	private record ActiveExecution(ChatExecutionTask task, ChatStore.AcceptedRun run) {
 	}
 }

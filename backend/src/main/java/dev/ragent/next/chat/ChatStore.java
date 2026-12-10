@@ -12,8 +12,16 @@ import dev.ragent.next.chat.ChatModelClient.Usage;
 
 public interface ChatStore {
 
+	UUID UNBOUND_INSTANCE_ID = UUID.fromString("00000000-0000-0000-0000-000000000000");
+
+	default AcceptedRun accept(UUID accountId, int accountVersion, UUID conversationId, UUID runId,
+			boolean startsConversation, String message) {
+		return accept(accountId, accountVersion, conversationId, runId, startsConversation, message,
+				new InstanceOwnership(UNBOUND_INSTANCE_ID, false));
+	}
+
 	AcceptedRun accept(UUID accountId, int accountVersion, UUID conversationId, UUID runId,
-			boolean startsConversation, String message);
+			boolean startsConversation, String message, InstanceOwnership ownership);
 
 	void rollback(AcceptedRun acceptedRun);
 
@@ -35,6 +43,8 @@ public interface ChatStore {
 
 	boolean cancelForDisconnect(AcceptedRun acceptedRun);
 
+	boolean cancelForRuntimeShutdown(AcceptedRun acceptedRun);
+
 	boolean isRunning(AcceptedRun acceptedRun);
 
 	boolean isRunning(UUID accountId, UUID conversationId, UUID runId);
@@ -51,12 +61,17 @@ public interface ChatStore {
 
 	int conversationCount();
 
+	boolean hasUnfinishedRuns(UUID instanceId);
+
+	record InstanceOwnership(UUID instanceId, boolean required) {
+	}
+
 	record TurnRecord(String userMessage, String assistantMessage) {
 	}
 
 	record AcceptedRun(UUID accountId, UUID conversationId, UUID runId, String message,
 			List<TurnRecord> history, Instant startedAt, boolean conversationCreated,
-			int accountVersion) {
+			int accountVersion, UUID instanceId, boolean ownershipRequired) {
 	}
 
 	record RunTerminal(RunStatus status, String failureCode) {

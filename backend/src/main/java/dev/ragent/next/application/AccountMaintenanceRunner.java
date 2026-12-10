@@ -5,6 +5,7 @@ import java.util.Locale;
 import java.util.UUID;
 import java.util.regex.Pattern;
 
+import dev.ragent.next.chat.InstanceOccupancyStore;
 import dev.ragent.next.identity.AccountMaintenanceProperties;
 import dev.ragent.next.identity.AccountRepository;
 import org.slf4j.Logger;
@@ -34,10 +35,12 @@ public class AccountMaintenanceRunner implements ApplicationRunner {
 	private final ApplicationContext context;
 	private final Environment environment;
 	private final JdbcClient jdbc;
+	private final InstanceOccupancyStore instanceOccupancy;
 
 	public AccountMaintenanceRunner(AccountMaintenanceProperties properties, AccountRepository accounts,
 			AccountChatCoordinator coordinator, PasswordEncoder passwordEncoder, Clock clock,
-			ApplicationContext context, Environment environment, JdbcClient jdbc) {
+			ApplicationContext context, Environment environment, JdbcClient jdbc,
+			InstanceOccupancyStore instanceOccupancy) {
 		this.properties = properties;
 		this.accounts = accounts;
 		this.coordinator = coordinator;
@@ -46,6 +49,7 @@ public class AccountMaintenanceRunner implements ApplicationRunner {
 		this.context = context;
 		this.environment = environment;
 		this.jdbc = jdbc;
+		this.instanceOccupancy = instanceOccupancy;
 	}
 
 	@Override
@@ -60,8 +64,14 @@ public class AccountMaintenanceRunner implements ApplicationRunner {
 				throw new IllegalStateException(
 						"Account maintenance requires the 'maintenance' profile");
 			}
-			requireInitializedSchema();
-			execute(command.strip());
+			String normalizedCommand = command.strip();
+			if ("release-instance".equals(normalizedCommand)) {
+				instanceOccupancy.releaseForMaintenance(instanceId());
+			}
+			else {
+				requireInitializedSchema();
+				execute(normalizedCommand);
+			}
 			log.info("Account maintenance command completed: {}", command.strip());
 			code = 0;
 		}
@@ -114,6 +124,19 @@ public class AccountMaintenanceRunner implements ApplicationRunner {
 					"Account username must match [a-z0-9][a-z0-9._-]{2,63}");
 		}
 		return username;
+	}
+
+	private UUID instanceId() {
+		String raw = properties.instanceId();
+		if (raw == null || raw.isBlank()) {
+			throw new IllegalArgumentException("Exact old instance ID is required");
+		}
+		try {
+			return UUID.fromString(raw.strip());
+		}
+		catch (IllegalArgumentException exception) {
+			throw new IllegalArgumentException("Old instance ID must be a UUID", exception);
+		}
 	}
 
 	private String passwordHash() {

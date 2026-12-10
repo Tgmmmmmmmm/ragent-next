@@ -411,14 +411,16 @@ class JdbcChatStoreTests extends PostgresIntegrationTest {
 		assertThatThrownBy(() -> jdbc.sql("""
 				insert into chat_run
 					(id, conversation_id, account_id, account_version, request_fingerprint,
-						status, started_at)
-				values (:id, :conversationId, :accountId, 0, :fingerprint, 'RUNNING', :now)
+						status, started_at, instance_id)
+				values (:id, :conversationId, :accountId, 0, :fingerprint, 'RUNNING', :now,
+					:instanceId)
 				""")
 			.param("id", foreignRunId)
 			.param("conversationId", conversationId)
 			.param("accountId", otherAccount)
 			.param("fingerprint", "a".repeat(64))
 			.param("now", Timestamp.from(Instant.now()))
+			.param("instanceId", ChatStore.UNBOUND_INSTANCE_ID)
 			.update())
 			.isInstanceOf(DataIntegrityViolationException.class);
 

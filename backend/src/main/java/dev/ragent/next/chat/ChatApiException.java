@@ -69,6 +69,11 @@ public class ChatApiException extends RuntimeException {
 				detail, null, "NOT_ACCEPTED");
 	}
 
+	public static ChatApiException instanceOwnershipLost(UUID runId) {
+		return new ChatApiException(HttpStatus.SERVICE_UNAVAILABLE, "instance_ownership_lost",
+				"This web instance no longer owns the persistent runtime.", runId, "RUNNING");
+	}
+
 	public HttpStatus status() {
 		return status;
 	}

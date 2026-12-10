@@ -25,7 +25,7 @@ final class InMemoryChatStore implements ChatStore {
 
 	@Override
 	public AcceptedRun accept(UUID accountId, int accountVersion, UUID conversationId, UUID runId,
-			boolean startsConversation, String message) {
+			boolean startsConversation, String message, InstanceOwnership ownership) {
 		synchronized (lock) {
 			ConversationState conversation = conversations.get(conversationId);
 			if (conversation != null && !conversation.accountId.equals(accountId)) {
@@ -49,7 +49,8 @@ final class InMemoryChatStore implements ChatStore {
 				conversation.runs.put(runId, createdRun);
 				conversation.activeRunId = runId;
 				return new AcceptedRun(accountId, conversationId, runId, message,
-						List.copyOf(conversation.history), createdRun.startedAt, created, 0);
+						List.copyOf(conversation.history), createdRun.startedAt, created, 0,
+						ownership.instanceId(), ownership.required());
 			}
 			else if (startsConversation) {
 				throw ChatApiException.idempotencyConflict(runId, null);
@@ -70,7 +71,8 @@ final class InMemoryChatStore implements ChatStore {
 			conversation.runs.put(runId, run);
 			conversation.activeRunId = runId;
 			return new AcceptedRun(accountId, conversationId, runId, message,
-					List.copyOf(conversation.history), run.startedAt, false, 0);
+					List.copyOf(conversation.history), run.startedAt, false, 0,
+					ownership.instanceId(), ownership.required());
 		}
 	}
 
@@ -195,6 +197,19 @@ final class InMemoryChatStore implements ChatStore {
 	}
 
 	@Override
+	public boolean cancelForRuntimeShutdown(AcceptedRun acceptedRun) {
+		synchronized (lock) {
+			RunState run = running(acceptedRun);
+			if (run == null) {
+				return false;
+			}
+			run.status = RunStatus.CANCELLED;
+			run.failureCode = "runtime_shutdown";
+			return true;
+		}
+	}
+
+	@Override
 	public boolean isRunning(AcceptedRun acceptedRun) {
 		return isRunning(acceptedRun.accountId(), acceptedRun.conversationId(), acceptedRun.runId());
 	}
@@ -271,6 +286,11 @@ final class InMemoryChatStore implements ChatStore {
 		synchronized (lock) {
 			return conversations.size();
 		}
+	}
+
+	@Override
+	public boolean hasUnfinishedRuns(UUID instanceId) {
+		return false;
 	}
 
 	private RunState running(AcceptedRun acceptedRun) {

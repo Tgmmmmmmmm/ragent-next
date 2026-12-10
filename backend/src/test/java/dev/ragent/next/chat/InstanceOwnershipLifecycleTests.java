@@ -1,0 +1,360 @@
+package dev.ragent.next.chat;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.Timestamp;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.List;
+import java.util.UUID;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
+import java.util.function.BooleanSupplier;
+
+import dev.ragent.next.RagentNextApplication;
+import dev.ragent.next.identity.AccountPrincipal;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
+import org.springframework.boot.WebApplicationType;
+import org.springframework.boot.builder.SpringApplicationBuilder;
+import org.springframework.context.ConfigurableApplicationContext;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.jdbc.datasource.DriverManagerDataSource;
+
+@Timeout(60)
+class InstanceOwnershipLifecycleTests {
+
+	private ConfigurableApplicationContext activeContext;
+	private BlockingOpenAiServer blockingStub;
+
+	@AfterEach
+	void closeResources() {
+		if (activeContext != null) {
+			activeContext.close();
+		}
+		if (blockingStub != null) {
+			blockingStub.close();
+		}
+	}
+
+	@Test
+	void startupLockLossCannotBecomeReadyAndPersistentOccupancyBlocksMigration() throws Exception {
+		String databaseUrl = PostgresTestSupport.createIsolatedDatabase("ragent_startup_guard");
+		DriverManagerDataSource dataSource = dataSource(databaseUrl);
+		InstanceOccupancyStore occupancy = new InstanceOccupancyStore(dataSource);
+		SingleInstanceGuard instanceA = new SingleInstanceGuard(dataSource, occupancy,
+				Clock.systemUTC(), true);
+		UUID instanceAId = instanceA.instanceId();
+		instanceA.acquireForStartup();
+
+		terminateBackend(instanceA.lockBackendPid());
+
+		assertThatThrownBy(instanceA::requireStartupOwnership)
+			.isInstanceOf(IllegalStateException.class)
+			.hasMessageContaining("advisory lock was lost");
+		assertThatThrownBy(instanceA::markReady)
+			.isInstanceOf(IllegalStateException.class)
+			.hasMessageContaining("startup is no longer active");
+
+		JdbcClient jdbc = JdbcClient.create(dataSource);
+		assertThat(jdbc.sql("select to_regclass('public.account') is null")
+			.query(Boolean.class)
+			.single()).isTrue();
+		assertThat(jdbc.sql("select to_regclass('public.flyway_schema_history') is null")
+			.query(Boolean.class)
+			.single()).isTrue();
+		assertThat(jdbc.sql("select instance_id from ragent_runtime.instance_occupancy where id = 1")
+			.query(UUID.class)
+			.single()).isEqualTo(instanceAId);
+
+		assertBlockedStartupProcess(databaseUrl);
+
+		assertThat(jdbc.sql("select to_regclass('public.account') is null")
+			.query(Boolean.class)
+			.single()).isTrue();
+		assertThat(jdbc.sql("select to_regclass('public.flyway_schema_history') is null")
+			.query(Boolean.class)
+			.single()).isTrue();
+		instanceA.close();
+	}
+
+	@Test
+	void losingTheActiveTransportLockBlocksTakeoverUntilExactManualRelease() throws Exception {
+		String databaseUrl = PostgresTestSupport.createIsolatedDatabase("ragent_active_guard");
+		blockingStub = BlockingOpenAiServer.start(List.of(
+				DeterministicOpenAiStub.roleChunk(),
+				DeterministicOpenAiStub.textChunk("Partial response")));
+		activeContext = startWeb(databaseUrl, blockingStub.baseUrl());
+
+		JdbcClient jdbc = JdbcClient.create(dataSource(databaseUrl));
+		insertAccount(jdbc);
+		ChatStore store = activeContext.getBean(ChatStore.class);
+		ChatModelClient modelClient = activeContext.getBean(ChatModelClient.class);
+		ChatService chatService = activeContext.getBean(ChatService.class);
+		SingleInstanceGuard instanceA = activeContext.getBean(SingleInstanceGuard.class);
+		UUID instanceAId = instanceA.instanceId();
+		UUID conversationId = UUID.randomUUID();
+		UUID runId = UUID.randomUUID();
+
+		chatService.start(account(), new ChatRequest(conversationId, runId, true,
+				"Synthetic active transport"));
+		assertThat(blockingStub.awaitRequest()).isTrue();
+
+		UUID pausedConversationId = UUID.randomUUID();
+		ChatStore.AcceptedRun paused = store.accept(PostgresIntegrationTest.TEST_ACCOUNT_ID, 0,
+				pausedConversationId, UUID.randomUUID(), true, "Synthetic possible dispatch",
+				new ChatStore.InstanceOwnership(instanceAId, true));
+		ChatStore.DispatchAttempt pausedAttempt = store.prepareAttempt(paused,
+				new ChatModelClient.ChatModelRequest("Synthetic possible dispatch", List.of()),
+				modelClient.dispatchProfile());
+		java.math.BigDecimal reservedCost = jdbc.sql("""
+				select reserved_cost_usd from model_attempt where id = :attemptId
+				""")
+			.param("attemptId", pausedAttempt.id())
+			.query(java.math.BigDecimal.class)
+			.single();
+
+		terminateBackend(instanceA.lockBackendPid());
+		await(() -> !instanceA.isReady(), Duration.ofSeconds(5));
+		assertThat(blockingStub.awaitClientClosed()).isTrue();
+		await(() -> !store.hasActiveExecution(PostgresIntegrationTest.TEST_ACCOUNT_ID,
+				conversationId), Duration.ofSeconds(5));
+		assertThat(store.status(PostgresIntegrationTest.TEST_ACCOUNT_ID, pausedConversationId,
+				paused.runId())).contains(RunStatus.RUNNING);
+
+		int migrationsBeforeB = migrationCount(jdbc);
+		assertBlockedStartupProcess(databaseUrl);
+		assertThat(migrationCount(jdbc)).isEqualTo(migrationsBeforeB);
+		assertThat(jdbc.sql("select recovered_at is null from chat_run where id = :runId")
+			.param("runId", paused.runId())
+			.query(Boolean.class)
+			.single()).isTrue();
+
+		activeContext.close();
+		activeContext = null;
+		assertThat(currentOccupancy(jdbc)).contains(instanceAId);
+
+		runMaintenance(databaseUrl, "release-instance", UUID.randomUUID().toString());
+		assertThat(currentOccupancy(jdbc)).contains(instanceAId);
+		runMaintenance(databaseUrl, "release-instance", instanceAId.toString());
+		assertThat(currentOccupancy(jdbc)).isEmpty();
+
+		ConfigurableApplicationContext replacement = startWeb(databaseUrl, blockingStub.baseUrl());
+		activeContext = replacement;
+		assertThat(replacement.getBean(ChatStore.class)
+			.status(PostgresIntegrationTest.TEST_ACCOUNT_ID, pausedConversationId,
+				paused.runId())).contains(RunStatus.FAILED);
+		assertThat(jdbc.sql("""
+				select provider_result, reserved_cost_usd
+				from model_attempt
+				where id = :attemptId
+				""")
+			.param("attemptId", pausedAttempt.id())
+			.query((rs, row) -> new AttemptMarker(rs.getString("provider_result"),
+					rs.getBigDecimal("reserved_cost_usd")))
+			.single()).isEqualTo(new AttemptMarker("UNKNOWN", reservedCost));
+		assertThat(jdbc.sql("select count(*) from model_attempt where run_id = :runId")
+			.param("runId", paused.runId())
+			.query(Integer.class)
+			.single()).isEqualTo(1);
+
+		replacement.close();
+		activeContext = null;
+		assertThat(currentOccupancy(jdbc)).isEmpty();
+
+		ConfigurableApplicationContext restarted = startWeb(databaseUrl, blockingStub.baseUrl());
+		activeContext = restarted;
+		assertThat(restarted.getBean(SingleInstanceGuard.class).isReady()).isTrue();
+	}
+
+	@Test
+	void t1AndT2RejectPersistentOwnershipMismatchBeforeCreatingADispatch() throws Exception {
+		String databaseUrl = PostgresTestSupport.createIsolatedDatabase("ragent_owner_fence");
+		activeContext = startWeb(databaseUrl, null);
+		JdbcClient jdbc = JdbcClient.create(dataSource(databaseUrl));
+		insertAccount(jdbc);
+		ChatStore store = activeContext.getBean(ChatStore.class);
+		SingleInstanceGuard guard = activeContext.getBean(SingleInstanceGuard.class);
+		UUID wrongRunId = UUID.randomUUID();
+
+		assertThatThrownBy(() -> store.accept(PostgresIntegrationTest.TEST_ACCOUNT_ID, 0,
+				UUID.randomUUID(), wrongRunId, true, "Synthetic wrong T1 owner",
+				new ChatStore.InstanceOwnership(UUID.randomUUID(), true)))
+			.isInstanceOfSatisfying(ChatApiException.class, exception ->
+					assertThat(exception.code()).isEqualTo("instance_ownership_lost"));
+		assertThat(jdbc.sql("select count(*) from chat_run where id = :runId")
+			.param("runId", wrongRunId)
+			.query(Integer.class)
+			.single()).isZero();
+
+		ChatStore.AcceptedRun accepted = store.accept(PostgresIntegrationTest.TEST_ACCOUNT_ID, 0,
+				UUID.randomUUID(), UUID.randomUUID(), true, "Synthetic T2 owner mismatch",
+				new ChatStore.InstanceOwnership(guard.instanceId(), true));
+		jdbc.sql("""
+				update ragent_runtime.instance_occupancy
+				set instance_id = :replacement
+				where id = 1
+				""")
+			.param("replacement", UUID.randomUUID())
+			.update();
+		assertThatThrownBy(() -> store.prepareAttempt(accepted,
+				new ChatModelClient.ChatModelRequest("Synthetic T2 owner mismatch", List.of()),
+				new ChatModelClient.DispatchProfile(ChatMode.STUB, "unused", "stub-chat",
+						"deepseek-flash", "Synthetic prompt")))
+			.isInstanceOfSatisfying(ChatApiException.class, exception ->
+					assertThat(exception.code()).isEqualTo("instance_ownership_lost"));
+		assertThat(jdbc.sql("select count(*) from model_attempt where run_id = :runId")
+			.param("runId", accepted.runId())
+			.query(Integer.class)
+			.single()).isZero();
+	}
+
+	private ConfigurableApplicationContext startWeb(String databaseUrl, String stubUrl) {
+		String mode = stubUrl == null ? "fake" : "stub";
+		String[] arguments = {
+				"--spring.profiles.active=instance-ownership-test",
+				"--server.port=0",
+				"--spring.datasource.url=" + databaseUrl,
+				"--spring.datasource.username=" + PostgresTestSupport.username(),
+				"--spring.datasource.password=" + PostgresTestSupport.password(),
+				"--app.chat.mode=" + mode,
+				"--app.chat.chunk-delay=0ms",
+				"--app.chat.deadline=5s",
+				"--app.chat.revocation-observation-interval=50ms",
+				"--app.runtime.instance-lock-check-interval=50ms",
+				"--app.runtime.shutdown-timeout=3s",
+				"--app.chat.stub.base-url=" + (stubUrl == null ? "http://127.0.0.1:1" : stubUrl),
+				"--app.chat.stub.allowed-host=127.0.0.1",
+				"--app.chat.stub.model=deepseek-flash",
+				"--app.chat.stub.dummy-key=dummy-local-key",
+				"--app.chat.stub.grant-key=instance-ownership-stub",
+				"--app.chat.stub.max-calls=8",
+				"--app.chat.stub.max-input-tokens=4096",
+				"--app.chat.stub.max-output-tokens=512",
+				"--app.chat.stub.max-cost-usd=1.00",
+				"--app.chat.stub.input-usd-per-token=0.000001",
+				"--app.chat.stub.output-usd-per-token=0.000002",
+				"--app.chat.stub.connect-timeout=2s",
+				"--app.chat.stub.response-timeout=3s"
+		};
+		return new SpringApplicationBuilder(RagentNextApplication.class)
+			.web(WebApplicationType.SERVLET)
+			.run(arguments);
+	}
+
+	private void assertBlockedStartupProcess(String databaseUrl) throws Exception {
+		Path java = Path.of(System.getProperty("java.home"), "bin",
+				System.getProperty("os.name").toLowerCase().contains("win") ? "java.exe" : "java");
+		Process process = new ProcessBuilder(java.toString(), "-cp",
+				System.getProperty("java.class.path"), RagentNextApplication.class.getName(),
+				"--spring.profiles.active=instance-ownership-test",
+				"--spring.main.banner-mode=off",
+				"--server.port=0",
+				"--spring.datasource.url=" + databaseUrl,
+				"--spring.datasource.username=" + PostgresTestSupport.username(),
+				"--spring.datasource.password=" + PostgresTestSupport.password(),
+				"--app.chat.mode=fake")
+			.redirectErrorStream(true)
+			.start();
+		CompletableFuture<String> output = CompletableFuture.supplyAsync(() -> {
+			try {
+				return new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+			}
+			catch (Exception exception) {
+				throw new IllegalStateException(exception);
+			}
+		});
+		assertThat(process.waitFor(30, TimeUnit.SECONDS)).isTrue();
+		if (process.isAlive()) {
+			process.destroyForcibly();
+		}
+		assertThat(process.exitValue()).isNotZero();
+		assertThat(output.get(5, TimeUnit.SECONDS))
+			.contains("Previous Ragent Next instance occupancy is still active");
+	}
+
+	private void runMaintenance(String databaseUrl, String command, String instanceId) {
+		try (ConfigurableApplicationContext ignored = new SpringApplicationBuilder(
+				RagentNextApplication.class)
+			.web(WebApplicationType.NONE)
+			.run("--spring.profiles.active=maintenance",
+					"--spring.flyway.enabled=false",
+					"--spring.datasource.url=" + databaseUrl,
+					"--spring.datasource.username=" + PostgresTestSupport.username(),
+					"--spring.datasource.password=" + PostgresTestSupport.password(),
+					"--app.maintenance.command=" + command,
+					"--app.maintenance.instance-id=" + instanceId,
+					"--app.maintenance.exit-enabled=false")) {
+			// Context close is the assertion boundary; the row check follows.
+		}
+	}
+
+	private void terminateBackend(int pid) throws Exception {
+		try (Connection connection = DriverManager.getConnection(
+				PostgresTestSupport.jdbcUrl(), PostgresTestSupport.username(),
+				PostgresTestSupport.password())) {
+			try (var statement = connection.prepareStatement("select pg_terminate_backend(?)")) {
+				statement.setInt(1, pid);
+				try (var result = statement.executeQuery()) {
+					assertThat(result.next() && result.getBoolean(1)).isTrue();
+				}
+			}
+		}
+	}
+
+	private static DriverManagerDataSource dataSource(String databaseUrl) {
+		DriverManagerDataSource dataSource = new DriverManagerDataSource(databaseUrl,
+				PostgresTestSupport.username(), PostgresTestSupport.password());
+		dataSource.setDriverClassName("org.postgresql.Driver");
+		return dataSource;
+	}
+
+	private static java.util.Optional<UUID> currentOccupancy(JdbcClient jdbc) {
+		return jdbc.sql("select instance_id from ragent_runtime.instance_occupancy where id = 1")
+			.query(UUID.class)
+			.optional();
+	}
+
+	private static int migrationCount(JdbcClient jdbc) {
+		return jdbc.sql("select count(*) from flyway_schema_history")
+			.query(Integer.class)
+			.single();
+	}
+
+	private static void insertAccount(JdbcClient jdbc) {
+		jdbc.sql("""
+				insert into account (id, username, password_hash, enabled, created_at, updated_at)
+				values (:id, :username, :hash, true, :now, :now)
+				on conflict (id) do nothing
+				""")
+			.param("id", PostgresIntegrationTest.TEST_ACCOUNT_ID)
+			.param("username", PostgresIntegrationTest.TEST_USERNAME)
+			.param("hash", PostgresIntegrationTest.TEST_PASSWORD_HASH)
+			.param("now", Timestamp.from(Instant.now()))
+			.update();
+	}
+
+	private static AccountPrincipal account() {
+		return new AccountPrincipal(PostgresIntegrationTest.TEST_ACCOUNT_ID,
+				PostgresIntegrationTest.TEST_USERNAME, PostgresIntegrationTest.TEST_PASSWORD_HASH,
+				true, 0);
+	}
+
+	private static void await(BooleanSupplier condition, Duration timeout) throws Exception {
+		long deadline = System.nanoTime() + timeout.toNanos();
+		while (!condition.getAsBoolean() && System.nanoTime() < deadline) {
+			Thread.sleep(25);
+		}
+		assertThat(condition.getAsBoolean()).isTrue();
+	}
+
+	private record AttemptMarker(String providerResult, java.math.BigDecimal reservedCost) {
+	}
+}
