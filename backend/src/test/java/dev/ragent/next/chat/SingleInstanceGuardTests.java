@@ -103,19 +103,8 @@ class SingleInstanceGuardTests {
 	@Test
 	@Order(2)
 	void lockLossStopsNewDispatchAndMarksTheRuntimeUnavailable() throws Exception {
-		Integer lockPid = jdbc.sql("""
-				select pid
-				from pg_locks
-				where locktype = 'advisory'
-					and granted
-					and pid <> pg_backend_pid()
-				order by pid
-				limit 1
-				""")
-			.query(Integer.class)
-			.single();
 		assertThat(jdbc.sql("select pg_terminate_backend(:pid)")
-			.param("pid", lockPid)
+			.param("pid", guard.lockBackendPid())
 			.query(Boolean.class)
 			.single()).isTrue();
 		guard.verifyLock();

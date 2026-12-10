@@ -116,6 +116,24 @@ public final class SingleInstanceGuard {
 		}
 	}
 
+	int lockBackendPid() {
+		synchronized (this) {
+			if (lockConnection == null) {
+				throw new IllegalStateException("No single-instance lock connection");
+			}
+			try (Statement statement = lockConnection.createStatement();
+					ResultSet result = statement.executeQuery("select pg_backend_pid()")) {
+				if (!result.next()) {
+					throw new IllegalStateException("PostgreSQL did not return the lock backend PID");
+				}
+				return result.getInt(1);
+			}
+			catch (SQLException exception) {
+				throw new IllegalStateException("Unable to read the lock backend PID", exception);
+			}
+		}
+	}
+
 	private boolean lockHealthy() {
 		try {
 			return lockConnection != null && !lockConnection.isClosed() && lockConnection.isValid(2);
