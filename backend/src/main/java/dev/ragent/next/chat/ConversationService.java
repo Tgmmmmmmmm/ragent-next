@@ -109,6 +109,7 @@ public class ConversationService {
 
 	public void delete(UUID accountId, UUID conversationId) {
 		transaction.executeWithoutResult(status -> {
+			ChatDatabase.lockAccount(jdbc, accountId);
 			Optional<UUID> existing = jdbc.sql("""
 					select id from conversation
 					where id = :conversationId

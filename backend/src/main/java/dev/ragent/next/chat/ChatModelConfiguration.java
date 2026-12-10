@@ -53,18 +53,15 @@ class ChatModelConfiguration {
 		requirePositive(properties.connectTimeout(), "stub connect-timeout");
 		requirePositive(properties.responseTimeout(), "stub response-timeout");
 		if (properties.model() == null || properties.model().isBlank()
-				|| properties.dummyKey() == null || properties.dummyKey().isBlank()) {
-			throw new IllegalStateException("Stub mode requires model and dummy key");
+				|| properties.dummyKey() == null || properties.dummyKey().isBlank()
+				|| properties.grantKey() == null || properties.grantKey().isBlank()) {
+			throw new IllegalStateException("Stub mode requires model, dummy key and synthetic grant key");
 		}
-		ChatCallBudget.Policy policy = new ChatCallBudget.Policy(
-				clock.instant().plus(Duration.ofMinutes(15)),
-				properties.maxCalls(), properties.maxInputTokens(), properties.maxOutputTokens(),
-				properties.maxCostUsd(), properties.inputUsdPerToken(), properties.outputUsdPerToken());
 		WebClientChatModelClient delegate = new WebClientChatModelClient(uri.toString(), properties.model(),
 				modeProperties.systemPrompt(), properties.dummyKey(), properties.connectTimeout(),
 				properties.responseTimeout(), properties.maxOutputTokens());
-		return new BudgetedChatModelClient(delegate,
-				new ChatCallBudget(policy, modeProperties.systemPrompt(), clock), ChatMode.STUB);
+		return new GrantedChatModelClient(delegate, ChatMode.STUB, properties.grantKey(), uri.getHost(),
+				properties.model(), modeProperties.systemPrompt());
 	}
 
 	private ChatModelClient liveClient(ChatModeProperties modeProperties, LiveModelProperties properties,

@@ -16,6 +16,7 @@ import dev.ragent.next.chat.ChatModelClient.ChatModelCall;
 import dev.ragent.next.chat.ChatModelClient.ChatModelEvent;
 import dev.ragent.next.chat.ChatModelClient.ChatModelRequest;
 import dev.ragent.next.chat.ChatModelClient.Completed;
+import dev.ragent.next.chat.ChatStore.DispatchAttempt;
 import dev.ragent.next.chat.ChatModelClient.Failed;
 import dev.ragent.next.chat.ChatModelClient.FailureKind;
 import dev.ragent.next.chat.ChatModelClient.Text;
@@ -24,6 +25,7 @@ import dev.ragent.next.identity.AccountPrincipal;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.task.AsyncTaskExecutor;
 import org.springframework.http.MediaType;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -41,18 +43,28 @@ public class ChatService {
 	private final AsyncTaskExecutor executor;
 	private final ChatCapacityLimiter capacity;
 	private final ChatStore store;
+	private final SingleInstanceGuard instanceGuard;
 	private final Map<RunKey, ChatExecutionTask> executions = new ConcurrentHashMap<>();
 
+	@Autowired
 	ChatService(ChatProperties properties, ChatModelClient modelClient,
-			@Qualifier("chatExecutor") AsyncTaskExecutor executor, ChatCapacityLimiter capacity, ChatStore store) {
+			@Qualifier("chatExecutor") AsyncTaskExecutor executor, ChatCapacityLimiter capacity, ChatStore store,
+			SingleInstanceGuard instanceGuard) {
 		this.properties = properties;
 		this.modelClient = modelClient;
 		this.executor = executor;
 		this.capacity = capacity;
 		this.store = store;
+		this.instanceGuard = instanceGuard;
+	}
+
+	ChatService(ChatProperties properties, ChatModelClient modelClient, AsyncTaskExecutor executor,
+			ChatCapacityLimiter capacity, ChatStore store) {
+		this(properties, modelClient, executor, capacity, store, null);
 	}
 
 	public SseEmitter start(AccountPrincipal account, ChatRequest request) {
+		requireRuntimeReady();
 		String message = normalize(request.message());
 		message = modelClient.prepareMessage(request, message);
 		ChatStore.AcceptedRun acceptedRun = store.accept(account.id(), account.sessionVersion(),
@@ -148,6 +160,10 @@ public class ChatService {
 
 	@Scheduled(fixedDelayString = "${app.chat.revocation-observation-interval:200ms}")
 	void observeActiveExecutions() {
+		if (instanceGuard != null && !instanceGuard.isReady()) {
+			executions.values().forEach(ChatExecutionTask::cancel);
+			return;
+		}
 		executions.forEach((key, task) -> {
 			try {
 				Optional<RunStatus> status = store.status(key.accountId(), key.conversationId(),
@@ -161,9 +177,17 @@ public class ChatService {
 				}
 			}
 			catch (RuntimeException exception) {
-				log.warn("Active Run observation failed for {}", key, exception);
+				task.cancel();
+				log.warn("Active Run observation failed for {}; transport cancellation requested",
+						key, exception);
 			}
 		});
+	}
+
+	private void requireRuntimeReady() {
+		if (instanceGuard != null) {
+			instanceGuard.requireReady();
+		}
 	}
 
 	private String normalize(String rawMessage) {
@@ -186,6 +210,7 @@ public class ChatService {
 		boolean succeeded = false;
 		ChatModelCall call = null;
 		ChunkWriter chunks = null;
+		DispatchAttempt attempt = null;
 		try {
 			if (!sendWhileRunning(run, emitter, "started",
 					Map.of("runId", run.runId(), "sequence", sequence))) {
@@ -203,29 +228,50 @@ public class ChatService {
 				failAndReport(run, emitter, "deadline_exceeded", sequence);
 				return;
 			}
-			call = modelClient.start(new ChatModelRequest(run.message(), run.history()), remaining);
+			ChatModelRequest modelRequest = new ChatModelRequest(run.message(), run.history());
+			try {
+				attempt = store.prepareAttempt(run, modelRequest, modelClient.dispatchProfile());
+			}
+			catch (ChatApiException exception) {
+				failAndReport(run, emitter, exception.code(), sequence);
+				return;
+			}
+			catch (RuntimeException exception) {
+				log.warn("Dispatch admission failed for Run {}", run.runId(), exception);
+				failAndReport(run, emitter, "dispatch_admission_failed", sequence);
+				return;
+			}
+			// T2 is committed. A later cancel may race the physical call, but the
+			// Attempt remains conservatively possible-dispatch in every case.
+			requireRuntimeReady();
+			call = modelClient.start(modelRequest, remaining);
+			store.dispatchStarted(attempt);
 			chunks = new ChunkWriter(run, emitter, deadlineNanos);
 			while (true) {
 				if (!store.isRunning(run)) {
 					closeAndAwait(call);
+					settleUnknownUnlessCompleted(attempt);
 					reportTerminal(run, emitter, sequence);
 					return;
 				}
 				remaining = remaining(deadlineNanos);
 				if (remaining.isZero() || remaining.isNegative()) {
 					closeAndAwait(call);
+					settleUnknownUnlessCompleted(attempt);
 					failAndReport(run, emitter, "deadline_exceeded", sequence);
 					return;
 				}
 				ChatModelEvent event = call.next(remaining);
 				if (event == null) {
 					closeAndAwait(call);
+					settleUnknownUnlessCompleted(attempt);
 					failAndReport(run, emitter, "deadline_exceeded", sequence);
 					return;
 				}
 				if (event instanceof Text text) {
 					if (!chunks.append(text.value())) {
 						closeAndAwait(call);
+						settleUnknownUnlessCompleted(attempt);
 						if (store.isRunning(run)) {
 							failAndReport(run, emitter, "provider_failed", chunks.sequence());
 						}
@@ -238,6 +284,21 @@ public class ChatService {
 					continue;
 				}
 				if (event instanceof Completed completed) {
+					AttemptSettlement settlement;
+					try {
+						settlement = store.settleCompleted(attempt, completed.usage());
+					}
+					catch (RuntimeException exception) {
+						closeAndAwait(call);
+						settleUnknownUnlessCompleted(attempt);
+						failAndReport(run, emitter, "cost_settlement_failed", chunks.sequence());
+						return;
+					}
+					if (settlement == AttemptSettlement.OUTSIDE_RESERVATION) {
+						closeAndAwait(call);
+						failAndReport(run, emitter, "budget_anomaly", chunks.sequence());
+						return;
+					}
 					if (!store.isRunning(run)) {
 						closeAndAwait(call);
 						reportTerminal(run, emitter, sequence);
@@ -274,6 +335,7 @@ public class ChatService {
 					return;
 				}
 				if (event instanceof Failed failed) {
+					settleProviderFailure(attempt, failed.kind());
 					closeAndAwait(call);
 					failAndReport(run, emitter, failureCode(failed.kind()), chunks.sequence());
 					return;
@@ -283,11 +345,13 @@ public class ChatService {
 		}
 		catch (DeadlineExceededException exception) {
 			closeAndAwait(call);
+			settleUnknownUnlessCompleted(attempt);
 			failAndReport(run, emitter, "deadline_exceeded", chunks == null ? sequence : chunks.sequence());
 		}
 		catch (InterruptedException exception) {
 			Thread.interrupted();
 			closeAndAwait(call);
+			settleUnknownUnlessCompleted(attempt);
 			int currentSequence = chunks == null ? sequence : chunks.sequence();
 			if (!succeeded) {
 				if (store.isRunning(run)) {
@@ -300,6 +364,7 @@ public class ChatService {
 		}
 		catch (IOException exception) {
 			closeAndAwait(call);
+			settleUnknownUnlessCompleted(attempt);
 			if (!succeeded) {
 				store.cancelForDisconnect(run);
 			}
@@ -307,6 +372,7 @@ public class ChatService {
 		}
 		catch (RuntimeException exception) {
 			closeAndAwait(call);
+			settleUnknownUnlessCompleted(attempt);
 			if (!succeeded) {
 				int currentSequence = chunks == null ? sequence : chunks.sequence();
 				if (started) {
@@ -347,6 +413,35 @@ public class ChatService {
 			case UNKNOWN -> "provider_unknown";
 			case FAILED -> "provider_failed";
 		};
+	}
+
+	private void settleProviderFailure(DispatchAttempt attempt, FailureKind kind) {
+		if (attempt == null) {
+			return;
+		}
+		ProviderResult result = switch (kind) {
+			case REJECTED -> ProviderResult.REJECTED;
+			case UNKNOWN -> ProviderResult.UNKNOWN;
+			case FAILED -> ProviderResult.FAILED;
+		};
+		try {
+			store.settleProviderResult(attempt, result, failureCode(kind));
+		}
+		catch (RuntimeException exception) {
+			log.warn("Provider-result settlement failed for Attempt {}", attempt.id(), exception);
+		}
+	}
+
+	private void settleUnknownUnlessCompleted(DispatchAttempt attempt) {
+		if (attempt == null) {
+			return;
+		}
+		try {
+			store.settleProviderResult(attempt, ProviderResult.UNKNOWN, "result_unknown");
+		}
+		catch (RuntimeException exception) {
+			log.warn("Unknown-result settlement failed for Attempt {}", attempt.id(), exception);
+		}
 	}
 
 	private Duration remaining(long deadlineNanos) {

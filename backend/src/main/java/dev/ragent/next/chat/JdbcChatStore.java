@@ -1,6 +1,9 @@
 package dev.ragent.next.chat;
 
 import java.nio.charset.StandardCharsets;
+import java.math.BigDecimal;
+import java.math.MathContext;
+import java.math.RoundingMode;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.sql.Timestamp;
@@ -12,6 +15,9 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 
+import dev.ragent.next.chat.ChatModelClient.ChatModelRequest;
+import dev.ragent.next.chat.ChatModelClient.DispatchProfile;
+import dev.ragent.next.chat.ChatModelClient.Usage;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -225,6 +231,386 @@ public class JdbcChatStore implements ChatStore {
 	}
 
 	@Override
+	public DispatchAttempt prepareAttempt(AcceptedRun acceptedRun, ChatModelRequest request,
+			DispatchProfile dispatchProfile) {
+		return Objects.requireNonNull(transaction.execute(status -> prepareAttemptInTransaction(
+				acceptedRun, request, dispatchProfile)));
+	}
+
+	private DispatchAttempt prepareAttemptInTransaction(AcceptedRun acceptedRun,
+			ChatModelRequest request, DispatchProfile dispatchProfile) {
+		Instant now = clock.instant();
+		Optional<AccountRow> account = lockAccount(acceptedRun.accountId());
+		if (account.isEmpty() || !account.get().enabled()
+				|| account.get().sessionVersion() != acceptedRun.accountVersion()) {
+			throw ChatApiException.accountRevoked(acceptedRun.runId());
+		}
+		RunDispatchRow run = jdbc.sql("""
+				select r.status, r.account_version, c.deleted_at
+				from chat_run r
+				join conversation c on c.id = r.conversation_id
+				where r.id = :runId
+					and r.conversation_id = :conversationId
+					and r.account_id = :accountId
+				for update of r, c
+				""")
+			.param("runId", acceptedRun.runId())
+			.param("conversationId", acceptedRun.conversationId())
+			.param("accountId", acceptedRun.accountId())
+			.query((rs, row) -> new RunDispatchRow(RunStatus.valueOf(rs.getString("status")),
+					rs.getInt("account_version"),
+					rs.getTimestamp("deleted_at") == null ? null
+							: rs.getTimestamp("deleted_at").toInstant()))
+			.optional()
+			.orElseThrow(() -> ChatApiException.runNotFound(acceptedRun.runId()));
+		if (run.status() != RunStatus.RUNNING || run.deletedAt() != null) {
+			throw ChatApiException.conflict("dispatch_not_allowed",
+					"The Run is no longer dispatchable.", acceptedRun.runId(), run.status());
+		}
+		if (run.accountVersion() != acceptedRun.accountVersion()) {
+			throw ChatApiException.accountRevoked(acceptedRun.runId());
+		}
+		boolean attemptExists = jdbc.sql("select exists (select 1 from model_attempt where run_id = :runId)")
+			.param("runId", acceptedRun.runId())
+			.query(Boolean.class)
+			.single();
+		if (attemptExists) {
+			throw ChatApiException.conflict("attempt_already_recorded",
+					"This Run already has a durable Attempt.", acceptedRun.runId(), RunStatus.RUNNING);
+		}
+
+		UUID attemptId = UUID.randomUUID();
+		if (!dispatchProfile.budgeted()) {
+			insertAttempt(attemptId, acceptedRun.runId(), null, dispatchProfile, now,
+					0, 0, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO,
+					AttemptUsageState.NOT_APPLICABLE, AttemptCostState.NOT_APPLICABLE);
+			return new DispatchAttempt(attemptId, acceptedRun.runId(), null, dispatchProfile.mode(),
+					0, 0, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO,
+					AttemptUsageState.NOT_APPLICABLE, AttemptCostState.NOT_APPLICABLE, null);
+		}
+
+		GrantRow grant = jdbc.sql("""
+				select id, environment, provider, model, state, valid_from, expires_at,
+					max_calls, max_input_tokens_per_call, max_output_tokens_per_call,
+					max_cost_usd, input_usd_per_token, output_usd_per_token
+				from live_grant
+				where grant_key = :grantKey
+				for update
+				""")
+			.param("grantKey", dispatchProfile.grantKey())
+			.query((rs, row) -> new GrantRow(rs.getObject("id", UUID.class),
+					rs.getString("environment"), rs.getString("provider"), rs.getString("model"),
+					rs.getString("state"), rs.getTimestamp("valid_from").toInstant(),
+					rs.getTimestamp("expires_at").toInstant(), rs.getInt("max_calls"),
+					rs.getInt("max_input_tokens_per_call"),
+					rs.getInt("max_output_tokens_per_call"), rs.getBigDecimal("max_cost_usd"),
+					rs.getBigDecimal("input_usd_per_token"),
+					rs.getBigDecimal("output_usd_per_token")))
+			.optional()
+			.orElseThrow(() -> ChatApiException.conflict("grant_not_found",
+					"The persistent model grant does not exist.", acceptedRun.runId(), RunStatus.RUNNING));
+		requireDispatchableGrant(grant, dispatchProfile, acceptedRun.runId(), now);
+
+		long reservedInputTokens = AttemptBudgetEstimator.estimateInputTokens(
+				dispatchProfile.systemPrompt(), request);
+		if (reservedInputTokens > grant.maxInputTokensPerCall()) {
+			throw ChatApiException.conflict("budget_exhausted",
+					"The request exceeds the grant's input-token allowance.", acceptedRun.runId(),
+					RunStatus.RUNNING);
+		}
+		int reservedOutputTokens = grant.maxOutputTokensPerCall();
+		BigDecimal reservedCost = cost(grant.inputUsdPerToken(), reservedInputTokens,
+				grant.outputUsdPerToken(), reservedOutputTokens);
+		GrantUsage usage = jdbc.sql("""
+				select count(*) as used_calls,
+					coalesce(sum(case when cost_state = 'KNOWN' then actual_cost_usd
+						else reserved_cost_usd end), 0) as committed_cost
+				from model_attempt
+				where grant_id = :grantId
+				""")
+			.param("grantId", grant.id())
+			.query((rs, row) -> new GrantUsage(rs.getLong("used_calls"),
+					rs.getBigDecimal("committed_cost")))
+			.single();
+		if (usage.usedCalls() >= grant.maxCalls()
+				|| usage.committedCost().add(reservedCost).compareTo(grant.maxCostUsd()) > 0) {
+			throw ChatApiException.conflict("budget_exhausted",
+					"The persistent model budget is exhausted.", acceptedRun.runId(), RunStatus.RUNNING);
+		}
+
+		insertAttempt(attemptId, acceptedRun.runId(), grant.id(), dispatchProfile, now,
+				reservedInputTokens, reservedOutputTokens, reservedCost,
+				grant.inputUsdPerToken(), grant.outputUsdPerToken(),
+				AttemptUsageState.UNKNOWN, AttemptCostState.UNKNOWN);
+		return new DispatchAttempt(attemptId, acceptedRun.runId(), grant.id(), dispatchProfile.mode(),
+				reservedInputTokens, reservedOutputTokens, reservedCost,
+				grant.inputUsdPerToken(), grant.outputUsdPerToken(),
+				AttemptUsageState.UNKNOWN, AttemptCostState.UNKNOWN, null);
+	}
+
+	private void requireDispatchableGrant(GrantRow grant, DispatchProfile profile, UUID runId,
+			Instant now) {
+		if (!"ACTIVE".equals(grant.state())) {
+			throw ChatApiException.conflict("grant_revoked",
+					"The persistent model grant is not active.", runId, RunStatus.RUNNING);
+		}
+		if (now.isBefore(grant.validFrom())) {
+			throw ChatApiException.conflict("grant_not_active",
+					"The persistent model grant is not active yet.", runId, RunStatus.RUNNING);
+		}
+		if (!now.isBefore(grant.expiresAt())) {
+			throw ChatApiException.conflict("grant_expired",
+					"The persistent model grant has expired.", runId, RunStatus.RUNNING);
+		}
+		if (!grant.provider().equals(profile.provider()) || !grant.model().equals(profile.model())) {
+			throw ChatApiException.conflict("grant_mismatch",
+					"The persistent model grant does not match the configured provider and model.",
+					runId, RunStatus.RUNNING);
+		}
+		if (profile.mode() == ChatMode.STUB && !"STUB_SYNTHETIC".equals(grant.environment())) {
+			throw ChatApiException.conflict("grant_mismatch",
+					"Stub execution requires an isolated synthetic grant.", runId, RunStatus.RUNNING);
+		}
+	}
+
+	private void insertAttempt(UUID attemptId, UUID runId, UUID grantId, DispatchProfile profile,
+			Instant now, long reservedInputTokens, int reservedOutputTokens, BigDecimal reservedCost,
+			BigDecimal inputRate, BigDecimal outputRate, AttemptUsageState usageState,
+			AttemptCostState costState) {
+		jdbc.sql("""
+				insert into model_attempt
+					(id, run_id, grant_id, mode, provider, model, dispatch_state,
+						possible_dispatch_at, usage_state, cost_state, reserved_input_tokens,
+						reserved_output_tokens, reserved_cost_usd, input_usd_per_token,
+						output_usd_per_token, created_at, updated_at)
+				values (:id, :runId, :grantId, :mode, :provider, :model, 'POSSIBLY_DISPATCHED',
+					:now, :usageState, :costState, :reservedInputTokens, :reservedOutputTokens,
+					:reservedCost, :inputRate, :outputRate, :now, :now)
+				""")
+			.param("id", attemptId)
+			.param("runId", runId)
+			.param("grantId", grantId)
+			.param("mode", profile.mode().name())
+			.param("provider", profile.provider())
+			.param("model", profile.model())
+			.param("now", Timestamp.from(now))
+			.param("usageState", usageState.name())
+			.param("costState", costState.name())
+			.param("reservedInputTokens", reservedInputTokens)
+			.param("reservedOutputTokens", reservedOutputTokens)
+			.param("reservedCost", reservedCost)
+			.param("inputRate", inputRate)
+			.param("outputRate", outputRate)
+			.update();
+	}
+
+	@Override
+	public void dispatchStarted(DispatchAttempt attempt) {
+		int updated = jdbc.sql("""
+				update model_attempt
+				set dispatch_state = case when dispatch_state = 'FINISHED'
+						then dispatch_state else 'STARTED' end,
+					dispatch_started_at = coalesce(dispatch_started_at, :now),
+					updated_at = :now
+				where id = :attemptId and run_id = :runId
+				""")
+			.param("now", Timestamp.from(clock.instant()))
+			.param("attemptId", attempt.id())
+			.param("runId", attempt.runId())
+			.update();
+		if (updated != 1) {
+			throw new IllegalStateException("The durable model Attempt no longer exists");
+		}
+	}
+
+	@Override
+	public AttemptSettlement settleCompleted(DispatchAttempt attempt, Usage usage) {
+		return Objects.requireNonNull(transaction.execute(status -> {
+			Instant now = clock.instant();
+			GrantRow grant = lockAttemptGrant(attempt);
+			AttemptRow current = lockAttempt(attempt);
+			if (current.settledAt() != null) {
+				return AttemptSettlement.ALREADY_SETTLED;
+			}
+			if (current.grantId() == null) {
+				settleUnbudgetedAttempt(current, ProviderResult.SUCCEEDED, now);
+				return AttemptSettlement.NOT_APPLICABLE;
+			}
+			if (!usage.known()) {
+				settleUnknownAttempt(current, ProviderResult.SUCCEEDED, null, now);
+				return AttemptSettlement.UNKNOWN_RETAINED;
+			}
+			if (usage.inputTokens() == null || usage.outputTokens() == null
+					|| usage.inputTokens() < 0 || usage.outputTokens() < 0) {
+				settleUnknownAttempt(current, ProviderResult.SUCCEEDED, "invalid_usage", now);
+				freezeGrant(grant.id(), now);
+				return AttemptSettlement.OUTSIDE_RESERVATION;
+			}
+			BigDecimal actualCost = cost(current.inputUsdPerToken(), usage.inputTokens(),
+					current.outputUsdPerToken(), usage.outputTokens());
+			boolean withinReservation = usage.inputTokens() <= current.reservedInputTokens()
+					&& usage.outputTokens() <= current.reservedOutputTokens()
+					&& actualCost.compareTo(current.reservedCostUsd()) <= 0;
+			jdbc.sql("""
+					update model_attempt
+					set dispatch_state = 'FINISHED',
+						provider_result = 'SUCCEEDED',
+						provider_failure_code = :failureCode,
+						usage_state = 'KNOWN',
+						cost_state = 'KNOWN',
+						input_tokens = :inputTokens,
+						output_tokens = :outputTokens,
+						actual_cost_usd = :actualCost,
+						settled_at = :now,
+						updated_at = :now
+					where id = :attemptId
+					""")
+				.param("failureCode", withinReservation ? null : "usage_over_reservation")
+				.param("inputTokens", usage.inputTokens())
+				.param("outputTokens", usage.outputTokens())
+				.param("actualCost", actualCost)
+				.param("now", Timestamp.from(now))
+				.param("attemptId", current.id())
+				.update();
+			if (!withinReservation) {
+				freezeGrant(grant.id(), now);
+			}
+			return withinReservation ? AttemptSettlement.KNOWN
+					: AttemptSettlement.OUTSIDE_RESERVATION;
+		}));
+	}
+
+	@Override
+	public AttemptSettlement settleProviderResult(DispatchAttempt attempt, ProviderResult result,
+			String failureCode) {
+		return Objects.requireNonNull(transaction.execute(status -> {
+			Instant now = clock.instant();
+			lockAttemptGrant(attempt);
+			AttemptRow current = lockAttempt(attempt);
+			if (current.settledAt() != null) {
+				return AttemptSettlement.ALREADY_SETTLED;
+			}
+			if (current.grantId() == null) {
+				settleUnbudgetedAttempt(current, result, now);
+				return AttemptSettlement.NOT_APPLICABLE;
+			}
+			settleUnknownAttempt(current, result, failureCode, now);
+			return AttemptSettlement.UNKNOWN_RETAINED;
+		}));
+	}
+
+	private GrantRow lockAttemptGrant(DispatchAttempt attempt) {
+		AttemptGrantRow attemptGrant = jdbc.sql("""
+				select id, grant_id
+				from model_attempt
+				where id = :attemptId and run_id = :runId
+				""")
+			.param("attemptId", attempt.id())
+			.param("runId", attempt.runId())
+			.query((rs, row) -> new AttemptGrantRow(rs.getObject("id", UUID.class),
+					rs.getObject("grant_id", UUID.class)))
+			.optional()
+			.orElseThrow(() -> new IllegalStateException("The durable model Attempt no longer exists"));
+		if (attemptGrant.grantId() == null) {
+			return null;
+		}
+		return jdbc.sql("""
+				select id, environment, provider, model, state, valid_from, expires_at,
+					max_calls, max_input_tokens_per_call, max_output_tokens_per_call,
+					max_cost_usd, input_usd_per_token, output_usd_per_token
+				from live_grant
+				where id = :grantId
+				for update
+				""")
+			.param("grantId", attemptGrant.grantId())
+			.query((rs, row) -> new GrantRow(rs.getObject("id", UUID.class),
+					rs.getString("environment"), rs.getString("provider"), rs.getString("model"),
+					rs.getString("state"), rs.getTimestamp("valid_from").toInstant(),
+					rs.getTimestamp("expires_at").toInstant(), rs.getInt("max_calls"),
+					rs.getInt("max_input_tokens_per_call"),
+					rs.getInt("max_output_tokens_per_call"), rs.getBigDecimal("max_cost_usd"),
+					rs.getBigDecimal("input_usd_per_token"),
+					rs.getBigDecimal("output_usd_per_token")))
+			.single();
+	}
+
+	private AttemptRow lockAttempt(DispatchAttempt attempt) {
+		return jdbc.sql("""
+				select id, grant_id, reserved_input_tokens, reserved_output_tokens,
+					reserved_cost_usd, input_usd_per_token, output_usd_per_token, settled_at
+				from model_attempt
+				where id = :attemptId and run_id = :runId
+				for update
+				""")
+			.param("attemptId", attempt.id())
+			.param("runId", attempt.runId())
+			.query((rs, row) -> new AttemptRow(rs.getObject("id", UUID.class),
+					rs.getObject("grant_id", UUID.class), rs.getLong("reserved_input_tokens"),
+					rs.getInt("reserved_output_tokens"), rs.getBigDecimal("reserved_cost_usd"),
+					rs.getBigDecimal("input_usd_per_token"),
+					rs.getBigDecimal("output_usd_per_token"),
+					rs.getTimestamp("settled_at") == null ? null
+							: rs.getTimestamp("settled_at").toInstant()))
+			.single();
+	}
+
+	private void settleUnbudgetedAttempt(AttemptRow attempt, ProviderResult result, Instant now) {
+		jdbc.sql("""
+				update model_attempt
+				set dispatch_state = 'FINISHED',
+					provider_result = :result,
+					usage_state = 'NOT_APPLICABLE',
+					cost_state = 'NOT_APPLICABLE',
+					settled_at = :now,
+					updated_at = :now
+				where id = :attemptId
+				""")
+			.param("result", result.name())
+			.param("now", Timestamp.from(now))
+			.param("attemptId", attempt.id())
+			.update();
+	}
+
+	private void settleUnknownAttempt(AttemptRow attempt, ProviderResult result, String failureCode,
+			Instant now) {
+		jdbc.sql("""
+				update model_attempt
+				set dispatch_state = 'FINISHED',
+					provider_result = :result,
+					provider_failure_code = :failureCode,
+					usage_state = 'UNKNOWN',
+					cost_state = 'UNKNOWN',
+					settled_at = :now,
+					updated_at = :now
+				where id = :attemptId
+				""")
+			.param("result", result.name())
+			.param("failureCode", failureCode)
+			.param("now", Timestamp.from(now))
+			.param("attemptId", attempt.id())
+			.update();
+	}
+
+	private void freezeGrant(UUID grantId, Instant now) {
+		jdbc.sql("""
+				update live_grant
+				set state = 'FROZEN', updated_at = :now
+				where id = :grantId and state = 'ACTIVE'
+				""")
+			.param("now", Timestamp.from(now))
+			.param("grantId", grantId)
+			.update();
+	}
+
+	private BigDecimal cost(BigDecimal inputRate, long inputTokens, BigDecimal outputRate,
+			long outputTokens) {
+		return inputRate.multiply(BigDecimal.valueOf(inputTokens), MathContext.DECIMAL128)
+			.add(outputRate.multiply(BigDecimal.valueOf(outputTokens), MathContext.DECIMAL128),
+					MathContext.DECIMAL128)
+			.setScale(12, RoundingMode.CEILING);
+	}
+
+	@Override
 	public boolean succeed(AcceptedRun acceptedRun, String assistantMessage) {
 		return Boolean.TRUE.equals(transaction.execute(status -> {
 			Instant now = clock.instant();
@@ -349,6 +735,7 @@ public class JdbcChatStore implements ChatStore {
 	private Optional<RunStatus> cancelInternal(UUID accountId, UUID conversationId, UUID runId,
 			String failureCode) {
 		return transaction.execute(status -> {
+			ChatDatabase.lockAccount(jdbc, accountId);
 			Optional<RunStatus> existing = jdbc.sql("""
 					select status
 					from chat_run
@@ -578,6 +965,26 @@ public class JdbcChatStore implements ChatStore {
 	}
 
 	private record AccountRow(boolean enabled, int sessionVersion) {
+	}
+
+	private record RunDispatchRow(RunStatus status, int accountVersion, Instant deletedAt) {
+	}
+
+	private record GrantRow(UUID id, String environment, String provider, String model,
+			String state, Instant validFrom, Instant expiresAt, int maxCalls,
+			int maxInputTokensPerCall, int maxOutputTokensPerCall, BigDecimal maxCostUsd,
+			BigDecimal inputUsdPerToken, BigDecimal outputUsdPerToken) {
+	}
+
+	private record GrantUsage(long usedCalls, BigDecimal committedCost) {
+	}
+
+	private record AttemptRow(UUID id, UUID grantId, long reservedInputTokens,
+			int reservedOutputTokens, BigDecimal reservedCostUsd, BigDecimal inputUsdPerToken,
+			BigDecimal outputUsdPerToken, Instant settledAt) {
+	}
+
+	private record AttemptGrantRow(UUID id, UUID grantId) {
 	}
 
 }

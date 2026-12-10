@@ -9,11 +9,15 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
+import dev.ragent.next.chat.ChatModelClient.ChatModelRequest;
+import dev.ragent.next.chat.ChatModelClient.DispatchProfile;
+
 final class InMemoryChatStore implements ChatStore {
 
 	private final ChatProperties properties;
 	private final Object lock = new Object();
 	private final Map<UUID, ConversationState> conversations = new HashMap<>();
+	private final Map<UUID, DispatchAttempt> attempts = new HashMap<>();
 
 	InMemoryChatStore(ChatProperties properties) {
 		this.properties = properties;
@@ -73,6 +77,7 @@ final class InMemoryChatStore implements ChatStore {
 	@Override
 	public void rollback(AcceptedRun acceptedRun) {
 		synchronized (lock) {
+			attempts.remove(acceptedRun.runId());
 			ConversationState conversation = conversations.get(acceptedRun.conversationId());
 			if (conversation == null) {
 				return;
@@ -87,6 +92,47 @@ final class InMemoryChatStore implements ChatStore {
 				conversations.remove(acceptedRun.conversationId());
 			}
 		}
+	}
+
+	@Override
+	public DispatchAttempt prepareAttempt(AcceptedRun acceptedRun, ChatModelRequest request,
+			DispatchProfile dispatchProfile) {
+		synchronized (lock) {
+			RunState run = running(acceptedRun);
+			if (run == null) {
+				throw ChatApiException.conflict("dispatch_not_allowed",
+						"The Run is no longer dispatchable.", acceptedRun.runId(), null);
+			}
+			if (dispatchProfile.budgeted()) {
+				throw new IllegalStateException("Persistent grant dispatch requires JdbcChatStore");
+			}
+			DispatchAttempt existing = attempts.get(acceptedRun.runId());
+			if (existing != null) {
+				throw ChatApiException.conflict("attempt_already_recorded",
+						"This Run already has a durable Attempt.", acceptedRun.runId(), run.status);
+			}
+			DispatchAttempt attempt = new DispatchAttempt(UUID.randomUUID(), acceptedRun.runId(), null,
+					dispatchProfile.mode(), 0, 0, java.math.BigDecimal.ZERO,
+					java.math.BigDecimal.ZERO, java.math.BigDecimal.ZERO,
+					AttemptUsageState.NOT_APPLICABLE, AttemptCostState.NOT_APPLICABLE, null);
+			attempts.put(acceptedRun.runId(), attempt);
+			return attempt;
+		}
+	}
+
+	@Override
+	public void dispatchStarted(DispatchAttempt attempt) {
+	}
+
+	@Override
+	public AttemptSettlement settleCompleted(DispatchAttempt attempt, ChatModelClient.Usage usage) {
+		return AttemptSettlement.NOT_APPLICABLE;
+	}
+
+	@Override
+	public AttemptSettlement settleProviderResult(DispatchAttempt attempt, ProviderResult result,
+			String failureCode) {
+		return AttemptSettlement.NOT_APPLICABLE;
 	}
 
 	@Override
