@@ -6,19 +6,24 @@ import {
   requestChatConfig,
   requestChat,
   requestCancel,
+  type ChatNonce,
   type ChatCancelStatus,
   type ChatUsage,
 } from './chat/chatStream'
+import { MarkdownContent } from './chat/MarkdownContent'
 import {
   ApiError,
+  requestChatStatus,
   requestConversations,
   requestCreateConversation,
   requestDeleteConversation,
   requestLogin,
   requestLogout,
   requestMe,
+  requestRenameConversation,
   requestTurns,
   type ConversationSummary,
+  type RuntimeStatus,
   type TurnRecord,
 } from './api'
 
@@ -57,12 +62,6 @@ type DisplayMessage = {
 
 type AuthState = 'checking' | 'anonymous' | 'authenticated'
 
-type Runtime = {
-  mode: 'FAKE' | 'STUB' | 'LIVE'
-  syntheticDataOnly: boolean
-  streamTimeoutMs: number
-}
-
 type AppProps = {
   streamTimeoutMs?: number
 }
@@ -76,6 +75,22 @@ const STATUS_LABELS: Record<ChatStatus, string> = {
   cancelled: 'Cancelled',
   rejected: 'Rejected',
   unknown: 'Unknown',
+}
+
+function formatUsd(value: string | null | undefined): string {
+  if (value === null || value === undefined) {
+    return 'N/A'
+  }
+  const amount = Number(value)
+  return Number.isFinite(amount) ? `$${amount.toFixed(6)}` : 'N/A'
+}
+
+function formatTime(value: string | null | undefined): string {
+  if (!value) {
+    return 'N/A'
+  }
+  const date = new Date(value)
+  return Number.isNaN(date.getTime()) ? 'N/A' : date.toLocaleString()
 }
 
 function createUuid(): string {
@@ -119,7 +134,11 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
   const [loginPassword, setLoginPassword] = useState('')
   const [loginError, setLoginError] = useState('')
   const [loggingIn, setLoggingIn] = useState(false)
-  const [runtime, setRuntime] = useState<Runtime | null>(null)
+  const [runtime, setRuntime] = useState<ChatNonce | null>(null)
+  const [modelStatus, setModelStatus] = useState<RuntimeStatus | null>(null)
+  const [providerAcknowledged, setProviderAcknowledged] = useState(false)
+  const [renaming, setRenaming] = useState(false)
+  const [renameValue, setRenameValue] = useState('')
   const [conversations, setConversations] = useState<ConversationSummary[]>([])
   const [activeConversationId, setActiveConversationId] = useState<string | null>(null)
   const [loadingHistory, setLoadingHistory] = useState(false)
@@ -136,18 +155,25 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
   const historyRequestRef = useRef(0)
   const isBusy = status === 'streaming' || status === 'stopping'
   const messageLength = Array.from(message).length
+  const maxInputCodePoints = runtime?.maxInputCodePoints ?? 8000
   const mode = runtime?.mode ?? 'FAKE'
   const modeLabel = mode === 'FAKE' ? 'Fake' : mode === 'STUB' ? 'Stub' : 'Live'
+  const activeConversation =
+    conversations.find((item) => item.id === activeConversationId) ?? null
+  const liveReady =
+    mode !== 'LIVE' ||
+    (modelStatus?.authorizationState === 'ACTIVE' && providerAcknowledged)
 
   useEffect(() => {
     const controller = new AbortController()
     void requestChatConfig(controller.signal)
       .then((config) => {
         setRuntime({
-          mode: config.mode,
-          syntheticDataOnly: config.syntheticDataOnly,
-          streamTimeoutMs: config.streamTimeoutMs,
+          ...config,
         })
+        if (config.mode !== 'LIVE') {
+          setProviderAcknowledged(false)
+        }
       })
       .catch(() => {
         setRuntime(null)
@@ -189,6 +215,7 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
   async function bootstrap(name: string, signal: AbortSignal) {
     const list = await requestConversations(signal)
     setConversations(list)
+    await refreshModelStatus(signal)
     if (list.length > 0) {
       await selectConversation(list[0].id, signal)
     } else {
@@ -208,6 +235,14 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
     }
   }
 
+  async function refreshModelStatus(signal = new AbortController().signal) {
+    try {
+      setModelStatus(await requestChatStatus(signal))
+    } catch (caught) {
+      handleAuthFailure(caught)
+    }
+  }
+
   function handleAuthFailure(caught: unknown) {
     if (caught instanceof ApiError && caught.status === 401) {
       setAuth('anonymous')
@@ -216,6 +251,7 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
       setActiveConversationId(null)
       activeConversationRef.current = null
       setMessages([])
+      setModelStatus(null)
     }
   }
 
@@ -229,6 +265,7 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
     activeConversationRef.current = id
     setLoadingHistory(true)
     setError('')
+    setProviderAcknowledged(false)
     setStatus('idle')
     try {
       const turns = await requestTurns(id, signal ?? new AbortController().signal)
@@ -294,12 +331,14 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
     setActiveConversationId(null)
     activeConversationRef.current = null
     setMessages([])
+    setModelStatus(null)
+    setProviderAcknowledged(false)
     setStatus('idle')
     setError('')
   }
 
   function updateMessage(value: string) {
-    if (Array.from(value).length <= 500) {
+    if (Array.from(value).length <= maxInputCodePoints) {
       setMessage(value)
     }
   }
@@ -331,7 +370,8 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
     if (
       submittedMessage.length === 0 ||
       isBusy ||
-      activeRunRef.current !== null
+      activeRunRef.current !== null ||
+      !liveReady
     ) {
       return
     }
@@ -430,6 +470,7 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
               setStatus('complete')
             }
             void refreshConversations()
+            void refreshModelStatus()
           },
           onCancelled: () => {
             updateAssistant(runId, { state: 'cancelled' })
@@ -437,6 +478,7 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
               setStatus('cancelled')
             }
             void refreshConversations()
+            void refreshModelStatus()
           },
         },
       )
@@ -611,6 +653,8 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
     controllerRef.current = null
     activeRunRef.current = null
     setError('')
+    setRenaming(false)
+    setProviderAcknowledged(false)
     setStatus('idle')
     try {
       const created = await requestCreateConversation(new AbortController().signal)
@@ -654,6 +698,36 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
     }
   }
 
+  function beginRename() {
+    if (activeConversation === null || isBusy) {
+      return
+    }
+    setRenameValue(activeConversation.title)
+    setRenaming(true)
+  }
+
+  async function saveRename(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (activeConversation === null || renameValue.trim() === '') {
+      return
+    }
+    try {
+      const updated = await requestRenameConversation(
+        activeConversation.id,
+        renameValue.trim(),
+        new AbortController().signal,
+      )
+      setConversations((current) =>
+        current.map((item) => (item.id === updated.id ? updated : item)),
+      )
+      setRenaming(false)
+      setError('')
+    } catch (caught) {
+      handleAuthFailure(caught)
+      setError('The conversation title could not be updated.')
+    }
+  }
+
   if (auth === 'checking') {
     return (
       <main className="login-shell">
@@ -673,8 +747,10 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
           <p className="eyebrow">Ragent Next · Local accounts</p>
           <h1>Sign in</h1>
           <p>
-            Accounts and conversations stay on this machine. Synthetic data
-            only in this build.
+            Accounts and conversations stay on this machine.
+            {mode === 'LIVE'
+              ? ' This product mode can send explicitly submitted non-sensitive text and selected history to an external Provider.'
+              : ' This mode uses synthetic data only.'}
           </p>
           <form className="login-form" onSubmit={login}>
             <label htmlFor="username">Username</label>
@@ -757,8 +833,10 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
         </ul>
         <div className="sidebar-footer">
           <p>
-            Persistent private history. Current mode: <strong>{mode}</strong>;
-            synthetic data only.
+            Persistent private history. Current mode: <strong>{mode}</strong>.
+            {runtime?.syntheticDataOnly
+              ? ' Synthetic data only.'
+              : ' Non-sensitive text only; messages and selected history are sent externally.'}
           </p>
           <button type="button" className="secondary-button" onClick={() => void logout()}>
             Sign out
@@ -769,15 +847,100 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
       <section className="chat-panel" aria-label={`${modeLabel} Chat`}>
         <header className="page-header">
           <p className="eyebrow">Private conversation</p>
-          <h2>
-            {conversations.find((item) => item.id === activeConversationId)?.title ??
-              'New chat'}
-          </h2>
+          {renaming ? (
+            <form className="rename-form" onSubmit={saveRename}>
+              <input
+                aria-label="Conversation title"
+                value={renameValue}
+                onChange={(event) => setRenameValue(event.target.value)}
+                maxLength={200}
+                disabled={isBusy}
+                required
+              />
+              <button type="submit" disabled={isBusy || renameValue.trim() === ''}>
+                Save
+              </button>
+              <button
+                type="button"
+                className="secondary-button"
+                onClick={() => setRenaming(false)}
+              >
+                Cancel
+              </button>
+            </form>
+          ) : (
+            <div className="title-row">
+              <h2>{activeConversation?.title ?? 'New chat'}</h2>
+              {activeConversation && (
+                <button
+                  type="button"
+                  className="secondary-button rename-button"
+                  onClick={beginRename}
+                  disabled={isBusy}
+                >
+                  Rename
+                </button>
+              )}
+            </div>
+          )}
           <p>
-            Ask synthetic questions. Successful turns persist and reappear after
-            refresh or restart.
+            {runtime?.syntheticDataOnly
+              ? 'Ask synthetic questions.'
+              : 'Submit only ordinary, non-sensitive text.'}{' '}
+            Successful turns persist and reappear after refresh or restart.
           </p>
         </header>
+
+        <section className="runtime-status" aria-label="Model status">
+          <span>
+            <strong>{runtime?.provider ?? 'local'}</strong> /{' '}
+            {runtime?.model ?? mode}
+          </span>
+          <span>
+            Authorization: {modelStatus?.authorizationState ?? 'checking'}
+          </span>
+          <span>Expires: {formatTime(modelStatus?.expiresAt)}</span>
+          {modelStatus && modelStatus.mode !== 'FAKE' && (
+            <>
+              <span>
+                Estimated budget: {formatUsd(modelStatus.estimatedSettledUsd)} settled
+                + {formatUsd(modelStatus.unreleasedReservationUsd)} reserved /{' '}
+                {formatUsd(modelStatus.maxCostUsd)}
+              </span>
+              <span>Available estimate: {formatUsd(modelStatus.availableUsd)}</span>
+              <span>
+                Unknown reservations: {modelStatus.unknownReservations}; supplier
+                bill: {modelStatus.actualProviderBill}
+              </span>
+            </>
+          )}
+        </section>
+
+        {mode === 'LIVE' && (
+          <section className="provider-disclosure" aria-label="External Provider notice">
+            <strong>External Provider transmission</strong>
+            <p>
+              This message and the selected earlier successful turns will be sent
+              to {runtime?.provider ?? 'the configured Provider'}. Do not submit
+              sensitive information, private documents, or real business records.
+              Keyword filtering cannot reliably identify every sensitive input.
+            </p>
+            {modelStatus && modelStatus.authorizationState !== 'ACTIVE' && (
+              <p className="error-message" role="alert">
+                Real Live is unavailable: authorization state is{' '}
+                {modelStatus.authorizationState}.
+              </p>
+            )}
+            <label className="acknowledgement">
+              <input
+                type="checkbox"
+                checked={providerAcknowledged}
+                onChange={(event) => setProviderAcknowledged(event.target.checked)}
+              />
+              I understand that this message and selected history are sent externally.
+            </label>
+          </section>
+        )}
 
         {loadingHistory ? (
           <p className="history-status" aria-live="polite">
@@ -787,7 +950,9 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
           <div className="conversation" aria-live="polite">
             {messages.length === 0 && (
               <p className="empty-state">
-                Start the conversation with a synthetic question.
+                {runtime?.syntheticDataOnly
+                  ? 'Start the conversation with a synthetic question.'
+                  : 'Start with an ordinary, non-sensitive message.'}
               </p>
             )}
             {messages.map((item) => (
@@ -801,12 +966,19 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
                 <span className="message-role">
                   {item.role === 'user' ? 'You' : modeLabel}
                 </span>
-                <p>
-                  {item.text ||
-                    (item.state === 'streaming'
-                      ? 'Waiting for the first chunk…'
-                      : '')}
-                </p>
+                {item.role === 'assistant' ? (
+                  item.text ? (
+                    <MarkdownContent text={item.text} />
+                  ) : (
+                    <p>
+                      {item.state === 'streaming'
+                        ? 'Waiting for the first chunk…'
+                        : ''}
+                    </p>
+                  )
+                ) : (
+                  <p>{item.text}</p>
+                )}
                 {item.role === 'assistant' && item.state !== 'streaming' && (
                   <span className="message-state">{item.state}</span>
                 )}
@@ -835,7 +1007,9 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
             disabled={isBusy || loadingHistory}
           />
           <div className="form-footer">
-            <span className="character-count">{messageLength} / 500</span>
+            <span className="character-count">
+              {messageLength} / {maxInputCodePoints}
+            </span>
             <div className="button-row">
               {isBusy && (
                 <button
@@ -852,7 +1026,8 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
                 disabled={
                   isBusy ||
                   loadingHistory ||
-                  message.trim() === ''
+                  message.trim() === '' ||
+                  !liveReady
                 }
               >
                 {status === 'stopping'

@@ -4,7 +4,13 @@ export type ChatNonce = {
   token: string
   mode: 'FAKE' | 'STUB' | 'LIVE'
   syntheticDataOnly: boolean
+  externalProviderTransmission: boolean
+  provider: string
+  model: string
+  dataPolicy: string
   streamTimeoutMs: number
+  maxInputCodePoints: number
+  maxOutputCodePoints: number
   fixtures: ChatFixture[]
 }
 
@@ -67,10 +73,10 @@ export class ChatStreamError extends Error {
   }
 }
 
-const MAX_STREAM_BYTES = 32 * 1024
-const MAX_OUTPUT_CODE_POINTS = 2000
+const MAX_STREAM_BYTES = 256 * 1024
+const MAX_OUTPUT_CODE_POINTS = 16000
 const MAX_CHUNK_CODE_POINTS = 32
-const MAX_CHUNKS = 64
+const MAX_CHUNKS = 501
 
 type SseFrame = {
   event: string
@@ -428,6 +434,27 @@ export async function consumeChatStream(
 }
 
 function rejectedMessage(status: number, code: string | null): string {
+  if (code === 'budget_exhausted') {
+    return 'The model budget is insufficient. Ask the local maintainer to renew the authorization.'
+  }
+  if (code === 'grant_revoked' || code === 'grant_mismatch') {
+    return 'The model authorization is invalid or unavailable.'
+  }
+  if (code === 'grant_expired') {
+    return 'The model authorization has expired.'
+  }
+  if (code === 'grant_not_active') {
+    return 'The model authorization is not active yet.'
+  }
+  if (code === 'context_too_large') {
+    return 'The current message and system prompt exceed the model context budget.'
+  }
+  if (code === 'history_limit' || code === 'turn_limit' || code === 'run_limit') {
+    return 'This conversation has reached a storage limit. Start a new chat or use the documented maintenance workflow.'
+  }
+  if (code === 'capacity_exhausted') {
+    return 'The local chat capacity is exhausted. Use the documented maintenance workflow before retrying.'
+  }
   if (typeof code === 'string' && code.startsWith('idempotency')) {
     return 'This Run ID is already bound to another request.'
   }
@@ -495,9 +522,17 @@ async function requestNonce(signal: AbortSignal): Promise<ChatNonce> {
     typeof nonce.parameterName !== 'string' ||
     typeof nonce.token !== 'string' ||
     !['FAKE', 'STUB', 'LIVE'].includes(nonce.mode ?? '') ||
-    nonce.syntheticDataOnly !== true ||
+    typeof nonce.syntheticDataOnly !== 'boolean' ||
+    typeof nonce.externalProviderTransmission !== 'boolean' ||
+    typeof nonce.provider !== 'string' ||
+    typeof nonce.model !== 'string' ||
+    typeof nonce.dataPolicy !== 'string' ||
     !Number.isInteger(nonce.streamTimeoutMs) ||
     Number(nonce.streamTimeoutMs) <= 0 ||
+    !Number.isInteger(nonce.maxInputCodePoints) ||
+    Number(nonce.maxInputCodePoints) <= 0 ||
+    !Number.isInteger(nonce.maxOutputCodePoints) ||
+    Number(nonce.maxOutputCodePoints) <= 0 ||
     !Array.isArray(nonce.fixtures) ||
     nonce.fixtures.some(
       (fixture) =>

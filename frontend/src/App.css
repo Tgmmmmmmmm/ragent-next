@@ -133,6 +133,80 @@ button:disabled {
   overflow-wrap: anywhere;
 }
 
+.markdown-content {
+  margin-top: 0.35rem;
+  overflow-wrap: anywhere;
+}
+
+.markdown-content > :first-child {
+  margin-top: 0;
+}
+
+.markdown-content > :last-child {
+  margin-bottom: 0;
+}
+
+.markdown-content p,
+.markdown-content ul,
+.markdown-content ol,
+.markdown-content blockquote {
+  margin: 0.55rem 0;
+}
+
+.markdown-content blockquote {
+  padding-left: 0.9rem;
+  border-left: 3px solid #b8c2bc;
+  color: #526159;
+}
+
+.markdown-content a {
+  color: #0f766e;
+}
+
+.code-block {
+  margin: 0.8rem 0;
+  overflow: hidden;
+  border: 1px solid #cbd5cf;
+  border-radius: 0.7rem;
+  background: #18211d;
+  color: #eef5f1;
+}
+
+.code-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.4rem 0.65rem;
+  color: #c9d7d0;
+  background: #24312b;
+  font-size: 0.78rem;
+  text-transform: lowercase;
+}
+
+.code-copy {
+  min-width: 0;
+  padding: 0.28rem 0.65rem;
+  color: #17473f;
+  background: #d8f3ec;
+  font-size: 0.75rem;
+}
+
+.code-block pre {
+  margin: 0;
+  padding: 0.85rem;
+  overflow-x: auto;
+  white-space: pre;
+}
+
+.blocked-image {
+  display: inline-block;
+  padding: 0.2rem 0.45rem;
+  border: 1px dashed #aebbb3;
+  border-radius: 0.45rem;
+  color: #526159;
+  font-size: 0.86rem;
+}
+
 .message-role {
   color: #536159;
   font-size: 0.78rem;
@@ -376,6 +450,68 @@ input:focus-visible {
 .page-header h2 {
   margin: 0.2rem 0 0.5rem;
   overflow-wrap: anywhere;
+}
+
+.title-row,
+.rename-form {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+}
+
+.title-row h2 {
+  flex: 1;
+}
+
+.rename-form input {
+  flex: 1;
+}
+
+.rename-button {
+  min-width: 0;
+  padding: 0.45rem 0.8rem;
+  font-size: 0.8rem;
+}
+
+.runtime-status {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem 1rem;
+  margin-bottom: 1rem;
+  padding: 0.8rem 1rem;
+  border: 1px solid #d8dfda;
+  border-radius: 0.8rem;
+  color: #526159;
+  background: #f7f9f6;
+  font-size: 0.8rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.provider-disclosure {
+  margin-bottom: 1rem;
+  padding: 0.9rem 1rem;
+  border: 1px solid #f3d08b;
+  border-radius: 0.8rem;
+  background: #fffbeb;
+}
+
+.provider-disclosure p {
+  margin: 0.35rem 0 0.65rem;
+  color: #713f12;
+  font-size: 0.88rem;
+}
+
+.acknowledgement {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.55rem;
+  margin: 0;
+  font-weight: 600;
+}
+
+.acknowledgement input {
+  width: auto;
+  margin-top: 0.15rem;
 }
 
 .history-status,

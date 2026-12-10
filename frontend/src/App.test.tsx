@@ -31,8 +31,39 @@ function nonceResponse() {
     token: 'synthetic-token',
     mode: 'FAKE',
     syntheticDataOnly: true,
+    externalProviderTransmission: false,
+    provider: 'local',
+    model: 'deterministic-fake',
+    dataPolicy: 'NONE',
     streamTimeoutMs: 15000,
+    maxInputCodePoints: 8000,
+    maxOutputCodePoints: 16000,
     fixtures: [],
+  })
+}
+
+function chatStatusResponse() {
+  return json({
+    mode: 'FAKE',
+    syntheticDataOnly: true,
+    externalProviderTransmission: false,
+    provider: 'local',
+    model: 'deterministic-fake',
+    dataPolicy: 'NONE',
+    authorizationState: 'NOT_APPLICABLE',
+    validFrom: null,
+    expiresAt: null,
+    maxCalls: null,
+    usedCalls: 0,
+    maxInputTokensPerCall: null,
+    maxOutputTokensPerCall: null,
+    deadlineMs: null,
+    maxCostUsd: null,
+    estimatedSettledUsd: null,
+    unreleasedReservationUsd: null,
+    availableUsd: null,
+    unknownReservations: 0,
+    actualProviderBill: 'NOT_APPLICABLE',
   })
 }
 
@@ -65,7 +96,12 @@ function completedStream(runId: string, text = 'Fake answer') {
 function conversations(...items: { id: string; title: string }[]) {
   const now = '2026-12-10T00:00:00Z'
   return json({
-    items: items.map((item) => ({ ...item, createdAt: now, updatedAt: now })),
+    items: items.map((item) => ({
+      ...item,
+      mode: 'FAKE',
+      createdAt: now,
+      updatedAt: now,
+    })),
     total: items.length,
     page: 0,
     size: 50,
@@ -119,6 +155,9 @@ describe('App', () => {
       if (url === '/api/conversations?page=0&size=50') {
         return conversations({ id: 'conversation-1', title: 'Persisted title' })
       }
+      if (url === '/api/chat/status') {
+        return chatStatusResponse()
+      }
       if (url === '/api/conversations/conversation-1/turns?page=0&size=50') {
         return turns({
           sequence: 1,
@@ -159,11 +198,15 @@ describe('App', () => {
       if (url === '/api/conversations?page=0&size=50') {
         return conversations()
       }
+      if (url === '/api/chat/status') {
+        return chatStatusResponse()
+      }
       if (url === '/api/conversations' && init?.method === 'POST') {
         return json(
           {
             id: 'created-conversation',
             title: 'New chat',
+            mode: 'FAKE',
             createdAt: '2026-12-10T00:00:00Z',
             updatedAt: '2026-12-10T00:00:00Z',
           },
@@ -212,6 +255,9 @@ describe('App', () => {
       }
       if (url === '/api/conversations?page=0&size=50') {
         return conversations({ id: 'conversation-1', title: 'Existing' })
+      }
+      if (url === '/api/chat/status') {
+        return chatStatusResponse()
       }
       if (url === '/api/conversations/conversation-1/turns?page=0&size=50') {
         return turns()
@@ -335,5 +381,74 @@ describe('App', () => {
     await waitFor(() =>
       expect(screen.queryAllByText('Disposable')).toHaveLength(0),
     )
+  })
+
+  it('requires explicit external-provider acknowledgement before Live send', async () => {
+    const liveNonce = {
+      headerName: 'X-XSRF-TOKEN',
+      parameterName: '_csrf',
+      token: 'synthetic-token',
+      mode: 'LIVE',
+      syntheticDataOnly: false,
+      externalProviderTransmission: true,
+      provider: 'api.deepseek.com',
+      model: 'deepseek-flash',
+      dataPolicy: 'PRODUCT_NON_SENSITIVE',
+      streamTimeoutMs: 130000,
+      maxInputCodePoints: 8000,
+      maxOutputCodePoints: 16000,
+      fixtures: [],
+    }
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input)
+      if (url === '/api/chat/nonce') {
+        return json(liveNonce)
+      }
+      if (url === '/api/auth/me') {
+        return json({ username: 'alice' })
+      }
+      if (url === '/api/conversations?page=0&size=50') {
+        return conversations()
+      }
+      if (url === '/api/chat/status') {
+        return json({
+          ...liveNonce,
+          authorizationState: 'ACTIVE',
+          validFrom: '2026-12-10T00:00:00Z',
+          expiresAt: '2026-12-11T00:00:00Z',
+          maxCalls: 10,
+          usedCalls: 1,
+          maxInputTokensPerCall: 32768,
+          maxOutputTokensPerCall: 4096,
+          deadlineMs: 120000,
+          maxCostUsd: '1.000000000000',
+          estimatedSettledUsd: '0.010000000000',
+          unreleasedReservationUsd: '0.020000000000',
+          availableUsd: '0.970000000000',
+          unknownReservations: 1,
+          actualProviderBill: 'UNCONFIRMED',
+        })
+      }
+      throw new Error(`Unexpected request: ${url}`)
+    })
+
+    render(<App />)
+    const input = await screen.findByLabelText('Message')
+    fireEvent.change(input, {
+      target: { value: 'Ordinary non-sensitive text' },
+    })
+    const send = screen.getByRole('button', { name: 'Send' })
+    expect(send).toBeDisabled()
+    expect(
+      screen.getByText(/This message and the selected earlier successful turns/),
+    ).toBeVisible()
+
+    fireEvent.click(
+      screen.getByLabelText(
+        'I understand that this message and selected history are sent externally.',
+      ),
+    )
+    expect(send).toBeEnabled()
+    expect(screen.getByText(/supplier\s+bill: UNCONFIRMED/)).toBeVisible()
   })
 })

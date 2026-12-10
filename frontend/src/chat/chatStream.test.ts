@@ -121,24 +121,24 @@ describe('consumeChatStream', () => {
     })
   })
 
-  it('accepts the 66-event boundary and rejects a 67th business event', async () => {
-    const maximumChunks = Array.from({ length: 64 }, (_, index) =>
+  it('accepts the 501-chunk boundary and rejects a 502nd', async () => {
+    const maximumChunks = Array.from({ length: 501 }, (_, index) =>
       chunk(index + 2, 'x'),
     ).join('')
     const onDone = vi.fn()
     await consumeChatStream(
-      streamOf(started(), maximumChunks, done(66, 64)),
+      streamOf(started(), maximumChunks, done(503, 501)),
       runId,
       { onChunk: vi.fn(), onDone },
     )
     expect(onDone).toHaveBeenCalledOnce()
 
-    const tooManyChunks = Array.from({ length: 65 }, (_, index) =>
+    const tooManyChunks = Array.from({ length: 502 }, (_, index) =>
       chunk(index + 2, 'x'),
     ).join('')
     await expect(
       consumeChatStream(
-        streamOf(started(), tooManyChunks, done(67, 65)),
+        streamOf(started(), tooManyChunks, done(504, 502)),
         runId,
         { onChunk: vi.fn(), onDone: vi.fn() },
       ),
@@ -199,7 +199,13 @@ describe('consumeChatStream', () => {
             token: 'synthetic-token',
             mode: 'FAKE',
             syntheticDataOnly: true,
+            externalProviderTransmission: false,
+            provider: 'local',
+            model: 'deterministic-fake',
+            dataPolicy: 'NONE',
             streamTimeoutMs: 15000,
+            maxInputCodePoints: 8000,
+            maxOutputCodePoints: 16000,
             fixtures: [],
           }),
           {

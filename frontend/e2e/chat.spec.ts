@@ -74,7 +74,10 @@ test('streams a synthetic answer through the real Fake Chat app', async ({
   expect(streamOrder.firstChunkStatus).toBe('Streaming')
   expect(streamOrder.completed).toBe('true')
   await expect(page.getByTestId('assistant-message').last()).toContainText(
-    firstQuestion,
+    'Synthetic manual question',
+  )
+  await expect(page.getByTestId('assistant-message').last()).not.toContainText(
+    '<b>',
   )
   await expect(
     page.getByTestId('assistant-message').last().locator('b'),
@@ -82,7 +85,7 @@ test('streams a synthetic answer through the real Fake Chat app', async ({
 
   await page.reload()
   await expect(page.getByTestId('assistant-message').last()).toContainText(
-    firstQuestion,
+    'Synthetic manual question',
   )
   await expect(page.getByTestId('chat-status')).toHaveText('Ready')
 
@@ -214,11 +217,54 @@ test('rejects a request body above the ingress limit', async ({ page }) => {
       conversationId: randomUUID(),
       runId: randomUUID(),
       newConversation: true,
-      message: 'x'.repeat(20 * 1024),
+      message: 'x'.repeat(129 * 1024),
     },
   })
 
   expect(response.status()).toBe(413)
+})
+
+test('renders safe markdown, copies code, and renames a conversation', async ({
+  page,
+  context,
+}) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'], {
+    origin: chatOrigin,
+  })
+  await page.goto('/')
+  await login(page)
+  await newChat(page)
+
+  const markdown = [
+    '**Synthetic bold answer** [unsafe](javascript:alert(1))',
+    '<img src=x onerror=alert(1)>',
+    '```js',
+    'const synthetic = "copy me"',
+    '```',
+  ].join('\n')
+  await page.getByRole('textbox', { name: 'Message' }).fill(markdown)
+  await page.getByRole('button', { name: 'Send' }).click()
+  await expect(page.getByTestId('chat-status')).toHaveText('Complete')
+
+  const answer = page.getByTestId('assistant-message').last()
+  await expect(answer.locator('strong')).toContainText('Synthetic bold answer')
+  await expect(answer.locator('a[href^="javascript:"]')).toHaveCount(0)
+  await expect(answer.locator('img')).toHaveCount(0)
+  await answer.getByRole('button', { name: 'Copy' }).click()
+  await expect(answer.getByRole('button', { name: 'Copied' })).toBeVisible()
+
+  await page.getByRole('button', { name: 'Rename', exact: true }).click()
+  await page.getByLabel('Conversation title').fill('Renamed synthetic conversation')
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(
+    page.getByRole('heading', { name: 'Renamed synthetic conversation' }),
+  ).toBeVisible()
+  await expect(
+    page.getByRole('button', {
+      name: 'Renamed synthetic conversation',
+      exact: true,
+    }).first(),
+  ).toBeVisible()
 })
 
 test('isolated Playwright runner and browser cannot reach the control canary', async ({
