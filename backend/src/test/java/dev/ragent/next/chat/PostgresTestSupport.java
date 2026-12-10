@@ -1,5 +1,11 @@
 package dev.ragent.next.chat;
 
+import java.net.URI;
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.Statement;
+import java.util.UUID;
+
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.utility.DockerImageName;
@@ -40,6 +46,34 @@ public final class PostgresTestSupport {
 		registry.add("spring.datasource.url", () -> URL);
 		registry.add("spring.datasource.username", () -> USERNAME);
 		registry.add("spring.datasource.password", () -> PASSWORD);
+	}
+
+	static String jdbcUrl() {
+		return URL;
+	}
+
+	static String username() {
+		return USERNAME;
+	}
+
+	static String password() {
+		return PASSWORD;
+	}
+
+	static String createIsolatedDatabase(String prefix) {
+		String databaseName = prefix + "_" + UUID.randomUUID().toString().replace("-", "");
+		URI uri = URI.create(URL.substring("jdbc:".length()));
+		int port = uri.getPort() < 0 ? 5432 : uri.getPort();
+		String serverUrl = "jdbc:postgresql://" + uri.getHost() + ":" + port + "/postgres";
+		try (Connection connection = DriverManager.getConnection(serverUrl, USERNAME, PASSWORD);
+				Statement statement = connection.createStatement()) {
+			statement.execute("create database " + databaseName);
+		}
+		catch (Exception exception) {
+			throw new IllegalStateException("Unable to create isolated PostgreSQL test database",
+					exception);
+		}
+		return "jdbc:postgresql://" + uri.getHost() + ":" + port + "/" + databaseName;
 	}
 
 	private static String environmentOrDefault(String name, String fallback) {

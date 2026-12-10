@@ -2,7 +2,7 @@
 
 本地优先的 Chat、知识工程（RAG）与 Agent 平台，同时作为 AI 辅助软件研发的研究项目。
 
-**当前状态：v0.0.1 First Chat、v0.0.2 Local Chat 与 v0.1.0 Minimal Chat 已正式发布；F-09 DONE。**
+**当前状态：v0.0.1 First Chat、v0.0.2 Local Chat 与 v0.1.0 Minimal Chat 已正式发布；F-10 DONE，F-11 实施中。**
 v0.0.1 以 `v0.0.1` Tag 和 GitHub Release 发布。F-04 增加服务端内存多轮会话、
 成功历史、最小 Run、幂等、TTL、有界执行和新会话 UI；仍仅允许本地合成数据，不调用
 真实模型或外部服务。F-05 增加独立 Cancel、Stop/Stopping、唯一终态竞争和实际
@@ -15,10 +15,12 @@ Live 配置、固定合成 fixture、保守调用预算和模式/usage UI；F-08
 `06e00c2e7e1a95000f4495728e48ec1794f240a0` 正式发布，Tag/Release 为 `v0.1.0`；
 受控 Live 与平台记录已确认，实际账单金额保持 `UNCONFIRMED`。旧项目
 `ragent-next-legacy` 独立保留，本项目不继承其代码、配置、历史或通过记录。
-v0.2.0 Reliable Chat 第五轮最终设计审批稿 Rev.1 已获维护者批准（仅批准设计）。
-F-10 候选已实现认证与持久聊天基础：Spring Security Session 认证、PostgreSQL、
-账户隔离、持久会话/历史与刷新/重启恢复；尚未合并或发布。默认模式仍为 Fake，
-真实 Live 在 F-10 候选中保持关闭。详见 [ROADMAP](docs/ROADMAP.md) 与
+v0.2.0 Reliable Chat 第五轮最终设计审批稿 Rev.1 已获维护者批准。F-10 已通过
+PR #27 合并到 main `1ce5d7729d0abb7f23411c9ac0f8a62fe14113e7`，提供 Spring
+Security Session 认证、PostgreSQL、账户隔离、持久会话/历史与刷新/重启恢复。
+F-11 正在同一基线上实现持久 Attempt、Stub 合成授权/预算预留与结算、T1–T4
+事务边界、单实例保护和启动恢复；尚未合并或发布。默认模式仍为 Fake，真实 Live
+保持关闭。详见 [ROADMAP](docs/ROADMAP.md) 与
 [CHAT](docs/design/CHAT.md)。
 
 ## 固定工具链
@@ -101,6 +103,28 @@ docker compose --profile verify run --rm -e RAGENT_MAINTENANCE_PASSWORD `
 维护已有账户。`ensure-account` 用于可重复的合成演示初始化。维护进程不执行迁移或
 全局 Run 恢复；先启动 Web 应用完成迁移，再执行维护命令。
 
+Web 实例正常停止时会先关闭业务准入、取消并等待执行及 transport 退出；只有确认
+worker 记账完成后才清除自身持久占用并释放 advisory lock。进程崩溃、数据库/锁连接
+中断或无法确认收尾时，占用标记 `ragent_runtime.instance_occupancy` 会保留。此时
+即使 advisory lock 已释放，新实例也会在 Flyway、Run 恢复和业务开放前 fail-closed。
+
+异常恢复必须由维护者先确认旧 Web 实例及其 transport 已停止，再使用精确旧实例 UUID
+显式解除。以下命令不会删除 Run、Attempt、预算、历史或 Grant：
+
+```powershell
+docker compose exec postgres psql -U ragent -d ragent -Atc `
+  "select instance_id from ragent_runtime.instance_occupancy where id = 1"
+
+docker compose --profile verify run --rm --no-deps account-init `
+  --spring.profiles.active=maintenance `
+  --spring.main.web-application-type=none `
+  --app.maintenance.command=release-instance `
+  --app.maintenance.instance-id=<old-instance-uuid>
+```
+
+维护命令在旧 Web 实例仍持有 advisory lock、UUID 不匹配或占用不存在时拒绝执行。
+它只解除精确实例占用，不证明远程 Provider 已停止收费，也不能恢复未知费用或自动重发。
+
 启动受控 canary，并验证 control 网络可达、Fake-only 网络拒绝、本地 Fake
 仍可用：
 
@@ -146,8 +170,9 @@ docker compose --profile verify down
 ## 本地 Stub 契约验证
 
 Stub 是真实 HTTP 协议的本地确定性替身，不是第二个生产 Adapter。以下拓扑让应用经
-WebClient 调用 internal 网络中的 Stub，并让浏览器和 API 经实际 Nginx 入口运行；
-重建应用会获得新的进程内预算，避免重复 E2E 消耗旧预算：
+WebClient 调用 internal 网络中的 Stub，并让浏览器和 API 经实际 Nginx 入口运行。
+F-11 的 Stub 预算和 Attempt 持久化在 PostgreSQL；应用重启不会隐式返还历史消费或
+未知预留。需要重复隔离试验时应重建仅含合成数据的独立测试数据库，不重置已有产品数据：
 
 ```powershell
 docker compose -f compose.yaml -f compose.stub.yaml --profile verify --profile stub `
@@ -223,8 +248,9 @@ Live key 只允许由维护者从宿主机变量 `RAGENT_NEXT_KEY` 在专用运�
   会话，不删除旧会话。停止或失败 Run 不提交 Turn；历史只包含完整成功 Turn。
 - Fake/Stub 应用 deadline 为 10 秒；SSE emitter 和浏览器超时为 15 秒。Live 设计
   基线为 30/35/40 秒、Nginx 45 秒，连接与上游读取另有边界。
-- 第四轮 Live grant 数值仅作为历史 v0.1.0 合同保留；F-10 候选不开放 Live。
-  F-11/F-12 将按已批准 D6/D7 实现持久授权与预算，届时重新核定数值。
+- 第四轮 Live grant 数值仅作为历史 v0.1.0 合同保留；F-11 仍不开放 Live。
+  F-11 已为 Stub 引入隔离的合成授权、持久 Attempt、派发前预留、known 幂等结算和
+  unknown 预留保留；产品授权、真实 Provider 和最终参数仍由 F-12/F-13 单独处理。
 - 浏览器不自动重试；缺少 `done`、超时、空输出和协议错误均显示为不完整或失败。
 
 ## 测试命令
@@ -256,9 +282,11 @@ docker compose --profile verify build backend-test
 docker compose --profile verify run --rm backend-test
 ```
 
-V1 migration 在 F-10 候选期内因缺陷修复发生过变更。已有旧候选测试库应安全重建
-（仅含合成数据），不要关闭 Flyway 校验或跳过 migration 验证；正式合并后不得这样
-处理已发布数据。
+F-10 已合并的 V1、F-11 已审查候选 V2 migration 保持不变。F-11 修复使用 V3 migration
+为 `chat_run` 增加实例归属；实例占用本身位于独立 bootstrap schema
+`ragent_runtime`，先于 Flyway/恢复建立且不写入业务 migration 历史。已有旧 F-10
+候选测试库应使用仅含合成数据的独立库重建，不要关闭 Flyway 校验或跳过 migration
+验证，也不得删除正式迁移历史。
 
 前端依赖、检查与构建：
 
@@ -374,14 +402,18 @@ commit/tree、app image ID 和 Nginx image ID。Tag/Release 必须由维护者�
 - v0.1.0 的 WebClient + Reactor Netty 技术路径已由 F-07 合并；F-08 增加受控
   Fake/Stub/Live 模式；默认仍只运行 Fake。受控 Live、Tag 和 Release 已按独立授权完成，
   部署未获授权。
-- F-10 候选提供本地账户认证、账户隔离、PostgreSQL 持久会话/历史、刷新与重启恢复；
-  尚未合并或发布，运行须先创建本地账户。
-- 未建立真实模型 SDK、Attempt、持久预算、产品 Live 授权、RAG 或 Agent 等后续模块；
-  Live 模式在 F-10 候选中 fail-closed 关闭。
+- F-10 已合并，提供本地账户认证、账户隔离、PostgreSQL 持久会话/历史、刷新与重启
+  恢复；本地运行须先创建账户。
+- F-11 候选提供每 Run 唯一持久 Attempt、Stub 合成授权、派发前事务预留、known/unknown
+  费用状态、幂等结算、PostgreSQL advisory lock + 持久实例占用，以及不重发的启动恢复。
+  T1/T2 在短事务中验证实例身份，并以统一本地执行许可协调 T1/T2 提交边界、模型实际启动
+  和 LOST/停止；确认失锁后立即关闭新许可并关闭已有 transport。候选尚未合并或发布。
+- 未建立真实模型 SDK、产品 Live 授权、F-12 产品参数、RAG 或 Agent 等后续模块；
+  Live 模式继续保持 fail-closed 关闭。
 - v0.0.1、v0.0.2、v0.1.0 Tag/Release 已完成，均未部署。发布不等于部署，
   也不构成生产运行或 SLA 承诺。
-- v0.2.0 Reliable Chat 设计已批准；F-10 候选实现认证与持久聊天基础，持久预算、
-  产品 Live、完整恢复与正式发布留待 F-11–F-13。
+- v0.2.0 Reliable Chat 设计已批准；F-10 已合并，F-11 候选实现持久预算与可靠执行基础，
+  产品 Live、F-12 产品化和 F-13 正式验收仍待后续授权。
 
 | 文档 | 权威职责 |
 | --- | --- |

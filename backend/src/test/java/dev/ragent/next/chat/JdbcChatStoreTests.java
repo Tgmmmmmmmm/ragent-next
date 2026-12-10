@@ -15,8 +15,9 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 
+import javax.sql.DataSource;
+
 import dev.ragent.next.application.AccountChatCoordinator;
-import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.DisplayName;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -35,13 +36,13 @@ class JdbcChatStoreTests extends PostgresIntegrationTest {
 	private ConversationService conversations;
 
 	@Autowired
-	private Flyway flyway;
-
-	@Autowired
 	private AccountChatCoordinator accountChatCoordinator;
 
 	@Autowired
 	private PlatformTransactionManager transactionManager;
+
+	@Autowired
+	private DataSource dataSource;
 
 	@Autowired
 	private ChatProperties chatProperties;
@@ -210,11 +211,11 @@ class JdbcChatStoreTests extends PostgresIntegrationTest {
 		ChatStore.AcceptedRun run = store.accept(TEST_ACCOUNT_ID, 0, conversationId, UUID.randomUUID(), true,
 				"Synthetic interrupted");
 
-		new RunRecovery(jdbc, Clock.systemUTC(), flyway).recoverInterruptedRuns();
+		new RunRecovery(dataSource, Clock.systemUTC()).recoverInterruptedRuns();
 
 		assertThat(store.status(TEST_ACCOUNT_ID, conversationId, run.runId())).contains(RunStatus.FAILED);
 		assertThat(store.terminal(TEST_ACCOUNT_ID, conversationId, run.runId()))
-			.contains(new ChatStore.RunTerminal(RunStatus.FAILED, "restart_interrupted"));
+			.contains(new ChatStore.RunTerminal(RunStatus.FAILED, "restart_before_dispatch"));
 		assertThat(store.hasActiveExecution(TEST_ACCOUNT_ID, conversationId)).isFalse();
 		RecoveryMarker marker = jdbc.sql("""
 				select recovered_at, worker_exited_at from chat_run where id = :runId
@@ -243,7 +244,7 @@ class JdbcChatStoreTests extends PostgresIntegrationTest {
 				UUID.randomUUID(), true, "Synthetic terminal failure");
 		assertThat(store.fail(failed, "synthetic_failure")).isTrue();
 
-		new RunRecovery(jdbc, Clock.systemUTC(), flyway).recoverInterruptedRuns();
+		new RunRecovery(dataSource, Clock.systemUTC()).recoverInterruptedRuns();
 
 		assertThat(store.status(TEST_ACCOUNT_ID, successConversation, success.runId()))
 			.contains(RunStatus.SUCCEEDED);
@@ -263,7 +264,7 @@ class JdbcChatStoreTests extends PostgresIntegrationTest {
 		assertThat(store.hasActiveExecution(TEST_ACCOUNT_ID, failureConversation)).isFalse();
 
 		Timestamp firstRecovery = recoveredAt(success.runId());
-		new RunRecovery(jdbc, Clock.systemUTC(), flyway).recoverInterruptedRuns();
+		new RunRecovery(dataSource, Clock.systemUTC()).recoverInterruptedRuns();
 		assertThat(recoveredAt(success.runId())).isEqualTo(firstRecovery);
 
 		ChatStore.AcceptedRun nextSuccess = store.accept(TEST_ACCOUNT_ID, 0, successConversation,
@@ -410,14 +411,16 @@ class JdbcChatStoreTests extends PostgresIntegrationTest {
 		assertThatThrownBy(() -> jdbc.sql("""
 				insert into chat_run
 					(id, conversation_id, account_id, account_version, request_fingerprint,
-						status, started_at)
-				values (:id, :conversationId, :accountId, 0, :fingerprint, 'RUNNING', :now)
+						status, started_at, instance_id)
+				values (:id, :conversationId, :accountId, 0, :fingerprint, 'RUNNING', :now,
+					:instanceId)
 				""")
 			.param("id", foreignRunId)
 			.param("conversationId", conversationId)
 			.param("accountId", otherAccount)
 			.param("fingerprint", "a".repeat(64))
 			.param("now", Timestamp.from(Instant.now()))
+			.param("instanceId", ChatStore.UNBOUND_INSTANCE_ID)
 			.update())
 			.isInstanceOf(DataIntegrityViolationException.class);
 

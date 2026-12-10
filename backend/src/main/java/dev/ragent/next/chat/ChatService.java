@@ -11,11 +11,13 @@ import java.util.concurrent.FutureTask;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Supplier;
 
 import dev.ragent.next.chat.ChatModelClient.ChatModelCall;
 import dev.ragent.next.chat.ChatModelClient.ChatModelEvent;
 import dev.ragent.next.chat.ChatModelClient.ChatModelRequest;
 import dev.ragent.next.chat.ChatModelClient.Completed;
+import dev.ragent.next.chat.ChatStore.DispatchAttempt;
 import dev.ragent.next.chat.ChatModelClient.Failed;
 import dev.ragent.next.chat.ChatModelClient.FailureKind;
 import dev.ragent.next.chat.ChatModelClient.Text;
@@ -24,6 +26,7 @@ import dev.ragent.next.identity.AccountPrincipal;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.task.AsyncTaskExecutor;
 import org.springframework.http.MediaType;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -41,22 +44,45 @@ public class ChatService {
 	private final AsyncTaskExecutor executor;
 	private final ChatCapacityLimiter capacity;
 	private final ChatStore store;
-	private final Map<RunKey, ChatExecutionTask> executions = new ConcurrentHashMap<>();
+	private final SingleInstanceGuard instanceGuard;
+	private final Map<RunKey, ActiveExecution> executions = new ConcurrentHashMap<>();
+	private final Object admissionLock = new Object();
+	private final AtomicBoolean workerBookkeepingFailed = new AtomicBoolean();
+	private boolean accepting = true;
 
+	@Autowired
 	ChatService(ChatProperties properties, ChatModelClient modelClient,
-			@Qualifier("chatExecutor") AsyncTaskExecutor executor, ChatCapacityLimiter capacity, ChatStore store) {
+			@Qualifier("chatExecutor") AsyncTaskExecutor executor, ChatCapacityLimiter capacity, ChatStore store,
+			SingleInstanceGuard instanceGuard) {
 		this.properties = properties;
 		this.modelClient = modelClient;
 		this.executor = executor;
 		this.capacity = capacity;
 		this.store = store;
+		this.instanceGuard = instanceGuard;
+	}
+
+	ChatService(ChatProperties properties, ChatModelClient modelClient, AsyncTaskExecutor executor,
+			ChatCapacityLimiter capacity, ChatStore store) {
+		this(properties, modelClient, executor, capacity, store, null);
 	}
 
 	public SseEmitter start(AccountPrincipal account, ChatRequest request) {
+		synchronized (admissionLock) {
+			if (!accepting) {
+				throw ChatApiException.unavailable("Chat runtime is shutting down.");
+			}
+			return startAdmitted(account, request);
+		}
+	}
+
+	private SseEmitter startAdmitted(AccountPrincipal account, ChatRequest request) {
 		String message = normalize(request.message());
-		message = modelClient.prepareMessage(request, message);
-		ChatStore.AcceptedRun acceptedRun = store.accept(account.id(), account.sessionVersion(),
-				request.conversationId(), request.runId(), request.startsConversation(), message);
+		String admittedMessage = modelClient.prepareMessage(request, message);
+		ChatStore.AcceptedRun acceptedRun = withExecutionPermit(
+				() -> store.accept(account.id(), account.sessionVersion(), request.conversationId(),
+						request.runId(), request.startsConversation(), admittedMessage,
+						currentOwnership()));
 		if (!capacity.tryAcquire(properties.maxConcurrent())) {
 			store.rollback(acceptedRun);
 			throw ChatApiException.capacity("The local chat execution capacity is exhausted.", request.runId());
@@ -75,11 +101,20 @@ public class ChatService {
 						stream(acceptedRun, emitter);
 					},
 					() -> {
-						ChatExecutionTask activeTask = executionReference.get();
-						if (activeTask != null) {
-							executions.remove(runKey, activeTask);
+						try {
+							store.workerExited(acceptedRun);
 						}
-						store.workerExited(acceptedRun);
+						catch (RuntimeException exception) {
+							workerBookkeepingFailed.set(true);
+							log.warn("Worker exit bookkeeping failed for Run {}", acceptedRun.runId(),
+									exception);
+						}
+						finally {
+							ChatExecutionTask activeTask = executionReference.get();
+							if (activeTask != null) {
+								executions.remove(runKey, new ActiveExecution(activeTask, acceptedRun));
+							}
+						}
 						if (!streamEntered.get()) {
 							try {
 								emitter.complete();
@@ -92,7 +127,7 @@ public class ChatService {
 					capacity);
 			execution = task;
 			executionReference.set(task);
-			executions.put(runKey, task);
+			executions.put(runKey, new ActiveExecution(task, acceptedRun));
 			FutureTask<Void> future = new FutureTask<>(task, null);
 			task.submitted(future);
 			Runnable disconnect = () -> {
@@ -137,10 +172,10 @@ public class ChatService {
 			throw ChatApiException.runNotFound(request.runId());
 		}
 		if (terminal.get() == RunStatus.CANCELLED) {
-			ChatExecutionTask execution = executions.get(new RunKey(account.id(),
+			ActiveExecution execution = executions.get(new RunKey(account.id(),
 					request.conversationId(), request.runId()));
 			if (execution != null) {
-				execution.cancel();
+				execution.task().cancel();
 			}
 		}
 		return new ChatCancelResponse(request.conversationId(), request.runId(), terminal.get());
@@ -148,22 +183,80 @@ public class ChatService {
 
 	@Scheduled(fixedDelayString = "${app.chat.revocation-observation-interval:200ms}")
 	void observeActiveExecutions() {
-		executions.forEach((key, task) -> {
+		if (instanceGuard != null && !instanceGuard.isReady()) {
+			executions.values().forEach(execution -> execution.task().cancel());
+			return;
+		}
+		executions.forEach((key, active) -> {
 			try {
 				Optional<RunStatus> status = store.status(key.accountId(), key.conversationId(),
 						key.runId());
 				if (status.isEmpty() || status.get() == RunStatus.CANCELLED) {
-					task.cancel();
+					active.task().cancel();
 				}
 				else if (status.get() == RunStatus.RUNNING
 						&& !store.isRunning(key.accountId(), key.conversationId(), key.runId())) {
-					task.cancel();
+					active.task().cancel();
 				}
 			}
 			catch (RuntimeException exception) {
-				log.warn("Active Run observation failed for {}", key, exception);
+				active.task().cancel();
+				log.warn("Active Run observation failed for {}; transport cancellation requested",
+						key, exception);
 			}
 		});
+	}
+
+	private <T> T withExecutionPermit(Supplier<T> operation) {
+		return instanceGuard == null ? operation.get() : instanceGuard.withExecutionPermit(operation);
+	}
+
+	private ChatStore.InstanceOwnership currentOwnership() {
+		return instanceGuard == null
+				? new ChatStore.InstanceOwnership(ChatStore.UNBOUND_INSTANCE_ID, false)
+				: new ChatStore.InstanceOwnership(instanceGuard.instanceId(),
+						instanceGuard.persistentOwnershipRequired());
+	}
+
+	boolean shutdownAndAwait(long deadlineNanos) {
+		synchronized (admissionLock) {
+			accepting = false;
+		}
+		while (!executions.isEmpty() && System.nanoTime() < deadlineNanos) {
+			executions.forEach((key, active) -> {
+				try {
+					store.cancelForRuntimeShutdown(active.run());
+				}
+				catch (RuntimeException exception) {
+					workerBookkeepingFailed.set(true);
+					log.warn("Runtime shutdown could not cancel Run {}", key.runId(), exception);
+				}
+				active.task().cancel();
+			});
+			long remainingNanos = deadlineNanos - System.nanoTime();
+			if (remainingNanos <= 0
+					|| !sleep(Duration.ofNanos(Math.min(remainingNanos, Duration.ofMillis(25).toNanos())))) {
+				break;
+			}
+		}
+		boolean drained = executions.isEmpty() && !workerBookkeepingFailed.get();
+		if (drained && instanceGuard != null && instanceGuard.persistentOwnershipRequired()
+				&& System.nanoTime() < deadlineNanos) {
+			try {
+				drained = !store.hasUnfinishedRuns(instanceGuard.instanceId());
+			}
+			catch (RuntimeException exception) {
+				log.warn("Runtime shutdown could not verify worker exit bookkeeping", exception);
+				drained = false;
+			}
+		}
+		else if (drained && System.nanoTime() >= deadlineNanos) {
+			drained = false;
+		}
+		if (!drained) {
+			log.warn("Runtime shutdown did not confirm all executions and bookkeeping stopped");
+		}
+		return drained;
 	}
 
 	private String normalize(String rawMessage) {
@@ -186,6 +279,7 @@ public class ChatService {
 		boolean succeeded = false;
 		ChatModelCall call = null;
 		ChunkWriter chunks = null;
+		DispatchAttempt attempt = null;
 		try {
 			if (!sendWhileRunning(run, emitter, "started",
 					Map.of("runId", run.runId(), "sequence", sequence))) {
@@ -203,29 +297,58 @@ public class ChatService {
 				failAndReport(run, emitter, "deadline_exceeded", sequence);
 				return;
 			}
-			call = modelClient.start(new ChatModelRequest(run.message(), run.history()), remaining);
+			ChatModelRequest modelRequest = new ChatModelRequest(run.message(), run.history());
+			try {
+				attempt = withExecutionPermit(
+						() -> store.prepareAttempt(run, modelRequest, modelClient.dispatchProfile()));
+			}
+			catch (ChatApiException exception) {
+				failAndReport(run, emitter, exception.code(), sequence);
+				return;
+			}
+			catch (RuntimeException exception) {
+				log.warn("Dispatch admission failed for Run {}", run.runId(), exception);
+				failAndReport(run, emitter, "dispatch_admission_failed", sequence);
+				return;
+			}
+			// T2 is committed. A later cancel may race the physical call, but the
+			// Attempt remains conservatively possible-dispatch in every case.
+			try {
+				Duration dispatchTimeout = remaining;
+				call = withExecutionPermit(() -> modelClient.start(modelRequest, dispatchTimeout));
+			}
+			catch (ChatApiException exception) {
+				settleUnknownUnlessCompleted(attempt);
+				failAndReport(run, emitter, exception.code(), sequence);
+				return;
+			}
+			store.dispatchStarted(attempt);
 			chunks = new ChunkWriter(run, emitter, deadlineNanos);
 			while (true) {
 				if (!store.isRunning(run)) {
 					closeAndAwait(call);
+					settleUnknownUnlessCompleted(attempt);
 					reportTerminal(run, emitter, sequence);
 					return;
 				}
 				remaining = remaining(deadlineNanos);
 				if (remaining.isZero() || remaining.isNegative()) {
 					closeAndAwait(call);
+					settleUnknownUnlessCompleted(attempt);
 					failAndReport(run, emitter, "deadline_exceeded", sequence);
 					return;
 				}
 				ChatModelEvent event = call.next(remaining);
 				if (event == null) {
 					closeAndAwait(call);
+					settleUnknownUnlessCompleted(attempt);
 					failAndReport(run, emitter, "deadline_exceeded", sequence);
 					return;
 				}
 				if (event instanceof Text text) {
 					if (!chunks.append(text.value())) {
 						closeAndAwait(call);
+						settleUnknownUnlessCompleted(attempt);
 						if (store.isRunning(run)) {
 							failAndReport(run, emitter, "provider_failed", chunks.sequence());
 						}
@@ -238,6 +361,21 @@ public class ChatService {
 					continue;
 				}
 				if (event instanceof Completed completed) {
+					AttemptSettlement settlement;
+					try {
+						settlement = store.settleCompleted(attempt, completed.usage());
+					}
+					catch (RuntimeException exception) {
+						closeAndAwait(call);
+						settleUnknownUnlessCompleted(attempt);
+						failAndReport(run, emitter, "cost_settlement_failed", chunks.sequence());
+						return;
+					}
+					if (settlement == AttemptSettlement.OUTSIDE_RESERVATION) {
+						closeAndAwait(call);
+						failAndReport(run, emitter, "budget_anomaly", chunks.sequence());
+						return;
+					}
 					if (!store.isRunning(run)) {
 						closeAndAwait(call);
 						reportTerminal(run, emitter, sequence);
@@ -274,6 +412,7 @@ public class ChatService {
 					return;
 				}
 				if (event instanceof Failed failed) {
+					settleProviderFailure(attempt, failed.kind());
 					closeAndAwait(call);
 					failAndReport(run, emitter, failureCode(failed.kind()), chunks.sequence());
 					return;
@@ -283,11 +422,13 @@ public class ChatService {
 		}
 		catch (DeadlineExceededException exception) {
 			closeAndAwait(call);
+			settleUnknownUnlessCompleted(attempt);
 			failAndReport(run, emitter, "deadline_exceeded", chunks == null ? sequence : chunks.sequence());
 		}
 		catch (InterruptedException exception) {
 			Thread.interrupted();
 			closeAndAwait(call);
+			settleUnknownUnlessCompleted(attempt);
 			int currentSequence = chunks == null ? sequence : chunks.sequence();
 			if (!succeeded) {
 				if (store.isRunning(run)) {
@@ -300,6 +441,7 @@ public class ChatService {
 		}
 		catch (IOException exception) {
 			closeAndAwait(call);
+			settleUnknownUnlessCompleted(attempt);
 			if (!succeeded) {
 				store.cancelForDisconnect(run);
 			}
@@ -307,6 +449,7 @@ public class ChatService {
 		}
 		catch (RuntimeException exception) {
 			closeAndAwait(call);
+			settleUnknownUnlessCompleted(attempt);
 			if (!succeeded) {
 				int currentSequence = chunks == null ? sequence : chunks.sequence();
 				if (started) {
@@ -347,6 +490,35 @@ public class ChatService {
 			case UNKNOWN -> "provider_unknown";
 			case FAILED -> "provider_failed";
 		};
+	}
+
+	private void settleProviderFailure(DispatchAttempt attempt, FailureKind kind) {
+		if (attempt == null) {
+			return;
+		}
+		ProviderResult result = switch (kind) {
+			case REJECTED -> ProviderResult.REJECTED;
+			case UNKNOWN -> ProviderResult.UNKNOWN;
+			case FAILED -> ProviderResult.FAILED;
+		};
+		try {
+			store.settleProviderResult(attempt, result, failureCode(kind));
+		}
+		catch (RuntimeException exception) {
+			log.warn("Provider-result settlement failed for Attempt {}", attempt.id(), exception);
+		}
+	}
+
+	private void settleUnknownUnlessCompleted(DispatchAttempt attempt) {
+		if (attempt == null) {
+			return;
+		}
+		try {
+			store.settleProviderResult(attempt, ProviderResult.UNKNOWN, "result_unknown");
+		}
+		catch (RuntimeException exception) {
+			log.warn("Unknown-result settlement failed for Attempt {}", attempt.id(), exception);
+		}
 	}
 
 	private Duration remaining(long deadlineNanos) {
@@ -547,5 +719,8 @@ public class ChatService {
 	}
 
 	private record RunKey(UUID accountId, UUID conversationId, UUID runId) {
+	}
+
+	private record ActiveExecution(ChatExecutionTask task, ChatStore.AcceptedRun run) {
 	}
 }

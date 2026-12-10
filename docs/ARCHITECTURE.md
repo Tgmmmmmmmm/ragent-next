@@ -62,7 +62,7 @@ F-09 已完成，v0.1.0 Tag/Release 已发布；部署未获授权。Release 不
 
 开发可使用 IDE/前台 Maven 与 Vite 命令（模型相关运行须满足隔离）；受控集成和首版交付优先 Compose + 同源 UI/API（Spring Boot 提供 React 静态资源）。宿主端口只绑定 loopback；容器网络按实际隔离验证。Compose/框架负责生命周期，必要包装保持薄；不继承 Win32/C# 启动器，不自建 PID/锁/进程身份系统。使用独立 Compose 项目和资源名，不操作旧项目。
 
-## v0.2.0 已批准架构合同（第五轮 Rev.1 / 未实施）
+## v0.2.0 已批准架构合同（第五轮 Rev.1 / F-10 DONE / F-11 实施中）
 
 保持模块化单体、单应用实例、单 Maven 后端工程及独立前端工程。React/TypeScript 经同源
 REST + POST SSE 访问 Spring MVC/Security。Identity 负责账户及认证，Chat 负责会话、
@@ -141,7 +141,36 @@ Netty、受限 Nginx Gateway 继续复用；Compose 为本地交付方式。
   WebFlux 服务端架构、通用 Provider SPI、工作流框架或分布式执行系统。依赖具体版本
   须在首次引入前核实兼容性、安全、许可证，不进行无目的全栈升级。
 
-以上为已批准设计合同，不是已交付能力；当前运行架构仍为 v0.1.0，F-10–F-13 尚未开始。
+F-10 已合并并交付认证、账户隔离和持久聊天基础。F-11 候选在同一模块化单体中增加
+`live_grant`、`model_attempt`、T2 派发准入、known/unknown 费用结算、PostgreSQL
+session advisory lock、持久实例占用和 guarded recovery；Stub 只使用明确标记的合成
+授权，Fake 不消费真实预算，产品 Live 仍关闭。
+
+实例保护分为两层：session advisory lock 只提供正常启动互斥与失锁检测；
+`ragent_runtime.instance_occupancy` 单行 bootstrap 元数据保存精确实例 UUID，不随锁连接
+断开自动清除。新实例即使取得 advisory lock，也必须先以持锁连接原子登记占用；已有
+占用时在 Flyway/恢复前拒绝启动。T1/T2 在短事务内锁定并核对占用 UUID，`chat_run`
+持久保存所属实例。正常停止仅在业务准入关闭、执行/transport 退出及 worker 记账确认后
+清除自身占用；异常失锁或异常退出保留占用，由维护者确认旧进程和 transport 停止后按
+精确 UUID 显式解除。该流程不自动接管旧实例，也不声称 advisory lock 能证明旧进程已退出。
+
+数据库事务提交与 Provider HTTP 发送之间不存在 Provider 支持的原子 fencing。T2 提交后、
+发送前若已感知失锁则禁止调用；若失锁尚未被感知且请求可能已发送，则保留 Attempt 和
+保守预留，不自动重发。不能把受控测试中的零请求扩大解释为任意瞬时失锁下的绝对
+分布式 exactly-once 保证。F-12/F-13 仍未开始。
+
+`SingleInstanceGuard` 内使用一个公平本地读写执行许可关闭实例内竞争：T1、T2 和
+`ModelClient.start` 在读取许可内先确认未感知 LOST，再执行各自的最终边界。T1/T2 的读取
+许可持续到 Spring 事务模板返回，即覆盖真实提交或提交异常；模型读取许可只覆盖
+`ModelClient.start` 启动并返回，不覆盖网络等待、流式读取或 worker 生命周期。确认失锁
+立即关闭新许可并发布不可逆 LOST，已获胜的短临界区按原结果完成；正常停止先关闭新许可，
+再由写许可等待这些短临界区结束；写许可、worker drain 和最终占用释放共享同一个单调
+shutdown deadline。许可未在时限内静默时保持新准入关闭、尽力执行现有取消并保留持久
+占用，不强制中断任意 JDBC 或外部 transport。执行许可始终先于状态监视器获取，禁止反向
+顺序或读锁升级。因此不会通过持续新请求饿死 LOST 处理。数据库锁顺序
+保持为：占用记录 `FOR SHARE`（T1/T2）→ 可选准入
+advisory lock（T1）→ 账户记录 → Conversation/Run → Grant → Attempt；T4 收尾不使用
+本地执行读取许可，也不依赖新准入。
 
 ## 演进约束
 
@@ -151,7 +180,11 @@ Netty、受限 Nginx Gateway 继续复用；Compose 为本地交付方式。
 - v0.1.0 唯一生产路径为 WebClient + Reactor Netty；Spring AI/落选依赖已清理。旧 Spring AI
   缺 DONE 的负结果、JDK HttpClient 重放及 Flow 并发缺陷只作历史线索；真实模型、网络和
   预算能力不得由依赖选型或设计批准继承。
-- v0.2.0 已批准 D1–D11（见上），按 F-10–F-13 与 REL-01–12 验收执行，当前均未开始。优先 PostgreSQL、Spring JDBC、Flyway；数据库约束和短事务保护一致性，不在外部调用中持长事务。不修改已发布 migration；真实 PG 验证约束/并发。单实例、重启未知结果不盲重发；持久预算保守预留、usage/费用未知不当零。
+- v0.2.0 已批准 D1–D11（见上），按 F-10–F-13 与 REL-01–12 验收执行；F-10 已合并，
+  F-11 候选待增量审查，F-12/F-13 未开始。优先 PostgreSQL、Spring JDBC、Flyway；
+  数据库约束和短事务保护一致性，不在外部调用中持长事务。不修改已发布 migration；
+  真实 PG 验证约束/并发。单实例、重启未知结果不盲重发；持久预算保守预留、
+  usage/费用未知不当零。
 - v0.3.0 才引入 pgvector，先精确检索基线；文件名不作路径，限制资源，授权过滤前置于外部模型/精排；版本激活原子、撤权立即生效；来源可定位。v0.4.0 实验后选择混合/精排/ANN 等。
 - Agent 工具选择不等于授权；验证完整参数、作用域、次数、费用、时间。审批与完整参数和有效期绑定、一次性消费；未知副作用不重试；恢复重新授权。长期记忆支持隔离、删除和更正。
 

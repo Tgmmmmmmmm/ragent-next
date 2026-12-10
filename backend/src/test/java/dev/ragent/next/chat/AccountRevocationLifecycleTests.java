@@ -177,7 +177,8 @@ class AccountRevocationLifecycleTests extends PostgresIntegrationTest {
 
 	private ChatStore.AcceptedRun run(UUID runId, UUID conversationId) {
 		return new ChatStore.AcceptedRun(TEST_ACCOUNT_ID, conversationId, runId,
-				"Synthetic revocation " + "x".repeat(300), List.of(), Instant.now(), true, 0);
+				"Synthetic revocation " + "x".repeat(300), List.of(), Instant.now(), true, 0,
+				ChatStore.UNBOUND_INSTANCE_ID, false);
 	}
 
 	private int turnCount(UUID conversationId) {

@@ -64,6 +64,16 @@ public class ChatApiException extends RuntimeException {
 				"The chat executor is unavailable.", runId, "NOT_ACCEPTED");
 	}
 
+	public static ChatApiException unavailable(String detail) {
+		return new ChatApiException(HttpStatus.SERVICE_UNAVAILABLE, "chat_runtime_unavailable",
+				detail, null, "NOT_ACCEPTED");
+	}
+
+	public static ChatApiException instanceOwnershipLost(UUID runId) {
+		return new ChatApiException(HttpStatus.SERVICE_UNAVAILABLE, "instance_ownership_lost",
+				"This web instance no longer owns the persistent runtime.", runId, "RUNNING");
+	}
+
 	public HttpStatus status() {
 		return status;
 	}

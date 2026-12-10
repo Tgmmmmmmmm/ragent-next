@@ -1,2 +1,9 @@
 [extend]
 useDefault = true
+
+[allowlist]
+description = "Synthetic Stub grant identifiers are test configuration, not credentials."
+regexes = [
+    '''stub-synthetic-v1''',
+    '''f11-stub-integration''',
+]

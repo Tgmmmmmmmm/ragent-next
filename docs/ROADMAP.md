@@ -35,11 +35,11 @@ app-path 平台记录均已验证；MIN-11 与 MIN-12 关闭。实际供应商�
 
 v0.2.0 Reliable Chat 第五轮最终设计审批稿 Rev.1 已获维护者批准
 （`ROUND_5_DESIGN_APPROVED`）：接受产品范围、D1–D11、F-10–F-13、REL-01–12 验收及
-参数验证机制；仅批准设计，不授权任何仓库操作或实施。F-10–F-13 均未开始，REL 全部
-`NOT_RUN`。当前任务为权威文档同步（`DOCUMENT_SYNC_AUTHORIZED`）：仅允许指定文档的
-本地编辑和必要只读检查；Git 写入、远端操作、代码实施、真实模型调用、合并与发布均
-未授权（`IMPLEMENTATION_NOT_AUTHORIZED`）。已知研发基线 main 为
-`15e704db56adfb7a36fea32076ce06667386c7dc`；远端实时 HEAD 以实际仓库为准。
+参数验证机制。F-10 已通过 PR #27 合并到 main
+`1ce5d7729d0abb7f23411c9ac0f8a62fe14113e7`，F-10 任务 DONE。F-11 已由维护者授权
+启动（Issue #28），正在同一基线实现持久 Attempt、Stub 合成授权与预算、可靠事务和
+单实例恢复；F-11 候选尚未合并，正式 REL 验收仍未完成。F-12/F-13 未开始。真实模型、
+产品 Live、合并、Tag/Release、部署与直接推 main 仍未授权。
 
 | ID | 状态 / 前置 | 任务与退出条件 |
 |---|---|---|
@@ -52,8 +52,8 @@ v0.2.0 Reliable Chat 第五轮最终设计审批稿 Rev.1 已获维护者批准
 | F-07 | DONE | 框架准入与最小模型边界：已淘汰 Spring AI 2.1.0，确定 WebClient + Reactor Netty；统一 Fake 与 Adapter 的 ChatService、Store、执行和 SSE 路径，完成明确终止、无重试、不可重置 deadline、有界读取、取消与真实 transport 退出及适用错误映射。已合并到 main `c6e405407420a0cc68768c26272f5da6d3d18945`。 |
 | F-08 | DONE | 受控 Minimal Chat：Fake 默认、Stub 和显式 fail-closed Live 模式、安全拓扑、只读 secret、固定合成 fixture、预算、取消/超时、UI 模式和 usage 已合并；Stub via Nginx、物理请求计数及外网隔离通过，精确 PR CI 与增量独立审查通过。真实 Live 未启动，MIN-11 未运行。 |
 | F-09 | DONE / v0.1.0 RELEASED | 正式验收与发布：FIRST/LOCAL/MIN-01–12 完成，受控 DeepSeek Live 与平台记录确认，v0.1.0 Release 已发布；未部署。实际供应商账单金额保持 `UNCONFIRMED`。 |
-| F-10 | NOT_STARTED / 待授权 | 认证与持久聊天基础：PG/JDBC/Flyway/Testcontainers、认证、所有权、持久 Conversation/Run/Turn、基础会话管理。退出条件：真实 PG 上可登录、多轮、持久历史、账户隔离的 Fake Chat。前置：权威文档同步完成并通过独立审查，维护者另行授权 F-10。 |
-| F-11 | NOT_STARTED / 待授权 | 可靠执行与持久预算：Attempt、事务、唯一终态、持久幂等、预算预留、取消竞争、单实例、重启恢复。退出条件：真实 PG + Stub 验证可靠链路；仍不开放真实产品调用。 |
+| F-10 | DONE | 认证与持久聊天基础已从 PR #27/审查 Head `2532059710bac6de88a9e05e6a43190b0612d089` 合并；提供 Spring Security Session、账户隔离、PostgreSQL 持久 Conversation/Run/Turn、认证会话管理和持久结果查询。 |
+| F-11 | IN_PROGRESS / PR pending | 可靠执行与持久预算：每 Run 唯一 Attempt、T1–T4 短事务、派发前持久预留、known/unknown 费用状态、幂等结算、单实例和重启恢复；使用真实 PG + Stub 合成数据验证。仍不开放真实产品调用。 |
 | F-12 | NOT_STARTED / 待授权 | Reliable Chat 产品化：持久产品授权、自由文本、安全 Markdown、代码复制、重命名、预算展示、资源参数、备份恢复。退出条件：完整候选产品，具备申请专项 Live 验收条件。 |
 | F-13 | NOT_STARTED / 待授权 | 正式验收与发布：完整 REL、适用历史回归、独立审查、专项 Live、精确 Main 与实际制品。退出条件：单独批准后正式发布 v0.2.0。 |
 
@@ -87,7 +87,7 @@ F-01 是短准备工作，不是 Bootstrap 版本。初始仓库尚未存在时�
 详细 Chat 行为、协议、安全与验收矩阵以 [CHAT](design/CHAT.md) 为准。上述合同不代表
 实现事实；框架准入结果、真实调用能力和验收状态不得由文档自动继承。
 
-### v0.2.0 已批准合同基线（第五轮 Rev.1，均未实施）
+### v0.2.0 已批准合同基线（第五轮 Rev.1；F-10 DONE，F-11 实施中）
 
 - 已批准合同 D1–D11：D1 身份认证（Spring Security 标准 Session、成熟 PasswordEncoder、
   禁用/重置后旧 Session 失效）；D2 私有数据隔离（服务端认证身份验证所有权，跨账户

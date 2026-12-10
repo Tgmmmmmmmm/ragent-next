@@ -11,6 +11,7 @@ public record StubModelProperties(
 		String allowedHost,
 		String model,
 		String dummyKey,
+		String grantKey,
 		int maxCalls,
 		int maxInputTokens,
 		int maxOutputTokens,

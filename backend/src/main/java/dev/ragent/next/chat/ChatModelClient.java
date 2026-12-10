@@ -7,6 +7,10 @@ interface ChatModelClient {
 
 	ChatModelCall start(ChatModelRequest request, Duration timeout);
 
+	default DispatchProfile dispatchProfile() {
+		return new DispatchProfile(mode(), null, "local", "deterministic-fake", "");
+	}
+
 	default String prepareMessage(ChatRequest request, String normalizedMessage) {
 		return normalizedMessage;
 	}
@@ -20,6 +24,14 @@ interface ChatModelClient {
 	}
 
 	record ChatModelRequest(String message, List<ChatStore.TurnRecord> history) {
+	}
+
+	record DispatchProfile(ChatMode mode, String grantKey, String provider, String model,
+			String systemPrompt) {
+
+		boolean budgeted() {
+			return grantKey != null && !grantKey.isBlank();
+		}
 	}
 
 	interface ChatModelCall extends AutoCloseable {
