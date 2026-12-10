@@ -42,6 +42,18 @@ public final class PostgresTestSupport {
 		registry.add("spring.datasource.password", () -> PASSWORD);
 	}
 
+	static String jdbcUrl() {
+		return URL;
+	}
+
+	static String username() {
+		return USERNAME;
+	}
+
+	static String password() {
+		return PASSWORD;
+	}
+
 	private static String environmentOrDefault(String name, String fallback) {
 		String value = System.getenv(name);
 		return value == null || value.isBlank() ? fallback : value;
