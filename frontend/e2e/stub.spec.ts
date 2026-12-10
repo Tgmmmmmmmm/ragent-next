@@ -7,6 +7,19 @@ async function login(page: import('@playwright/test').Page) {
   await expect(page.locator('button.new-chat-button')).toBeVisible()
 }
 
+async function newChat(page: import('@playwright/test').Page) {
+  const [response] = await Promise.all([
+    page.waitForResponse(
+      (candidate) =>
+        candidate.url().endsWith('/api/conversations') &&
+        candidate.request().method() === 'POST',
+    ),
+    page.locator('button.new-chat-button').click(),
+  ])
+  expect(response.ok()).toBe(true)
+  await expect(page.getByTestId('assistant-message')).toHaveCount(0)
+}
+
 test('runs the approved WebClient path through Nginx against the local HTTP Stub', async ({
   page,
   request,
@@ -21,8 +34,7 @@ test('runs the approved WebClient path through Nginx against the local HTTP Stub
   const pageResponse = await page.goto('/')
   expect(pageResponse?.headers()['server']).toBe('nginx')
   await login(page)
-  await page.locator('button.new-chat-button').click()
-  await expect(page.getByTestId('assistant-message')).toHaveCount(0)
+  await newChat(page)
   await expect(page.locator('.sidebar .eyebrow')).toContainText('Stub')
   await expect(page.getByText(/Current mode:/)).toContainText('STUB')
 

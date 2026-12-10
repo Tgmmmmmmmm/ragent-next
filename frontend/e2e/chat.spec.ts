@@ -12,6 +12,19 @@ async function login(page: import('@playwright/test').Page) {
   await expect(page.locator('button.new-chat-button')).toBeVisible()
 }
 
+async function newChat(page: import('@playwright/test').Page) {
+  const [response] = await Promise.all([
+    page.waitForResponse(
+      (candidate) =>
+        candidate.url().endsWith('/api/conversations') &&
+        candidate.request().method() === 'POST',
+    ),
+    page.locator('button.new-chat-button').click(),
+  ])
+  expect(response.ok()).toBe(true)
+  await expect(page.getByTestId('assistant-message')).toHaveCount(0)
+}
+
 test('streams a synthetic answer through the real Fake Chat app', async ({
   page,
 }) => {
@@ -22,8 +35,7 @@ test('streams a synthetic answer through the real Fake Chat app', async ({
   const pageResponse = await page.goto('/')
   expect(pageResponse?.headers()['server']).toBe('nginx')
   await login(page)
-  await page.locator('button.new-chat-button').click()
-  await expect(page.getByTestId('assistant-message')).toHaveCount(0)
+  await newChat(page)
   await page.evaluate(() => {
     let firstChunkStatus: string | null = null
     const inspect = () => {
@@ -85,8 +97,7 @@ test('streams a synthetic answer through the real Fake Chat app', async ({
     'latest=Synthetic manual question',
   )
 
-  await page.locator('button.new-chat-button').click()
-  await expect(page.getByTestId('assistant-message')).toHaveCount(0)
+  await newChat(page)
   await expect(page.getByTestId('chat-status')).toHaveText('Ready')
 
   await page.getByRole('textbox', { name: 'Message' }).fill('Synthetic isolated question')
@@ -135,8 +146,7 @@ test('stops visible output, returns to capacity, and continues from prior succes
 }) => {
   await page.goto('/')
   await login(page)
-  await page.locator('button.new-chat-button').click()
-  await expect(page.getByTestId('assistant-message')).toHaveCount(0)
+  await newChat(page)
   await page.evaluate(() => {
     let stoppingSeen = false
     const inspect = () => {
