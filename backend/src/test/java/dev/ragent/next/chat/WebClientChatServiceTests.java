@@ -27,9 +27,9 @@ import tools.jackson.databind.ObjectMapper;
 		"app.chat.deadline=5s"
 })
 @AutoConfigureMockMvc
-@Import(WebClientChatServiceTests.WebClientConfiguration.class)
+@Import({ WebClientChatServiceTests.WebClientConfiguration.class, LegacyChatTestConfiguration.class })
 @Timeout(20)
-class WebClientChatServiceTests {
+class WebClientChatServiceTests extends PostgresIntegrationTest {
 
 	@Autowired
 	private MockMvc mockMvc;
@@ -71,11 +71,11 @@ class WebClientChatServiceTests {
 		assertThat(events.getLast().data().path("usage").path("known").asBoolean()).isTrue();
 		assertThat(events.getLast().data().path("usage").path("inputTokens").asInt()).isEqualTo(11);
 		assertThat(events.getLast().data().path("usage").path("outputTokens").asInt()).isEqualTo(2);
-		assertThat(store.status(conversationId, runId)).contains(RunStatus.SUCCEEDED);
-		assertThat(store.history(conversationId)).hasValueSatisfying(history -> assertThat(history)
+		assertThat(store.status(TEST_ACCOUNT_ID, conversationId, runId)).contains(RunStatus.SUCCEEDED);
+		assertThat(store.history(TEST_ACCOUNT_ID, conversationId)).hasValueSatisfying(history -> assertThat(history)
 			.containsExactly(new ChatStore.TurnRecord("Synthetic WebClient", "Hello")));
 		assertThat(stub.requestCount()).isEqualTo(1);
-		ChatTestSupport.await(() -> !store.hasActiveExecution(conversationId));
+		ChatTestSupport.await(() -> !store.hasActiveExecution(TEST_ACCOUNT_ID, conversationId));
 	}
 
 	@Test
@@ -94,11 +94,11 @@ class WebClientChatServiceTests {
 		assertThat(events.getLast().name()).isEqualTo("error");
 		assertThat(events.getLast().data().path("code").asText()).isEqualTo("provider_failed");
 		assertThat(events).extracting(ChatTestSupport.Event::name).doesNotContain("done");
-		assertThat(store.status(conversationId, runId)).contains(RunStatus.FAILED);
-		assertThat(store.history(conversationId))
+		assertThat(store.status(TEST_ACCOUNT_ID, conversationId, runId)).contains(RunStatus.FAILED);
+		assertThat(store.history(TEST_ACCOUNT_ID, conversationId))
 			.hasValueSatisfying(history -> assertThat(history).isEmpty());
 		assertThat(stub.requestCount()).isEqualTo(1);
-		ChatTestSupport.await(() -> !store.hasActiveExecution(conversationId));
+		ChatTestSupport.await(() -> !store.hasActiveExecution(TEST_ACCOUNT_ID, conversationId));
 	}
 
 	@Test
@@ -111,7 +111,7 @@ class WebClientChatServiceTests {
 		assertThat(ChatTestSupport.events(rejected.body(), objectMapper).getLast().data().path("code").asText())
 			.isEqualTo("provider_rejected");
 		assertThat(stub.requestCount()).isEqualTo(1);
-		ChatTestSupport.await(() -> !store.hasActiveExecution(rejectedConversation));
+		ChatTestSupport.await(() -> !store.hasActiveExecution(TEST_ACCOUNT_ID, rejectedConversation));
 
 		UUID unknownConversation = UUID.randomUUID();
 		UUID unknownRun = UUID.randomUUID();
@@ -122,21 +122,21 @@ class WebClientChatServiceTests {
 		assertThat(ChatTestSupport.events(unknown.body(), objectMapper).getLast().data().path("code").asText())
 			.isEqualTo("provider_unknown");
 		assertThat(stub.requestCount()).isEqualTo(1);
-		ChatTestSupport.await(() -> !store.hasActiveExecution(unknownConversation));
+		ChatTestSupport.await(() -> !store.hasActiveExecution(TEST_ACCOUNT_ID, unknownConversation));
 
 		stub.reset((exchange, request) -> DeterministicOpenAiStub.sse(exchange,
 				List.of(DeterministicOpenAiStub.roleChunk(), DeterministicOpenAiStub.textChunk("Late"),
 						DeterministicOpenAiStub.stopChunk(), "[DONE]")));
-		MvcResult rejectedContinuation = mockMvc
-			.perform(ChatTestSupport.chatRequest(ChatTestSupport.nonce(mockMvc, objectMapper),
-					unknownConversation, UUID.randomUUID(), false, "Synthetic continuation", objectMapper))
-			.andExpect(status().isConflict())
-			.andReturn();
-		assertThat(objectMapper.readTree(rejectedContinuation.getResponse().getContentAsString())
-			.path("code")
-			.asText())
-			.isEqualTo("conversation_unknown");
-		assertThat(stub.requestCount()).isZero();
+		UUID continuationRun = UUID.randomUUID();
+		ChatTestSupport.StreamResult continuation = ChatTestSupport.stream(mockMvc, objectMapper,
+				ChatTestSupport.nonce(mockMvc, objectMapper), unknownConversation, continuationRun, false,
+				"Synthetic continuation");
+		assertThat(ChatTestSupport.events(continuation.body(), objectMapper).getLast().name())
+			.isEqualTo("done");
+		assertThat(store.status(TEST_ACCOUNT_ID, unknownConversation, continuationRun))
+			.contains(RunStatus.SUCCEEDED);
+		assertThat(stub.requestCount()).isEqualTo(1);
+		ChatTestSupport.await(() -> !store.hasActiveExecution(TEST_ACCOUNT_ID, unknownConversation));
 	}
 
 	@Test
@@ -167,7 +167,7 @@ class WebClientChatServiceTests {
 			.allSatisfy(event -> assertThat(event.data().path("text").asText().codePointCount(0,
 					event.data().path("text").asText().length())).isBetween(1, 32));
 		assertThat(chunks).hasSize(5);
-		ChatTestSupport.await(() -> !store.hasActiveExecution(conversationId));
+		ChatTestSupport.await(() -> !store.hasActiveExecution(TEST_ACCOUNT_ID, conversationId));
 	}
 
 	@TestConfiguration

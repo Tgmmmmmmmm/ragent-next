@@ -34,13 +34,12 @@ class ChatPropertiesTests {
 
 		assertThatIllegalArgumentException().isThrownBy(() -> new ChatProperties(
 				500, 2000, 32, 2, 32, 20, 40, 19, 1280, 50000,
-				Duration.ZERO, Duration.ofSeconds(10), Duration.ofSeconds(15),
-				Duration.ofMinutes(30), Duration.ofSeconds(60)));
+				Duration.ZERO, Duration.ofSeconds(10), Duration.ofSeconds(15)));
 	}
 
 	private ChatProperties properties(Duration deadline, Duration emissionTimeout, int historyCodePoints) {
 		return new ChatProperties(500, 2000, 32, 2, 32, 20, 40, 640, 1280, historyCodePoints,
-				Duration.ZERO, deadline, emissionTimeout, Duration.ofMinutes(30), Duration.ofSeconds(60));
+				Duration.ZERO, deadline, emissionTimeout);
 	}
 
 }

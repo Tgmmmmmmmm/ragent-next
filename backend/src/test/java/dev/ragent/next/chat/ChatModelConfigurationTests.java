@@ -11,22 +11,21 @@ import org.junit.jupiter.api.Test;
 class ChatModelConfigurationTests {
 
 	@Test
-	void liveModeRejectsMoreThanOneExecutionWorker() {
+	void liveModeFailsClosedUntilThePersistentContractIsImplemented() {
 		ChatProperties chatProperties = mock(ChatProperties.class);
-		when(chatProperties.maxConcurrent()).thenReturn(2);
+		when(chatProperties.maxConcurrent()).thenReturn(1);
 
 		assertThatThrownBy(() -> new ChatModelConfiguration().chatModelClient(
 				new ChatModeProperties(ChatMode.LIVE, "Synthetic system prompt."), null, null,
 				chatProperties, new ChatUiProperties(Duration.ofSeconds(15)), null, null))
 			.isInstanceOf(IllegalStateException.class)
-			.hasMessageContaining("max-concurrent=1");
+			.hasMessageContaining("disabled");
 	}
 
 	@Test
 	void fakeAndStubModesCannotExceedTheStandardProxyTimeout() {
 		ChatProperties chatProperties = new ChatProperties(500, 2000, 32, 1, 32, 20, 40, 640,
-				1280, 50000, Duration.ZERO, Duration.ofSeconds(10), Duration.ofSeconds(20),
-				Duration.ofMinutes(30), Duration.ofSeconds(60));
+				1280, 50000, Duration.ZERO, Duration.ofSeconds(10), Duration.ofSeconds(20));
 
 		assertThatThrownBy(() -> new ChatModelConfiguration().chatModelClient(
 				new ChatModeProperties(ChatMode.FAKE, "Synthetic system prompt."), null, null,

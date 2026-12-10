@@ -34,9 +34,9 @@ import tools.jackson.databind.ObjectMapper;
 		"app.chat.chunk-delay=20ms"
 })
 @AutoConfigureMockMvc
-@Import(ChatCancelTests.GatedFakeConfiguration.class)
+@Import({ ChatCancelTests.GatedFakeConfiguration.class, LegacyChatTestConfiguration.class })
 @Timeout(15)
-class ChatCancelTests {
+class ChatCancelTests extends PostgresIntegrationTest {
 
 	@Autowired
 	private MockMvc mockMvc;
@@ -90,21 +90,21 @@ class ChatCancelTests {
 				.doesNotContain("done", "error");
 			assertThat(events).extracting(event -> event.data().path("sequence").asInt())
 				.containsExactlyElementsOf(IntStream.rangeClosed(1, events.size()).boxed().toList());
-			assertThat(store.history(conversationId))
+			assertThat(store.history(TEST_ACCOUNT_ID, conversationId))
 				.hasValueSatisfying(history -> assertThat(history).isEmpty());
 		}
 		finally {
 			chunkGate.release();
 		}
 
-		ChatTestSupport.await(() -> !store.hasActiveExecution(conversationId));
+		ChatTestSupport.await(() -> !store.hasActiveExecution(TEST_ACCOUNT_ID, conversationId));
 		ChatTestSupport.StreamResult next = ChatTestSupport.stream(mockMvc, objectMapper,
 				ChatTestSupport.nonce(mockMvc, objectMapper), conversationId, UUID.randomUUID(), false,
 				"Synthetic after cancel");
 		assertThat(ChatTestSupport.streamText(ChatTestSupport.events(next.body(), objectMapper)))
 			.doesNotContain("history=");
-		assertThat(store.status(conversationId, runId)).contains(RunStatus.CANCELLED);
-		ChatTestSupport.await(() -> !store.hasActiveExecution(conversationId));
+		assertThat(store.status(TEST_ACCOUNT_ID, conversationId, runId)).contains(RunStatus.CANCELLED);
+		ChatTestSupport.await(() -> !store.hasActiveExecution(TEST_ACCOUNT_ID, conversationId));
 	}
 
 	@Test
@@ -118,7 +118,7 @@ class ChatCancelTests {
 				ChatTestSupport.nonce(mockMvc, objectMapper), conversationId, runId);
 
 		assertThat(result.data().path("status").asText()).isEqualTo("SUCCEEDED");
-		assertThat(store.history(conversationId))
+		assertThat(store.history(TEST_ACCOUNT_ID, conversationId))
 			.hasValueSatisfying(history -> assertThat(history).hasSize(1));
 	}
 
@@ -137,8 +137,8 @@ class ChatCancelTests {
 			.asText()).isEqualTo("run_not_found");
 		mockMvc.perform(ChatTestSupport.cancelRequest(csrf, conversationId, runId, objectMapper))
 			.andExpect(status().isNotFound());
-		assertThat(store.status(conversationId, runId)).isEmpty();
-		assertThat(store.history(conversationId)).isEmpty();
+		assertThat(store.status(TEST_ACCOUNT_ID, conversationId, runId)).isEmpty();
+		assertThat(store.history(TEST_ACCOUNT_ID, conversationId)).isEmpty();
 	}
 
 	@Test
@@ -159,6 +159,7 @@ class ChatCancelTests {
 				.header(HttpHeaders.ORIGIN, ChatTestSupport.ORIGIN)
 				.header(ChatTestSupport.CSRF_HEADER, csrf.token())
 				.cookie(csrf.cookie())
+				.with(ChatTestSupport.account())
 				.contentType(MediaType.APPLICATION_JSON)
 				.content("{\"conversationId\":\"not-a-uuid\",\"runId\":\"bad\"}"))
 			.andExpect(status().isBadRequest());

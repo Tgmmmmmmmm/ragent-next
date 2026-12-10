@@ -30,9 +30,9 @@ import tools.jackson.databind.ObjectMapper;
 		"app.chat.chunk-delay=0ms"
 })
 @AutoConfigureMockMvc
-@Import(ChatServiceDeadlineRaceTests.SlowCompletionConfiguration.class)
+@Import({ ChatServiceDeadlineRaceTests.SlowCompletionConfiguration.class, LegacyChatTestConfiguration.class })
 @Timeout(15)
-class ChatServiceDeadlineRaceTests {
+class ChatServiceDeadlineRaceTests extends PostgresIntegrationTest {
 
 	@Autowired
 	private MockMvc mockMvc;
@@ -56,10 +56,10 @@ class ChatServiceDeadlineRaceTests {
 		assertThat(events.getLast().name()).isEqualTo("error");
 		assertThat(events.getLast().data().path("code").asText()).isEqualTo("deadline_exceeded");
 		assertThat(events).extracting(ChatTestSupport.Event::name).doesNotContain("done");
-		assertThat(store.status(conversationId, runId)).contains(RunStatus.FAILED);
-		assertThat(store.history(conversationId))
+		assertThat(store.status(TEST_ACCOUNT_ID, conversationId, runId)).contains(RunStatus.FAILED);
+		assertThat(store.history(TEST_ACCOUNT_ID, conversationId))
 			.hasValueSatisfying(history -> assertThat(history).isEmpty());
-		ChatTestSupport.await(() -> !store.hasActiveExecution(conversationId));
+		ChatTestSupport.await(() -> !store.hasActiveExecution(TEST_ACCOUNT_ID, conversationId));
 	}
 
 	@TestConfiguration

@@ -1,5 +1,12 @@
 import { expect, test } from '@playwright/test'
 
+async function login(page: import('@playwright/test').Page) {
+  await page.getByLabel('Username').fill('e2e-user')
+  await page.getByLabel('Password').fill('synthetic-e2e-password')
+  await page.getByRole('button', { name: 'Sign in' }).click()
+  await expect(page.locator('button.new-chat-button')).toBeVisible()
+}
+
 test('runs the approved WebClient path through Nginx against the local HTTP Stub', async ({
   page,
   request,
@@ -13,7 +20,10 @@ test('runs the approved WebClient path through Nginx against the local HTTP Stub
 
   const pageResponse = await page.goto('/')
   expect(pageResponse?.headers()['server']).toBe('nginx')
-  await expect(page.locator('.eyebrow')).toContainText('Stub')
+  await login(page)
+  await page.locator('button.new-chat-button').click()
+  await expect(page.getByTestId('assistant-message')).toHaveCount(0)
+  await expect(page.locator('.sidebar .eyebrow')).toContainText('Stub')
   await expect(page.getByText(/Current mode:/)).toContainText('STUB')
 
   await page.evaluate(() => {
@@ -37,7 +47,7 @@ test('runs the approved WebClient path through Nginx against the local HTTP Stub
     inspect()
   })
 
-  await page.getByLabel('Message').fill('Synthetic Stub protocol')
+  await page.getByRole('textbox', { name: 'Message' }).fill('Synthetic Stub protocol')
   await page.getByRole('button', { name: 'Send' }).click()
   await expect(page.getByTestId('assistant-message')).toContainText(
     'Stub response to: Synthetic Stub protocol',
@@ -54,7 +64,7 @@ test('runs the approved WebClient path through Nginx against the local HTTP Stub
   expect(state.ok()).toBe(true)
   expect(await state.json()).toMatchObject({ requests: 1, completed: 1 })
 
-  await page.getByLabel('Message').fill('Synthetic Stub follow-up')
+  await page.getByRole('textbox', { name: 'Message' }).fill('Synthetic Stub follow-up')
   await page.getByRole('button', { name: 'Send' }).click()
   await expect(page.getByTestId('chat-status')).toHaveText('Complete')
   await expect(page.getByTestId('assistant-message').last()).toContainText(
@@ -63,7 +73,7 @@ test('runs the approved WebClient path through Nginx against the local HTTP Stub
 
   const stopped =
     'Synthetic Stub response that should stop ' + 'x'.repeat(450)
-  await page.getByLabel('Message').fill(stopped)
+  await page.getByRole('textbox', { name: 'Message' }).fill(stopped)
   await page.getByRole('button', { name: 'Send' }).click()
   await expect(page.getByRole('button', { name: 'Stop' })).toBeVisible()
   await expect(page.getByTestId('assistant-message').last()).toContainText(
@@ -85,14 +95,14 @@ test('runs the approved WebClient path through Nginx against the local HTTP Stub
     })
     .toMatchObject({ requests: 3, active: 0 })
 
-  await page.getByLabel('Message').fill('Synthetic Stub after cancel')
+  await page.getByRole('textbox', { name: 'Message' }).fill('Synthetic Stub after cancel')
   await page.getByRole('button', { name: 'Send' }).click()
   await expect(page.getByTestId('chat-status')).toHaveText('Complete')
   await expect(page.getByTestId('assistant-message').last()).toContainText(
     'history=2',
   )
 
-  await page.getByLabel('Message').fill('Synthetic Stub over budget')
+  await page.getByRole('textbox', { name: 'Message' }).fill('Synthetic Stub over budget')
   await page.getByRole('button', { name: 'Send' }).click()
   await expect(page.getByTestId('chat-status')).toHaveText('Failed')
   await expect(page.locator('.error-message')).toContainText(

@@ -2,7 +2,9 @@ package dev.ragent.next.chat;
 
 import jakarta.validation.Valid;
 
+import dev.ragent.next.identity.AccountPrincipal;
 import org.springframework.http.MediaType;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.web.csrf.CsrfToken;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -33,14 +35,16 @@ public class ChatController {
 	}
 
 	@PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.TEXT_EVENT_STREAM_VALUE)
-	SseEmitter chat(@Valid @RequestBody ChatRequest request) {
-		return chatService.start(request);
+	SseEmitter chat(@AuthenticationPrincipal AccountPrincipal account,
+			@Valid @RequestBody ChatRequest request) {
+		return chatService.start(account, request);
 	}
 
 	@PostMapping(path = "/cancel", consumes = MediaType.APPLICATION_JSON_VALUE,
 			produces = MediaType.APPLICATION_JSON_VALUE)
-	ChatCancelResponse cancel(@Valid @RequestBody ChatCancelRequest request) {
-		return chatService.cancel(request);
+	ChatCancelResponse cancel(@AuthenticationPrincipal AccountPrincipal account,
+			@Valid @RequestBody ChatCancelRequest request) {
+		return chatService.cancel(account, request);
 	}
 
 }

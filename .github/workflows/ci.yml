@@ -74,6 +74,10 @@ jobs:
           cache: maven
           cache-dependency-path: backend/pom.xml
 
+      - name: Test backend with PostgreSQL
+        working-directory: backend
+        run: ./mvnw --batch-mode --no-transfer-progress test
+
       - name: Test dependency scan guard
         run: node --test scripts/check-maven-dependency-scan.test.mjs
 
@@ -175,6 +179,9 @@ jobs:
       - name: Run backend tests in isolated network
         run: docker compose --profile verify run --rm backend-test
 
+      - name: Create the synthetic E2E account
+        run: docker compose --profile verify run --rm account-init
+
       - name: Run Playwright Node and browser in isolated network
         run: docker compose --profile verify run --rm e2e
 
@@ -206,6 +213,11 @@ jobs:
         run: >-
           docker compose -f compose.yaml -f compose.stub.yaml
           --profile verify --profile stub run --rm isolation-check
+
+      - name: Create the synthetic Stub E2E account
+        run: >-
+          docker compose -f compose.yaml -f compose.stub.yaml
+          --profile verify --profile stub run --rm account-init
 
       - name: Build Stub Playwright runner
         run: >-

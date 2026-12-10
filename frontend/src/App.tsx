@@ -9,6 +9,18 @@ import {
   type ChatCancelStatus,
   type ChatUsage,
 } from './chat/chatStream'
+import {
+  ApiError,
+  requestConversations,
+  requestCreateConversation,
+  requestDeleteConversation,
+  requestLogin,
+  requestLogout,
+  requestMe,
+  requestTurns,
+  type ConversationSummary,
+  type TurnRecord,
+} from './api'
 
 type ChatStatus =
   | 'idle'
@@ -43,6 +55,14 @@ type DisplayMessage = {
   usage?: ChatUsage
 }
 
+type AuthState = 'checking' | 'anonymous' | 'authenticated'
+
+type Runtime = {
+  mode: 'FAKE' | 'STUB' | 'LIVE'
+  syntheticDataOnly: boolean
+  streamTimeoutMs: number
+}
+
 type AppProps = {
   streamTimeoutMs?: number
 }
@@ -75,34 +95,86 @@ function createUuid(): string {
   ].join('-')
 }
 
+function messagesFromTurns(turns: TurnRecord[]): DisplayMessage[] {
+  return turns.flatMap((turn) => [
+    {
+      id: `turn-${turn.sequence}-user`,
+      role: 'user' as const,
+      text: turn.userMessage,
+      state: 'complete' as const,
+    },
+    {
+      id: `turn-${turn.sequence}-assistant`,
+      role: 'assistant' as const,
+      text: turn.assistantMessage,
+      state: 'complete' as const,
+    },
+  ])
+}
+
 function App({ streamTimeoutMs = 15_000 }: AppProps) {
+  const [auth, setAuth] = useState<AuthState>('checking')
+  const [username, setUsername] = useState('')
+  const [loginUsername, setLoginUsername] = useState('')
+  const [loginPassword, setLoginPassword] = useState('')
+  const [loginError, setLoginError] = useState('')
+  const [loggingIn, setLoggingIn] = useState(false)
+  const [runtime, setRuntime] = useState<Runtime | null>(null)
+  const [conversations, setConversations] = useState<ConversationSummary[]>([])
+  const [activeConversationId, setActiveConversationId] = useState<string | null>(null)
+  const [loadingHistory, setLoadingHistory] = useState(false)
   const [message, setMessage] = useState('')
   const [messages, setMessages] = useState<DisplayMessage[]>([])
   const [status, setStatus] = useState<ChatStatus>('idle')
   const [error, setError] = useState('')
-  const [runtime, setRuntime] = useState<{
-    mode: 'FAKE' | 'STUB' | 'LIVE'
-    syntheticDataOnly: boolean
-    streamTimeoutMs: number
-    fixtures: { id: string; label: string }[]
-  } | null>(null)
-  const [configError, setConfigError] = useState('')
-  const [fixtureId, setFixtureId] = useState('')
-  const conversationIdRef = useRef(createUuid())
-  const newConversationRef = useRef(true)
   const activeRunRef = useRef<string | null>(null)
   const cancelRequestedRunRef = useRef<string | null>(null)
   const cancelOutcomeRef = useRef<CancelOutcomeState | null>(null)
   const controllerRef = useRef<AbortController | null>(null)
   const timeoutRef = useRef<number | null>(null)
+  const activeConversationRef = useRef<string | null>(null)
+  const historyRequestRef = useRef(0)
   const isBusy = status === 'streaming' || status === 'stopping'
-  const mustStartNewChat = status === 'unknown'
   const messageLength = Array.from(message).length
   const mode = runtime?.mode ?? 'FAKE'
-  const modeLabel =
-    mode === 'FAKE' ? 'Fake' : mode === 'STUB' ? 'Stub' : 'Live'
-  const selectedFixture =
-    runtime?.fixtures.find((fixture) => fixture.id === fixtureId) ?? null
+  const modeLabel = mode === 'FAKE' ? 'Fake' : mode === 'STUB' ? 'Stub' : 'Live'
+
+  useEffect(() => {
+    const controller = new AbortController()
+    void requestChatConfig(controller.signal)
+      .then((config) => {
+        setRuntime({
+          mode: config.mode,
+          syntheticDataOnly: config.syntheticDataOnly,
+          streamTimeoutMs: config.streamTimeoutMs,
+        })
+      })
+      .catch(() => {
+        setRuntime(null)
+      })
+    return () => controller.abort()
+  }, [])
+
+  useEffect(() => {
+    const controller = new AbortController()
+    requestMe(controller.signal)
+      .then((me) => {
+        if (me === null) {
+          setAuth('anonymous')
+          return
+        }
+        setUsername(me.username)
+        setAuth('authenticated')
+        void bootstrap(me.username, controller.signal).catch(handleAuthFailure)
+      })
+      .catch((caught) => {
+        if (!(caught instanceof DOMException && caught.name === 'AbortError')) {
+          setAuth('anonymous')
+        }
+      })
+    return () => controller.abort()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   useEffect(
     () => () => {
@@ -114,26 +186,117 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
     [],
   )
 
-  useEffect(() => {
+  async function bootstrap(name: string, signal: AbortSignal) {
+    const list = await requestConversations(signal)
+    setConversations(list)
+    if (list.length > 0) {
+      await selectConversation(list[0].id, signal)
+    } else {
+      activeConversationRef.current = null
+      setActiveConversationId(null)
+      setMessages([])
+      setStatus('idle')
+    }
+    setUsername(name)
+  }
+
+  async function refreshConversations() {
+    try {
+      setConversations(await requestConversations(new AbortController().signal))
+    } catch (caught) {
+      handleAuthFailure(caught)
+    }
+  }
+
+  function handleAuthFailure(caught: unknown) {
+    if (caught instanceof ApiError && caught.status === 401) {
+      setAuth('anonymous')
+      setUsername('')
+      setConversations([])
+      setActiveConversationId(null)
+      activeConversationRef.current = null
+      setMessages([])
+    }
+  }
+
+  async function selectConversation(id: string, signal?: AbortSignal) {
+    if (isBusy) {
+      return
+    }
+    const requestId = historyRequestRef.current + 1
+    historyRequestRef.current = requestId
+    setActiveConversationId(id)
+    activeConversationRef.current = id
+    setLoadingHistory(true)
+    setError('')
+    setStatus('idle')
+    try {
+      const turns = await requestTurns(id, signal ?? new AbortController().signal)
+      if (historyRequestRef.current === requestId) {
+        setMessages(messagesFromTurns(turns))
+      }
+    } catch (caught) {
+      handleAuthFailure(caught)
+      if (caught instanceof ApiError && caught.status === 404) {
+        setMessages([])
+        await refreshConversations()
+      } else if (!(caught instanceof DOMException && caught.name === 'AbortError')) {
+        setError('The conversation history could not be loaded.')
+      }
+    } finally {
+      if (historyRequestRef.current === requestId) {
+        setLoadingHistory(false)
+      }
+    }
+  }
+
+  async function login(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (loggingIn || loginUsername.trim() === '' || loginPassword === '') {
+      return
+    }
+    setLoggingIn(true)
+    setLoginError('')
     const controller = new AbortController()
-    requestChatConfig(controller.signal)
-      .then((config) => {
-        setRuntime(config)
-        setConfigError('')
-        if (config.mode === 'LIVE' && config.fixtures.length > 0) {
-          setFixtureId(config.fixtures[0].id)
-          setMessage(config.fixtures[0].label)
-        }
-      })
-      .catch((caught) => {
-        if (!(caught instanceof DOMException && caught.name === 'AbortError')) {
-          setConfigError(
-            'The runtime mode configuration is unavailable. Sending remains protected by the server.',
-          )
-        }
-      })
-    return () => controller.abort()
-  }, [])
+    try {
+      const me = await requestLogin(loginUsername.trim(), loginPassword, controller.signal)
+      setLoginPassword('')
+      setAuth('authenticated')
+      setUsername(me.username)
+      await bootstrap(me.username, new AbortController().signal)
+    } catch (caught) {
+      if (caught instanceof ApiError) {
+        setLoginError(
+          caught.code === 'login_locked'
+            ? 'Too many failed attempts. Try again later.'
+            : 'The username or password is invalid.',
+        )
+      } else {
+        setLoginError('The login request could not be completed.')
+      }
+    } finally {
+      setLoggingIn(false)
+    }
+  }
+
+  async function logout() {
+    try {
+      await requestLogout(new AbortController().signal)
+    } catch {
+      // The local session is treated as closed even if the response is lost.
+    }
+    controllerRef.current?.abort()
+    setAuth('anonymous')
+    setUsername('')
+    setLoginUsername('')
+    setLoginPassword('')
+    setConversations([])
+    setActiveConversationId(null)
+    activeConversationRef.current = null
+    setMessages([])
+    setStatus('idle')
+    setError('')
+  }
 
   function updateMessage(value: string) {
     if (Array.from(value).length <= 500) {
@@ -164,22 +327,31 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    const trimmed = message.trim()
-    const submittedMessage =
-      mode === 'LIVE' ? selectedFixture?.label.trim() ?? '' : trimmed
+    const submittedMessage = message.trim()
     if (
       submittedMessage.length === 0 ||
       isBusy ||
-      mustStartNewChat ||
-      activeRunRef.current !== null ||
-      (mode === 'LIVE' && selectedFixture === null)
+      activeRunRef.current !== null
     ) {
       return
     }
 
+    let conversationId = activeConversationRef.current
+    if (conversationId === null) {
+      try {
+        const created = await requestCreateConversation(new AbortController().signal)
+        conversationId = created.id
+        activeConversationRef.current = created.id
+        setActiveConversationId(created.id)
+        setConversations((current) => [created, ...current])
+      } catch (caught) {
+        handleAuthFailure(caught)
+        setError('A new conversation could not be created.')
+        return
+      }
+    }
+
     const runId = createUuid()
-    const requestConversationId = conversationIdRef.current
-    const startsConversation = newConversationRef.current
     const controller = new AbortController()
     activeRunRef.current = runId
     cancelRequestedRunRef.current = null
@@ -188,9 +360,7 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
     let accepted = false
     let postStarted = false
 
-    if (mode !== 'LIVE') {
-      setMessage('')
-    }
+    setMessage('')
     setError('')
     setStatus('streaming')
     setMessages((current) => [
@@ -207,7 +377,6 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
         state: 'streaming',
       },
     ])
-
     timeoutRef.current = window.setTimeout(
       () => controller.abort(),
       runtime?.streamTimeoutMs ?? streamTimeoutMs,
@@ -216,13 +385,10 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
     try {
       await requestChat(
         {
-          conversationId: requestConversationId,
+          conversationId,
           runId,
-          newConversation: startsConversation,
+          newConversation: false,
           message: submittedMessage,
-          ...(mode === 'LIVE' && selectedFixture
-            ? { fixtureId: selectedFixture.id }
-            : {}),
         },
         controller.signal,
         {
@@ -231,7 +397,6 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
           },
           onAccepted: () => {
             accepted = true
-            newConversationRef.current = false
           },
           onChunk: (chunk) => {
             if (activeRunRef.current !== runId) {
@@ -264,16 +429,32 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
             if (activeRunRef.current === runId) {
               setStatus('complete')
             }
+            void refreshConversations()
           },
           onCancelled: () => {
             updateAssistant(runId, { state: 'cancelled' })
             if (activeRunRef.current === runId) {
               setStatus('cancelled')
             }
+            void refreshConversations()
           },
         },
       )
     } catch (caught) {
+      if (caught instanceof ChatStreamError && caught.code === 'unauthorized') {
+        setAuth('anonymous')
+        setUsername('')
+        setConversations([])
+        setActiveConversationId(null)
+        activeConversationRef.current = null
+        setMessages([])
+        setStatus('idle')
+        return
+      }
+      if (caught instanceof ApiError && caught.status === 401) {
+        handleAuthFailure(caught)
+        return
+      }
       if (activeRunRef.current !== runId) {
         return
       }
@@ -328,7 +509,7 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
         setError(
           boundedErrorText(
             kind === 'unknown'
-              ? 'The request result is unknown. Start a new chat before sending again.'
+              ? 'The request result is unknown. Reload the conversation before sending again.'
               : 'The local request could not be sent.',
           ),
         )
@@ -364,33 +545,28 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
   async function stop() {
     const runId = activeRunRef.current
     const controller = controllerRef.current
+    const conversationId = activeConversationRef.current
     if (
       runId === null ||
       controller === null ||
+      conversationId === null ||
       status !== 'streaming' ||
       cancelRequestedRunRef.current === runId
     ) {
       return
     }
-
-    const requestConversationId = conversationIdRef.current
     cancelRequestedRunRef.current = runId
     setError('')
     setStatus('stopping')
     updateAssistant(runId, { state: 'stopping' })
-
     try {
       const canceled = await requestCancel(
-        {
-          conversationId: requestConversationId,
-          runId,
-        },
+        { conversationId, runId },
         controller.signal,
       )
       if (activeRunRef.current !== runId) {
         return
       }
-
       cancelOutcomeRef.current = { runId, outcome: canceled.status }
       if (canceled.status === 'CANCELLED') {
         setStatus('cancelled')
@@ -402,13 +578,24 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
       } else {
         setError('Completion won the Stop race; waiting for the final output.')
       }
-    } catch {
+    } catch (caught) {
+      if (caught instanceof ChatStreamError && caught.code === 'unauthorized') {
+        setAuth('anonymous')
+        setUsername('')
+        setConversations([])
+        setActiveConversationId(null)
+        activeConversationRef.current = null
+        setMessages([])
+        setStatus('idle')
+        return
+      }
+      handleAuthFailure(caught)
       if (activeRunRef.current !== runId) {
         return
       }
       cancelOutcomeRef.current = { runId, outcome: 'UNKNOWN' }
       setError(
-        'The Stop result is unknown. The response was aborted; start a new chat before continuing.',
+        'The Stop result is unknown. The response was aborted; reload the conversation before continuing.',
       )
       setStatus('unknown')
       updateAssistant(runId, { state: 'unknown' })
@@ -416,117 +603,193 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
     }
   }
 
-  function startNewChat() {
+  async function newChat() {
     if (isBusy) {
       return
     }
     controllerRef.current?.abort()
     controllerRef.current = null
     activeRunRef.current = null
-    cancelRequestedRunRef.current = null
-    cancelOutcomeRef.current = null
-    conversationIdRef.current = createUuid()
-    newConversationRef.current = true
-    setMessages([])
-    setMessage('')
     setError('')
     setStatus('idle')
+    try {
+      const created = await requestCreateConversation(new AbortController().signal)
+      setConversations((current) => [created, ...current])
+      setActiveConversationId(created.id)
+      activeConversationRef.current = created.id
+      historyRequestRef.current++
+      setMessages([])
+      setMessage('')
+      setLoadingHistory(false)
+    } catch (caught) {
+      handleAuthFailure(caught)
+      setError('A new conversation could not be created.')
+    }
+  }
+
+  async function deleteConversation(conversationId: string) {
+    if (isBusy) {
+      return
+    }
+    try {
+      await requestDeleteConversation(
+        conversationId,
+        new AbortController().signal,
+      )
+      const remaining = conversations.filter((item) => item.id !== conversationId)
+      setConversations(remaining)
+      if (activeConversationRef.current === conversationId) {
+        if (remaining.length > 0) {
+          await selectConversation(remaining[0].id)
+        } else {
+          setActiveConversationId(null)
+          activeConversationRef.current = null
+          setMessages([])
+          setStatus('idle')
+        }
+      }
+    } catch (caught) {
+      handleAuthFailure(caught)
+      setError('The conversation could not be deleted.')
+    }
+  }
+
+  if (auth === 'checking') {
+    return (
+      <main className="login-shell">
+        <section className="login-panel" aria-live="polite">
+          <p className="eyebrow">Ragent Next</p>
+          <h1>Local Chat</h1>
+          <p>Checking the local session…</p>
+        </section>
+      </main>
+    )
+  }
+
+  if (auth === 'anonymous') {
+    return (
+      <main className="login-shell">
+        <section className="login-panel">
+          <p className="eyebrow">Ragent Next · Local accounts</p>
+          <h1>Sign in</h1>
+          <p>
+            Accounts and conversations stay on this machine. Synthetic data
+            only in this build.
+          </p>
+          <form className="login-form" onSubmit={login}>
+            <label htmlFor="username">Username</label>
+            <input
+              id="username"
+              name="username"
+              autoComplete="username"
+              value={loginUsername}
+              onChange={(event) => setLoginUsername(event.target.value)}
+              disabled={loggingIn}
+              required
+            />
+            <label htmlFor="password">Password</label>
+            <input
+              id="password"
+              name="password"
+              type="password"
+              autoComplete="current-password"
+              value={loginPassword}
+              onChange={(event) => setLoginPassword(event.target.value)}
+              disabled={loggingIn}
+              required
+            />
+            {loginError !== '' && (
+              <p className="error-message" role="alert">
+                {loginError}
+              </p>
+            )}
+            <button type="submit" disabled={loggingIn}>
+              {loggingIn ? 'Signing in…' : 'Sign in'}
+            </button>
+          </form>
+        </section>
+      </main>
+    )
   }
 
   return (
-    <main>
-      <header className="page-header">
-        <p className="eyebrow">Ragent Next · {modeLabel}</p>
-        <h1>Local Chat</h1>
-        <p>
-          Ask synthetic questions in a temporary local conversation. Refreshing
-          the page or starting a new chat creates a fresh context. Current mode:{' '}
-          <strong>{mode}</strong>; synthetic data only.
-        </p>
-      </header>
-
-      <section className="chat-panel" aria-label={`${modeLabel} Chat`}>
-        <form onSubmit={submit}>
-          <label htmlFor="message">
-            {mode === 'LIVE' ? 'Approved synthetic fixture' : 'Message'}
-          </label>
-          {mode === 'LIVE' ? (
-            <select
-              id="message"
-              value={fixtureId}
-              onChange={(event) => {
-                const nextId = event.target.value
-                const next = runtime?.fixtures.find(
-                  (fixture) => fixture.id === nextId,
-                )
-                setFixtureId(nextId)
-                setMessage(next?.label ?? '')
-              }}
-              disabled={isBusy}
-            >
-              {runtime?.fixtures.map((fixture) => (
-                <option key={fixture.id} value={fixture.id}>
-                  {fixture.label}
-                </option>
-              ))}
-            </select>
-          ) : (
-            <textarea
-              id="message"
-              value={message}
-              onChange={(event) => updateMessage(event.target.value)}
-              placeholder="Try: Summarize the purpose of this project"
-              rows={4}
-              disabled={isBusy}
-            />
-          )}
-          <div className="form-footer">
-            <span className="character-count">
-              {mode === 'LIVE'
-                ? 'Server-approved synthetic fixture'
-                : `${messageLength} / 500`}
-            </span>
-            <div className="button-row">
+    <main className="app-shell">
+      <aside className="sidebar" aria-label="Conversations">
+        <div>
+          <p className="eyebrow">Ragent Next · {modeLabel}</p>
+          <h1>Local Chat</h1>
+          <p className="signed-in">Signed in as {username}</p>
+        </div>
+        <button
+          type="button"
+          className="new-chat-button"
+          onClick={() => void newChat()}
+          disabled={isBusy}
+        >
+          New chat
+        </button>
+        <ul className="conversation-list">
+          {conversations.map((conversation) => (
+            <li key={conversation.id}>
               <button
                 type="button"
-                className="secondary-button"
-                onClick={startNewChat}
+                className={
+                  conversation.id === activeConversationId
+                    ? 'conversation-item active'
+                    : 'conversation-item'
+                }
+                onClick={() => void selectConversation(conversation.id)}
                 disabled={isBusy}
               >
-                New chat
+                <span>{conversation.title}</span>
               </button>
-              {isBusy && (
-                <button
-                  type="button"
-                  className="secondary-button"
-                  onClick={stop}
-                  disabled={status === 'stopping'}
-                >
-                  {status === 'stopping' ? 'Stopping…' : 'Stop'}
-                </button>
-              )}
               <button
-                type="submit"
-                disabled={
-                  isBusy ||
-                  mustStartNewChat ||
-                  (mode === 'LIVE'
-                    ? selectedFixture === null
-                    : message.trim() === '')
-                }
+                type="button"
+                className="delete-conversation"
+                aria-label={`Delete ${conversation.title}`}
+                onClick={() => void deleteConversation(conversation.id)}
+                disabled={isBusy}
               >
-                {status === 'stopping'
-                  ? 'Stopping…'
-                  : status === 'streaming'
-                    ? 'Waiting…'
-                    : 'Send'}
+                Delete
               </button>
-            </div>
-          </div>
-        </form>
+            </li>
+          ))}
+        </ul>
+        <div className="sidebar-footer">
+          <p>
+            Persistent private history. Current mode: <strong>{mode}</strong>;
+            synthetic data only.
+          </p>
+          <button type="button" className="secondary-button" onClick={() => void logout()}>
+            Sign out
+          </button>
+        </div>
+      </aside>
 
-        {messages.length > 0 && (
+      <section className="chat-panel" aria-label={`${modeLabel} Chat`}>
+        <header className="page-header">
+          <p className="eyebrow">Private conversation</p>
+          <h2>
+            {conversations.find((item) => item.id === activeConversationId)?.title ??
+              'New chat'}
+          </h2>
+          <p>
+            Ask synthetic questions. Successful turns persist and reappear after
+            refresh or restart.
+          </p>
+        </header>
+
+        {loadingHistory ? (
+          <p className="history-status" aria-live="polite">
+            Loading conversation history…
+          </p>
+        ) : (
           <div className="conversation" aria-live="polite">
+            {messages.length === 0 && (
+              <p className="empty-state">
+                Start the conversation with a synthetic question.
+              </p>
+            )}
             {messages.map((item) => (
               <article
                 key={item.id}
@@ -561,6 +824,47 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
           </div>
         )}
 
+        <form onSubmit={submit}>
+          <label htmlFor="message">Message</label>
+          <textarea
+            id="message"
+            value={message}
+            onChange={(event) => updateMessage(event.target.value)}
+            placeholder="Try: Summarize the purpose of this project"
+            rows={4}
+            disabled={isBusy || loadingHistory}
+          />
+          <div className="form-footer">
+            <span className="character-count">{messageLength} / 500</span>
+            <div className="button-row">
+              {isBusy && (
+                <button
+                  type="button"
+                  className="secondary-button"
+                  onClick={() => void stop()}
+                  disabled={status === 'stopping'}
+                >
+                  {status === 'stopping' ? 'Stopping…' : 'Stop'}
+                </button>
+              )}
+              <button
+                type="submit"
+                disabled={
+                  isBusy ||
+                  loadingHistory ||
+                  message.trim() === ''
+                }
+              >
+                {status === 'stopping'
+                  ? 'Stopping…'
+                  : status === 'streaming'
+                    ? 'Waiting…'
+                    : 'Send'}
+              </button>
+            </div>
+          </div>
+        </form>
+
         <div className="status-row">
           <span
             className={`status status-${status}`}
@@ -570,9 +874,6 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
             {STATUS_LABELS[status]}
           </span>
           {error !== '' && <span className="error-message">{error}</span>}
-          {configError !== '' && (
-            <span className="error-message">{configError}</span>
-          )}
         </div>
       </section>
     </main>
