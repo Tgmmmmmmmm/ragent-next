@@ -579,9 +579,10 @@ describe('App', () => {
     })
   })
 
-  it('marks model status stale when a refresh fails instead of claiming ACTIVE', async () => {
+  it('marks model status stale when a terminal refresh fails instead of claiming ACTIVE', async () => {
     let statusCalls = 0
-    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+    let chatBody: ReturnType<typeof requestJson> | undefined
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
       const url = String(input)
       if (url === '/api/auth/me') {
         return json({ username: 'alice' })
@@ -592,18 +593,39 @@ describe('App', () => {
       if (url === '/api/conversations?page=0&size=50') {
         return conversations()
       }
+      if (url === '/api/conversations' && init?.method === 'POST') {
+        return json(
+          {
+            id: 'status-refresh-conversation',
+            title: 'New chat',
+            mode: 'FAKE',
+            createdAt: '2026-12-10T00:00:00Z',
+            updatedAt: '2026-12-10T00:00:00Z',
+          },
+          201,
+        )
+      }
       if (url === '/api/chat/status') {
         statusCalls += 1
         return statusCalls === 1
           ? chatStatusResponse()
           : problem(503, 'status_unavailable')
       }
+      if (url === '/api/chat' && init?.method === 'POST') {
+        chatBody = requestJson(init)
+        return completedStream(chatBody.runId)
+      }
       throw new Error(`Unexpected request: ${url}`)
     })
 
     render(<App />)
-    expect(await screen.findByText('Signed in as alice')).toBeVisible()
-    window.dispatchEvent(new Event('focus'))
+    fireEvent.change(await screen.findByLabelText('Message'), {
+      target: { value: 'Synthetic status refresh' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }))
+    await waitFor(() =>
+      expect(screen.getByTestId('chat-status')).toHaveTextContent('Complete'),
+    )
     await waitFor(() => expect(statusCalls).toBeGreaterThan(1))
     await waitFor(() =>
       expect(screen.getByLabelText('Model status')).toHaveTextContent(

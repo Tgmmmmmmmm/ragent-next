@@ -82,6 +82,7 @@ const server = createServer((request, response) => {
 
       const question = users.at(-1).content
       const historyCount = Math.max(0, users.length - 1)
+      const promptTokens = 7 + historyCount * 4
       const answer =
         historyCount === 0
           ? `Stub response to: ${question}`
@@ -107,9 +108,14 @@ const server = createServer((request, response) => {
         sendData(
           response,
           chunk('', 'stop', {
-            prompt_tokens: 7 + historyCount * 4,
+            prompt_tokens: promptTokens,
             completion_tokens: chunks.length,
-            total_tokens: 7 + historyCount * 4 + chunks.length,
+            total_tokens: promptTokens + chunks.length,
+            prompt_cache_hit_tokens: 0,
+            prompt_cache_miss_tokens: promptTokens,
+            prompt_tokens_details: {
+              cached_tokens: 0,
+            },
           }),
         )
         sendData(response, '[DONE]')
