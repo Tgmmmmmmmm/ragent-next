@@ -164,7 +164,10 @@ session advisory lock、持久实例占用和 guarded recovery；Stub 只使用�
 许可持续到 Spring 事务模板返回，即覆盖真实提交或提交异常；模型读取许可只覆盖
 `ModelClient.start` 启动并返回，不覆盖网络等待、流式读取或 worker 生命周期。确认失锁
 立即关闭新许可并发布不可逆 LOST，已获胜的短临界区按原结果完成；正常停止先关闭新许可，
-再由写许可等待这些短临界区结束。因此不会通过持续新请求饿死 LOST 处理。数据库锁顺序
+再由写许可等待这些短临界区结束；写许可、worker drain 和最终占用释放共享同一个单调
+shutdown deadline。许可未在时限内静默时保持新准入关闭、尽力执行现有取消并保留持久
+占用，不强制中断任意 JDBC 或外部 transport。执行许可始终先于状态监视器获取，禁止反向
+顺序或读锁升级。因此不会通过持续新请求饿死 LOST 处理。数据库锁顺序
 保持为：占用记录 `FOR SHARE`（T1/T2）→ 可选准入
 advisory lock（T1）→ 账户记录 → Conversation/Run → Grant → Attempt；T4 收尾不使用
 本地执行读取许可，也不依赖新准入。

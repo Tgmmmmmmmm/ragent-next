@@ -39,9 +39,10 @@ final class InstanceRuntimeLifecycle implements SmartLifecycle {
 		if (!running) {
 			return;
 		}
-		instanceGuard.beginShutdown();
-		boolean drained = chatService.shutdownAndAwait(shutdownTimeout);
-		boolean released = instanceGuard.completeShutdown(drained);
+		long deadlineNanos = System.nanoTime() + shutdownTimeout.toNanos();
+		boolean permitsQuiesced = instanceGuard.beginShutdown(deadlineNanos);
+		boolean drained = chatService.shutdownAndAwait(deadlineNanos);
+		boolean released = instanceGuard.completeShutdown(drained && permitsQuiesced, deadlineNanos);
 		running = false;
 		if (!released) {
 			log.warn("Persistent instance occupancy was preserved after abnormal shutdown");

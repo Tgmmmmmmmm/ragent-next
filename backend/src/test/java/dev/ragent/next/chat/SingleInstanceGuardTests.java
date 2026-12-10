@@ -10,6 +10,13 @@ import java.sql.Statement;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+
+import javax.sql.DataSource;
 
 import dev.ragent.next.RagentNextApplication;
 import dev.ragent.next.identity.AccountPrincipal;
@@ -48,6 +55,9 @@ class SingleInstanceGuardTests {
 
 	@Autowired
 	private JdbcClient jdbc;
+
+	@Autowired
+	private DataSource dataSource;
 
 	@DynamicPropertySource
 	static void isolatedDatabase(DynamicPropertyRegistry registry) {
@@ -102,6 +112,54 @@ class SingleInstanceGuardTests {
 
 	@Test
 	@Order(2)
+	void readinessAndShutdownDoNotInvertPermitAndMonitorLocks() throws Exception {
+		SingleInstanceGuard readinessFirst = localReadyGuard();
+		readinessFirst.requireReady();
+		assertThat(readinessFirst.beginShutdown(System.nanoTime() + TimeUnit.SECONDS.toNanos(2)))
+			.isTrue();
+		readinessFirst.close();
+
+		SingleInstanceGuard shutdownFirst = localReadyGuard();
+		CountDownLatch readEntered = new CountDownLatch(1);
+		CountDownLatch releaseRead = new CountDownLatch(1);
+		ExecutorService executor = Executors.newFixedThreadPool(3);
+		try {
+			Future<Void> holdingRead = executor.submit(() -> shutdownFirst.withExecutionPermit(() -> {
+				readEntered.countDown();
+				try {
+					releaseRead.await();
+				}
+				catch (InterruptedException exception) {
+					Thread.currentThread().interrupt();
+				}
+				return null;
+			}));
+			assertThat(readEntered.await(5, TimeUnit.SECONDS)).isTrue();
+			long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+			Future<Boolean> shutdown = executor.submit(() -> shutdownFirst.beginShutdown(deadline));
+			await(() -> !shutdownFirst.isReady(), java.time.Duration.ofSeconds(5));
+			Future<Void> readiness = executor.submit(() -> {
+				assertThatThrownBy(shutdownFirst::requireReady)
+					.isInstanceOf(ChatApiException.class);
+				return null;
+			});
+
+			releaseRead.countDown();
+			assertThat(shutdown.get(2, TimeUnit.SECONDS)).isTrue();
+			readiness.get(2, TimeUnit.SECONDS);
+			holdingRead.get(2, TimeUnit.SECONDS);
+			assertThatThrownBy(shutdownFirst::requireReady)
+				.isInstanceOf(ChatApiException.class);
+		}
+		finally {
+			releaseRead.countDown();
+			executor.shutdownNow();
+			shutdownFirst.close();
+		}
+	}
+
+	@Test
+	@Order(3)
 	void lockLossStopsNewDispatchAndMarksTheRuntimeUnavailable() throws Exception {
 		assertThat(jdbc.sql("select pg_terminate_backend(:pid)")
 			.param("pid", guard.lockBackendPid())
@@ -124,6 +182,22 @@ class SingleInstanceGuardTests {
 			.param("runId", runId)
 			.query(Integer.class)
 			.single()).isZero();
+	}
+
+	private SingleInstanceGuard localReadyGuard() {
+		SingleInstanceGuard guard = new SingleInstanceGuard(dataSource, false);
+		guard.acquireForStartup();
+		guard.markReady();
+		return guard;
+	}
+
+	private static void await(java.util.function.BooleanSupplier condition,
+			java.time.Duration timeout) throws Exception {
+		long deadline = System.nanoTime() + timeout.toNanos();
+		while (!condition.getAsBoolean() && System.nanoTime() < deadline) {
+			Thread.sleep(10);
+		}
+		assertThat(condition.getAsBoolean()).isTrue();
 	}
 
 	private static String createIsolatedDatabase() {

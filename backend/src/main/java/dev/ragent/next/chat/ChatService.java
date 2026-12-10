@@ -218,15 +218,11 @@ public class ChatService {
 						instanceGuard.persistentOwnershipRequired());
 	}
 
-	boolean shutdownAndAwait(Duration timeout) {
+	boolean shutdownAndAwait(long deadlineNanos) {
 		synchronized (admissionLock) {
 			accepting = false;
-			if (instanceGuard != null) {
-				instanceGuard.beginShutdown();
-			}
 		}
-		long deadline = System.nanoTime() + timeout.toNanos();
-		while (!executions.isEmpty() && System.nanoTime() < deadline) {
+		while (!executions.isEmpty() && System.nanoTime() < deadlineNanos) {
 			executions.forEach((key, active) -> {
 				try {
 					store.cancelForRuntimeShutdown(active.run());
@@ -237,12 +233,15 @@ public class ChatService {
 				}
 				active.task().cancel();
 			});
-			if (!sleep(Duration.ofMillis(25))) {
+			long remainingNanos = deadlineNanos - System.nanoTime();
+			if (remainingNanos <= 0
+					|| !sleep(Duration.ofNanos(Math.min(remainingNanos, Duration.ofMillis(25).toNanos())))) {
 				break;
 			}
 		}
 		boolean drained = executions.isEmpty() && !workerBookkeepingFailed.get();
-		if (drained && instanceGuard != null && instanceGuard.persistentOwnershipRequired()) {
+		if (drained && instanceGuard != null && instanceGuard.persistentOwnershipRequired()
+				&& System.nanoTime() < deadlineNanos) {
 			try {
 				drained = !store.hasUnfinishedRuns(instanceGuard.instanceId());
 			}
@@ -250,6 +249,9 @@ public class ChatService {
 				log.warn("Runtime shutdown could not verify worker exit bookkeeping", exception);
 				drained = false;
 			}
+		}
+		else if (drained && System.nanoTime() >= deadlineNanos) {
+			drained = false;
 		}
 		if (!drained) {
 			log.warn("Runtime shutdown did not confirm all executions and bookkeeping stopped");

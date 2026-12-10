@@ -7,6 +7,7 @@ import java.sql.Statement;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.util.UUID;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.locks.Lock;
 import java.util.concurrent.locks.ReentrantReadWriteLock;
 import java.util.function.Supplier;
@@ -129,7 +130,7 @@ public final class SingleInstanceGuard {
 		}
 	}
 
-	public synchronized void requireReady() {
+	public void requireReady() {
 		withExecutionPermit(() -> null);
 	}
 
@@ -171,15 +172,40 @@ public final class SingleInstanceGuard {
 		}
 	}
 
-	void beginShutdown() {
+	boolean beginShutdown(long deadlineNanos) {
 		permitsClosed = true;
 		Lock permit = executionPermits.writeLock();
-		permit.lock();
+		if (!tryAcquire(permit, deadlineNanos)) {
+			log.warn("Shutdown deadline elapsed while waiting for local execution permits");
+			return false;
+		}
 		try {
 			synchronized (this) {
 				if (state == State.READY) {
 					state = State.STOPPING;
 				}
+			}
+			return true;
+		}
+		finally {
+			permit.unlock();
+		}
+	}
+
+	boolean completeShutdown(boolean workersDrained, long deadlineNanos) {
+		permitsClosed = true;
+		Lock permit = executionPermits.writeLock();
+		if (!tryAcquire(permit, deadlineNanos)) {
+			log.warn("Shutdown deadline elapsed before ownership release");
+			return false;
+		}
+		try {
+			synchronized (this) {
+				if (deadlineNanos - System.nanoTime() <= 0) {
+					log.warn("Shutdown deadline elapsed before ownership release");
+					return false;
+				}
+				return completeShutdownWhilePermitsClosed(workersDrained);
 			}
 		}
 		finally {
@@ -187,14 +213,16 @@ public final class SingleInstanceGuard {
 		}
 	}
 
-	synchronized boolean completeShutdown(boolean workersDrained) {
-		Lock permit = executionPermits.writeLock();
-		permit.lock();
+	private boolean tryAcquire(Lock permit, long deadlineNanos) {
+		long remainingNanos = deadlineNanos - System.nanoTime();
 		try {
-			return completeShutdownWhilePermitsClosed(workersDrained);
+			return remainingNanos > 0
+					? permit.tryLock(remainingNanos, TimeUnit.NANOSECONDS)
+					: permit.tryLock();
 		}
-		finally {
-			permit.unlock();
+		catch (InterruptedException exception) {
+			Thread.currentThread().interrupt();
+			return false;
 		}
 	}
 

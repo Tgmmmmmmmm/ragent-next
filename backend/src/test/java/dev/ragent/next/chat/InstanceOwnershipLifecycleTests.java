@@ -23,10 +23,17 @@ import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BooleanSupplier;
 
 import dev.ragent.next.RagentNextApplication;
+import dev.ragent.next.chat.ChatModelClient.ChatModelCall;
+import dev.ragent.next.chat.ChatModelClient.ChatModelEvent;
+import dev.ragent.next.chat.ChatModelClient.ChatModelRequest;
+import dev.ragent.next.chat.ChatModelClient.DispatchProfile;
+import dev.ragent.next.chat.ChatModelClient.Failed;
+import dev.ragent.next.chat.ChatModelClient.FailureKind;
 import dev.ragent.next.identity.AccountPrincipal;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.WebApplicationType;
 import org.springframework.boot.builder.SpringApplicationBuilder;
 import org.springframework.boot.test.context.TestConfiguration;
@@ -52,6 +59,7 @@ class InstanceOwnershipLifecycleTests {
 			stalledExit.countDown();
 		}
 		StalledExitConfiguration.workerEntered = null;
+		HeldStartConfiguration.release();
 		if (activeContext != null) {
 			activeContext.close();
 		}
@@ -185,6 +193,53 @@ class InstanceOwnershipLifecycleTests {
 			workerRelease.countDown();
 			closer.shutdownNow();
 		}
+	}
+
+	@Test
+	void shutdownDeadlineBoundsHeldStartPermitAndPreservesRecoveryPath() throws Exception {
+		String databaseUrl = PostgresTestSupport.createIsolatedDatabase("ragent_permit_deadline");
+		CountDownLatch startEntered = new CountDownLatch(1);
+		CountDownLatch releaseStart = new CountDownLatch(1);
+		HeldStartConfiguration.arm(startEntered, releaseStart);
+		activeContext = startWeb(databaseUrl, null, "300ms", HeldStartConfiguration.class);
+		JdbcClient jdbc = JdbcClient.create(dataSource(databaseUrl));
+		insertAccount(jdbc);
+		SingleInstanceGuard guard = activeContext.getBean(SingleInstanceGuard.class);
+		UUID instanceId = guard.instanceId();
+		UUID conversationId = UUID.randomUUID();
+		activeContext.getBean(ChatService.class)
+			.start(account(), new ChatRequest(conversationId, UUID.randomUUID(), true,
+					"Synthetic held start permit"));
+		assertThat(startEntered.await(5, TimeUnit.SECONDS)).isTrue();
+
+		long startedAt = System.nanoTime();
+		activeContext.getBean(InstanceRuntimeLifecycle.class).stop();
+		long elapsed = System.nanoTime() - startedAt;
+		assertThat(elapsed).isLessThan(Duration.ofSeconds(2).toNanos());
+		assertThat(guard.isReady()).isFalse();
+		assertThatThrownBy(guard::requireReady)
+			.isInstanceOf(ChatApiException.class);
+		assertThat(currentOccupancy(jdbc)).contains(instanceId);
+		assertStartupRejected(databaseUrl, "already owns the database runtime lock");
+
+		releaseStart.countDown();
+		await(() -> !activeContext.getBean(ChatStore.class)
+			.hasActiveExecution(PostgresIntegrationTest.TEST_ACCOUNT_ID, conversationId),
+				Duration.ofSeconds(5));
+		activeContext.close();
+		activeContext = null;
+		assertThat(currentOccupancy(jdbc)).contains(instanceId);
+
+		runMaintenance(databaseUrl, "release-instance", instanceId.toString());
+		assertThat(currentOccupancy(jdbc)).isEmpty();
+		ConfigurableApplicationContext replacement = startWeb(databaseUrl, null);
+		try {
+			assertThat(replacement.getBean(SingleInstanceGuard.class).isReady()).isTrue();
+		}
+		finally {
+			replacement.close();
+		}
+		assertThat(currentOccupancy(jdbc)).isEmpty();
 	}
 
 	@Test
@@ -364,6 +419,10 @@ class InstanceOwnershipLifecycleTests {
 	}
 
 	private void assertBlockedStartupProcess(String databaseUrl) throws Exception {
+		assertStartupRejected(databaseUrl, "Previous Ragent Next instance occupancy is still active");
+	}
+
+	private void assertStartupRejected(String databaseUrl, String expectedMessage) throws Exception {
 		Path java = Path.of(System.getProperty("java.home"), "bin",
 				System.getProperty("os.name").toLowerCase().contains("win") ? "java.exe" : "java");
 		Process process = new ProcessBuilder(java.toString(), "-cp",
@@ -391,7 +450,7 @@ class InstanceOwnershipLifecycleTests {
 		}
 		assertThat(process.exitValue()).isNotZero();
 		assertThat(output.get(5, TimeUnit.SECONDS))
-			.contains("Previous Ragent Next instance occupancy is still active");
+			.contains(expectedMessage);
 	}
 
 	private void runMaintenance(String databaseUrl, String command, String instanceId) {
@@ -467,6 +526,103 @@ class InstanceOwnershipLifecycleTests {
 			Thread.sleep(25);
 		}
 		assertThat(condition.getAsBoolean()).isTrue();
+	}
+
+	@TestConfiguration
+	static class HeldStartConfiguration {
+
+		private static volatile CountDownLatch startEntered;
+		private static volatile CountDownLatch releaseStart;
+
+		private static void arm(CountDownLatch entered, CountDownLatch release) {
+			startEntered = entered;
+			releaseStart = release;
+		}
+
+		private static void release() {
+			CountDownLatch release = releaseStart;
+			if (release != null) {
+				release.countDown();
+			}
+			startEntered = null;
+			releaseStart = null;
+		}
+
+		@Bean
+		@Primary
+		ChatModelClient heldStartClient(@Qualifier("chatModelClient") ChatModelClient delegate) {
+			return new HeldStartClient(delegate);
+		}
+	}
+
+	static final class HeldStartClient implements ChatModelClient {
+
+		private final ChatModelClient delegate;
+
+		HeldStartClient(ChatModelClient delegate) {
+			this.delegate = delegate;
+		}
+
+		@Override
+		public ChatModelCall start(ChatModelRequest request, Duration timeout) {
+			CountDownLatch entered = HeldStartConfiguration.startEntered;
+			if (entered != null) {
+				entered.countDown();
+			}
+			CountDownLatch release = HeldStartConfiguration.releaseStart;
+			if (release != null) {
+				boolean interrupted = false;
+				while (true) {
+					try {
+						release.await();
+						break;
+					}
+					catch (InterruptedException exception) {
+						interrupted = true;
+					}
+				}
+				if (interrupted) {
+					Thread.currentThread().interrupt();
+				}
+			}
+			return new ImmediateFailedCall();
+		}
+
+		@Override
+		public DispatchProfile dispatchProfile() {
+			return delegate.dispatchProfile();
+		}
+
+		@Override
+		public String prepareMessage(ChatRequest request, String normalizedMessage) {
+			return delegate.prepareMessage(request, normalizedMessage);
+		}
+
+		@Override
+		public ChatMode mode() {
+			return delegate.mode();
+		}
+
+		@Override
+		public List<ChatFixture> fixtures() {
+			return delegate.fixtures();
+		}
+	}
+
+	private static final class ImmediateFailedCall implements ChatModelCall {
+
+		@Override
+		public ChatModelEvent next(Duration timeout) {
+			return new Failed(FailureKind.REJECTED);
+		}
+
+		@Override
+		public void awaitTransportExit() {
+		}
+
+		@Override
+		public void close() {
+		}
 	}
 
 	@TestConfiguration
