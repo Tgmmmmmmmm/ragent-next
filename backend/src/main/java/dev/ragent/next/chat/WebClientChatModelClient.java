@@ -24,6 +24,8 @@ import org.springframework.http.MediaType;
 import org.springframework.http.client.reactive.ReactorClientHttpConnector;
 import org.springframework.web.reactive.function.client.ClientResponse;
 import org.springframework.web.reactive.function.client.WebClient;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import reactor.core.Disposable;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
@@ -39,6 +41,7 @@ final class WebClientChatModelClient implements ChatModelClient {
 	static final int MAX_EVENTS = 1024;
 
 	private static final int MODEL_EVENT_CAPACITY = MAX_EVENTS + 2;
+	private static final Logger log = LoggerFactory.getLogger(WebClientChatModelClient.class);
 
 	private final WebClient webClient;
 	private final ObjectMapper objectMapper;
@@ -146,10 +149,38 @@ final class WebClientChatModelClient implements ChatModelClient {
 
 		private Flux<ChatModelEvent> responseBody(ClientResponse response, ParserState parser) {
 			if (!response.statusCode().is2xxSuccessful()) {
-				return response.releaseBody()
-					.thenMany(Flux.error(new ModelHttpException(response.statusCode().value())));
+				int status = response.statusCode().value();
+				return response.bodyToMono(String.class)
+					.defaultIfEmpty("")
+					.onErrorReturn("")
+					.flatMapMany(body -> {
+						log.warn("Provider rejected request: status={} code={}", status,
+								providerErrorCode(body));
+						return Flux.error(new ModelHttpException(status));
+					});
 			}
 			return response.bodyToFlux(DataBuffer.class).concatMapIterable(parser::feed);
+		}
+
+		private String providerErrorCode(String body) {
+			if (body == null || body.isBlank()) {
+				return "unavailable";
+			}
+			try {
+				JsonNode error = objectMapper.readTree(body).path("error");
+				String code = error.path("code").asText("");
+				if (code.isBlank()) {
+					code = error.path("type").asText("");
+				}
+				String sanitized = code.replaceAll("[^A-Za-z0-9_.-]", "");
+				if (sanitized.isBlank()) {
+					return "redacted";
+				}
+				return sanitized.length() > 64 ? sanitized.substring(0, 64) : sanitized;
+			}
+			catch (RuntimeException exception) {
+				return "unparsed";
+			}
 		}
 
 		private void enqueue(ChatModelEvent event) {

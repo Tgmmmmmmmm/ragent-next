@@ -4,9 +4,13 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.time.Duration;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import dev.ragent.next.chat.ChatModelClient.ChatModelCall;
 import dev.ragent.next.chat.ChatModelClient.ChatModelEvent;
 import dev.ragent.next.chat.ChatModelClient.ChatModelRequest;
@@ -17,6 +21,7 @@ import dev.ragent.next.chat.ChatModelClient.PreparedRequest;
 import dev.ragent.next.chat.ChatModelClient.Text;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
+import org.slf4j.LoggerFactory;
 
 @Timeout(30)
 class WebClientChatModelClientTests {
@@ -279,6 +284,40 @@ class WebClientChatModelClientTests {
 			assertFailed(collect(call(stub.baseUrl(), Duration.ofSeconds(3))), FailureKind.REJECTED);
 			assertThat(stub.requestCount()).isEqualTo(1);
 		}
+	}
+
+	@Test
+	void logsRejectedStatusAndSafeCodeWithoutProviderBodyMessage() throws Exception {
+		Logger logger = (Logger) LoggerFactory.getLogger(WebClientChatModelClient.class);
+		ListAppender<ILoggingEvent> appender = new ListAppender<>();
+		appender.start();
+		logger.addAppender(appender);
+		try (var stub = DeterministicOpenAiStub.start((exchange, request) -> {
+			byte[] body = ("{\"error\":{\"message\":\"PROVIDER_BODY_SECRET\","
+					+ "\"type\":\"invalid_request_error\",\"code\":\"invalid_api_key\"}}")
+				.getBytes(StandardCharsets.UTF_8);
+			exchange.getResponseHeaders().set("Content-Type", "application/json");
+			exchange.sendResponseHeaders(401, body.length);
+			exchange.getResponseBody().write(body);
+		})) {
+			assertFailed(collect(call(stub.baseUrl(), Duration.ofSeconds(3))), FailureKind.REJECTED);
+			assertThat(appender.list)
+				.anyMatch(event -> event.getFormattedMessage().contains("status=401"));
+			assertThat(appender.list)
+				.anyMatch(event -> event.getFormattedMessage().contains("code=invalid_api_key"));
+			assertThat(appender.list)
+				.noneMatch(event -> event.getFormattedMessage().contains("PROVIDER_BODY_SECRET"));
+		}
+		finally {
+			logger.detachAppender(appender);
+			appender.stop();
+		}
+	}
+
+	@Test
+	void liveContractKeepsCompletionPathOutOfBaseUrl() {
+		assertThat(ProductLiveContract.API_BASE_URL + "/chat/completions")
+			.isEqualTo(ProductLiveContract.CHAT_COMPLETIONS_URI.toString());
 	}
 
 	@Test
