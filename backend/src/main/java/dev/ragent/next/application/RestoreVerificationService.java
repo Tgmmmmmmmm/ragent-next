@@ -1,7 +1,17 @@
 package dev.ragent.next.application;
 
+import java.math.BigDecimal;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Savepoint;
+import java.sql.Statement;
+import java.sql.Timestamp;
+import java.time.Instant;
 import java.util.List;
 import java.util.Set;
+import java.util.UUID;
 
 import javax.sql.DataSource;
 
@@ -12,6 +22,39 @@ import org.springframework.stereotype.Service;
 
 @Service
 public class RestoreVerificationService {
+
+	private static final String TRIGGER_NAME = "live_grant_revocation_guard";
+	private static final String FUNCTION_NAME = "ragent_guard_live_grant_revocation";
+	private static final String CONSTRAINT_NAME = "live_grant_revocation_fact";
+	private static final int EXPECTED_TRIGGER_TYPE = 23;
+	private static final String EXPECTED_TRIGGER_DEFINITION =
+			"CREATE TRIGGER live_grant_revocation_guard BEFORE INSERT OR UPDATE ON live_grant "
+					+ "FOR EACH ROW EXECUTE FUNCTION ragent_guard_live_grant_revocation()";
+	private static final String EXPECTED_FUNCTION_DEFINITION = normalizeWhitespace("""
+			CREATE OR REPLACE FUNCTION public.ragent_guard_live_grant_revocation()
+			 RETURNS trigger
+			 LANGUAGE plpgsql
+			AS $function$
+			begin
+			    if tg_op = 'UPDATE'
+			            and (old.state = 'REVOKED' or old.revoked_at is not null) then
+			        raise exception 'A revoked live grant is terminal and cannot be updated'
+			            using errcode = '23514';
+			    end if;
+
+			    if new.state = 'REVOKED' then
+			        new.revoked_at := coalesce(new.revoked_at, clock_timestamp());
+			    elsif new.revoked_at is not null then
+			        raise exception 'revoked_at requires the REVOKED grant state'
+			            using errcode = '23514';
+			    end if;
+
+			    return new;
+			end;
+			$function$
+			""");
+	private static final String EXPECTED_CONSTRAINT_DEFINITION =
+			"CHECK ((state::text = 'REVOKED'::text) = (revoked_at IS NOT NULL))";
 
 	private static final Set<String> LIVE_GRANT_COLUMNS = Set.of(
 			"id", "grant_key", "environment", "provider", "model", "data_policy", "state",
@@ -73,22 +116,7 @@ public class RestoreVerificationService {
 		requireTable("live_grant");
 		requireColumns("live_grant", LIVE_GRANT_COLUMNS);
 		requireColumns("product_budget_guard", PRODUCT_GUARD_COLUMNS);
-		requireObject("""
-				select count(*)
-				from pg_trigger t
-				join pg_class c on c.oid = t.tgrelid
-				join pg_namespace n on n.oid = c.relnamespace
-				where n.nspname = 'public'
-					and c.relname = 'live_grant'
-					and t.tgname = 'live_grant_revocation_guard'
-					and not t.tgisinternal
-				""", "V5 revoked-grant trigger");
-		requireObject("""
-				select count(*)
-				from pg_constraint
-				where conname = 'live_grant_revocation_fact'
-					and conrelid = 'public.live_grant'::regclass
-				""", "V5 revoked-grant constraint");
+		verifyRevocationMetadata();
 
 		String guardState = jdbc.sql("""
 				select state from product_budget_guard where id = 1
@@ -112,9 +140,11 @@ public class RestoreVerificationService {
 			throw new IllegalStateException(
 					"Restored database still contains an ACTIVE PRODUCT grant");
 		}
+		verifyRevocationBehavior();
 		return "restoreValidation=PASS flywayVersion=5 checksum=PASS "
 				+ "productGuard=FROZEN activeProductGrants=0 "
-				+ "revokedAt=PRESENT revocationTrigger=PRESENT revocationConstraint=PRESENT";
+				+ "revokedAt=PRESENT revocationTrigger=SEMANTIC_PASS "
+				+ "revocationConstraint=SEMANTIC_PASS revocationProbe=ROLLED_BACK";
 	}
 
 	private void requireTable(String table) {
@@ -142,11 +172,289 @@ public class RestoreVerificationService {
 		}
 	}
 
-	private void requireObject(String sql, String description) {
-		Long count = jdbc.sql(sql).query(Long.class).single();
-		if (count == null || count == 0) {
+	private void verifyRevocationMetadata() {
+		TriggerMetadata trigger = jdbc.sql("""
+				select t.tgenabled,
+					t.tgisinternal,
+					t.tgtype,
+					tn.nspname as table_schema,
+					tc.relname as table_name,
+					pn.nspname as function_schema,
+					p.proname as function_name,
+					p.prorettype::regtype::text as return_type,
+					l.lanname as language,
+					pg_get_triggerdef(t.oid, true) as trigger_definition,
+					pg_get_functiondef(p.oid) as function_definition
+				from pg_trigger t
+				join pg_class tc on tc.oid = t.tgrelid
+				join pg_namespace tn on tn.oid = tc.relnamespace
+				join pg_proc p on p.oid = t.tgfoid
+				join pg_namespace pn on pn.oid = p.pronamespace
+				join pg_language l on l.oid = p.prolang
+				where tn.nspname = 'public'
+					and tc.relname = 'live_grant'
+					and t.tgname = :triggerName
+					and not t.tgisinternal
+				""")
+			.param("triggerName", TRIGGER_NAME)
+			.query((rs, row) -> new TriggerMetadata(
+					rs.getString("tgenabled"),
+					rs.getBoolean("tgisinternal"),
+					rs.getInt("tgtype"),
+					rs.getString("table_schema"),
+					rs.getString("table_name"),
+					rs.getString("function_schema"),
+					rs.getString("function_name"),
+					rs.getString("return_type"),
+					rs.getString("language"),
+					rs.getString("trigger_definition"),
+					rs.getString("function_definition")))
+			.optional()
+			.orElseThrow(() -> new IllegalStateException(
+					"Restored database is missing the V5 revoked-grant trigger"));
+
+		if (!"O".equals(trigger.enabled())
+				|| trigger.internal()
+				|| trigger.type() != EXPECTED_TRIGGER_TYPE
+				|| !"public".equals(trigger.tableSchema())
+				|| !"live_grant".equals(trigger.tableName())
+				|| !"public".equals(trigger.functionSchema())
+				|| !FUNCTION_NAME.equals(trigger.functionName())
+				|| !"trigger".equals(trigger.returnType())
+				|| !"plpgsql".equals(trigger.language())) {
 			throw new IllegalStateException(
-					"Restored database is missing " + description);
+					"Restored V5 revoked-grant trigger metadata is invalid");
 		}
+		if (!EXPECTED_TRIGGER_DEFINITION.equals(normalizeWhitespace(trigger.definition()))) {
+			throw new IllegalStateException(
+					"Restored V5 revoked-grant trigger definition is invalid");
+		}
+		String normalizedFunctionDefinition = normalizeWhitespace(trigger.functionDefinition());
+		if (!EXPECTED_FUNCTION_DEFINITION.equals(normalizedFunctionDefinition)) {
+			throw new IllegalStateException(
+					"Restored V5 revoked-grant trigger function definition is invalid"
+							+ " expectedLength=" + EXPECTED_FUNCTION_DEFINITION.length()
+							+ " actualLength=" + normalizedFunctionDefinition.length());
+		}
+
+		ConstraintMetadata constraint = jdbc.sql("""
+				select c.contype,
+					c.convalidated,
+					n.nspname as table_schema,
+					t.relname as table_name,
+					pg_get_constraintdef(c.oid, true) as constraint_definition
+				from pg_constraint c
+				join pg_class t on t.oid = c.conrelid
+				join pg_namespace n on n.oid = t.relnamespace
+				where n.nspname = 'public'
+					and t.relname = 'live_grant'
+					and c.conname = :constraintName
+				""")
+			.param("constraintName", CONSTRAINT_NAME)
+			.query((rs, row) -> new ConstraintMetadata(
+					rs.getString("contype"),
+					rs.getBoolean("convalidated"),
+					rs.getString("table_schema"),
+					rs.getString("table_name"),
+					rs.getString("constraint_definition")))
+			.optional()
+			.orElseThrow(() -> new IllegalStateException(
+					"Restored database is missing the V5 revoked-grant constraint"));
+
+		if (!"c".equals(constraint.type())
+				|| !constraint.validated()
+				|| !"public".equals(constraint.tableSchema())
+				|| !"live_grant".equals(constraint.tableName())
+				|| !EXPECTED_CONSTRAINT_DEFINITION.equals(
+						normalizeWhitespace(constraint.definition()))) {
+			throw new IllegalStateException(
+					"Restored V5 revoked-grant constraint definition is invalid");
+		}
+	}
+
+	private void verifyRevocationBehavior() {
+		UUID activeGrantId = UUID.randomUUID();
+		UUID constraintProbeId = UUID.randomUUID();
+		String activeGrantKey = "restore-trigger-probe-" + activeGrantId;
+		String constraintProbeKey = "restore-constraint-probe-" + constraintProbeId;
+		try (Connection connection = dataSource.getConnection()) {
+			boolean previousAutoCommit = connection.getAutoCommit();
+			connection.setAutoCommit(false);
+			try {
+				insertProbeGrant(connection, activeGrantId, activeGrantKey, "ACTIVE", null);
+				try (PreparedStatement statement = connection.prepareStatement("""
+						update live_grant
+						set state = 'REVOKED',
+							state_reason = 'Synthetic restore verification',
+							updated_at = ?
+						where id = ?
+						""")) {
+					statement.setTimestamp(1, Timestamp.from(Instant.now()));
+					statement.setObject(2, activeGrantId);
+					if (statement.executeUpdate() != 1) {
+						throw new IllegalStateException(
+								"Unable to create a synthetic REVOKED grant for verification");
+					}
+				}
+				assertRevokedGrant(connection, activeGrantId);
+
+				assertRejectedMutatingUpdate(connection, activeGrantId, """
+						update live_grant set state = 'FROZEN', updated_at = ?
+						where id = ?
+						""");
+				assertRejectedMutatingUpdate(connection, activeGrantId, """
+						update live_grant set state = 'ACTIVE', updated_at = ?
+						where id = ?
+						""");
+				assertRejectedMutatingUpdate(connection, activeGrantId, """
+						update live_grant set revoked_at = null, updated_at = ?
+						where id = ?
+						""");
+				assertRejectedMutatingUpdate(connection, activeGrantId, """
+						update live_grant
+						set state = 'ACTIVE', revoked_at = null, updated_at = ?
+						where id = ?
+						""");
+				assertRevokedGrant(connection, activeGrantId);
+
+				Savepoint constraintSavepoint = connection.setSavepoint("restore_constraint_probe");
+				try {
+					try (Statement statement = connection.createStatement()) {
+						statement.execute(
+								"alter table public.live_grant disable trigger " + TRIGGER_NAME);
+					}
+					SQLException rejected = null;
+					try {
+						insertProbeGrant(connection, constraintProbeId, constraintProbeKey,
+								"ACTIVE", Timestamp.from(Instant.now()));
+					}
+					catch (SQLException exception) {
+						rejected = exception;
+					}
+					if (rejected == null
+							|| !"23514".equals(rejected.getSQLState())
+							|| !rejected.getMessage().contains(CONSTRAINT_NAME)) {
+						throw new IllegalStateException(
+								"V5 revocation CHECK constraint did not reject an inconsistent grant",
+								rejected);
+					}
+				}
+				finally {
+					connection.rollback(constraintSavepoint);
+				}
+
+				connection.rollback();
+				assertProbeRowsAbsent(connection, activeGrantKey, constraintProbeKey);
+			}
+			catch (SQLException | RuntimeException exception) {
+				connection.rollback();
+				throw exception;
+			}
+			finally {
+				connection.setAutoCommit(previousAutoCommit);
+			}
+		}
+		catch (SQLException exception) {
+			throw new IllegalStateException(
+					"Restored database failed the V5 revocation behavior probe", exception);
+		}
+	}
+
+	private void insertProbeGrant(Connection connection, UUID id, String grantKey, String state,
+			Timestamp revokedAt) throws SQLException {
+		try (PreparedStatement statement = connection.prepareStatement("""
+				insert into live_grant
+					(id, grant_key, environment, provider, model, data_policy, state,
+						valid_from, expires_at, max_calls, max_input_tokens_per_call,
+						max_output_tokens_per_call, max_cost_usd, input_usd_per_token,
+						output_usd_per_token, deadline_ms, budget_scope, rate_source,
+						rate_verified_on, cache_hit_input_usd_per_token,
+						cache_miss_input_usd_per_token, state_reason, created_at, updated_at,
+						revoked_at)
+				values (?, ?, 'PRODUCT', 'api.deepseek.com', 'deepseek-flash',
+					'PRODUCT_NON_SENSITIVE', ?, now() - interval '1 hour',
+					now() + interval '1 hour', 1, 32768, 4096,
+					?, 0.0000003, 0.0000012, 120000, 'product-global',
+					'https://api-docs.deepseek.com/quick_start/pricing/', current_date,
+					0.000000006, 0.0000003, null, now(), now(), ?)
+				""")) {
+			statement.setObject(1, id);
+			statement.setString(2, grantKey);
+			statement.setString(3, state);
+			statement.setBigDecimal(4, new BigDecimal("1.00"));
+			statement.setTimestamp(5, revokedAt);
+			statement.executeUpdate();
+		}
+	}
+
+	private void assertRevokedGrant(Connection connection, UUID id) throws SQLException {
+		try (PreparedStatement statement = connection.prepareStatement("""
+				select state, revoked_at is not null from live_grant where id = ?
+				""")) {
+			statement.setObject(1, id);
+			try (ResultSet result = statement.executeQuery()) {
+				if (!result.next()
+						|| !"REVOKED".equals(result.getString(1))
+						|| !result.getBoolean(2)) {
+					throw new IllegalStateException(
+							"V5 trigger did not establish a terminal REVOKED grant");
+				}
+			}
+		}
+	}
+
+	private void assertRejectedMutatingUpdate(Connection connection, UUID id, String sql)
+			throws SQLException {
+		Savepoint savepoint = connection.setSavepoint("restore_update_probe");
+		try {
+			SQLException rejected = null;
+			try (PreparedStatement statement = connection.prepareStatement(sql)) {
+				statement.setTimestamp(1, Timestamp.from(Instant.now()));
+				statement.setObject(2, id);
+				statement.executeUpdate();
+			}
+			catch (SQLException exception) {
+				rejected = exception;
+			}
+			if (rejected == null
+					|| !"23514".equals(rejected.getSQLState())
+					|| !rejected.getMessage().contains(
+							"A revoked live grant is terminal and cannot be updated")) {
+				throw new IllegalStateException(
+						"V5 trigger did not reject an illegal revoked-grant mutation",
+						rejected);
+			}
+		}
+		finally {
+			connection.rollback(savepoint);
+		}
+	}
+
+	private void assertProbeRowsAbsent(Connection connection, String... grantKeys)
+			throws SQLException {
+		try (PreparedStatement statement = connection.prepareStatement("""
+				select count(*) from live_grant where grant_key = any (?)
+				""")) {
+			statement.setArray(1, connection.createArrayOf("varchar", grantKeys));
+			try (ResultSet result = statement.executeQuery()) {
+				if (!result.next() || result.getLong(1) != 0) {
+					throw new IllegalStateException(
+							"V5 revocation behavior probe left persistent grants");
+				}
+			}
+		}
+	}
+
+	private static String normalizeWhitespace(String value) {
+		return value == null ? "" : value.replaceAll("\\s+", " ").trim();
+	}
+
+	private record TriggerMetadata(String enabled, boolean internal, int type, String tableSchema,
+			String tableName, String functionSchema, String functionName, String returnType,
+			String language, String definition, String functionDefinition) {
+	}
+
+	private record ConstraintMetadata(String type, boolean validated, String tableSchema,
+			String tableName, String definition) {
 	}
 }
