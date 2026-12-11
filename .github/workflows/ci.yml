@@ -182,6 +182,217 @@ jobs:
         working-directory: frontend
         run: npm run build
 
+  postgres-maintenance-security:
+    name: PostgreSQL Maintenance Security
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    env:
+      RAGENT_VERSION: ci-${{ github.sha }}
+      APP_IMAGE: ragent-next:ci-${{ github.sha }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Verify checked-out commit
+        shell: bash
+        run: |
+          set -euo pipefail
+          actual_commit="$(git rev-parse HEAD)"
+          actual_tree="$(git rev-parse HEAD^{tree})"
+          echo "GITHUB_SHA=${GITHUB_SHA}"
+          echo "GITHUB_HEAD_SHA=${GITHUB_HEAD_SHA:-not-set}"
+          echo "GITHUB_BASE_SHA=${GITHUB_BASE_SHA:-not-set}"
+          echo "CHECKED_OUT_COMMIT=${actual_commit}"
+          echo "CHECKED_OUT_TREE=${actual_tree}"
+          test "${actual_commit}" = "${GITHUB_SHA}"
+          test -z "$(git status --porcelain)"
+          {
+            echo "TESTED_COMMIT=${actual_commit}"
+            echo "TESTED_TREE=${actual_tree}"
+            echo "EVENT_NAME=${GITHUB_EVENT_NAME}"
+          } >> "${GITHUB_STEP_SUMMARY}"
+
+      - name: Start PostgreSQL 17 and initialize V5 schema
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker compose up --detach --wait --build postgres app
+          docker compose exec -T postgres psql -U ragent -d ragent \
+            -v ON_ERROR_STOP=1 -Atc "select version from flyway_schema_history where version = '5' and success"
+          docker compose stop app
+          docker compose rm --force app
+          occupancy="$(docker compose exec -T postgres psql -U ragent -d ragent \
+            -v ON_ERROR_STOP=1 -Atc 'select count(*) from ragent_runtime.instance_occupancy')"
+          echo "POSTGRESQL_OCCUPANCY_AFTER_CLEAN_STOP=${occupancy}"
+          test "${occupancy}" = "0"
+
+      - name: Verify maintenance toolchain
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          if ($PSVersionTable.PSVersion.Major -ne 7) {
+              throw "PowerShell 7 is required; found $($PSVersionTable.PSVersion)"
+          }
+          Write-Output "POWERSHELL_VERSION=$($PSVersionTable.PSVersion)"
+          Write-Output "DOCKER_VERSION=$(& docker version --format '{{.Server.Version}}')"
+          Write-Output "DOCKER_COMPOSE_VERSION=$(& docker compose version --short)"
+
+          $postgresContainer = (& docker compose ps -q postgres).Trim()
+          if ([string]::IsNullOrWhiteSpace($postgresContainer)) {
+              throw 'PostgreSQL container is not running'
+          }
+          $postgresVersion = (& docker exec $postgresContainer postgres --version).Trim()
+          $pgDumpVersion = (& docker exec $postgresContainer pg_dump --version).Trim()
+          $pgRestoreVersion = (& docker exec $postgresContainer pg_restore --version).Trim()
+          Write-Output "POSTGRESQL_VERSION=$postgresVersion"
+          Write-Output "PG_DUMP_VERSION=$pgDumpVersion"
+          Write-Output "PG_RESTORE_VERSION=$pgRestoreVersion"
+          if ($postgresVersion -notmatch '\s17\.' -or
+              $pgDumpVersion -notmatch '\s17\.' -or
+              $pgRestoreVersion -notmatch '\s17\.') {
+              throw 'PostgreSQL client and server tools must all be version 17'
+          }
+
+          $probeDirectory = Join-Path ([IO.Path]::GetTempPath()) (
+              'ragent-ci-maintenance-{0}' -f [Guid]::NewGuid().ToString('N')
+          )
+          [void][IO.Directory]::CreateDirectory($probeDirectory)
+          $probeFile = Join-Path $probeDirectory 'probe.txt'
+          try {
+              [IO.File]::WriteAllText($probeFile, 'synthetic-ci-probe')
+              $readBack = [IO.File]::ReadAllText($probeFile)
+              if ($readBack -ne 'synthetic-ci-probe') {
+                  throw 'Temporary file read/write verification failed'
+              }
+              Write-Output "TEMP_DIRECTORY=$probeDirectory"
+              Write-Output "TEMP_FILE_READ_WRITE=PASS"
+          }
+          finally {
+              if ([IO.Directory]::Exists($probeDirectory)) {
+                  [IO.Directory]::Delete($probeDirectory, $true)
+              }
+          }
+
+      - name: Run PostgreSQL maintenance security tests
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $postgresContainer = (& docker compose ps -q postgres).Trim()
+          $backupLog = Join-Path $env:RUNNER_TEMP 'postgres-maintenance.log'
+          $restoreLog = Join-Path $env:RUNNER_TEMP 'postgres-restore-verification.log'
+
+          & pwsh -NoProfile -File scripts/postgres-maintenance.tests.ps1 `
+              -PostgresContainer $postgresContainer `
+              -AppImage $env:APP_IMAGE `
+              -AppStartupDelaySeconds 3 2>&1 | Tee-Object -FilePath $backupLog
+          $backupExitCode = $LASTEXITCODE
+
+          & pwsh -NoProfile -File scripts/postgres-restore-verification.tests.ps1 `
+              -PostgresContainer $postgresContainer `
+              -AppImage $env:APP_IMAGE 2>&1 | Tee-Object -FilePath $restoreLog
+          $restoreExitCode = $LASTEXITCODE
+
+          function Get-TestFileCount {
+              param([string]$Path, [string]$Pattern)
+              return @(Select-String -LiteralPath $Path -Pattern $Pattern).Count
+          }
+
+          $failures = [System.Collections.Generic.List[string]]::new()
+          $suiteResults = @(
+              [pscustomobject]@{
+                  Name = 'Backup'
+                  Path = $backupLog
+                  ExpectedTotal = 8
+                  ExitCode = $backupExitCode
+              },
+              [pscustomobject]@{
+                  Name = 'RestoreVerify'
+                  Path = $restoreLog
+                  ExpectedTotal = 27
+                  ExitCode = $restoreExitCode
+              }
+          )
+          $totalPass = 0
+          $totalFail = 0
+          $totalSkipped = 0
+          foreach ($suite in $suiteResults) {
+              $pass = Get-TestFileCount -Path $suite.Path -Pattern '^PASS '
+              $fail = Get-TestFileCount -Path $suite.Path -Pattern '^FAIL '
+              $skipped = (Get-TestFileCount -Path $suite.Path -Pattern '^SKIP ') +
+                  (Get-TestFileCount -Path $suite.Path -Pattern '^SKIPPED ')
+              $total = $pass + $fail + $skipped
+              Write-Output (
+                  "TEST_SUITE=$($suite.Name) TOTAL=$total PASS=$pass FAIL=$fail " +
+                  "SKIPPED=$skipped EXIT_CODE=$($suite.ExitCode)"
+              )
+              $totalPass += $pass
+              $totalFail += $fail
+              $totalSkipped += $skipped
+              if ($suite.ExitCode -ne 0) {
+                  $failures.Add("$($suite.Name) returned exit code $($suite.ExitCode)")
+              }
+              if ($total -ne $suite.ExpectedTotal -or
+                  $pass -ne $suite.ExpectedTotal -or $fail -ne 0 -or $skipped -ne 0) {
+                  $failures.Add(
+                      "$($suite.Name) expected $($suite.ExpectedTotal) PASS, 0 FAIL, 0 SKIPPED"
+                  )
+              }
+          }
+          Write-Output (
+              "TOTAL_TESTS=$($totalPass + $totalFail + $totalSkipped) " +
+              "TOTAL_PASS=$totalPass TOTAL_FAIL=$totalFail TOTAL_SKIPPED=$totalSkipped"
+          )
+
+          $restoreOutput = Get-Content -LiteralPath $restoreLog -Raw
+          $requiredRestoreCases = @(
+              'PASS normal V5 backup verifies with case-insensitive SHA',
+              'PASS attack fixture harness rejects failed mutations and unchanged databases',
+              'PASS restore failure assertion rejects a successful restore',
+              'PASS missing malformed and wrong SHA never invoke pg_restore',
+              'PASS verified private snapshot survives post-hash source and snapshot replacement attempts',
+              'PASS concurrent source writes during private snapshot are blocked',
+              'PASS matching SHA of a corrupt archive reports pg_restore failure',
+              'PASS symbolic link and Windows reparse backup paths are rejected',
+              'PASS implausible V5 protection is rejected: noopfunction',
+              'PASS implausible V5 protection is rejected: truecheck',
+              'PASS implausible V5 protection is rejected: disabledtrigger',
+              'PASS implausible V5 protection is rejected: wrongfunction',
+              'PASS implausible V5 protection is rejected: notvalid',
+              'PASS implausible V5 protection is rejected: wrongcheck',
+              'PASS implausible V5 protection is rejected: wrongschema',
+              'PASS implausible V5 protection is rejected: wrongtable'
+          )
+          foreach ($requiredCase in $requiredRestoreCases) {
+              if (-not $restoreOutput.Contains($requiredCase, [StringComparison]::Ordinal)) {
+                  $failures.Add("Required attack regression did not pass: $requiredCase")
+              }
+          }
+          if ($totalPass -ne 35 -or $totalFail -ne 0 -or $totalSkipped -ne 0) {
+              $failures.Add('The complete 35-test security suite did not fully pass')
+          }
+          if ($failures.Count -gt 0) {
+              $failures | ForEach-Object { Write-Output "ERROR $_" }
+              throw 'PostgreSQL maintenance security validation failed'
+          }
+          Write-Output 'POSTGRES_MAINTENANCE_SECURITY=PASS'
+
+      - name: Show maintenance diagnostics
+        if: failure()
+        shell: bash
+        run: |
+          docker compose ps --all
+          docker compose logs --no-color postgres app || true
+          docker ps --all --filter name=ragent-backup-startup- --format \
+            'table {{.Names}}\t{{.Status}}\t{{.Image}}'
+
+      - name: Stop maintenance environment
+        if: always()
+        shell: bash
+        run: docker compose down --volumes --remove-orphans
+
   fake-chat-e2e:
     name: Fake Chat E2E
     runs-on: ubuntu-latest
