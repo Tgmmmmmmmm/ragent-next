@@ -2,6 +2,11 @@ package dev.ragent.next.chat;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.hamcrest.Matchers.containsString;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.asyncDispatch;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.request;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.io.IOException;
@@ -21,8 +26,11 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.context.annotation.Primary;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
 import tools.jackson.databind.ObjectMapper;
 
 @SpringBootTest(properties = "app.chat.deadline=5s")
@@ -116,6 +124,50 @@ class ProductLiveHttpStubTests extends PostgresIntegrationTest {
 		assertThat(count("select count(*) from chat_run")).isZero();
 		assertThat(count("select count(*) from model_attempt")).isZero();
 		assertThat(stub.requestCount()).isZero();
+	}
+
+	@Test
+	void externalProviderConfirmationRequiresAPlainJsonBooleanBeforeAdmission()
+			throws Exception {
+		ChatTestSupport.CsrfProof csrf = ChatTestSupport.nonce(mockMvc, objectMapper);
+		List<String> invalidValues = List.of(
+				"\"true\"", "\"false\"", "1", "0", "{}", "[]", "null");
+		for (String invalid : invalidValues) {
+			int runsBefore = count("select count(*) from chat_run");
+			int attemptsBefore = count("select count(*) from model_attempt");
+			mockMvc.perform(rawLiveRequest(csrf, UUID.randomUUID(), UUID.randomUUID(), invalid))
+				.andExpect(status().isBadRequest())
+				.andExpect(content().string(containsString("invalid_request")));
+			assertThat(count("select count(*) from chat_run")).isEqualTo(runsBefore);
+			assertThat(count("select count(*) from model_attempt")).isEqualTo(attemptsBefore);
+			assertThat(stub.requestCount()).isZero();
+		}
+
+		int runsBefore = count("select count(*) from chat_run");
+		mockMvc.perform(rawLiveRequest(csrf, UUID.randomUUID(), UUID.randomUUID(), null))
+			.andExpect(status().isBadRequest())
+			.andExpect(content().string(containsString("invalid_request")));
+		assertThat(count("select count(*) from chat_run")).isEqualTo(runsBefore);
+		assertThat(stub.requestCount()).isZero();
+
+		mockMvc.perform(rawLiveRequest(csrf, UUID.randomUUID(), UUID.randomUUID(), "false"))
+			.andExpect(status().isBadRequest())
+			.andExpect(content().string(
+					containsString("external_provider_confirmation_required")));
+		assertThat(count("select count(*) from chat_run")).isEqualTo(runsBefore);
+		assertThat(stub.requestCount()).isZero();
+
+		MvcResult pending = mockMvc
+			.perform(rawLiveRequest(csrf, UUID.randomUUID(), UUID.randomUUID(), "true"))
+			.andExpect(request().asyncStarted())
+			.andReturn();
+		pending.getAsyncResult(5_000);
+		MvcResult completed = mockMvc.perform(asyncDispatch(pending))
+			.andExpect(status().isOk())
+			.andReturn();
+		assertThat(completed.getResponse().getContentAsString())
+			.contains("event:done");
+		assertThat(stub.requestCount()).isEqualTo(1);
 	}
 
 	@Test
@@ -411,6 +463,25 @@ class ProductLiveHttpStubTests extends PostgresIntegrationTest {
 
 	private int count(String sql) {
 		return jdbc.sql(sql).query(Integer.class).single();
+	}
+
+	private static org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder
+			rawLiveRequest(ChatTestSupport.CsrfProof csrf, UUID conversationId, UUID runId,
+					String externalProviderConfirmed) {
+		String confirmation = externalProviderConfirmed == null
+				? "" : ",\"externalProviderConfirmed\":" + externalProviderConfirmed;
+		String body = "{\"conversationId\":\"" + conversationId
+				+ "\",\"runId\":\"" + runId
+				+ "\",\"newConversation\":true,\"message\":\"Synthetic strict boolean\""
+				+ ",\"fixtureId\":null,\"confirmedMode\":\"LIVE\"" + confirmation + "}";
+		return post("/api/chat")
+			.header(HttpHeaders.HOST, ChatTestSupport.HOST)
+			.header(HttpHeaders.ORIGIN, ChatTestSupport.ORIGIN)
+			.header(ChatTestSupport.CSRF_HEADER, csrf.token())
+			.cookie(csrf.cookie())
+			.with(ChatTestSupport.account())
+			.contentType(MediaType.APPLICATION_JSON)
+			.content(body);
 	}
 
 	private record Settlement(BigDecimal cost, long input, int output, int cached) {
