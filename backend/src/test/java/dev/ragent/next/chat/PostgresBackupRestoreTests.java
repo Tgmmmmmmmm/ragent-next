@@ -71,9 +71,30 @@ class PostgresBackupRestoreTests {
 
 	@Test
 	void validatesLoginIsolationHistoryBudgetAndRecoveryAfterRealRestore() throws Exception {
+		Flyway.configure()
+			.dataSource(RESTORED_URL, PostgresTestSupport.username(), PostgresTestSupport.password())
+			.locations("classpath:db/migration")
+			.load()
+			.validate();
 		assertThat(jdbc.sql("select version from flyway_schema_history where success order by installed_rank desc limit 1")
 			.query(String.class)
-			.single()).isEqualTo("4");
+			.single()).isEqualTo("5");
+		assertThat(jdbc.sql("""
+				select count(*)
+				from information_schema.columns
+				where table_schema = 'public' and table_name = 'live_grant'
+					and column_name = 'revoked_at'
+				""").query(Integer.class).single()).isEqualTo(1);
+		assertThat(jdbc.sql("""
+				select count(*)
+				from pg_trigger
+				where tgname = 'live_grant_revocation_guard' and not tgisinternal
+				""").query(Integer.class).single()).isEqualTo(1);
+		assertThat(jdbc.sql("""
+				select count(*)
+				from pg_constraint
+				where conname = 'live_grant_revocation_fact'
+				""").query(Integer.class).single()).isEqualTo(1);
 
 		ChatTestSupport.LoginResult alice = ChatTestSupport.login(mockMvc, objectMapper, "backup-alice",
 				PASSWORD);

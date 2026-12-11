@@ -40,11 +40,13 @@ public class AccountMaintenanceRunner implements ApplicationRunner {
 	private final JdbcClient jdbc;
 	private final InstanceOccupancyStore instanceOccupancy;
 	private final ProductGrantMaintenanceService productGrants;
+	private final RestoreVerificationService restoreVerification;
 
 	public AccountMaintenanceRunner(AccountMaintenanceProperties properties, AccountRepository accounts,
 			AccountChatCoordinator coordinator, PasswordEncoder passwordEncoder, Clock clock,
 			ApplicationContext context, Environment environment, JdbcClient jdbc,
-			InstanceOccupancyStore instanceOccupancy, ProductGrantMaintenanceService productGrants) {
+			InstanceOccupancyStore instanceOccupancy, ProductGrantMaintenanceService productGrants,
+			RestoreVerificationService restoreVerification) {
 		this.properties = properties;
 		this.accounts = accounts;
 		this.coordinator = coordinator;
@@ -55,6 +57,7 @@ public class AccountMaintenanceRunner implements ApplicationRunner {
 		this.jdbc = jdbc;
 		this.instanceOccupancy = instanceOccupancy;
 		this.productGrants = productGrants;
+		this.restoreVerification = restoreVerification;
 	}
 
 	@Override
@@ -178,6 +181,9 @@ public class AccountMaintenanceRunner implements ApplicationRunner {
 								requiredInt(properties.inputTokens(), "input-tokens"),
 								requiredInt(properties.outputTokens(), "output-tokens"),
 								cached, evidence));
+			}
+			case "verify-restored-database" -> {
+				return restoreVerification.verifyV5();
 			}
 			default -> throw new IllegalArgumentException("Unknown maintenance command");
 		}
