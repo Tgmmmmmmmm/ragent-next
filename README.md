@@ -1,6 +1,7 @@
 # Ragent Next
 
 本地优先的 Chat、知识工程（RAG）与 Agent 平台，同时作为 AI 辅助软件研发的研究项目。
+以 [nageoffer/ragent](https://github.com/nageoffer/ragent) 为主要业务与架构参考，在独立代码库中渐进重构与重新实现，不追求逐功能兼容。产品范围和取舍见 [PRODUCT](docs/PRODUCT.md)。
 
 **当前状态：v0.0.1、v0.0.2 与 v0.1.0 已发布；F-10、F-11 已合并 DONE；F-12 候选完成中。**
 v0.0.1 以 `v0.0.1` Tag 和 GitHub Release 发布。F-04 增加服务端内存多轮会话、
@@ -154,7 +155,8 @@ Grant 都共享累计调用、已结算费用、unknown 预留和全局异常状
 `--app.maintenance.additional-cost-usd` 和非敏感 `--app.maintenance.evidence`。
 使用 `product-grant-status`、`revoke-product-grant` 或 `freeze-product-grant` 进行
 状态维护；撤销与冻结还需 `--app.maintenance.state-reason=<reason>`。ACTIVE 只能通过
-`resume-product-grant` 和明确的 `--app.maintenance.evidence` 恢复，REVOKED 不能普通恢复。
+`resume-product-grant` 和明确的 `--app.maintenance.evidence` 恢复；REVOKED 是终态，
+不能恢复、追加预算或重新变为 ACTIVE/FROZEN，需要新建授权。
 
 unknown 预留只能依据可靠证据显式处理。已知供应商用量时提供
 `resolve-unknown-attempt`、`--app.maintenance.attempt-id=<uuid>`、
@@ -366,8 +368,9 @@ docker compose --profile verify build backend-test
 docker compose --profile verify run --rm backend-test
 ```
 
-已合并 V1/V2/V3 保持不变；F-12 只使用 V4 前向 migration 增加 Conversation 模式、
-产品授权/费率/预算 scope 和 unknown 处置元数据。实例占用本身位于独立 bootstrap schema
+已合并 V1/V2/V3 保持不变；F-12 依次使用 V4、V5 前向 migration。V4 增加 Conversation
+模式、产品授权/费率/预算 scope 和 unknown 处置元数据；V5 增加 `revoked_at`、一致性与
+不可更新约束，将 REVOKED Grant 固化为终态。实例占用本身位于独立 bootstrap schema
 `ragent_runtime`，先于 Flyway/恢复建立且不写入业务 migration 历史。已有旧测试库应
 使用仅含合成数据的独立库验证升级，不要关闭 Flyway 校验或跳过 migration 验证，也不得
 删除正式迁移历史。

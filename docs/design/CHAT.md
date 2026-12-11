@@ -520,6 +520,8 @@ v0.1.0 Tag/Release 及同一已验制品。供应商账单金额不冒充已知�
   累计调用/费用上界、单次 Token、deadline、缓存命中/未命中/输出费率快照和
   `budget_scope`。全部 PRODUCT Grant 使用唯一 `product-global` 域，共享累计调用、费用、
   unknown 和全局异常门；研发 `STUB_SYNTHETIC` 授权与 PRODUCT 授权在派发事务中强制隔离。
+- V5 migration 增加 `revoked_at`、一致性约束和不可更新触发器，将 REVOKED Grant 固化为
+  终态；撤销后不能恢复、追加额度或重新派发，必须新建授权。
 - 旧 Live grant 文件、进程内 `ChatCallBudget` 和可绕过持久预算的入口已移除。真实调用
   只能经 T2 持久预留、T3 唯一终态和 T4 幂等结算；单次 unknown 保留预留但不冻结全部
   Live，超预留、异常用量或证据不一致冻结授权并要求显式维护处理。
@@ -685,7 +687,7 @@ FIRST、LOCAL、MIN 历史 PASS 仍为原版本事实，不回溯修改。第五
 | REL-08 | 未知费用、异常冻结、持久授权、撤销及到期 | F-11/12 | F-11/F-12 持久授权、费率、撤销、续期、unknown 与冻结候选测试通过；真实产品 Live 仍 NOT_RUN |
 | REL-09 | 断线、崩溃、重启、持久结果恢复 | F-11 | 候选证据中；最终 NOT_RUN |
 | REL-10 | Fake/Stub 隔离、Live 出站限制与产品安全 | F-12 | Fake/Stub E2E、外网隔离和受限 TLS gateway 候选通过；真实 Live F13 |
-| REL-11 | Flyway、实际备份恢复及旧预算保护 | F-12 | V1–V4 实际 PG17、pg_dump/pg_restore 异库恢复及旧授权冻结候选通过；最终版本仍 NOT_RUN |
+| REL-11 | Flyway、实际备份恢复及旧预算保护 | F-12 | V1–V5 迁移链及 V5 撤销终态防护；实际 PG17、pg_dump/pg_restore 异库恢复与旧授权冻结候选证据绑定原 checkout；最终版本仍 NOT_RUN |
 | REL-12 | 专项真实 Live、完整回归及正式发布制品 | F-13 | NOT_RUN |
 
 ### F-11 实例所有权实现边界
