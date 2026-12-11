@@ -13,6 +13,7 @@ $suffix = [Guid]::NewGuid().ToString('N').Substring(0, 8)
 $databases = [System.Collections.Generic.List[string]]::new()
 $files = [System.Collections.Generic.List[string]]::new()
 $containerFiles = [System.Collections.Generic.List[string]]::new()
+$directories = [System.Collections.Generic.List[string]]::new()
 $pass = 0
 $fail = 0
 
@@ -23,7 +24,11 @@ function Invoke-Sql {
 }
 
 function Start-Command {
-    param([string]$FileName, [string[]]$Arguments)
+    param(
+        [string]$FileName,
+        [string[]]$Arguments,
+        [hashtable]$Environment = @{}
+    )
     $startInfo = [System.Diagnostics.ProcessStartInfo]::new()
     $startInfo.FileName = $FileName
     $startInfo.UseShellExecute = $false
@@ -32,6 +37,9 @@ function Start-Command {
     $startInfo.RedirectStandardError = $true
     foreach ($argument in $Arguments) {
         [void]$startInfo.ArgumentList.Add($argument)
+    }
+    foreach ($entry in $Environment.GetEnumerator()) {
+        $startInfo.Environment[$entry.Key] = [string]$entry.Value
     }
     return [System.Diagnostics.Process]::Start($startInfo)
 }
@@ -133,6 +141,29 @@ function Invoke-RestoreVerify {
         [string]$BackupPath,
         [string]$ExpectedSha256,
         [string]$RestoreDatabase,
+        [switch]$OmitSha,
+        [string]$AppImage
+    )
+    if ([string]::IsNullOrWhiteSpace($AppImage)) {
+        $AppImage = $script:AppImage
+    }
+    $arguments = New-RestoreVerifyArguments -BackupPath $BackupPath `
+        -ExpectedSha256 $ExpectedSha256 -RestoreDatabase $RestoreDatabase `
+        -AppImage $AppImage -OmitSha:$OmitSha
+    $process = Start-RestoreVerify -Arguments $arguments
+    $output = Wait-ForExit -Process $process -TimeoutSeconds 60
+    return [pscustomobject]@{
+        ExitCode = $process.ExitCode
+        Output = $output
+    }
+}
+
+function New-RestoreVerifyArguments {
+    param(
+        [string]$BackupPath,
+        [string]$ExpectedSha256,
+        [string]$RestoreDatabase,
+        [string]$AppImage,
         [switch]$OmitSha
     )
     $arguments = @(
@@ -141,17 +172,53 @@ function Invoke-RestoreVerify {
         '-PostgresContainer', $PostgresContainer,
         '-ConfirmAppStopped',
         '-BackupPath', $BackupPath,
-        '-RestoreDatabase', $RestoreDatabase
+        '-RestoreDatabase', $RestoreDatabase,
+        '-AppImage', $AppImage
     )
     if (-not $OmitSha) {
         $arguments += @('-ExpectedSha256', $ExpectedSha256)
     }
-    $process = Start-Command -FileName $pwsh -Arguments $arguments
-    $output = Wait-ForExit -Process $process -TimeoutSeconds 60
-    return [pscustomobject]@{
-        ExitCode = $process.ExitCode
-        Output = $output
+    return $arguments
+}
+
+function Start-RestoreVerify {
+    param(
+        [string[]]$Arguments,
+        [hashtable]$Environment = @{}
+    )
+    return Start-Command -FileName $pwsh -Arguments $Arguments -Environment $Environment
+}
+
+function Wait-ForFile {
+    param(
+        [string]$Path,
+        [int]$TimeoutSeconds = 20
+    )
+    $deadline = [DateTime]::UtcNow.AddSeconds($TimeoutSeconds)
+    while ([DateTime]::UtcNow -lt $deadline) {
+        if (Test-Path -LiteralPath $Path -PathType Leaf) {
+            return
+        }
+        Start-Sleep -Milliseconds 100
     }
+    throw "Timed out waiting for test coordination file: $Path"
+}
+
+function New-MarkedBackup {
+    param(
+        [string]$BaselineBackup,
+        [string]$Purpose,
+        [string]$Marker
+    )
+    $database = New-TestDatabase -Purpose $Purpose
+    Restore-Backup -BackupPath $BaselineBackup -Database $database
+    Invoke-Sql -Database $database -Sql @"
+insert into account
+    (id, username, password_hash, enabled, session_version, created_at, updated_at)
+values
+    ('$(New-Guid)', '$Marker', 'synthetic-hash', true, 0, now(), now());
+"@ | Out-Null
+    return Dump-Database -Database $database
 }
 
 function Assert-RestoreSuccess {
@@ -196,7 +263,7 @@ function Test-Case {
     }
     catch {
         $script:fail++
-        Write-Output "FAIL $Name : $($_.Exception.Message)"
+        Write-Output "FAIL $Name : $($_.Exception.Message) $($_.ScriptStackTrace)"
     }
 }
 
@@ -286,6 +353,170 @@ try {
         }
     }
 
+    Test-Case -Name 'verified private snapshot survives post-hash source and snapshot replacement attempts' -Body {
+        $backupA = New-MarkedBackup -BaselineBackup $baselineBackup `
+            -Purpose 'snapshot_a' -Marker 'snapshot-a-marker'
+        $backupB = New-MarkedBackup -BaselineBackup $baselineBackup `
+            -Purpose 'snapshot_b' -Marker 'snapshot-b-marker'
+        $shaA = (Get-FileHash -LiteralPath $backupA -Algorithm SHA256).Hash
+        $shaBBefore = (Get-FileHash -LiteralPath $backupB -Algorithm SHA256).Hash
+        $ready = New-TempPath
+        $database = New-RestoreDatabaseName -Purpose 'snapshot_race'
+        $arguments = New-RestoreVerifyArguments -BackupPath $backupA `
+            -ExpectedSha256 $shaA -RestoreDatabase $database
+        $process = Start-RestoreVerify -Arguments $arguments -Environment @{
+            RAGENT_MAINTENANCE_TEST_BEFORE_RESTORE_PAUSE_MS = '5000'
+            RAGENT_MAINTENANCE_TEST_BEFORE_RESTORE_READY_FILE = $ready
+        }
+        try {
+            Wait-ForFile -Path $ready
+            $coordination = Get-Content -LiteralPath $ready -Raw | ConvertFrom-Json
+            if ($coordination.stage -ne 'verified-snapshot' -or
+                $coordination.restoreInput -ne 'stdin') {
+                throw 'Restore did not expose the expected verified stdin stage'
+            }
+            $snapshotWriteRejected = $false
+            try {
+                [IO.File]::WriteAllBytes(
+                    [string]$coordination.snapshotPath,
+                    [IO.File]::ReadAllBytes($backupB)
+                )
+            }
+            catch {
+                $snapshotWriteRejected = $true
+            }
+            if (-not $snapshotWriteRejected) {
+                throw 'A verified private snapshot was writable after hashing'
+            }
+            [IO.File]::Copy($backupB, $backupA, $true)
+            $output = Wait-ForExit -Process $process -TimeoutSeconds 60
+            if ($process.ExitCode -ne 0 -or $output -notmatch 'restoreValidation=PASS' -or
+                $output -notmatch 'restoreInput=STDIN' -or
+                $output -notmatch "restoreInputSha256=$($shaA.ToLowerInvariant())") {
+                throw "Verified snapshot restore failed: $output"
+            }
+            $markerA = Invoke-Sql -Database $database `
+                -Sql "select count(*) from account where username = 'snapshot-a-marker'"
+            $markerB = Invoke-Sql -Database $database `
+                -Sql "select count(*) from account where username = 'snapshot-b-marker'"
+            if ($markerA -ne '1' -or $markerB -ne '0') {
+                throw 'Restore used the post-hash replacement instead of verified snapshot A'
+            }
+            if ((Get-FileHash -LiteralPath $backupB -Algorithm SHA256).Hash -ne $shaBBefore) {
+                throw 'Replacement backup B changed during the race probe'
+            }
+            if (Test-Path -LiteralPath ([string]$coordination.snapshotPath)) {
+                throw 'Private restore snapshot was not cleaned up'
+            }
+            $containerRestoreFiles = @(& docker exec $PostgresContainer sh -c `
+                "find /tmp -maxdepth 1 -name 'ragent-restore-*.dump' -print") -join "`n"
+            $containerRestoreFiles = $containerRestoreFiles.Trim()
+            if ($containerRestoreFiles -ne '') {
+                throw "Restore unexpectedly materialized a container archive: $containerRestoreFiles"
+            }
+        }
+        finally {
+            if (-not $process.HasExited) {
+                $process.Kill($true)
+            }
+        }
+    }
+
+    Test-Case -Name 'concurrent source writes during private snapshot are blocked' -Body {
+        $backupA = New-MarkedBackup -BaselineBackup $baselineBackup `
+            -Purpose 'copy_lock_a' -Marker 'copy-lock-a-marker'
+        $backupB = New-MarkedBackup -BaselineBackup $baselineBackup `
+            -Purpose 'copy_lock_b' -Marker 'copy-lock-b-marker'
+        $shaA = (Get-FileHash -LiteralPath $backupA -Algorithm SHA256).Hash
+        $shaABefore = $shaA
+        $ready = New-TempPath
+        $database = New-RestoreDatabaseName -Purpose 'copy_lock'
+        $arguments = New-RestoreVerifyArguments -BackupPath $backupA `
+            -ExpectedSha256 $shaA -RestoreDatabase $database
+        $process = Start-RestoreVerify -Arguments $arguments -Environment @{
+            RAGENT_MAINTENANCE_TEST_SNAPSHOT_COPY_PAUSE_MS = '5000'
+            RAGENT_MAINTENANCE_TEST_SNAPSHOT_COPY_READY_FILE = $ready
+        }
+        try {
+            Wait-ForFile -Path $ready
+            $writeRejected = $false
+            try {
+                [IO.File]::Copy($backupB, $backupA, $true)
+            }
+            catch {
+                $writeRejected = $true
+            }
+            if (-not $writeRejected) {
+                throw 'Original backup remained writable during snapshot copying'
+            }
+            $output = Wait-ForExit -Process $process -TimeoutSeconds 60
+            if ($process.ExitCode -ne 0 -or $output -notmatch 'restoreValidation=PASS') {
+                throw "Restore failed during concurrent-write attempt: $output"
+            }
+            if ((Get-FileHash -LiteralPath $backupA -Algorithm SHA256).Hash -ne $shaABefore) {
+                throw 'Original backup changed during the protected snapshot copy'
+            }
+            $markerA = Invoke-Sql -Database $database `
+                -Sql "select count(*) from account where username = 'copy-lock-a-marker'"
+            $markerB = Invoke-Sql -Database $database `
+                -Sql "select count(*) from account where username = 'copy-lock-b-marker'"
+            if ($markerA -ne '1' -or $markerB -ne '0') {
+                throw 'Concurrent-write probe restored the wrong backup'
+            }
+        }
+        finally {
+            if (-not $process.HasExited) {
+                $process.Kill($true)
+            }
+        }
+    }
+
+    Test-Case -Name 'matching SHA of a corrupt archive reports pg_restore failure' -Body {
+        $corrupt = New-TempPath
+        [IO.File]::WriteAllBytes($corrupt, [Text.Encoding]::UTF8.GetBytes('not-a-pg-archive'))
+        $corruptSha = (Get-FileHash -LiteralPath $corrupt -Algorithm SHA256).Hash
+        $database = New-RestoreDatabaseName -Purpose 'restore_failure'
+        $result = Invoke-RestoreVerify -BackupPath $corrupt `
+            -ExpectedSha256 $corruptSha -RestoreDatabase $database
+        if ($result.ExitCode -eq 0 -or $result.Output -match 'restoreValidation=PASS') {
+            throw 'Corrupt pg_restore input was reported as a successful restore'
+        }
+    }
+
+    Test-Case -Name 'symbolic link and Windows reparse backup paths are rejected' -Body {
+        $directory = Join-Path ([IO.Path]::GetTempPath()) (
+            'ragent-restore-link-{0}' -f [Guid]::NewGuid().ToString('N')
+        )
+        [void][IO.Directory]::CreateDirectory($directory)
+        $directories.Add($directory)
+        $target = Join-Path $directory 'target.dump'
+        $link = Join-Path $directory 'link.dump'
+        [IO.File]::WriteAllBytes($target, [IO.File]::ReadAllBytes($baselineBackup))
+        $files.Add($target)
+        $files.Add($link)
+        & docker run --rm --volume "${directory}:/data" postgres:17-alpine `
+            sh -c 'ln -s target.dump /data/link.dump'
+        if ($LASTEXITCODE -ne 0) {
+            throw 'Unable to create the symbolic-link probe'
+        }
+        $item = Get-Item -LiteralPath $link -Force
+        if (($item.Attributes -band [IO.FileAttributes]::ReparsePoint) -eq 0) {
+            throw 'Symbolic-link probe did not produce a Windows reparse point'
+        }
+        $database = New-RestoreDatabaseName -Purpose 'reject_link'
+        $result = Invoke-RestoreVerify -BackupPath $link `
+            -ExpectedSha256 $baselineSha -RestoreDatabase $database
+        if ($result.ExitCode -eq 0 -or $result.Output -notmatch 'symbolic link or reparse point' -or
+            $result.Output -match 'restoreValidation=PASS') {
+            throw "Symbolic-link backup path was not rejected: $($result.Output)"
+        }
+        $exists = Invoke-Sql -Database 'postgres' `
+            -Sql "select count(*) from pg_database where datname = '$database'"
+        if ($exists -ne '0') {
+            throw 'Symbolic-link rejection created a restore database'
+        }
+    }
+
     $v4Backup = New-CorruptBackup -BaselineBackup $baselineBackup -Purpose 'v4' `
         -Mutation @'
 drop trigger live_grant_revocation_guard on live_grant;
@@ -360,6 +591,116 @@ for each row execute function reject_guard_update()
                 -ExpectedSha256 (Get-FileHash $backup -Algorithm SHA256).Hash
         }.GetNewClosure()
     }
+
+    $semanticCases = @(
+        [pscustomobject]@{
+            Purpose = 'noopfunction'
+            Mutation = @'
+create or replace function ragent_guard_live_grant_revocation()
+returns trigger language plpgsql as $$ begin return new; end; $$;
+'@
+        },
+        [pscustomobject]@{
+            Purpose = 'truecheck'
+            Mutation = @'
+create or replace function ragent_guard_live_grant_revocation()
+returns trigger language plpgsql as $$ begin return new; end; $$;
+alter table live_grant drop constraint live_grant_revocation_fact;
+alter table live_grant add constraint live_grant_revocation_fact check (true);
+'@
+        },
+        [pscustomobject]@{
+            Purpose = 'disabledtrigger'
+            Mutation = 'alter table live_grant disable trigger live_grant_revocation_guard'
+        },
+        [pscustomobject]@{
+            Purpose = 'wrongfunction'
+            Mutation = @'
+create function wrong_live_grant_guard()
+returns trigger language plpgsql as $$ begin return new; end; $$;
+drop trigger live_grant_revocation_guard on live_grant;
+create trigger live_grant_revocation_guard
+before insert or update on live_grant
+for each row execute function wrong_live_grant_guard();
+'@
+        },
+        [pscustomobject]@{
+            Purpose = 'notvalid'
+            Mutation = @'
+alter table live_grant drop constraint live_grant_revocation_fact;
+alter table live_grant add constraint live_grant_revocation_fact
+check ((state = 'REVOKED') = (revoked_at is not null)) not valid;
+'@
+        },
+        [pscustomobject]@{
+            Purpose = 'wrongcheck'
+            Mutation = @'
+alter table live_grant drop constraint live_grant_revocation_fact;
+alter table live_grant add constraint live_grant_revocation_fact
+check ((state = 'ACTIVE') = (revoked_at is null));
+'@
+        },
+        [pscustomobject]@{
+            Purpose = 'wrongtable'
+            Mutation = @'
+drop trigger live_grant_revocation_guard on live_grant;
+alter table live_grant drop constraint live_grant_revocation_fact;
+create table wrong_live_grant (
+    state varchar(16) not null,
+    revoked_at timestamptz
+);
+create trigger live_grant_revocation_guard
+before insert or update on wrong_live_grant
+for each row execute function ragent_guard_live_grant_revocation();
+alter table wrong_live_grant add constraint live_grant_revocation_fact
+check ((state = 'REVOKED') = (revoked_at is not null));
+'@
+        },
+        [pscustomobject]@{
+            Purpose = 'wrongschema'
+            Mutation = @'
+drop trigger live_grant_revocation_guard on live_grant;
+alter table live_grant drop constraint live_grant_revocation_fact;
+drop function ragent_guard_live_grant_revocation();
+create schema evil_restore;
+create table evil_restore.live_grant (
+    state varchar(16) not null,
+    revoked_at timestamptz
+);
+create function evil_restore.ragent_guard_live_grant_revocation()
+returns trigger language plpgsql as $$
+begin
+    if tg_op = 'UPDATE'
+            and (old.state = 'REVOKED' or old.revoked_at is not null) then
+        raise exception 'A revoked live grant is terminal and cannot be updated'
+            using errcode = '23514';
+    end if;
+    if new.state = 'REVOKED' then
+        new.revoked_at := coalesce(new.revoked_at, clock_timestamp());
+    elsif new.revoked_at is not null then
+        raise exception 'revoked_at requires the REVOKED grant state'
+            using errcode = '23514';
+    end if;
+    return new;
+end;
+$$;
+create trigger live_grant_revocation_guard
+before insert or update on evil_restore.live_grant
+for each row execute function evil_restore.ragent_guard_live_grant_revocation();
+alter table evil_restore.live_grant add constraint live_grant_revocation_fact
+check ((state = 'REVOKED') = (revoked_at is not null));
+'@
+        }
+    )
+    foreach ($case in $semanticCases) {
+        $backup = New-CorruptBackup -BaselineBackup $baselineBackup `
+            -Purpose $case.Purpose -Mutation $case.Mutation
+        Test-Case -Name "implausible V5 protection is rejected: $($case.Purpose)" -Body {
+            Assert-RestoreFailure -BackupPath $backup `
+                -Database (New-RestoreDatabaseName -Purpose "reject_semantic_$($case.Purpose)") `
+                -ExpectedSha256 (Get-FileHash $backup -Algorithm SHA256).Hash
+        }.GetNewClosure()
+    }
 }
 finally {
     foreach ($database in $databases) {
@@ -368,6 +709,11 @@ finally {
     foreach ($path in $files) {
         if (Test-Path -LiteralPath $path -PathType Leaf) {
             Remove-Item -LiteralPath $path
+        }
+    }
+    foreach ($directory in $directories) {
+        if ([IO.Directory]::Exists($directory)) {
+            [IO.Directory]::Delete($directory, $false)
         }
     }
     foreach ($path in $containerFiles) {

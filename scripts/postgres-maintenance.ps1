@@ -11,7 +11,8 @@ param(
     [string]$SourceDatabase = 'ragent',
     [string]$BackupPath,
     [string]$ExpectedSha256,
-    [string]$RestoreDatabase
+    [string]$RestoreDatabase,
+    [string]$AppImage
 )
 
 $ErrorActionPreference = 'Stop'
@@ -35,21 +36,6 @@ function Invoke-PostgresContainer {
     }
     else {
         Invoke-Docker -Arguments ($compose + @('exec', '-T', 'postgres') + $Command)
-    }
-}
-
-function Copy-ToPostgres {
-    param([string]$LocalPath, [string]$ContainerPath)
-    if (-not [string]::IsNullOrWhiteSpace($PostgresContainer)) {
-        Get-Content -LiteralPath $LocalPath -AsByteStream |
-            & docker exec -i $PostgresContainer sh -c "cat > '$ContainerPath'"
-    }
-    else {
-        Get-Content -LiteralPath $LocalPath -AsByteStream |
-            & docker @compose exec -T postgres sh -c "cat > '$ContainerPath'"
-    }
-    if ($LASTEXITCODE -ne 0) {
-        throw "Unable to copy backup into PostgreSQL container"
     }
 }
 
@@ -93,6 +79,232 @@ function Start-DockerProcess {
         [void]$startInfo.ArgumentList.Add($argument)
     }
     return [System.Diagnostics.Process]::Start($startInfo)
+}
+
+function Assert-RegularFileNotReparsePoint {
+    param([string]$Path)
+    $item = Get-Item -LiteralPath $Path -Force -ErrorAction Stop
+    if (($item.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0 -or
+        -not [string]::IsNullOrWhiteSpace($item.LinkTarget)) {
+        throw 'Backup path must not be a symbolic link or reparse point'
+    }
+}
+
+function Open-BackupReadHandle {
+    param([string]$Path)
+    Assert-RegularFileNotReparsePoint -Path $Path
+    $options = [IO.FileOptions]::SequentialScan
+    if ($IsWindows) {
+        $options = $options -bor [IO.FileOptions]::OpenReparsePoint
+    }
+    $stream = [IO.FileStream]::new(
+        $Path,
+        [IO.FileMode]::Open,
+        [IO.FileAccess]::Read,
+        [IO.FileShare]::Read,
+        131072,
+        $options
+    )
+    if ($stream.Length -le 0) {
+        $stream.Dispose()
+        throw 'Backup is empty; refusing RestoreVerify'
+    }
+    # Re-check after the handle is open. FileShare.Read prevents later writes or replacement.
+    Assert-RegularFileNotReparsePoint -Path $Path
+    return $stream
+}
+
+function New-PrivateSnapshotDirectory {
+    $path = Join-Path ([IO.Path]::GetTempPath()) (
+        'ragent-restore-snapshot-{0}' -f [Guid]::NewGuid().ToString('N')
+    )
+    [void][IO.Directory]::CreateDirectory($path)
+    if ($IsWindows) {
+        $identity = [Security.Principal.WindowsIdentity]::GetCurrent().User
+        $rule = [Security.AccessControl.FileSystemAccessRule]::new(
+            $identity,
+            [Security.AccessControl.FileSystemRights]::FullControl,
+            [Security.AccessControl.InheritanceFlags]'ContainerInherit, ObjectInherit',
+            [Security.AccessControl.PropagationFlags]::None,
+            [Security.AccessControl.AccessControlType]::Allow
+        )
+        $acl = Get-Acl -LiteralPath $path
+        $acl.SetAccessRuleProtection($true, $false)
+        $acl.AddAccessRule($rule)
+        Set-Acl -LiteralPath $path -AclObject $acl
+    }
+    else {
+        $mode = [IO.UnixFileMode]::UserRead -bor [IO.UnixFileMode]::UserWrite -bor
+            [IO.UnixFileMode]::UserExecute
+        [IO.File]::SetUnixFileMode($path, $mode)
+    }
+    return $path
+}
+
+function Invoke-RestoreTestPause {
+    param(
+        [string]$PauseVariable,
+        [string]$MarkerVariable,
+        [string]$Stage,
+        [string]$SnapshotPath
+    )
+    $rawPause = [Environment]::GetEnvironmentVariable($PauseVariable)
+    if ([string]::IsNullOrWhiteSpace($rawPause)) {
+        return
+    }
+    $pauseMilliseconds = 0
+    if (-not [int]::TryParse($rawPause, [ref]$pauseMilliseconds) -or
+        $pauseMilliseconds -lt 1 -or $pauseMilliseconds -gt 30000) {
+        throw "$PauseVariable must be an integer from 1 to 30000"
+    }
+    $markerPath = [Environment]::GetEnvironmentVariable($MarkerVariable)
+    if (-not [string]::IsNullOrWhiteSpace($markerPath)) {
+        $marker = [ordered]@{
+            stage = $Stage
+            snapshotPath = $SnapshotPath
+            restoreInput = 'stdin'
+        } | ConvertTo-Json -Compress
+        [IO.File]::WriteAllText([IO.Path]::GetFullPath($markerPath), $marker)
+    }
+    Start-Sleep -Milliseconds $pauseMilliseconds
+}
+
+function New-PrivateBackupSnapshot {
+    param([IO.FileStream]$Source)
+    $directory = New-PrivateSnapshotDirectory
+    $snapshotPath = Join-Path $directory 'restore.dump'
+    $writer = $null
+    $reader = $null
+    try {
+        $writer = [IO.FileStream]::new(
+            $snapshotPath,
+            [IO.FileMode]::CreateNew,
+            [IO.FileAccess]::ReadWrite,
+            [IO.FileShare]::Read,
+            131072,
+            [IO.FileOptions]::SequentialScan
+        )
+        $Source.Position = 0
+        $buffer = [byte[]]::new(131072)
+        $copied = 0
+        while (($read = $Source.Read($buffer, 0, $buffer.Length)) -gt 0) {
+            $writer.Write($buffer, 0, $read)
+            $copied += $read
+            if ($copied -eq $read) {
+                Invoke-RestoreTestPause -PauseVariable 'RAGENT_MAINTENANCE_TEST_SNAPSHOT_COPY_PAUSE_MS' `
+                    -MarkerVariable 'RAGENT_MAINTENANCE_TEST_SNAPSHOT_COPY_READY_FILE' `
+                    -Stage 'snapshot-copying' -SnapshotPath $snapshotPath
+            }
+        }
+        $writer.Flush($true)
+        if ($copied -ne $Source.Length) {
+            throw 'Private backup snapshot length does not match the opened source handle'
+        }
+        $writer.Position = 0
+        Invoke-RestoreTestPause -PauseVariable 'RAGENT_MAINTENANCE_TEST_AFTER_SNAPSHOT_PAUSE_MS' `
+            -MarkerVariable 'RAGENT_MAINTENANCE_TEST_AFTER_SNAPSHOT_READY_FILE' `
+            -Stage 'snapshot-ready' -SnapshotPath $snapshotPath
+        return [pscustomobject]@{
+            Directory = $directory
+            Path = $snapshotPath
+            Stream = $writer
+        }
+    }
+    catch {
+        if ($null -ne $reader) {
+            $reader.Dispose()
+        }
+        if ($null -ne $writer) {
+            $writer.Dispose()
+        }
+        [IO.Directory]::Delete($directory, $true)
+        throw
+    }
+}
+
+function Get-StreamSha256 {
+    param([IO.Stream]$Stream)
+    $hash = [Security.Cryptography.IncrementalHash]::CreateHash(
+        [Security.Cryptography.HashAlgorithmName]::SHA256
+    )
+    try {
+        $Stream.Position = 0
+        $buffer = [byte[]]::new(131072)
+        while (($read = $Stream.Read($buffer, 0, $buffer.Length)) -gt 0) {
+            $hash.AppendData($buffer, 0, $read)
+        }
+        return [Convert]::ToHexString($hash.GetHashAndReset())
+    }
+    finally {
+        $hash.Dispose()
+    }
+}
+
+function Invoke-PostgresRestoreFromStream {
+    param(
+        [string]$Database,
+        [IO.Stream]$Stream
+    )
+    $arguments = Get-PostgresContainerArguments -Command @(
+        'pg_restore', '-U', 'ragent', '-d', $Database, '--exit-on-error',
+        '--no-owner', '--no-privileges'
+    )
+    $process = Start-DockerProcess -Arguments $arguments
+    $stdoutTask = $process.StandardOutput.ReadToEndAsync()
+    $stderrTask = $process.StandardError.ReadToEndAsync()
+    $hash = [Security.Cryptography.IncrementalHash]::CreateHash(
+        [Security.Cryptography.HashAlgorithmName]::SHA256
+    )
+    try {
+        $Stream.Position = 0
+        $buffer = [byte[]]::new(131072)
+        while (($read = $Stream.Read($buffer, 0, $buffer.Length)) -gt 0) {
+            $hash.AppendData($buffer, 0, $read)
+            $process.StandardInput.BaseStream.Write($buffer, 0, $read)
+        }
+        $process.StandardInput.BaseStream.Flush()
+        $process.StandardInput.Close()
+        if (-not $process.WaitForExit(300000)) {
+            $process.Kill($true)
+            throw 'pg_restore did not finish within 300 seconds'
+        }
+        $standardOutput = $stdoutTask.GetAwaiter().GetResult()
+        $standardError = $stderrTask.GetAwaiter().GetResult()
+        if ($process.ExitCode -ne 0) {
+            throw "pg_restore failed with exit code $($process.ExitCode): $standardError".Trim()
+        }
+        if (-not [string]::IsNullOrWhiteSpace($standardOutput)) {
+            Write-Verbose $standardOutput
+        }
+        return [Convert]::ToHexString($hash.GetHashAndReset())
+    }
+    catch {
+        if (-not $process.HasExited) {
+            $process.Kill($true)
+        }
+        throw
+    }
+    finally {
+        $hash.Dispose()
+        $process.Dispose()
+    }
+}
+
+function Remove-PrivateBackupSnapshot {
+    param([string]$Path)
+    if ([string]::IsNullOrWhiteSpace($Path) -or -not [IO.Directory]::Exists($Path)) {
+        return
+    }
+    $tempRoot = [IO.Path]::GetFullPath([IO.Path]::GetTempPath()).TrimEnd(
+        [IO.Path]::DirectorySeparatorChar
+    ) + [IO.Path]::DirectorySeparatorChar
+    $resolved = [IO.Path]::GetFullPath($Path).TrimEnd([IO.Path]::DirectorySeparatorChar)
+    $leaf = [IO.Path]::GetFileName($resolved)
+    if (-not $resolved.StartsWith($tempRoot, [StringComparison]::OrdinalIgnoreCase) -or
+        -not $leaf.StartsWith('ragent-restore-snapshot-', [StringComparison]::Ordinal)) {
+        throw "Refusing to remove an unexpected private snapshot path: $resolved"
+    }
+    [IO.Directory]::Delete($resolved, $true)
 }
 
 function Read-ProcessLine {
@@ -230,9 +442,13 @@ function Invoke-RestoreValidation {
         '--app.maintenance.exit-enabled=true'
     )
     if (-not [string]::IsNullOrWhiteSpace($PostgresContainer)) {
-        $version = $env:RAGENT_VERSION
-        if ([string]::IsNullOrWhiteSpace($version)) {
-            $version = 'dev'
+        $image = $AppImage
+        if ([string]::IsNullOrWhiteSpace($image)) {
+            $version = $env:RAGENT_VERSION
+            if ([string]::IsNullOrWhiteSpace($version)) {
+                $version = 'dev'
+            }
+            $image = "ragent-next:$version"
         }
         $arguments = @(
             'run', '--rm',
@@ -242,7 +458,7 @@ function Invoke-RestoreValidation {
             '-e', "RAGENT_DB_URL=jdbc:postgresql://127.0.0.1:5432/$Database",
             '-e', 'RAGENT_DB_USER=ragent',
             '-e', 'RAGENT_DB_PASSWORD=ragent',
-            "ragent-next:$version"
+            $image
         ) + $commonArguments
     }
     else {
@@ -375,6 +591,7 @@ if ([string]::IsNullOrWhiteSpace($BackupPath)) {
 }
 Assert-Sha256 -Value $ExpectedSha256
 $BackupPath = [IO.Path]::GetFullPath($BackupPath)
+Assert-RegularFileNotReparsePoint -Path $BackupPath
 if (-not (Test-Path -LiteralPath $BackupPath -PathType Leaf)) {
     throw "Backup file does not exist: $BackupPath"
 }
@@ -389,19 +606,33 @@ $backupInfo = Get-Item -LiteralPath $BackupPath
 if ($backupInfo.Length -le 0) {
     throw 'Backup is empty; refusing RestoreVerify'
 }
-$actualBackupSha256 = (Get-FileHash -LiteralPath $BackupPath -Algorithm SHA256).Hash
-if (-not $actualBackupSha256.Equals($ExpectedSha256.Trim(),
-        [StringComparison]::OrdinalIgnoreCase)) {
-    throw 'ExpectedSha256 does not match the backup file; pg_restore was not invoked'
-}
-
-$containerPath = "/tmp/ragent-restore-$([Guid]::NewGuid().ToString('N')).dump"
+$sourceStream = $null
+$snapshot = $null
+$cleanupFailure = $null
+$summary = $null
 try {
-    Copy-ToPostgres -LocalPath $BackupPath -ContainerPath $containerPath
+    $sourceStream = Open-BackupReadHandle -Path $BackupPath
+    $snapshot = New-PrivateBackupSnapshot -Source $sourceStream
+    $sourceStream.Dispose()
+    $sourceStream = $null
+
+    $actualBackupSha256 = Get-StreamSha256 -Stream $snapshot.Stream
+    if (-not $actualBackupSha256.Equals($ExpectedSha256.Trim(),
+            [StringComparison]::OrdinalIgnoreCase)) {
+        throw 'ExpectedSha256 does not match the private backup snapshot; pg_restore was not invoked'
+    }
+
+    Invoke-RestoreTestPause -PauseVariable 'RAGENT_MAINTENANCE_TEST_BEFORE_RESTORE_PAUSE_MS' `
+        -MarkerVariable 'RAGENT_MAINTENANCE_TEST_BEFORE_RESTORE_READY_FILE' `
+        -Stage 'verified-snapshot' -SnapshotPath $snapshot.Path
+
     Invoke-PostgresContainer -Command @('createdb', '-U', 'ragent', $RestoreDatabase)
-    Invoke-PostgresContainer -Command @('pg_restore', '-U', 'ragent', '-d',
-        $RestoreDatabase, '--exit-on-error', '--no-owner', '--no-privileges',
-        $containerPath)
+    $restoreInputSha256 = Invoke-PostgresRestoreFromStream `
+        -Database $RestoreDatabase -Stream $snapshot.Stream
+    if (-not $restoreInputSha256.Equals($actualBackupSha256,
+            [StringComparison]::OrdinalIgnoreCase)) {
+        throw 'The bytes delivered to pg_restore did not match the verified private snapshot'
+    }
 
     Invoke-Postgres -Database $RestoreDatabase -Sql @'
 update model_attempt a
@@ -450,22 +681,36 @@ $$;
                 -Sql 'select instance_id from ragent_runtime.instance_occupancy where id = 1').Trim()
         }
     }
-    Write-Output "restoredDatabase=$RestoreDatabase"
-    Write-Output 'flywayVersion=5'
-    Write-Output "sha256=$($actualBackupSha256.ToLowerInvariant())"
-    Write-Output 'productGrants=FROZEN'
+    $summary = @(
+        "restoredDatabase=$RestoreDatabase",
+        'flywayVersion=5',
+        "sha256=$($actualBackupSha256.ToLowerInvariant())",
+        "restoreInputSha256=$($restoreInputSha256.ToLowerInvariant())",
+        'restoreInput=STDIN',
+        'productGrants=FROZEN'
+    )
     if ($restoredOccupancyId -ne '') {
-        Write-Output "occupancy=PRESERVED instanceId=$restoredOccupancyId webStartup=BLOCKED"
+        $summary += "occupancy=PRESERVED instanceId=$restoredOccupancyId webStartup=BLOCKED"
     }
     else {
-        Write-Output 'occupancy=ABSENT'
+        $summary += 'occupancy=ABSENT'
     }
 }
 finally {
-    try {
-        Invoke-PostgresContainer -Command @('rm', '-f', $containerPath)
+    if ($null -ne $sourceStream) {
+        $sourceStream.Dispose()
     }
-    catch {
-        Write-Warning 'Temporary restore file cleanup failed'
+    if ($null -ne $snapshot) {
+        $snapshot.Stream.Dispose()
+        try {
+            Remove-PrivateBackupSnapshot -Path $snapshot.Directory
+        }
+        catch {
+            $cleanupFailure = $_
+        }
     }
 }
+if ($null -ne $cleanupFailure) {
+    throw "Private restore snapshot cleanup failed: $($cleanupFailure.Exception.Message)"
+}
+$summary | Write-Output
