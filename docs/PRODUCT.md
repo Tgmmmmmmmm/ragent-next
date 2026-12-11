@@ -13,7 +13,7 @@
 
 第三轮重启：独立 Git 历史；不迁入旧 dev.ps1、dev.test.ps1、模型 Adapter、旧 migration、审批台账或历史通过结论。保留真正必要的行为和安全不变量。旧资产仅按需、经许可核查后引用。
 
-## v0.2.0 Reliable Chat（第五轮设计 Rev.1 已批准 / F-10–F-12 DONE / F-13 专项 Live PASS）
+## v0.2.0 Reliable Chat（第五轮设计 Rev.1 已批准 / F-10–F-12 DONE / F-13 专项 Live PASS / PR #33 CI 5/5）
 
 从受控实验级 Minimal Chat 演进为可日常使用、保存历史、隔离账户、控制费用并可靠恢复的本地真实聊天产品，为后续 Basic RAG 提供必要身份、数据和执行基础，但不提前建设 RAG 或 Agent。
 
@@ -29,6 +29,6 @@
 F-10 已合并并提供认证及持久聊天基础；F-11 已合并并提供持久预算、可靠执行、单实例
 和异常恢复。F-12 已通过 PR #31 合并到 main `311e00b85c3c5a26ffcf7c12dcea2efee15698ec`，
 DONE；提供产品 Live 授权、自由文本、安全 Markdown、模式隔离、上下文、资源边界、
-V5 迁移和数据库备份恢复。F-13 专项 Live 场景已完成并附独立审查；完整 CI、合并、
+V5 迁移和数据库备份恢复。F-13 专项 Live 场景已完成并附独立审查；PR #33 CI 5/5 PASS，合并、
 正式发布和部署仍未授权。详细合同见
 [ROADMAP](ROADMAP.md) 与 [CHAT](design/CHAT.md)。

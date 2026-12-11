@@ -3,7 +3,7 @@
 本地优先的 Chat、知识工程（RAG）与 Agent 平台，同时作为 AI 辅助软件研发的研究项目。
 以 [nageoffer/ragent](https://github.com/nageoffer/ragent) 为主要业务与架构参考，在独立代码库中渐进重构与重新实现，不追求逐功能兼容。产品范围和取舍见 [PRODUCT](docs/PRODUCT.md)。
 
-**当前状态：v0.0.1、v0.0.2 与 v0.1.0 已发布；F-10、F-11、F-12 已合并 DONE；F-13 专项 Live 验收完成，等待完整 CI/合并批准。**
+**当前状态：v0.0.1、v0.0.2 与 v0.1.0 已发布；F-10、F-11、F-12 已合并 DONE；F-13 专项 Live 验收完成，PR #33 CI 5/5 PASS，等待合并/正式发布批准。**
 v0.0.1 以 `v0.0.1` Tag 和 GitHub Release 发布。F-04 增加服务端内存多轮会话、
 成功历史、最小 Run、幂等、TTL、有界执行和新会话 UI；仍仅允许本地合成数据，不调用
 真实模型或外部服务。F-05 增加独立 Cancel、Stop/Stopping、唯一终态竞争和实际
@@ -23,7 +23,7 @@ F-11 已通过 PR #29 合并到 main `b5ce4fdc79df6910a00c9e974a8140db858f1421`�
 提供持久 Attempt、预算预留/结算、T1–T4、单实例保护和启动恢复。F-12 已通过 PR #31
 合并到 main `311e00b85c3c5a26ffcf7c12dcea2efee15698ec`（squash merge），提供产品授权、
 自由文本、安全 Markdown、重命名、资源参数、模式隔离、V5 迁移和备份恢复；Issue #30 已关闭。
-默认模式仍为 Fake，F-13 专项 Live 验收已完成并附独立审查；Live 出站已关闭，完整 CI、合并与正式发布仍待授权。
+默认模式仍为 Fake，F-13 专项 Live 验收已完成并附独立审查；Live 出站已关闭；PR #33 CI 5/5 PASS，合并与正式发布仍待授权。
 详见 [ROADMAP](docs/ROADMAP.md) 与
 [CHAT](docs/design/CHAT.md)。
 
@@ -506,14 +506,14 @@ commit/tree、app image ID 和 Nginx image ID。Tag/Release 必须由维护者�
 - v0.0.1、v0.0.2、v0.1.0 Tag/Release 已完成，均未部署。发布不等于部署，
   也不构成生产运行或 SLA 承诺。
 - v0.2.0 Reliable Chat 设计已批准；F-10/F-11/F-12 已合并，F-13 专项 Live 场景 PASS；
-  完整 CI、合并与正式发布仍待后续授权。
+  PR #33 CI 5/5 PASS，合并与正式发布仍待后续授权。
 
 | 文档 | 权威职责 |
 | --- | --- |
 | [PRODUCT](docs/PRODUCT.md) | 产品目标、边界与研究方向 |
 | [ROADMAP](docs/ROADMAP.md) | 版本交付、技术引入时机和验收 |
 | [ARCHITECTURE](docs/ARCHITECTURE.md) | 架构、技术取舍与已批准演进合同 |
-| [CHAT](docs/design/CHAT.md) | Chat 行为、安全与验收（v0.1.0 已发布；v0.2.0 F-10–F-12 DONE，F-13 专项 Live PASS、待完整 CI/合并） |
+| [CHAT](docs/design/CHAT.md) | Chat 行为、安全与验收（v0.1.0 已发布；v0.2.0 F-10–F-12 DONE，F-13 专项 Live PASS、PR #33 CI 5/5，待合并） |
 | [F-07 ADMISSION](docs/F-07-ADMISSION.md) | 框架选型决定、依赖和回归证据 |
 | [F-09 RELEASE](docs/F-09-RELEASE.md) | v0.1.0 发布身份、Live 验收和账单限制 |
 | [DEVELOPMENT](docs/DEVELOPMENT.md) | 协作、授权、Git、测试及交付规则 |

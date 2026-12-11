@@ -40,7 +40,7 @@ v0.2.0 Reliable Chat 第五轮最终设计审批稿 Rev.1 已获维护者批准
 合并到 main `b5ce4fdc79df6910a00c9e974a8140db858f1421`。F-12 已通过 PR #31 squash merge
 合并到 main `311e00b85c3c5a26ffcf7c12dcea2efee15698ec`，DONE，Issue #30 已关闭。
 F-13 已按维护者 72 小时授权于 2026-12-12 完成专项 Live 验收并通过独立只读复审；
-完整 CI、合并、产品 Live 出站调用、Tag/Release 与部署仍未授权。
+PR #33 CI 5/5 PASS；合并、Tag/Release 与部署仍未授权。
 
 | ID | 状态 / 前置 | 任务与退出条件 |
 |---|---|---|
@@ -56,7 +56,7 @@ F-13 已按维护者 72 小时授权于 2026-12-12 完成专项 Live 验收并�
 | F-10 | DONE | 认证与持久聊天基础已从 PR #27/审查 Head `2532059710bac6de88a9e05e6a43190b0612d089` 合并；提供 Spring Security Session、账户隔离、PostgreSQL 持久 Conversation/Run/Turn、认证会话管理和持久结果查询。 |
 | F-11 | DONE | PR #29 已合并到 main `b5ce4fdc79df6910a00c9e974a8140db858f1421`；提供持久 Attempt、T1–T4、派发前预留、known/unknown 费用、幂等结算、单实例和重启恢复。 |
 | F-12 | DONE | Reliable Chat 产品化：持久产品授权、单一真实执行路径、自由文本、安全 Markdown、代码复制、重命名、预算展示、资源参数、上下文隔离、V4/V5 迁移和备份恢复；已通过 PR #31 合并到 main `311e00b85c3c5a26ffcf7c12dcea2efee15698ec`。 |
-| F-13 | IN_PROGRESS / 专项 Live PASS，待完整 CI 与合并 | 正式验收与发布：完整 REL、适用历史回归、独立审查、专项 Live、精确 Main 与实际制品。REL-01–11 非 Live PASS；REL-12 Live 场景 PASS；完整 CI/合并/发布仍待批准。 |
+| F-13 | IN_PROGRESS / 专项 Live PASS，PR #33 CI 5/5，待合并 | 正式验收与发布：完整 REL、适用历史回归、独立审查、专项 Live、精确 Main 与实际制品。REL-01–11 非 Live PASS；REL-12 Live 场景 PASS；合并/发布仍待批准。 |
 
 F-01 是短准备工作，不是 Bootstrap 版本。初始仓库尚未存在时允许经明确授权提交并推送基线；首个代码任务采用分支与 PR。没有远端/CI 时如实记录缺口并请求明确替代方案，不能以长期本地闭门开发代替计划。F-04 开工前已先合并 v0.0.2 文档交接；v0.1.0 文档交接合并只形成 F-07 进入门禁，不构成框架试验、代码实施、依赖引入、Live、验收、合并或发布授权。即使文档合同已同步，仍须维护者另行授权 F-07。
 
