@@ -3,17 +3,18 @@ package dev.ragent.next.chat;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.io.IOException;
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.Timestamp;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.UUID;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
-import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -44,11 +45,15 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.transaction.PlatformTransactionManager;
 
-@Timeout(60)
+@Timeout(240)
 class InstanceOwnershipLifecycleTests {
 
 	private static final AtomicReference<CountDownLatch> STALLED_WORKER_EXIT =
 			new AtomicReference<>();
+	private static final String STARTUP_EVIDENCE = "Starting RagentNextApplication";
+	private static final Duration STARTUP_REJECTION_DEADLINE =
+			Duration.ofSeconds(Long.getLong(
+					"ragent.test.startup-rejection-deadline-seconds", 120));
 	private ConfigurableApplicationContext activeContext;
 	private BlockingOpenAiServer blockingStub;
 
@@ -427,32 +432,127 @@ class InstanceOwnershipLifecycleTests {
 	private void assertStartupRejected(String databaseUrl, String expectedMessage) throws Exception {
 		Path java = Path.of(System.getProperty("java.home"), "bin",
 				System.getProperty("os.name").toLowerCase().contains("win") ? "java.exe" : "java");
-		Process process = new ProcessBuilder(java.toString(), "-cp",
-				System.getProperty("java.class.path"), RagentNextApplication.class.getName(),
+		long startupDelayMillis = Long.getLong("ragent.test.startup-delay-millis", 0);
+		if (startupDelayMillis < 0 || startupDelayMillis > 60_000) {
+			throw new IllegalArgumentException(
+					"ragent.test.startup-delay-millis must be between 0 and 60000");
+		}
+		List<String> command = new ArrayList<>();
+		command.add(java.toString());
+		command.add("-cp");
+		command.add(System.getProperty("java.class.path"));
+		if (startupDelayMillis > 0) {
+			command.add(DelayedStartupLauncher.class.getName());
+			command.add(Long.toString(startupDelayMillis));
+		}
+		else {
+			command.add(RagentNextApplication.class.getName());
+		}
+		command.addAll(List.of(
 				"--spring.profiles.active=instance-ownership-test",
 				"--spring.main.banner-mode=off",
 				"--server.port=0",
 				"--spring.datasource.url=" + databaseUrl,
 				"--spring.datasource.username=" + PostgresTestSupport.username(),
 				"--spring.datasource.password=" + PostgresTestSupport.password(),
-				"--app.chat.mode=fake")
+				"--app.chat.mode=fake"));
+		Process process = new ProcessBuilder(command)
 			.redirectErrorStream(true)
 			.start();
-		CompletableFuture<String> output = CompletableFuture.supplyAsync(() -> {
-			try {
-				return new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
-			}
-			catch (Exception exception) {
-				throw new IllegalStateException(exception);
-			}
-		});
-		assertThat(process.waitFor(30, TimeUnit.SECONDS)).isTrue();
-		if (process.isAlive()) {
-			process.destroyForcibly();
+		ChildProcessOutput output = new ChildProcessOutput(process);
+		try {
+			awaitStartupRejection(process, output, expectedMessage);
+			String captured = output.snapshot();
+			assertThat(captured)
+				.as("Child process startup and rejection output")
+				.contains(STARTUP_EVIDENCE)
+				.contains(expectedMessage);
+			assertThat(process.exitValue())
+				.as("Rejected child process must exit non-zero; output:%n%s", captured)
+				.isNotZero();
 		}
-		assertThat(process.exitValue()).isNotZero();
-		assertThat(output.get(5, TimeUnit.SECONDS))
-			.contains(expectedMessage);
+		finally {
+			if (process.isAlive()) {
+				terminateProcess(process);
+			}
+			output.close();
+		}
+	}
+
+	private void awaitStartupRejection(Process process, ChildProcessOutput output,
+			String expectedMessage) throws InterruptedException {
+		long startedAt = System.nanoTime();
+		long deadline = startedAt + STARTUP_REJECTION_DEADLINE.toNanos();
+		boolean startupObserved = false;
+		boolean rejectionObserved = false;
+		String lastLine = "";
+		while (process.isAlive() && System.nanoTime() < deadline) {
+			String line = output.poll(Duration.ofMillis(100));
+			if (line == null) {
+				continue;
+			}
+			lastLine = line;
+			startupObserved |= line.contains(STARTUP_EVIDENCE);
+			rejectionObserved |= line.contains(expectedMessage);
+		}
+		boolean exited = !process.isAlive();
+		if (exited) {
+			output.awaitComplete(Duration.ofSeconds(2));
+		}
+		String captured = output.snapshot();
+		startupObserved |= captured.contains(STARTUP_EVIDENCE);
+		rejectionObserved |= captured.contains(expectedMessage);
+		Duration elapsed = Duration.ofNanos(System.nanoTime() - startedAt);
+		String diagnostics = """
+				childPid=%d
+				phase=%s
+				deadline=%s
+				elapsed=%s
+				startupObserved=%s
+				rejectionObserved=%s
+				processExited=%s
+				lastLine=%s
+				output:
+				%s
+				""".formatted(process.pid(),
+				exited ? "process-exited" : rejectionObserved
+						? "rejection-observed-awaiting-exit"
+						: startupObserved ? "application-started-awaiting-rejection"
+								: "waiting-for-application-start",
+				STARTUP_REJECTION_DEADLINE, elapsed, startupObserved, rejectionObserved,
+				exited, lastLine, captured);
+		IOException outputFailure = output.failure();
+		if (outputFailure != null) {
+			throw new IllegalStateException("Test infrastructure failed while reading child output",
+					outputFailure);
+		}
+		if (!startupObserved) {
+			throw new AssertionError(
+					"Child process never produced application startup evidence. " + diagnostics);
+		}
+		if (!rejectionObserved) {
+			throw new AssertionError(
+					exited
+							? "Child process exited without the expected ownership rejection. "
+									+ diagnostics
+							: "Child process did not observe the expected ownership rejection "
+									+ "before the test deadline. " + diagnostics);
+		}
+		if (!exited) {
+			terminateProcess(process);
+			throw new AssertionError(
+					"Ownership rejection was observed but the child process did not exit "
+							+ "before the test deadline. " + diagnostics);
+		}
+	}
+
+	private static void terminateProcess(Process process) throws InterruptedException {
+		process.descendants().forEach(ProcessHandle::destroyForcibly);
+		process.destroyForcibly();
+		if (!process.waitFor(5, TimeUnit.SECONDS)) {
+			throw new IllegalStateException(
+					"Unable to terminate rejected child process " + process.pid());
+		}
 	}
 
 	private void runMaintenance(String databaseUrl, String command, String instanceId) {
@@ -683,4 +783,17 @@ class InstanceOwnershipLifecycleTests {
 
 	private record AttemptMarker(String providerResult, java.math.BigDecimal reservedCost) {
 	}
+
+	static final class DelayedStartupLauncher {
+
+		private DelayedStartupLauncher() {
+		}
+
+		public static void main(String[] args) throws InterruptedException {
+			long delayMillis = Long.parseLong(args[0]);
+			Thread.sleep(delayMillis);
+			RagentNextApplication.main(Arrays.copyOfRange(args, 1, args.length));
+		}
+	}
+
 }

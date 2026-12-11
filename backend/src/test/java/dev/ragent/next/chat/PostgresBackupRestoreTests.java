@@ -402,23 +402,43 @@ class PostgresBackupRestoreTests {
 		builder.environment().put("PGUSER", PostgresTestSupport.username());
 		builder.environment().put("PGPASSWORD", PostgresTestSupport.password());
 		Process process = builder.start();
-		byte[] output;
-		try (var input = process.getInputStream()) {
-			output = input.readNBytes(16 * 1024);
-		}
+		ChildProcessOutput output = new ChildProcessOutput(process);
 		try {
 			if (!process.waitFor(30, java.util.concurrent.TimeUnit.SECONDS)) {
-				process.destroyForcibly();
 				throw new IllegalStateException(command[0] + " timed out");
 			}
+			output.awaitComplete(java.time.Duration.ofSeconds(2));
 		}
 		catch (InterruptedException exception) {
 			Thread.currentThread().interrupt();
 			throw new IllegalStateException(command[0] + " was interrupted", exception);
 		}
+		finally {
+			if (process.isAlive()) {
+				process.descendants().forEach(ProcessHandle::destroyForcibly);
+				process.destroyForcibly();
+				try {
+					if (!process.waitFor(5, java.util.concurrent.TimeUnit.SECONDS)) {
+						throw new IllegalStateException(
+								"Unable to terminate " + command[0] + " process " + process.pid());
+					}
+				}
+				catch (InterruptedException exception) {
+					Thread.currentThread().interrupt();
+					throw new IllegalStateException(
+							"Interrupted while terminating " + command[0], exception);
+				}
+			}
+			output.close();
+		}
+		IOException outputFailure = output.failure();
+		if (outputFailure != null) {
+			throw new IllegalStateException("Unable to read " + command[0] + " output",
+					outputFailure);
+		}
+		String captured = output.snapshot();
 		if (process.exitValue() != 0) {
-			throw new IllegalStateException(command[0] + " failed: "
-					+ new String(output, StandardCharsets.UTF_8));
+			throw new IllegalStateException(command[0] + " failed: " + captured);
 		}
 	}
 

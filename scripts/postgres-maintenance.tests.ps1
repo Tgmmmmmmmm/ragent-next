@@ -3,7 +3,10 @@ param(
     [string]$PostgresContainer,
 
     [string]$SourceDatabase = 'ragent',
-    [string]$AppImage = 'ragent-next:dev'
+    [string]$AppImage = 'ragent-next:dev',
+
+    [ValidateRange(0, 30)]
+    [int]$AppStartupDelaySeconds = 0
 )
 
 $ErrorActionPreference = 'Stop'
@@ -24,8 +27,16 @@ function Invoke-Docker {
 
 function Invoke-Sql {
     param([string]$Database, [string]$Sql)
-    return (& docker exec $PostgresContainer psql -U ragent -d $Database `
-        -v ON_ERROR_STOP=1 -Atc $Sql).Trim()
+    $process = Start-Command -FileName 'docker' -Arguments @(
+        'exec', $PostgresContainer,
+        'psql', '-U', 'ragent', '-d', $Database, '-v', 'ON_ERROR_STOP=1', '-Atc', $Sql
+    )
+    Wait-ForExit -Process $process -TimeoutSeconds 60
+    $output = Get-Output -Process $process
+    if ($process.ExitCode -ne 0) {
+        throw "psql failed for database $Database with exit code $($process.ExitCode): $output".Trim()
+    }
+    return $output.Trim()
 }
 
 function Start-Command {
@@ -42,7 +53,12 @@ function Start-Command {
     foreach ($argument in $Arguments) {
         [void]$startInfo.ArgumentList.Add($argument)
     }
-    return [System.Diagnostics.Process]::Start($startInfo)
+    $process = [System.Diagnostics.Process]::Start($startInfo)
+    $process | Add-Member -NotePropertyName StdoutTask `
+        -NotePropertyValue $process.StandardOutput.ReadToEndAsync()
+    $process | Add-Member -NotePropertyName StderrTask `
+        -NotePropertyValue $process.StandardError.ReadToEndAsync()
+    return $process
 }
 
 function Wait-For {
@@ -51,8 +67,8 @@ function Wait-For {
         [int]$TimeoutSeconds = 20,
         [string]$Failure
     )
-    $deadline = [DateTime]::UtcNow.AddSeconds($TimeoutSeconds)
-    while ([DateTime]::UtcNow -lt $deadline) {
+    $watch = [System.Diagnostics.Stopwatch]::StartNew()
+    while ($watch.Elapsed -lt [TimeSpan]::FromSeconds($TimeoutSeconds)) {
         if (& $Condition) {
             return
         }
@@ -66,29 +82,200 @@ function Wait-ForExit {
         [System.Diagnostics.Process]$Process,
         [int]$TimeoutSeconds = 30
     )
-    if ($null -eq $Process.PSObject.Properties['StdoutTask']) {
-        $Process | Add-Member -NotePropertyName StdoutTask `
-            -NotePropertyValue $Process.StandardOutput.ReadToEndAsync()
-        $Process | Add-Member -NotePropertyName StderrTask `
-            -NotePropertyValue $Process.StandardError.ReadToEndAsync()
-    }
     if (-not $Process.WaitForExit($TimeoutSeconds * 1000)) {
         $Process.Kill($true)
         throw "Process $($Process.Id) did not exit within $TimeoutSeconds seconds"
     }
 }
 
+function Stop-ProcessStrict {
+    param(
+        [System.Diagnostics.Process]$Process,
+        [string]$Description = "process $($Process.Id)"
+    )
+    if ($Process.HasExited) {
+        return
+    }
+    try {
+        $Process.Kill($true)
+    }
+    catch {
+        if ($Process.HasExited) {
+            return
+        }
+        throw
+    }
+    if (-not $Process.WaitForExit(5000)) {
+        throw "Unable to terminate $Description"
+    }
+}
+
 function Get-Output {
     param([System.Diagnostics.Process]$Process)
-    if ($null -eq $Process.PSObject.Properties['StdoutTask']) {
-        $Process | Add-Member -NotePropertyName StdoutTask `
-            -NotePropertyValue $Process.StandardOutput.ReadToEndAsync()
-        $Process | Add-Member -NotePropertyName StderrTask `
-            -NotePropertyValue $Process.StandardError.ReadToEndAsync()
-    }
     $standardOutput = $Process.StdoutTask.GetAwaiter().GetResult()
     $standardError = $Process.StderrTask.GetAwaiter().GetResult()
     return "$standardOutput`n$standardError"
+}
+
+function Get-TestContainerState {
+    param([string]$ContainerName)
+    $containerNames = @(& docker container ls --all `
+        --filter "name=^/$ContainerName$" --format '{{.Names}}')
+    if ($LASTEXITCODE -ne 0) {
+        throw "Unable to list test container $ContainerName"
+    }
+    if ($containerNames -notcontains $ContainerName) {
+        return $null
+    }
+    $state = & docker container inspect --format '{{.State.Status}}' $ContainerName
+    if ($LASTEXITCODE -ne 0) {
+        throw "Unable to inspect test container $ContainerName"
+    }
+    return (($state -join '').Trim())
+}
+
+function Get-TestContainerExitCode {
+    param([string]$ContainerName)
+    $exitCode = & docker container inspect --format '{{.State.ExitCode}}' $ContainerName
+    if ($LASTEXITCODE -ne 0) {
+        throw "Unable to inspect exit code for test container $ContainerName"
+    }
+    return [int](($exitCode -join '').Trim())
+}
+
+function Get-TestContainerLogs {
+    param([string]$ContainerName)
+    $logs = & docker logs $ContainerName 2>&1
+    if ($LASTEXITCODE -ne 0) {
+        throw "Unable to read logs for test container $ContainerName"
+    }
+    return (($logs | ForEach-Object { $_.ToString() }) -join "`n")
+}
+
+function Remove-TestContainer {
+    param([string]$ContainerName)
+    if ($null -eq (Get-TestContainerState -ContainerName $ContainerName)) {
+        return
+    }
+    & docker rm --force $ContainerName | Out-Null
+    if ($LASTEXITCODE -ne 0) {
+        throw "Unable to remove test container $ContainerName"
+    }
+}
+
+function Start-ConflictingApp {
+    param([string]$ContainerName)
+    $arguments = @(
+        'run', '--name', $ContainerName,
+        '--network', "container:$PostgresContainer",
+        '--read-only', '--tmpfs', '/tmp:size=32m,mode=1777',
+        '-e', "RAGENT_DB_URL=jdbc:postgresql://127.0.0.1:5432/$SourceDatabase",
+        '-e', 'RAGENT_DB_USER=ragent',
+        '-e', 'RAGENT_DB_PASSWORD=ragent'
+    )
+    if ($AppStartupDelaySeconds -gt 0) {
+        $arguments += @(
+            '-e', "RAGENT_TEST_APP_START_DELAY_SECONDS=$AppStartupDelaySeconds",
+            '--entrypoint', 'sh',
+            $AppImage,
+            '-c',
+            'sleep "$RAGENT_TEST_APP_START_DELAY_SECONDS"; exec java -XX:MaxRAMPercentage=75 -jar /app/app.jar "$@"',
+            'sh',
+            '--server.port=0'
+        )
+    }
+    else {
+        $arguments += @($AppImage, '--server.port=0')
+    }
+    return Start-Command -FileName 'docker' -Arguments $arguments
+}
+
+function Wait-ForStartupRejection {
+    param(
+        [System.Diagnostics.Process]$Process,
+        [string]$ContainerName,
+        [string]$ExpectedOutput,
+        [int]$TimeoutSeconds = 120
+    )
+    $watch = [System.Diagnostics.Stopwatch]::StartNew()
+    $containerObserved = $false
+    $rejectionObserved = $false
+    $lastState = 'not-created'
+    $containerOutput = ''
+    $timedOut = $false
+    while ($watch.Elapsed -lt [TimeSpan]::FromSeconds($TimeoutSeconds)) {
+        $state = Get-TestContainerState -ContainerName $ContainerName
+        if ($null -ne $state) {
+            $containerObserved = $true
+            $lastState = $state
+            $containerOutput = Get-TestContainerLogs -ContainerName $ContainerName
+            $rejectionObserved = $rejectionObserved -or $containerOutput.Contains(
+                $ExpectedOutput,
+                [StringComparison]::Ordinal
+            )
+        }
+        if ($lastState -eq 'exited') {
+            break
+        }
+        Start-Sleep -Milliseconds 100
+    }
+    if ($lastState -ne 'exited') {
+        $timedOut = $true
+        if ($containerObserved) {
+            & docker kill $ContainerName 2>$null | Out-Null
+            if ($LASTEXITCODE -ne 0) {
+                throw "Unable to stop timed-out test container $ContainerName"
+            }
+        }
+    }
+    [void]$Process.WaitForExit(5000)
+    if (-not $Process.HasExited) {
+        Stop-ProcessStrict -Process $Process -Description "docker run process $($Process.Id)"
+    }
+    $commandOutput = Get-Output -Process $Process
+    if ($containerObserved) {
+        $containerOutput = Get-TestContainerLogs -ContainerName $ContainerName
+        $rejectionObserved = $rejectionObserved -or $containerOutput.Contains(
+            $ExpectedOutput,
+            [StringComparison]::Ordinal
+        )
+    }
+    $processExitCode = if ($Process.HasExited) { $Process.ExitCode } else { 'not-exited' }
+    $containerExitCode = if ($containerObserved) {
+        Get-TestContainerExitCode -ContainerName $ContainerName
+    }
+    else {
+        $null
+    }
+    $diagnostics = @"
+container=$ContainerName
+containerObserved=$containerObserved
+containerState=$lastState
+containerExitCode=$containerExitCode
+rejectionObserved=$rejectionObserved
+processExited=$($Process.HasExited)
+processExitCode=$processExitCode
+timedOut=$timedOut
+elapsed=$($watch.Elapsed)
+expected=$ExpectedOutput
+docker-run-output:
+$commandOutput
+container-logs:
+$containerOutput
+"@
+    if (-not $containerObserved) {
+        throw "Conflicting app container was never created. $diagnostics"
+    }
+    if (-not $rejectionObserved) {
+        throw "Conflicting app did not emit the expected ownership rejection. $diagnostics"
+    }
+    if ($timedOut) {
+        throw "Conflicting app emitted the rejection but did not exit before the deadline. $diagnostics"
+    }
+    if ($containerExitCode -eq 0) {
+        throw "Conflicting app exited successfully instead of rejecting ownership. $diagnostics"
+    }
+    return $containerOutput
 }
 
 function New-BackupPath {
@@ -208,7 +395,7 @@ function Test-Case {
     }
     catch {
         $script:fail++
-        Write-Output "FAIL $Name : $($_.Exception.Message)"
+        Write-Output "FAIL $Name : $($_.Exception.Message) $($_.ScriptStackTrace)"
     }
     finally {
         Stop-ProbeBlocker
@@ -223,6 +410,9 @@ try {
         $blocker = Start-ProbeBlocker
         $path = New-BackupPath
         $backup = Start-Backup -BackupPath $path
+        $app = $null
+        $appContainer = $null
+        $repeat = $null
         try {
             Wait-ForBackupLock -BackupProcess $backup
             $secondLock = Invoke-Sql -Database $SourceDatabase `
@@ -231,20 +421,10 @@ try {
                 throw 'A second session acquired the advisory lock during backup'
             }
 
-            $app = Start-Command -FileName 'docker' -Arguments @(
-                'run', '--rm', '--name', "ragent-backup-startup-$([Guid]::NewGuid().ToString('N'))",
-                '--network', "container:$PostgresContainer",
-                '--read-only', '--tmpfs', '/tmp:size=32m,mode=1777',
-                '-e', "RAGENT_DB_URL=jdbc:postgresql://127.0.0.1:5432/$SourceDatabase",
-                '-e', 'RAGENT_DB_USER=ragent',
-                '-e', 'RAGENT_DB_PASSWORD=ragent',
-                $AppImage, '--server.port=0'
-            )
-            Wait-ForExit -Process $app -TimeoutSeconds 35
-            $appOutput = Get-Output -Process $app
-            if ($app.ExitCode -eq 0 -or $appOutput -notmatch 'already owns the database runtime lock') {
-                throw "Second Web runtime was not blocked by the backup lock: $appOutput"
-            }
+            $appContainer = "ragent-backup-startup-$([Guid]::NewGuid().ToString('N'))"
+            $app = Start-ConflictingApp -ContainerName $appContainer
+            Wait-ForStartupRejection -Process $app -ContainerName $appContainer `
+                -ExpectedOutput 'already owns the database runtime lock' | Out-Null
 
             Stop-ProbeBlocker
             Assert-BackupSuccess -Process $backup -BackupPath $path
@@ -255,8 +435,17 @@ try {
         }
         finally {
             Stop-ProbeBlocker
-            if (-not $backup.HasExited) {
-                $backup.Kill($true)
+            Stop-ProcessStrict -Process $backup -Description "backup process $($backup.Id)"
+            if ($null -ne $repeat) {
+                Stop-ProcessStrict -Process $repeat `
+                    -Description "repeated backup process $($repeat.Id)"
+            }
+            if ($null -ne $app) {
+                Stop-ProcessStrict -Process $app `
+                    -Description "conflicting app process $($app.Id)"
+            }
+            if (-not [string]::IsNullOrWhiteSpace($appContainer)) {
+                Remove-TestContainer -ContainerName $appContainer
             }
         }
     }
@@ -289,9 +478,7 @@ select count(*) from (
         }
         finally {
             Stop-ProbeBlocker
-            if (-not $backup.HasExited) {
-                $backup.Kill($true)
-            }
+            Stop-ProcessStrict -Process $backup -Description "backup process $($backup.Id)"
         }
     }
 
@@ -318,9 +505,7 @@ select count(*) from (
         }
         finally {
             Stop-ProbeBlocker
-            if (-not $backup.HasExited) {
-                $backup.Kill($true)
-            }
+            Stop-ProcessStrict -Process $backup -Description "backup process $($backup.Id)"
         }
     }
 
@@ -341,9 +526,7 @@ select count(*) from (
         }
         finally {
             Stop-ProbeBlocker
-            if (-not $backup.HasExited) {
-                $backup.Kill($true)
-            }
+            Stop-ProcessStrict -Process $backup -Description "backup process $($backup.Id)"
             if (Test-Path -LiteralPath $path -PathType Container) {
                 Remove-Item -LiteralPath $path
             }
@@ -374,9 +557,7 @@ select count(*) from (
         }
         finally {
             Stop-ProbeBlocker
-            if (-not $first.HasExited) {
-                $first.Kill($true)
-            }
+            Stop-ProcessStrict -Process $first -Description "backup process $($first.Id)"
         }
     }
 
@@ -433,7 +614,7 @@ insert into ragent_runtime.instance_occupancy values (1, '$instanceId', now());
         $null = Start-ProbeBlocker
         $backup = Start-Backup -BackupPath (New-BackupPath)
         Wait-ForBackupLock -BackupProcess $backup
-        $backup.Kill($true)
+        Stop-ProcessStrict -Process $backup -Description "backup process $($backup.Id)"
         Stop-ProbeBlocker
         Wait-For -TimeoutSeconds 15 -Failure 'Advisory lock remained after backup process termination' `
             -Condition {

@@ -3,15 +3,15 @@ package dev.ragent.next.chat;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import java.nio.charset.StandardCharsets;
+import java.io.IOException;
 import java.nio.file.Path;
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.Timestamp;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.UUID;
-import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -42,6 +42,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 class StartupOwnershipStageTests {
 
 	private static final AtomicReference<StageGate> GATE = new AtomicReference<>();
+	private static final String STARTUP_EVIDENCE = "Starting RagentNextApplication";
 
 	private ConfigurableApplicationContext context;
 
@@ -258,21 +259,79 @@ class StartupOwnershipStageTests {
 				"--app.chat.mode=fake")
 			.redirectErrorStream(true)
 			.start();
-		CompletableFuture<String> output = CompletableFuture.supplyAsync(() -> {
-			try {
-				return new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+		ChildProcessOutput output = new ChildProcessOutput(process);
+		try {
+			long startedAt = System.nanoTime();
+			Duration timeout = Duration.ofSeconds(30);
+			long deadline = startedAt + timeout.toNanos();
+			boolean startupObserved = false;
+			boolean rejectionObserved = false;
+			String lastLine = "";
+			while (process.isAlive() && System.nanoTime() < deadline) {
+				String line = output.poll(Duration.ofMillis(100));
+				if (line == null) {
+					continue;
+				}
+				lastLine = line;
+				startupObserved |= line.contains(STARTUP_EVIDENCE);
+				rejectionObserved |= line.contains(
+						"Previous Ragent Next instance occupancy is still active");
 			}
-			catch (Exception exception) {
-				throw new IllegalStateException(exception);
+			boolean exited = !process.isAlive();
+			if (exited) {
+				output.awaitComplete(Duration.ofSeconds(2));
 			}
-		});
-		assertThat(process.waitFor(30, TimeUnit.SECONDS)).isTrue();
-		if (process.isAlive()) {
-			process.destroyForcibly();
+			String captured = output.snapshot();
+			startupObserved |= captured.contains(STARTUP_EVIDENCE);
+			rejectionObserved |= captured.contains(
+					"Previous Ragent Next instance occupancy is still active");
+			String diagnostics = """
+					childPid=%d
+					deadline=%s
+					elapsed=%s
+					startupObserved=%s
+					rejectionObserved=%s
+					processExited=%s
+					lastLine=%s
+					output:
+					%s
+					""".formatted(process.pid(), timeout,
+					Duration.ofNanos(System.nanoTime() - startedAt), startupObserved,
+					rejectionObserved, exited, lastLine, captured);
+			IOException outputFailure = output.failure();
+			if (outputFailure != null) {
+				throw new IllegalStateException(
+						"Test infrastructure failed while reading child output", outputFailure);
+			}
+			if (!startupObserved) {
+				throw new AssertionError(
+						"Child process never produced application startup evidence. "
+								+ diagnostics);
+			}
+			if (!rejectionObserved) {
+				throw new AssertionError(
+						"Child process did not produce the expected ownership rejection. "
+								+ diagnostics);
+			}
+			if (!exited) {
+				throw new AssertionError(
+						"Child process did not exit before the test deadline. " + diagnostics);
+			}
+			assertThat(process.exitValue())
+				.as("Rejected child process must exit non-zero; output:%n%s", captured)
+				.isNotZero();
 		}
-		assertThat(process.exitValue()).isNotZero();
-		assertThat(output.get(5, TimeUnit.SECONDS))
-			.contains("Previous Ragent Next instance occupancy is still active");
+		finally {
+			if (process.isAlive()) {
+				process.descendants().forEach(ProcessHandle::destroyForcibly);
+				process.destroyForcibly();
+				if (!process.waitFor(5, TimeUnit.SECONDS)) {
+					throw new IllegalStateException(
+							"Unable to terminate rejected child process " + process.pid());
+				}
+			}
+			output.close();
+		}
 	}
 
 	private static javax.sql.DataSource dataSource(String databaseUrl) {
