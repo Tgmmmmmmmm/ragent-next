@@ -50,6 +50,8 @@ Tag/Release 与部署仍 `NOT AUTHORIZED`。完成候选后停止并等待独立
 必要依赖下载/隔离测试、干净构建/实际制品/启动停止/数据库恢复、本地 stage/commit、
 独立只读审查及 REL-12 授权申请。真实 Provider、真实 Key、产品 Live 出站、推送、合并、
 Tag/Release 与部署仍 `NOT AUTHORIZED`。
+F-13 非 Live 验收与独立只读审查已完成；`REL-01–11 NON-LIVE PASS; REL-12 NOT_RUN`，
+专项 Live 仍等待维护者批准。
 
 ## GitHub 与证据
 
