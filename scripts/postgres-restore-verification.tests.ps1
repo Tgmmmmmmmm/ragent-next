@@ -14,13 +14,36 @@ $databases = [System.Collections.Generic.List[string]]::new()
 $files = [System.Collections.Generic.List[string]]::new()
 $containerFiles = [System.Collections.Generic.List[string]]::new()
 $directories = [System.Collections.Generic.List[string]]::new()
+$cleanupFailures = [System.Collections.Generic.List[string]]::new()
 $pass = 0
 $fail = 0
 
+function Invoke-Docker {
+    param([string[]]$Arguments, [switch]$PassThru)
+    $output = & docker @Arguments
+    $exitCode = $LASTEXITCODE
+    if ($exitCode -ne 0) {
+        throw (
+            "docker $($Arguments -join ' ') failed with exit code $exitCode`: " +
+            "$(@($output) -join "`n")"
+        )
+    }
+    if ($PassThru) {
+        return $output
+    }
+}
+
 function Invoke-Sql {
     param([string]$Database, [string]$Sql)
-    return (& docker exec $PostgresContainer psql -U ragent -d $Database `
-        -v ON_ERROR_STOP=1 -Atc $Sql).Trim()
+    $process = Start-Command -FileName 'docker' -Arguments @(
+        'exec', $PostgresContainer,
+        'psql', '-U', 'ragent', '-d', $Database, '-v', 'ON_ERROR_STOP=1', '-Atc', $Sql
+    )
+    $output = Wait-ForExit -Process $process -TimeoutSeconds 60
+    if ($process.ExitCode -ne 0) {
+        throw "psql failed for database $Database with exit code $($process.ExitCode): $output".Trim()
+    }
+    return $output.Trim()
 }
 
 function Start-Command {
@@ -49,14 +72,32 @@ function Wait-ForExit {
     $stdoutTask = $Process.StandardOutput.ReadToEndAsync()
     $stderrTask = $Process.StandardError.ReadToEndAsync()
     if (-not $Process.WaitForExit($TimeoutSeconds * 1000)) {
-        $Process.Kill($true)
-        [void]$Process.WaitForExit(5000)
+        Stop-ProcessStrict -Process $Process
         $timeoutOutput = "$($stdoutTask.GetAwaiter().GetResult())`n" +
             $stderrTask.GetAwaiter().GetResult()
         throw "Process $($Process.Id) timed out: $timeoutOutput"
     }
     return "$($stdoutTask.GetAwaiter().GetResult())`n" +
         $stderrTask.GetAwaiter().GetResult()
+}
+
+function Stop-ProcessStrict {
+    param([System.Diagnostics.Process]$Process)
+    if ($Process.HasExited) {
+        return
+    }
+    try {
+        $Process.Kill($true)
+    }
+    catch {
+        if ($Process.HasExited) {
+            return
+        }
+        throw
+    }
+    if (-not $Process.WaitForExit(5000)) {
+        throw "Unable to terminate process $($Process.Id)"
+    }
 }
 
 function New-TempPath {
@@ -70,10 +111,7 @@ function New-TempPath {
 function New-TestDatabase {
     param([string]$Purpose)
     $name = "ragent_rv_${Purpose}_$suffix"
-    & docker exec $PostgresContainer createdb -U ragent $name
-    if ($LASTEXITCODE -ne 0) {
-        throw "Unable to create test database $name"
-    }
+    Invoke-Docker -Arguments @('exec', $PostgresContainer, 'createdb', '-U', 'ragent', $name)
     $databases.Add($name)
     return $name
 }
@@ -89,33 +127,31 @@ function Restore-Backup {
     param([string]$BackupPath, [string]$Database)
     $containerPath = "/tmp/ragent-rv-$([Guid]::NewGuid().ToString('N')).dump"
     $containerFiles.Add($containerPath)
-    & docker cp $BackupPath "$($PostgresContainer):$containerPath"
-    if ($LASTEXITCODE -ne 0) {
-        throw 'Unable to copy backup into PostgreSQL container'
-    }
-    & docker exec $PostgresContainer pg_restore -U ragent -d $Database `
-        --exit-on-error --no-owner --no-privileges $containerPath
-    if ($LASTEXITCODE -ne 0) {
-        throw "pg_restore failed for $Database"
-    }
-    & docker exec $PostgresContainer rm -f $containerPath
+    Invoke-Docker -Arguments @(
+        'cp', $BackupPath, "$($PostgresContainer):$containerPath"
+    )
+    Invoke-Docker -Arguments @(
+        'exec', $PostgresContainer,
+        'pg_restore', '-U', 'ragent', '-d', $Database,
+        '--exit-on-error', '--no-owner', '--no-privileges', $containerPath
+    )
+    Invoke-Docker -Arguments @('exec', $PostgresContainer, 'rm', '-f', $containerPath)
 }
 
 function Dump-Database {
     param([string]$Database)
     $containerPath = "/tmp/ragent-rv-dump-$([Guid]::NewGuid().ToString('N')).dump"
     $containerFiles.Add($containerPath)
-    & docker exec $PostgresContainer pg_dump -U ragent -d $Database `
-        --format=custom --no-owner --no-privileges --file=$containerPath
-    if ($LASTEXITCODE -ne 0) {
-        throw "pg_dump failed for $Database"
-    }
+    Invoke-Docker -Arguments @(
+        'exec', $PostgresContainer,
+        'pg_dump', '-U', 'ragent', '-d', $Database,
+        '--format=custom', '--no-owner', '--no-privileges', "--file=$containerPath"
+    )
     $localPath = New-TempPath
-    & docker cp "$($PostgresContainer):$containerPath" $localPath
-    if ($LASTEXITCODE -ne 0) {
-        throw 'Unable to copy corrupted backup out of PostgreSQL container'
-    }
-    & docker exec $PostgresContainer rm -f $containerPath
+    Invoke-Docker -Arguments @(
+        'cp', "$($PostgresContainer):$containerPath", $localPath
+    )
+    Invoke-Docker -Arguments @('exec', $PostgresContainer, 'rm', '-f', $containerPath)
     return $localPath
 }
 
@@ -194,8 +230,8 @@ function Wait-ForFile {
         [string]$Path,
         [int]$TimeoutSeconds = 20
     )
-    $deadline = [DateTime]::UtcNow.AddSeconds($TimeoutSeconds)
-    while ([DateTime]::UtcNow -lt $deadline) {
+    $watch = [System.Diagnostics.Stopwatch]::StartNew()
+    while ($watch.Elapsed -lt [TimeSpan]::FromSeconds($TimeoutSeconds)) {
         if (Test-Path -LiteralPath $Path -PathType Leaf) {
             return
         }
@@ -233,12 +269,42 @@ function Assert-RestoreSuccess {
 }
 
 function Assert-RestoreFailure {
-    param([string]$BackupPath, [string]$Database, [string]$ExpectedSha256)
+    param(
+        [string]$BackupPath,
+        [string]$Database,
+        [string]$ExpectedSha256,
+        [string[]]$ExpectedFailure,
+        [string]$DefectSql
+    )
     $result = Invoke-RestoreVerify -BackupPath $BackupPath `
         -ExpectedSha256 $ExpectedSha256 -RestoreDatabase $Database
     if ($result.ExitCode -eq 0 -or $result.Output -match 'restoredDatabase=' -or
         $result.Output -match 'restoreValidation=PASS') {
         throw "Invalid restore unexpectedly passed: $($result.Output)"
+    }
+    $reasonMatched = $ExpectedFailure |
+        Where-Object { $result.Output.Contains($_, [StringComparison]::Ordinal) }
+    if ($null -eq $reasonMatched) {
+        throw (
+            "Restore was rejected for an unexpected reason. Expected one of: " +
+            "$($ExpectedFailure -join ' | '). Output: $($result.Output)"
+        )
+    }
+    Assert-SqlProbe -Database $Database -Name 'malicious backup payload' -Sql $DefectSql
+}
+
+function Assert-SqlProbe {
+    param(
+        [string]$Database,
+        [string]$Name,
+        [string]$Sql
+    )
+    if ([string]::IsNullOrWhiteSpace($Sql)) {
+        throw "SQL probe for $Name must not be empty"
+    }
+    $result = Invoke-Sql -Database $Database -Sql $Sql
+    if ($result -ne 't') {
+        throw "Fixture probe '$Name' expected true, but returned '$result'"
     }
 }
 
@@ -246,11 +312,13 @@ function New-CorruptBackup {
     param(
         [string]$BaselineBackup,
         [string]$Purpose,
-        [string]$Mutation
+        [string]$Mutation,
+        [string]$DefectSql
     )
     $database = New-TestDatabase -Purpose $Purpose
     Restore-Backup -BackupPath $BaselineBackup -Database $database
     Invoke-Sql -Database $database -Sql $Mutation | Out-Null
+    Assert-SqlProbe -Database $database -Name "$Purpose constructed" -Sql $DefectSql
     return Dump-Database -Database $database
 }
 
@@ -267,6 +335,7 @@ function Test-Case {
     }
 }
 
+$primaryFailure = $null
 try {
     $baselineBackup = New-TempPath
     Invoke-Backup -BackupPath $baselineBackup | Out-Null
@@ -276,6 +345,54 @@ try {
         Assert-RestoreSuccess -BackupPath $baselineBackup `
             -Database (New-RestoreDatabaseName -Purpose 'pass') `
             -ExpectedSha256 $baselineSha
+    }
+
+    Test-Case -Name 'attack fixture harness rejects failed mutations and unchanged databases' -Body {
+        $filesBefore = $files.Count
+        try {
+            New-CorruptBackup -BaselineBackup $baselineBackup -Purpose 'bad_mutation' `
+                -Mutation 'select * from table_that_does_not_exist' -DefectSql 'select true'
+            throw 'Attack fixture harness accepted a failed mutation'
+        }
+        catch {
+            if ($_.Exception.Message -notmatch 'psql failed for database') {
+                throw
+            }
+        }
+        if ($files.Count -ne $filesBefore) {
+            throw 'Failed mutation unexpectedly produced a backup'
+        }
+
+        try {
+            New-CorruptBackup -BaselineBackup $baselineBackup -Purpose 'unchanged_fixture' `
+                -Mutation 'select 1' `
+                -DefectSql "select to_regclass('public.attack_defect') is not null"
+            throw 'Attack fixture harness accepted an unchanged database'
+        }
+        catch {
+            if ($_.Exception.Message -notmatch "Fixture probe 'unchanged_fixture constructed'") {
+                throw
+            }
+        }
+        if ($files.Count -ne $filesBefore) {
+            throw 'Unchanged fixture unexpectedly produced a backup'
+        }
+    }
+
+    Test-Case -Name 'restore failure assertion rejects a successful restore' -Body {
+        try {
+            Assert-RestoreFailure -BackupPath $baselineBackup `
+                -Database (New-RestoreDatabaseName -Purpose 'negative_failure_assertion') `
+                -ExpectedSha256 $baselineSha `
+                -ExpectedFailure 'synthetic expected rejection' `
+                -DefectSql 'select true'
+            throw 'Restore failure assertion accepted a successful restore'
+        }
+        catch {
+            if ($_.Exception.Message -notmatch 'Invalid restore unexpectedly passed') {
+                throw
+            }
+        }
     }
 
     Test-Case -Name 'missing malformed and wrong SHA never invoke pg_restore' -Body {
@@ -408,17 +525,19 @@ try {
             if (Test-Path -LiteralPath ([string]$coordination.snapshotPath)) {
                 throw 'Private restore snapshot was not cleaned up'
             }
-            $containerRestoreFiles = @(& docker exec $PostgresContainer sh -c `
-                "find /tmp -maxdepth 1 -name 'ragent-restore-*.dump' -print") -join "`n"
+            $containerRestoreFiles = @(
+                Invoke-Docker -PassThru -Arguments @(
+                    'exec', $PostgresContainer, 'sh', '-c',
+                    "find /tmp -maxdepth 1 -name 'ragent-restore-*.dump' -print"
+                )
+            ) -join "`n"
             $containerRestoreFiles = $containerRestoreFiles.Trim()
             if ($containerRestoreFiles -ne '') {
                 throw "Restore unexpectedly materialized a container archive: $containerRestoreFiles"
             }
         }
         finally {
-            if (-not $process.HasExited) {
-                $process.Kill($true)
-            }
+            Stop-ProcessStrict -Process $process
         }
     }
 
@@ -465,9 +584,7 @@ try {
             }
         }
         finally {
-            if (-not $process.HasExited) {
-                $process.Kill($true)
-            }
+            Stop-ProcessStrict -Process $process
         }
     }
 
@@ -494,11 +611,10 @@ try {
         [IO.File]::WriteAllBytes($target, [IO.File]::ReadAllBytes($baselineBackup))
         $files.Add($target)
         $files.Add($link)
-        & docker run --rm --volume "${directory}:/data" postgres:17-alpine `
-            sh -c 'ln -s target.dump /data/link.dump'
-        if ($LASTEXITCODE -ne 0) {
-            throw 'Unable to create the symbolic-link probe'
-        }
+        Invoke-Docker -Arguments @(
+            'run', '--rm', '--volume', "${directory}:/data", 'postgres:17-alpine',
+            'sh', '-c', 'ln -s target.dump /data/link.dump'
+        )
         $item = Get-Item -LiteralPath $link -Force
         if (($item.Attributes -band [IO.FileAttributes]::ReparsePoint) -eq 0) {
             throw 'Symbolic-link probe did not produce a Windows reparse point'
@@ -523,31 +639,67 @@ drop trigger live_grant_revocation_guard on live_grant;
 alter table live_grant drop constraint live_grant_revocation_fact;
 alter table live_grant drop column revoked_at;
 delete from flyway_schema_history where version = '5';
+'@ `
+        -DefectSql @'
+select (select max(version) from flyway_schema_history where success) = '4'
+    and not exists (
+        select 1 from information_schema.columns
+        where table_schema = 'public' and table_name = 'live_grant'
+            and column_name = 'revoked_at'
+    );
 '@
     Test-Case -Name 'V4 backup is rejected instead of reported as V5' -Body {
         Assert-RestoreFailure -BackupPath $v4Backup `
             -Database (New-RestoreDatabaseName -Purpose 'rejectv4') `
-            -ExpectedSha256 (Get-FileHash $v4Backup -Algorithm SHA256).Hash
+            -ExpectedSha256 (Get-FileHash $v4Backup -Algorithm SHA256).Hash `
+            -ExpectedFailure @(
+                'failed Flyway validation or checksum verification',
+                'Restored database Flyway version must be 5'
+            ) `
+            -DefectSql @'
+select (select max(version) from flyway_schema_history where success) = '4'
+    and not exists (
+        select 1 from information_schema.columns
+        where table_schema = 'public' and table_name = 'live_grant'
+            and column_name = 'revoked_at'
+    );
+'@
     }
 
     $v3Backup = New-CorruptBackup -BaselineBackup $baselineBackup -Purpose 'v3' `
         -Mutation @'
 delete from flyway_schema_history where version in ('4', '5');
-'@
+'@ `
+        -DefectSql "select (select max(version) from flyway_schema_history where success) = '3';"
     Test-Case -Name 'V3 history is rejected instead of applying undeclared migrations' -Body {
         Assert-RestoreFailure -BackupPath $v3Backup `
             -Database (New-RestoreDatabaseName -Purpose 'rejectv3') `
-            -ExpectedSha256 (Get-FileHash $v3Backup -Algorithm SHA256).Hash
+            -ExpectedSha256 (Get-FileHash $v3Backup -Algorithm SHA256).Hash `
+            -ExpectedFailure @(
+                'failed Flyway validation or checksum verification',
+                'Restored database Flyway version must be 5'
+            ) `
+            -DefectSql "select (select max(version) from flyway_schema_history where success) = '3';"
     }
 
     $structuralCases = @(
         [pscustomobject]@{
             Purpose = 'noguard'
             Mutation = 'drop table product_budget_guard'
+            ExpectedFailure = 'table is missing: product_budget_guard'
+            DefectSql = "select to_regclass('public.product_budget_guard') is null;"
         },
         [pscustomobject]@{
             Purpose = 'nograntfield'
             Mutation = 'alter table live_grant drop column max_calls'
+            ExpectedFailure = 'table has an incomplete structure: live_grant'
+            DefectSql = @'
+select not exists (
+    select 1 from information_schema.columns
+    where table_schema = 'public' and table_name = 'live_grant'
+        and column_name = 'max_calls'
+);
+'@
         },
         [pscustomobject]@{
             Purpose = 'norevokedat'
@@ -556,18 +708,52 @@ drop trigger live_grant_revocation_guard on live_grant;
 alter table live_grant drop constraint live_grant_revocation_fact;
 alter table live_grant drop column revoked_at
 '@
+            ExpectedFailure = 'table has an incomplete structure: live_grant'
+            DefectSql = @'
+select not exists (
+    select 1 from information_schema.columns
+    where table_schema = 'public' and table_name = 'live_grant'
+        and column_name = 'revoked_at'
+);
+'@
         },
         [pscustomobject]@{
             Purpose = 'notrigger'
             Mutation = 'drop trigger live_grant_revocation_guard on live_grant'
+            ExpectedFailure = 'missing the V5 revoked-grant trigger'
+            DefectSql = @'
+select not exists (
+    select 1 from pg_trigger t
+    join pg_class c on c.oid = t.tgrelid
+    join pg_namespace n on n.oid = c.relnamespace
+    where n.nspname = 'public' and c.relname = 'live_grant'
+        and t.tgname = 'live_grant_revocation_guard' and not t.tgisinternal
+);
+'@
         },
         [pscustomobject]@{
             Purpose = 'failed'
             Mutation = "update flyway_schema_history set success = false where version = '5'"
+            ExpectedFailure = @(
+                'failed Flyway validation or checksum verification',
+                'contains failed migrations'
+            )
+            DefectSql = @'
+select exists (
+    select 1 from flyway_schema_history
+    where version = '5' and not success
+);
+'@
         },
         [pscustomobject]@{
             Purpose = 'checksum'
-            Mutation = "update flyway_schema_history set checksum = checksum + 1 where version = '5'"
+            Mutation = "update flyway_schema_history set checksum = -2147483648 where version = '5'"
+            ExpectedFailure = 'failed Flyway validation or checksum verification'
+            DefectSql = @'
+select checksum = -2147483648
+from flyway_schema_history
+where version = '5';
+'@
         },
         [pscustomobject]@{
             Purpose = 'freezefail'
@@ -580,16 +766,28 @@ $$;
 create trigger reject_guard_update before update on product_budget_guard
 for each row execute function reject_guard_update()
 '@
+            ExpectedFailure = 'synthetic guard update rejection'
+            DefectSql = @'
+select exists (
+    select 1 from pg_trigger t
+    join pg_class c on c.oid = t.tgrelid
+    join pg_namespace n on n.oid = c.relnamespace
+    where n.nspname = 'public' and c.relname = 'product_budget_guard'
+        and t.tgname = 'reject_guard_update' and not t.tgisinternal
+);
+'@
         }
     )
     foreach ($case in $structuralCases) {
         $backup = New-CorruptBackup -BaselineBackup $baselineBackup `
-            -Purpose $case.Purpose -Mutation $case.Mutation
+            -Purpose $case.Purpose -Mutation $case.Mutation -DefectSql $case.DefectSql
         Test-Case -Name "corrupt structure is rejected: $($case.Purpose)" -Body {
             Assert-RestoreFailure -BackupPath $backup `
                 -Database (New-RestoreDatabaseName -Purpose "reject_$($case.Purpose)") `
-                -ExpectedSha256 (Get-FileHash $backup -Algorithm SHA256).Hash
-        }.GetNewClosure()
+                -ExpectedSha256 (Get-FileHash $backup -Algorithm SHA256).Hash `
+                -ExpectedFailure $case.ExpectedFailure `
+                -DefectSql $case.DefectSql
+        }
     }
 
     $semanticCases = @(
@@ -598,6 +796,12 @@ for each row execute function reject_guard_update()
             Mutation = @'
 create or replace function ragent_guard_live_grant_revocation()
 returns trigger language plpgsql as $$ begin return new; end; $$;
+'@
+            ExpectedFailure = 'trigger function definition is invalid'
+            DefectSql = @'
+select position('A revoked live grant is terminal' in pg_get_functiondef(
+    'public.ragent_guard_live_grant_revocation()'::regprocedure
+)) = 0;
 '@
         },
         [pscustomobject]@{
@@ -608,10 +812,35 @@ returns trigger language plpgsql as $$ begin return new; end; $$;
 alter table live_grant drop constraint live_grant_revocation_fact;
 alter table live_grant add constraint live_grant_revocation_fact check (true);
 '@
+            ExpectedFailure = 'trigger function definition is invalid'
+            DefectSql = @'
+select position('A revoked live grant is terminal' in pg_get_functiondef(
+    'public.ragent_guard_live_grant_revocation()'::regprocedure
+)) = 0
+and exists (
+    select 1 from pg_constraint c
+    join pg_class t on t.oid = c.conrelid
+    join pg_namespace n on n.oid = t.relnamespace
+    where n.nspname = 'public' and t.relname = 'live_grant'
+        and c.conname = 'live_grant_revocation_fact'
+        and pg_get_constraintdef(c.oid, true) = 'CHECK (true)'
+);
+'@
         },
         [pscustomobject]@{
             Purpose = 'disabledtrigger'
             Mutation = 'alter table live_grant disable trigger live_grant_revocation_guard'
+            ExpectedFailure = 'trigger metadata is invalid'
+            DefectSql = @'
+select exists (
+    select 1 from pg_trigger t
+    join pg_class c on c.oid = t.tgrelid
+    join pg_namespace n on n.oid = c.relnamespace
+    where n.nspname = 'public' and c.relname = 'live_grant'
+        and t.tgname = 'live_grant_revocation_guard'
+        and not t.tgisinternal and t.tgenabled = 'D'
+);
+'@
         },
         [pscustomobject]@{
             Purpose = 'wrongfunction'
@@ -623,6 +852,19 @@ create trigger live_grant_revocation_guard
 before insert or update on live_grant
 for each row execute function wrong_live_grant_guard();
 '@
+            ExpectedFailure = 'trigger metadata is invalid'
+            DefectSql = @'
+select exists (
+    select 1
+    from pg_trigger t
+    join pg_class c on c.oid = t.tgrelid
+    join pg_namespace n on n.oid = c.relnamespace
+    join pg_proc p on p.oid = t.tgfoid
+    where n.nspname = 'public' and c.relname = 'live_grant'
+        and t.tgname = 'live_grant_revocation_guard'
+        and not t.tgisinternal and p.proname = 'wrong_live_grant_guard'
+);
+'@
         },
         [pscustomobject]@{
             Purpose = 'notvalid'
@@ -631,13 +873,33 @@ alter table live_grant drop constraint live_grant_revocation_fact;
 alter table live_grant add constraint live_grant_revocation_fact
 check ((state = 'REVOKED') = (revoked_at is not null)) not valid;
 '@
+            ExpectedFailure = 'constraint definition is invalid'
+            DefectSql = @'
+select exists (
+    select 1 from pg_constraint c
+    join pg_class t on t.oid = c.conrelid
+    join pg_namespace n on n.oid = t.relnamespace
+    where n.nspname = 'public' and t.relname = 'live_grant'
+        and c.conname = 'live_grant_revocation_fact' and not c.convalidated
+);
+'@
         },
         [pscustomobject]@{
             Purpose = 'wrongcheck'
             Mutation = @'
 alter table live_grant drop constraint live_grant_revocation_fact;
 alter table live_grant add constraint live_grant_revocation_fact
-check ((state = 'ACTIVE') = (revoked_at is null));
+check (state = 'ACTIVE' or revoked_at is null);
+'@
+            ExpectedFailure = 'constraint definition is invalid'
+            DefectSql = @'
+select pg_get_constraintdef(c.oid, true) like '%ACTIVE%'
+    and pg_get_constraintdef(c.oid, true) not like '%REVOKED%'
+from pg_constraint c
+join pg_class t on t.oid = c.conrelid
+join pg_namespace n on n.oid = t.relnamespace
+where n.nspname = 'public' and t.relname = 'live_grant'
+    and c.conname = 'live_grant_revocation_fact';
 '@
         },
         [pscustomobject]@{
@@ -654,6 +916,23 @@ before insert or update on wrong_live_grant
 for each row execute function ragent_guard_live_grant_revocation();
 alter table wrong_live_grant add constraint live_grant_revocation_fact
 check ((state = 'REVOKED') = (revoked_at is not null));
+'@
+            ExpectedFailure = 'missing the V5 revoked-grant trigger'
+            DefectSql = @'
+select not exists (
+    select 1 from pg_trigger t
+    join pg_class c on c.oid = t.tgrelid
+    join pg_namespace n on n.oid = c.relnamespace
+    where n.nspname = 'public' and c.relname = 'live_grant'
+        and t.tgname = 'live_grant_revocation_guard' and not t.tgisinternal
+)
+and exists (
+    select 1 from pg_trigger t
+    join pg_class c on c.oid = t.tgrelid
+    join pg_namespace n on n.oid = c.relnamespace
+    where n.nspname = 'public' and c.relname = 'wrong_live_grant'
+        and t.tgname = 'live_grant_revocation_guard' and not t.tgisinternal
+);
 '@
         },
         [pscustomobject]@{
@@ -690,38 +969,90 @@ for each row execute function evil_restore.ragent_guard_live_grant_revocation();
 alter table evil_restore.live_grant add constraint live_grant_revocation_fact
 check ((state = 'REVOKED') = (revoked_at is not null));
 '@
+            ExpectedFailure = 'missing the V5 revoked-grant trigger'
+            DefectSql = @'
+select not exists (
+    select 1 from pg_trigger t
+    join pg_class c on c.oid = t.tgrelid
+    join pg_namespace n on n.oid = c.relnamespace
+    where n.nspname = 'public' and c.relname = 'live_grant'
+        and t.tgname = 'live_grant_revocation_guard' and not t.tgisinternal
+)
+and exists (
+    select 1 from pg_trigger t
+    join pg_class c on c.oid = t.tgrelid
+    join pg_namespace n on n.oid = c.relnamespace
+    where n.nspname = 'evil_restore' and c.relname = 'live_grant'
+        and t.tgname = 'live_grant_revocation_guard' and not t.tgisinternal
+);
+'@
         }
     )
     foreach ($case in $semanticCases) {
         $backup = New-CorruptBackup -BaselineBackup $baselineBackup `
-            -Purpose $case.Purpose -Mutation $case.Mutation
+            -Purpose $case.Purpose -Mutation $case.Mutation -DefectSql $case.DefectSql
         Test-Case -Name "implausible V5 protection is rejected: $($case.Purpose)" -Body {
             Assert-RestoreFailure -BackupPath $backup `
                 -Database (New-RestoreDatabaseName -Purpose "reject_semantic_$($case.Purpose)") `
-                -ExpectedSha256 (Get-FileHash $backup -Algorithm SHA256).Hash
-        }.GetNewClosure()
+                -ExpectedSha256 (Get-FileHash $backup -Algorithm SHA256).Hash `
+                -ExpectedFailure $case.ExpectedFailure `
+                -DefectSql $case.DefectSql
+        }
     }
+}
+catch {
+    $primaryFailure = $_
 }
 finally {
     foreach ($database in $databases) {
-        & docker exec $PostgresContainer dropdb -U ragent --if-exists $database
+        try {
+            Invoke-Docker -Arguments @(
+                'exec', $PostgresContainer, 'dropdb', '-U', 'ragent', '--if-exists', $database
+            )
+        }
+        catch {
+            $cleanupFailures.Add("drop database $database failed: $($_.Exception.Message)")
+        }
     }
     foreach ($path in $files) {
         if (Test-Path -LiteralPath $path -PathType Leaf) {
-            Remove-Item -LiteralPath $path
+            try {
+                Remove-Item -LiteralPath $path -ErrorAction Stop
+            }
+            catch {
+                $cleanupFailures.Add("remove file $path failed: $($_.Exception.Message)")
+            }
         }
     }
     foreach ($directory in $directories) {
         if ([IO.Directory]::Exists($directory)) {
-            [IO.Directory]::Delete($directory, $false)
+            try {
+                [IO.Directory]::Delete($directory, $false)
+            }
+            catch {
+                $cleanupFailures.Add(
+                    "remove directory $directory failed: $($_.Exception.Message)"
+                )
+            }
         }
     }
     foreach ($path in $containerFiles) {
-        & docker exec $PostgresContainer rm -f $path
+        try {
+            Invoke-Docker -Arguments @('exec', $PostgresContainer, 'rm', '-f', $path)
+        }
+        catch {
+            $cleanupFailures.Add("remove container file $path failed: $($_.Exception.Message)")
+        }
     }
 }
 
 Write-Output "SUMMARY pass=$pass fail=$fail"
-if ($fail -ne 0) {
+if ($null -ne $primaryFailure) {
+    Write-Output "FAIL test setup or execution aborted: $($primaryFailure.Exception.Message)"
+}
+foreach ($cleanupFailure in $cleanupFailures) {
+    Write-Output "FAIL cleanup: $cleanupFailure"
+}
+if ($fail -ne 0 -or $null -ne $primaryFailure -or $cleanupFailures.Count -ne 0) {
     exit 1
 }
