@@ -62,7 +62,7 @@ F-09 已完成，v0.1.0 Tag/Release 已发布；部署未获授权。Release 不
 
 开发可使用 IDE/前台 Maven 与 Vite 命令（模型相关运行须满足隔离）；受控集成和首版交付优先 Compose + 同源 UI/API（Spring Boot 提供 React 静态资源）。宿主端口只绑定 loopback；容器网络按实际隔离验证。Compose/框架负责生命周期，必要包装保持薄；不继承 Win32/C# 启动器，不自建 PID/锁/进程身份系统。使用独立 Compose 项目和资源名，不操作旧项目。
 
-## v0.2.0 已批准架构合同（第五轮 Rev.1 / F-10、F-11 DONE / F-12 候选）
+## v0.2.0 已批准架构合同（第五轮 Rev.1 / F-10–F-12 DONE / F-13 非 Live 验收）
 
 保持模块化单体、单应用实例、单 Maven 后端工程及独立前端工程。React/TypeScript 经同源
 REST + POST SSE 访问 Spring MVC/Security。Identity 负责账户及认证，Chat 负责会话、
@@ -157,9 +157,10 @@ session advisory lock、持久实例占用和 guarded recovery；Stub 只使用�
 数据库事务提交与 Provider HTTP 发送之间不存在 Provider 支持的原子 fencing。T2 提交后、
 发送前若已感知失锁则禁止调用；若失锁尚未被感知且请求可能已发送，则保留 Attempt 和
 保守预留，不自动重发。不能把受控测试中的零请求扩大解释为任意瞬时失锁下的绝对
-分布式 exactly-once 保证。F-12 已进入产品化候选，真实 Live 出站仍关闭。
+分布式 exactly-once 保证。F-12 已通过 PR #31 合并到 main
+`311e00b85c3c5a26ffcf7c12dcea2efee15698ec`，真实 Live 出站仍关闭。
 
-F-12 通过 V4、V5 前向 migration 保持 V1/V2/V3 不变：V4 增加 Conversation 模式、PRODUCT
+F-12 已随 PR #31 合并，通过 V4、V5 前向 migration 保持 V1/V2/V3 不变：V4 增加 Conversation 模式、PRODUCT
 授权政策与唯一 `product-global` budget scope、全局异常门、缓存命中/未命中费率快照、
 Attempt cached-token/anomaly 和显式 unknown 处理元数据；V5 增加 `revoked_at`、一致性约束
 与不可更新触发器，将 REVOKED Grant 固化为终态。产品 Live 使用数据库 grant key；旧的
@@ -193,8 +194,8 @@ advisory lock（T1）→ 账户记录 → Conversation/Run → Grant → Attempt
 - v0.1.0 唯一生产路径为 WebClient + Reactor Netty；Spring AI/落选依赖已清理。旧 Spring AI
   缺 DONE 的负结果、JDK HttpClient 重放及 Flow 并发缺陷只作历史线索；真实模型、网络和
   预算能力不得由依赖选型或设计批准继承。
-- v0.2.0 已批准 D1–D11（见上），按 F-10–F-13 与 REL-01–12 验收执行；F-10 已合并，
-  F-11 已合并，F-12 处于独立审查前候选阶段。优先 PostgreSQL、Spring JDBC、Flyway；
+- v0.2.0 已批准 D1–D11（见上），按 F-10–F-13 与 REL-01–12 验收执行；F-10、F-11、F-12
+  已合并；F-13 非 Live 验收进行中，真实 Live 与发布未授权。优先 PostgreSQL、Spring JDBC、Flyway；
   数据库约束和短事务保护一致性，不在外部调用中持长事务。不修改已发布 migration；
   真实 PG 验证约束/并发。单实例、重启未知结果不盲重发；持久预算保守预留、
   usage/费用未知不当零。

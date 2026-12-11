@@ -43,6 +43,14 @@ DONE。维护者已启动 F-12，并授予 72 小时有界权限：必要 fetch/
 分支和创建 PR。F-13、真实模型调用、产品 Live 出站、直接推 main、force push、合并、
 Tag/Release 与部署仍 `NOT AUTHORIZED`。完成候选后停止并等待独立只读审查。
 
+2026-12-12 更新：F-12 已通过 PR #31 squash merge 合并到 main
+`311e00b85c3c5a26ffcf7c12dcea2efee15698ec`，DONE，Issue #30 已关闭。维护者已启动 F-13
+（Issue #32），授予 72 小时非 Live 验收权限：精确 main 验证、唯一任务分支
+`f-13/reliable-chat-release`、权威文档状态同步、REL-01–11 非 Live 验收与适用历史回归、
+必要依赖下载/隔离测试、干净构建/实际制品/启动停止/数据库恢复、本地 stage/commit、
+独立只读审查及 REL-12 授权申请。真实 Provider、真实 Key、产品 Live 出站、推送、合并、
+Tag/Release 与部署仍 `NOT AUTHORIZED`。
+
 ## GitHub 与证据
 
 F-01 创建独立 Git/GitHub，建议 private（维护者决定），先检查秘密、实际 gh 登录/权限和账户能力。首次基线 push 要单独授权；首个代码任务使用 Issue + 分支 + PR，CI 与首个可构建工程同步。只创建当前工作项，PR `Closes #编号`；不建重复状态文件、审批台账或纯证据 PR。不直接推 main（获准首次基线例外），不 force push。保护规则在 CI 成功后按实际计划能力经授权配置，要求适用检查、禁止危险操作；不支持时报告实际限制，请维护者批准人工替代，不假称强制保护，不伪造真人审批。无许可证决定则不添加虚假许可证/公开发布许可声明。
