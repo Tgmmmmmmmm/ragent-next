@@ -50,7 +50,8 @@ function Start-Command {
     param(
         [string]$FileName,
         [string[]]$Arguments,
-        [hashtable]$Environment = @{}
+        [hashtable]$Environment = @{},
+        [string]$InputPath
     )
     $startInfo = [System.Diagnostics.ProcessStartInfo]::new()
     $startInfo.FileName = $FileName
@@ -58,6 +59,7 @@ function Start-Command {
     $startInfo.CreateNoWindow = $true
     $startInfo.RedirectStandardOutput = $true
     $startInfo.RedirectStandardError = $true
+    $startInfo.RedirectStandardInput = -not [string]::IsNullOrWhiteSpace($InputPath)
     foreach ($argument in $Arguments) {
         [void]$startInfo.ArgumentList.Add($argument)
     }
@@ -69,6 +71,23 @@ function Start-Command {
         -NotePropertyValue $process.StandardOutput.ReadToEndAsync()
     $process | Add-Member -NotePropertyName StderrTask `
         -NotePropertyValue $process.StandardError.ReadToEndAsync()
+    if ($startInfo.RedirectStandardInput) {
+        $inputStream = $null
+        try {
+            $inputStream = [IO.File]::OpenRead($InputPath)
+            $inputStream.CopyTo($process.StandardInput.BaseStream)
+            $process.StandardInput.Close()
+        }
+        catch {
+            Stop-ProcessStrict -Process $process
+            throw
+        }
+        finally {
+            if ($null -ne $inputStream) {
+                $inputStream.Dispose()
+            }
+        }
+    }
     return $process
 }
 
@@ -128,17 +147,15 @@ function New-RestoreDatabaseName {
 
 function Restore-Backup {
     param([string]$BackupPath, [string]$Database)
-    $containerPath = "/tmp/ragent-rv-$([Guid]::NewGuid().ToString('N')).dump"
-    $containerFiles.Add($containerPath)
-    Invoke-Docker -Arguments @(
-        'cp', $BackupPath, "$($PostgresContainer):$containerPath"
-    )
-    Invoke-Docker -Arguments @(
-        'exec', $PostgresContainer,
+    $process = Start-Command -FileName 'docker' -Arguments @(
+        'exec', '-i', $PostgresContainer,
         'pg_restore', '-U', 'ragent', '-d', $Database,
-        '--exit-on-error', '--no-owner', '--no-privileges', $containerPath
-    )
-    Invoke-Docker -Arguments @('exec', $PostgresContainer, 'rm', '-f', $containerPath)
+        '--exit-on-error', '--no-owner', '--no-privileges'
+    ) -InputPath $BackupPath
+    $output = Wait-ForExit -Process $process -TimeoutSeconds 60
+    if ($process.ExitCode -ne 0) {
+        throw "pg_restore failed with exit code $($process.ExitCode): $output".Trim()
+    }
 }
 
 function Dump-Database {
@@ -150,10 +167,12 @@ function Dump-Database {
         'pg_dump', '-U', 'ragent', '-d', $Database,
         '--format=custom', '--no-owner', '--no-privileges', "--file=$containerPath"
     )
+    Invoke-Docker -Arguments @('exec', $PostgresContainer, 'test', '-s', $containerPath)
     $localPath = New-TempPath
-    Invoke-Docker -Arguments @(
-        'cp', "$($PostgresContainer):$containerPath", $localPath
-    )
+    & docker exec $PostgresContainer cat $containerPath > $localPath
+    if ($LASTEXITCODE -ne 0) {
+        throw "Unable to copy synthetic dump out of PostgreSQL container"
+    }
     Invoke-Docker -Arguments @('exec', $PostgresContainer, 'rm', '-f', $containerPath)
     return $localPath
 }
