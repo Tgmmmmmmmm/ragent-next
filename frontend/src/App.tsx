@@ -153,12 +153,17 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
   const [status, setStatus] = useState<ChatStatus>('idle')
   const [error, setError] = useState('')
   const activeRunRef = useRef<string | null>(null)
+  const submitInFlightRef = useRef(false)
   const cancelRequestedRunRef = useRef<string | null>(null)
   const cancelOutcomeRef = useRef<CancelOutcomeState | null>(null)
   const controllerRef = useRef<AbortController | null>(null)
+  const createConversationControllerRef = useRef<AbortController | null>(null)
   const timeoutRef = useRef<number | null>(null)
   const activeConversationRef = useRef<string | null>(null)
   const historyRequestRef = useRef(0)
+  const runtimeRequestRef = useRef(0)
+  const modelStatusRequestRef = useRef(0)
+  const mountedRef = useRef(true)
   const isBusy = status === 'streaming' || status === 'stopping'
   const messageLength = Array.from(message).length
   const maxInputCodePoints = runtime?.maxInputCodePoints ?? 8000
@@ -189,19 +194,29 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
   }, [])
 
   async function loadRuntime(signal = new AbortController().signal) {
+    const requestId = runtimeRequestRef.current + 1
+    runtimeRequestRef.current = requestId
     setRuntimeState('loading')
     try {
       const config = await requestChatConfig(signal)
+      if (!mountedRef.current || runtimeRequestRef.current !== requestId) {
+        return
+      }
       setRuntime(config)
       setRuntimeState('ready')
       if (config.mode !== 'LIVE') {
         setProviderAcknowledged(false)
       }
     } catch (caught) {
-      if (!(caught instanceof DOMException && caught.name === 'AbortError')) {
-        setRuntime(null)
-        setRuntimeState('error')
+      if (
+        !mountedRef.current ||
+        runtimeRequestRef.current !== requestId ||
+        (caught instanceof DOMException && caught.name === 'AbortError')
+      ) {
+        return
       }
+      setRuntime(null)
+      setRuntimeState('error')
     }
   }
 
@@ -226,15 +241,19 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  useEffect(
-    () => () => {
+  useEffect(() => {
+    mountedRef.current = true
+    return () => {
+      mountedRef.current = false
+      runtimeRequestRef.current++
+      modelStatusRequestRef.current++
       controllerRef.current?.abort()
+      createConversationControllerRef.current?.abort()
       if (timeoutRef.current !== null) {
         window.clearTimeout(timeoutRef.current)
       }
-    },
-    [],
-  )
+    }
+  }, [])
 
   useEffect(() => {
     if (auth !== 'authenticated') {
@@ -273,16 +292,27 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
   }
 
   async function refreshModelStatus(signal = new AbortController().signal) {
+    const requestId = modelStatusRequestRef.current + 1
+    modelStatusRequestRef.current = requestId
     setModelStatusState('checking')
     try {
-      setModelStatus(await requestChatStatus(signal))
+      const next = await requestChatStatus(signal)
+      if (!mountedRef.current || modelStatusRequestRef.current !== requestId) {
+        return
+      }
+      setModelStatus(next)
       setModelStatusState('current')
     } catch (caught) {
-      handleAuthFailure(caught)
-      if (!(caught instanceof DOMException && caught.name === 'AbortError')) {
-        setModelStatus(null)
-        setModelStatusState('stale')
+      if (
+        !mountedRef.current ||
+        modelStatusRequestRef.current !== requestId ||
+        (caught instanceof DOMException && caught.name === 'AbortError')
+      ) {
+        return
       }
+      handleAuthFailure(caught)
+      setModelStatus(null)
+      setModelStatusState('stale')
     }
   }
 
@@ -414,6 +444,7 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
     const submittedMessage = message.trim()
     if (
       submittedMessage.length === 0 ||
+      submitInFlightRef.current ||
       isBusy ||
       activeRunRef.current !== null ||
       runtimeState !== 'ready' ||
@@ -422,32 +453,40 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
     ) {
       return
     }
-    const confirmedMode = mode
-    if (
-      confirmedMode === 'LIVE' &&
-      !window.confirm(
-        `Send this message and the selected successful history to ${
-          runtime?.provider ?? 'the configured Provider'
-        }?`,
-      )
-    ) {
-      return
-    }
-
-    let conversationId = activeConversationRef.current
-    if (conversationId === null) {
-      try {
-        const created = await requestCreateConversation(new AbortController().signal)
-        conversationId = created.id
-        activeConversationRef.current = created.id
-        setActiveConversationId(created.id)
-        setConversations((current) => [created, ...current])
-      } catch (caught) {
-        handleAuthFailure(caught)
-        setError('A new conversation could not be created.')
+    submitInFlightRef.current = true
+    try {
+      const confirmedMode = mode
+      if (
+        confirmedMode === 'LIVE' &&
+        !window.confirm(
+          `Send this message and the selected successful history to ${
+            runtime?.provider ?? 'the configured Provider'
+          }?`,
+        )
+      ) {
         return
       }
-    }
+
+      let conversationId = activeConversationRef.current
+      if (conversationId === null) {
+        const createController = new AbortController()
+        createConversationControllerRef.current = createController
+        try {
+          const created = await requestCreateConversation(createController.signal)
+          conversationId = created.id
+          activeConversationRef.current = created.id
+          setActiveConversationId(created.id)
+          setConversations((current) => [created, ...current])
+        } catch (caught) {
+          handleAuthFailure(caught)
+          setError('A new conversation could not be created.')
+          return
+        } finally {
+          if (createConversationControllerRef.current === createController) {
+            createConversationControllerRef.current = null
+          }
+        }
+      }
 
     const runId = createUuid()
     const controller = new AbortController()
@@ -648,6 +687,9 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
         timeoutRef.current = null
       }
     }
+    } finally {
+      submitInFlightRef.current = false
+    }
   }
 
   async function stop() {
@@ -712,7 +754,7 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
   }
 
   async function newChat() {
-    if (isBusy) {
+    if (isBusy || submitInFlightRef.current) {
       return
     }
     controllerRef.current?.abort()

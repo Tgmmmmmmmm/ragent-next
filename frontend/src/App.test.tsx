@@ -1,4 +1,5 @@
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -118,6 +119,16 @@ function turns(
     page: 0,
     size: 50,
   })
+}
+
+function deferred<T>() {
+  let resolve!: (value: T) => void
+  let reject!: (reason?: unknown) => void
+  const promise = new Promise<T>((promiseResolve, promiseReject) => {
+    resolve = promiseResolve
+    reject = promiseReject
+  })
+  return { promise, resolve, reject }
 }
 
 function requestJson(init: RequestInit | undefined): {
@@ -577,6 +588,316 @@ describe('App', () => {
       confirmedMode: 'LIVE',
       externalProviderConfirmed: true,
     })
+  })
+
+  it('keeps the latest model-status failure when an older success returns late', async () => {
+    const first = deferred<Response>()
+    const second = deferred<Response>()
+    let statusCalls = 0
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input)
+      if (url === '/api/auth/me') {
+        return json({ username: 'alice' })
+      }
+      if (url === '/api/chat/nonce') {
+        return nonceResponse()
+      }
+      if (url === '/api/conversations?page=0&size=50') {
+        return conversations()
+      }
+      if (url === '/api/chat/status') {
+        statusCalls += 1
+        return statusCalls === 1 ? first.promise : second.promise
+      }
+      throw new Error(`Unexpected request: ${url}`)
+    })
+
+    render(<App />)
+    await waitFor(() => expect(statusCalls).toBe(1))
+    await act(async () => {
+      window.dispatchEvent(new Event('focus'))
+      await Promise.resolve()
+    })
+    await waitFor(() => expect(statusCalls).toBe(2))
+
+    await act(async () => {
+      second.resolve(problem(503, 'status_unavailable'))
+      await second.promise
+    })
+    await waitFor(() =>
+      expect(screen.getByLabelText('Model status')).toHaveTextContent(
+        'Authorization: unknown (stale)',
+      ),
+    )
+
+    await act(async () => {
+      first.resolve(chatStatusResponse())
+      await first.promise
+    })
+    await waitFor(() =>
+      expect(screen.getByLabelText('Model status')).toHaveTextContent(
+        'Authorization: unknown (stale)',
+      ),
+    )
+  })
+
+  it('keeps the latest model-status success when an older failure returns late', async () => {
+    const first = deferred<Response>()
+    let statusCalls = 0
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input)
+      if (url === '/api/auth/me') {
+        return json({ username: 'alice' })
+      }
+      if (url === '/api/chat/nonce') {
+        return nonceResponse()
+      }
+      if (url === '/api/conversations?page=0&size=50') {
+        return conversations()
+      }
+      if (url === '/api/chat/status') {
+        statusCalls += 1
+        if (statusCalls === 1) {
+          return first.promise
+        }
+        return json({
+          ...(await chatStatusResponse().json()),
+          authorizationState: 'ACTIVE',
+        })
+      }
+      throw new Error(`Unexpected request: ${url}`)
+    })
+
+    render(<App />)
+    await waitFor(() => expect(statusCalls).toBe(1))
+    await act(async () => {
+      window.dispatchEvent(new Event('focus'))
+      await Promise.resolve()
+    })
+    await waitFor(() => expect(statusCalls).toBe(2))
+    await waitFor(() =>
+      expect(screen.getByLabelText('Model status')).toHaveTextContent(
+        'Authorization: ACTIVE',
+      ),
+    )
+
+    await act(async () => {
+      first.resolve(problem(503, 'status_unavailable'))
+      await first.promise
+    })
+    await waitFor(() =>
+      expect(screen.getByLabelText('Model status')).toHaveTextContent(
+        'Authorization: ACTIVE',
+      ),
+    )
+  })
+
+  it('does not let an older runtime success overwrite a newer runtime failure', async () => {
+    const first = deferred<Response>()
+    let runtimeCalls = 0
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input)
+      if (url === '/api/auth/me') {
+        return json({ username: 'alice' })
+      }
+      if (url === '/api/chat/nonce') {
+        runtimeCalls += 1
+        return runtimeCalls === 1
+          ? first.promise
+          : problem(503, 'runtime_unavailable')
+      }
+      if (url === '/api/conversations?page=0&size=50') {
+        return conversations()
+      }
+      if (url === '/api/chat/status') {
+        return chatStatusResponse()
+      }
+      throw new Error(`Unexpected request: ${url}`)
+    })
+
+    render(<App />)
+    await waitFor(() => expect(runtimeCalls).toBe(1))
+    await screen.findByText('Signed in as alice')
+    await act(async () => {
+      window.dispatchEvent(new Event('focus'))
+      await Promise.resolve()
+    })
+    await waitFor(() => expect(runtimeCalls).toBe(2))
+    await waitFor(() =>
+      expect(screen.getByText(/Mode unavailable/)).toBeVisible(),
+    )
+
+    await act(async () => {
+      first.resolve(nonceResponse())
+      await first.promise
+    })
+    await waitFor(() =>
+      expect(screen.getByText(/Mode unavailable/)).toBeVisible(),
+    )
+  })
+
+  it('does not update model status after unmount', async () => {
+    const status = deferred<Response>()
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input)
+      if (url === '/api/auth/me') {
+        return json({ username: 'alice' })
+      }
+      if (url === '/api/chat/nonce') {
+        return nonceResponse()
+      }
+      if (url === '/api/conversations?page=0&size=50') {
+        return conversations()
+      }
+      if (url === '/api/chat/status') {
+        return status.promise
+      }
+      throw new Error(`Unexpected request: ${url}`)
+    })
+
+    const view = render(<App />)
+    await waitFor(() =>
+      expect(screen.getByLabelText('Model status')).toHaveTextContent(
+        'Authorization: checking',
+      ),
+    )
+    view.unmount()
+    await act(async () => {
+      status.resolve(chatStatusResponse())
+      await status.promise
+    })
+    expect(screen.queryByLabelText('Model status')).not.toBeInTheDocument()
+    expect(consoleError).not.toHaveBeenCalled()
+  })
+
+  it('locks the first submit before conversation creation can resolve', async () => {
+    const created = deferred<Response>()
+    let conversationPosts = 0
+    let chatPosts = 0
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input)
+      if (url === '/api/auth/me') {
+        return json({ username: 'alice' })
+      }
+      if (url === '/api/chat/nonce') {
+        return nonceResponse()
+      }
+      if (url === '/api/conversations?page=0&size=50') {
+        return conversations()
+      }
+      if (url === '/api/chat/status') {
+        return chatStatusResponse()
+      }
+      if (url === '/api/conversations' && init?.method === 'POST') {
+        conversationPosts += 1
+        return conversationPosts === 1
+          ? created.promise
+          : json({ id: 'unexpected-second-conversation' }, 201)
+      }
+      if (url === '/api/chat' && init?.method === 'POST') {
+        chatPosts += 1
+        const body = requestJson(init)
+        return completedStream(body.runId)
+      }
+      throw new Error(`Unexpected request: ${url}`)
+    })
+
+    render(<App />)
+    const input = await screen.findByLabelText('Message')
+    fireEvent.change(input, { target: { value: 'Synthetic first submit' } })
+    const send = screen.getByRole('button', { name: 'Send' })
+    fireEvent.click(send)
+    fireEvent.click(send)
+    fireEvent.click(screen.getByRole('button', { name: 'New chat' }))
+
+    await waitFor(() => expect(conversationPosts).toBe(1))
+    expect(chatPosts).toBe(0)
+    await act(async () => {
+      created.resolve(
+        json(
+          {
+            id: 'created-once',
+            title: 'New chat',
+            mode: 'FAKE',
+            createdAt: '2026-12-10T00:00:00Z',
+            updatedAt: '2026-12-10T00:00:00Z',
+          },
+          201,
+        ),
+      )
+      await created.promise
+    })
+    await waitFor(() => expect(chatPosts).toBe(1))
+    expect(conversationPosts).toBe(1)
+  })
+
+  it('releases the first-submit lock after creation failure and cancellation', async () => {
+    let conversationPosts = 0
+    let chatPosts = 0
+    const cancellable = deferred<Response>()
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input)
+      if (url === '/api/auth/me') {
+        return json({ username: 'alice' })
+      }
+      if (url === '/api/chat/nonce') {
+        return nonceResponse()
+      }
+      if (url === '/api/conversations?page=0&size=50') {
+        return conversations()
+      }
+      if (url === '/api/chat/status') {
+        return chatStatusResponse()
+      }
+      if (url === '/api/conversations' && init?.method === 'POST') {
+        conversationPosts += 1
+        if (conversationPosts === 1) {
+          throw problem(503, 'conversation_unavailable')
+        }
+        if (conversationPosts === 2) {
+          return cancellable.promise
+        }
+        return json(
+          {
+            id: 'retry-created',
+            title: 'New chat',
+            mode: 'FAKE',
+            createdAt: '2026-12-10T00:00:00Z',
+            updatedAt: '2026-12-10T00:00:00Z',
+          },
+          201,
+        )
+      }
+      if (url === '/api/chat' && init?.method === 'POST') {
+        chatPosts += 1
+        const body = requestJson(init)
+        return completedStream(body.runId)
+      }
+      throw new Error(`Unexpected request: ${url}`)
+    })
+
+    render(<App />)
+    const input = await screen.findByLabelText('Message')
+    fireEvent.change(input, { target: { value: 'Synthetic retry submit' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }))
+    await waitFor(() =>
+      expect(
+        screen.getByText('A new conversation could not be created.'),
+      ).toBeVisible(),
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }))
+    await waitFor(() => expect(conversationPosts).toBe(2))
+    await act(async () => {
+      cancellable.reject(new DOMException('aborted', 'AbortError'))
+      await cancellable.promise.catch(() => undefined)
+    })
+    expect(chatPosts).toBe(0)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }))
+    await waitFor(() => expect(conversationPosts).toBe(3))
+    await waitFor(() => expect(chatPosts).toBe(1))
   })
 
   it('marks model status stale when a terminal refresh fails instead of claiming ACTIVE', async () => {

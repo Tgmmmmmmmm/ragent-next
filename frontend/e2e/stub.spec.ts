@@ -7,19 +7,6 @@ async function login(page: import('@playwright/test').Page) {
   await expect(page.locator('button.new-chat-button')).toBeVisible()
 }
 
-async function newChat(page: import('@playwright/test').Page) {
-  const [response] = await Promise.all([
-    page.waitForResponse(
-      (candidate) =>
-        candidate.url().endsWith('/api/conversations') &&
-        candidate.request().method() === 'POST',
-    ),
-    page.locator('button.new-chat-button').click(),
-  ])
-  expect(response.ok()).toBe(true)
-  await expect(page.getByTestId('assistant-message')).toHaveCount(0)
-}
-
 test('runs the approved WebClient path through Nginx against the local HTTP Stub', async ({
   page,
   request,
@@ -34,7 +21,6 @@ test('runs the approved WebClient path through Nginx against the local HTTP Stub
   const pageResponse = await page.goto('/')
   expect(pageResponse?.headers()['server']).toBe('nginx')
   await login(page)
-  await newChat(page)
   await expect(page.locator('.sidebar .eyebrow')).toContainText('Stub')
   await expect(page.getByText(/Current mode:/)).toContainText('STUB')
 
@@ -60,11 +46,12 @@ test('runs the approved WebClient path through Nginx against the local HTTP Stub
   })
 
   await page.getByRole('textbox', { name: 'Message' }).fill('Synthetic Stub protocol')
-  await page.getByRole('button', { name: 'Send' }).click()
+  await page.getByRole('button', { name: 'Send' }).dblclick()
   await expect(page.getByTestId('assistant-message')).toContainText(
     'Stub response to: Synthetic Stub protocol',
   )
   await expect(page.getByTestId('chat-status')).toHaveText('Complete')
+  await expect(page.locator('.conversation-list li')).toHaveCount(1)
   await expect(page.locator('.message-usage')).toContainText('Usage:')
   expect(
     await page.evaluate(
