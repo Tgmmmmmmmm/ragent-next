@@ -87,6 +87,9 @@ const server = createServer((request, response) => {
         historyCount === 0
           ? `Stub response to: ${question}`
           : `Stub response to: ${question} | history=${historyCount}`
+      const shouldHoldForCancellation = question.startsWith(
+        'Synthetic Stub response that should stop',
+      )
       const codePoints = Array.from(answer)
       const chunks = []
       for (let index = 0; index < codePoints.length; index += 32) {
@@ -102,6 +105,9 @@ const server = createServer((request, response) => {
         }
         if (index < chunks.length) {
           sendData(response, chunk(chunks[index++]))
+          if (shouldHoldForCancellation && index >= 2) {
+            clearInterval(timer)
+          }
           return
         }
         clearInterval(timer)
