@@ -20,6 +20,7 @@ import dev.ragent.next.chat.ChatModelClient.Completed;
 import dev.ragent.next.chat.ChatStore.DispatchAttempt;
 import dev.ragent.next.chat.ChatModelClient.Failed;
 import dev.ragent.next.chat.ChatModelClient.FailureKind;
+import dev.ragent.next.chat.ChatModelClient.PreparedRequest;
 import dev.ragent.next.chat.ChatModelClient.Text;
 import dev.ragent.next.chat.ChatModelClient.Usage;
 import dev.ragent.next.identity.AccountPrincipal;
@@ -37,7 +38,6 @@ import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 public class ChatService {
 
 	private static final Logger log = LoggerFactory.getLogger(ChatService.class);
-	private static final int MAX_DOWNSTREAM_CHUNKS = 64;
 
 	private final ChatProperties properties;
 	private final ChatModelClient modelClient;
@@ -77,12 +77,15 @@ public class ChatService {
 	}
 
 	private SseEmitter startAdmitted(AccountPrincipal account, ChatRequest request) {
+		ChatModelClient.DispatchProfile profile = modelClient.dispatchProfile();
+		requireModeConfirmation(request, profile);
 		String message = normalize(request.message());
 		String admittedMessage = modelClient.prepareMessage(request, message);
 		ChatStore.AcceptedRun acceptedRun = withExecutionPermit(
 				() -> store.accept(account.id(), account.sessionVersion(), request.conversationId(),
 						request.runId(), request.startsConversation(), admittedMessage,
-						currentOwnership()));
+						currentOwnership(), new ChatStore.ContextPolicy(profile.mode(),
+								profile.systemPrompt(), properties.maxInputTokens())));
 		if (!capacity.tryAcquire(properties.maxConcurrent())) {
 			store.rollback(acceptedRun);
 			throw ChatApiException.capacity("The local chat execution capacity is exhausted.", request.runId());
@@ -163,6 +166,25 @@ public class ChatService {
 			}
 			store.rollback(acceptedRun);
 			throw exception;
+		}
+	}
+
+	private void requireModeConfirmation(ChatRequest request,
+			ChatModelClient.DispatchProfile profile) {
+		String actualMode = profile.mode().name();
+		if (request.confirmedMode() == null
+				|| !actualMode.equals(request.confirmedMode())) {
+			throw ChatApiException.badRequest("mode_confirmation_required",
+					"The request must explicitly confirm the current Chat mode.");
+		}
+		boolean confirmed = Boolean.TRUE.equals(request.externalProviderConfirmed());
+		if (profile.mode() == ChatMode.LIVE && !confirmed) {
+			throw ChatApiException.badRequest("external_provider_confirmation_required",
+					"Live requests require explicit confirmation for the current send.");
+		}
+		if (profile.mode() != ChatMode.LIVE && confirmed) {
+			throw ChatApiException.badRequest("mode_confirmation_mismatch",
+					"External Provider confirmation is only valid for Live mode.");
 		}
 	}
 
@@ -298,9 +320,24 @@ public class ChatService {
 				return;
 			}
 			ChatModelRequest modelRequest = new ChatModelRequest(run.message(), run.history());
+			PreparedRequest preparedRequest;
+			try {
+				preparedRequest = withExecutionPermit(
+						() -> modelClient.prepare(modelRequest, properties.maxInputTokens()));
+			}
+			catch (ChatApiException exception) {
+				failAndReport(run, emitter, exception.code(), sequence);
+				return;
+			}
+			catch (RuntimeException exception) {
+				log.warn("Provider request preparation failed for Run {}", run.runId(), exception);
+				failAndReport(run, emitter, "request_preparation_failed", sequence);
+				return;
+			}
 			try {
 				attempt = withExecutionPermit(
-						() -> store.prepareAttempt(run, modelRequest, modelClient.dispatchProfile()));
+						() -> store.prepareAttempt(run, preparedRequest,
+								modelClient.dispatchProfile()));
 			}
 			catch (ChatApiException exception) {
 				failAndReport(run, emitter, exception.code(), sequence);
@@ -315,7 +352,8 @@ public class ChatService {
 			// Attempt remains conservatively possible-dispatch in every case.
 			try {
 				Duration dispatchTimeout = remaining;
-				call = withExecutionPermit(() -> modelClient.start(modelRequest, dispatchTimeout));
+				call = withExecutionPermit(
+						() -> modelClient.start(preparedRequest, dispatchTimeout));
 			}
 			catch (ChatApiException exception) {
 				settleUnknownUnlessCompleted(attempt);
@@ -394,7 +432,7 @@ public class ChatService {
 					String answer = chunks.output();
 					if (answer.isEmpty()
 							|| answer.codePointCount(0, answer.length()) > properties.maxOutputCodePoints()
-							|| chunks.count() > MAX_DOWNSTREAM_CHUNKS
+							|| chunks.count() > maxDownstreamChunks()
 							|| !store.succeed(run, answer)) {
 						closeAndAwait(call);
 						if (!store.isRunning(run)) {
@@ -487,6 +525,7 @@ public class ChatService {
 	private String failureCode(FailureKind kind) {
 		return switch (kind) {
 			case REJECTED -> "provider_rejected";
+			case USAGE_ANOMALY -> "provider_usage_anomaly";
 			case UNKNOWN -> "provider_unknown";
 			case FAILED -> "provider_failed";
 		};
@@ -498,6 +537,7 @@ public class ChatService {
 		}
 		ProviderResult result = switch (kind) {
 			case REJECTED -> ProviderResult.REJECTED;
+			case USAGE_ANOMALY -> ProviderResult.USAGE_ANOMALY;
 			case UNKNOWN -> ProviderResult.UNKNOWN;
 			case FAILED -> ProviderResult.FAILED;
 		};
@@ -524,6 +564,10 @@ public class ChatService {
 	private Duration remaining(long deadlineNanos) {
 		long remaining = deadlineNanos - System.nanoTime();
 		return remaining <= 0 ? Duration.ZERO : Duration.ofNanos(remaining);
+	}
+
+	private int maxDownstreamChunks() {
+		return properties.maxOutputCodePoints() / properties.chunkCodePoints() + 1;
 	}
 
 	private void closeAndAwait(ChatModelCall call) {
@@ -682,7 +726,7 @@ public class ChatService {
 			if (!store.isRunning(run)) {
 				return false;
 			}
-			if (chunks >= MAX_DOWNSTREAM_CHUNKS) {
+			if (chunks >= maxDownstreamChunks()) {
 				return false;
 			}
 			int available = pending.codePointCount(0, pending.length());

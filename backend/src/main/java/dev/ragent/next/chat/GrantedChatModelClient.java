@@ -11,6 +11,11 @@ final class GrantedChatModelClient implements ChatModelClient {
 
 	GrantedChatModelClient(ChatModelClient delegate, ChatMode mode, String grantKey, String provider,
 			String model, String systemPrompt) {
+		this(delegate, mode, grantKey, provider, model, systemPrompt, Duration.ZERO, "NONE");
+	}
+
+	GrantedChatModelClient(ChatModelClient delegate, ChatMode mode, String grantKey, String provider,
+			String model, String systemPrompt, Duration deadline, String dataPolicy) {
 		if (grantKey == null || grantKey.isBlank()) {
 			throw new IllegalArgumentException("A persistent grant key is required");
 		}
@@ -20,12 +25,22 @@ final class GrantedChatModelClient implements ChatModelClient {
 		this.delegate = delegate;
 		this.mode = mode;
 		this.dispatchProfile = new DispatchProfile(mode, grantKey, provider, model,
-				systemPrompt == null ? "" : systemPrompt);
+				systemPrompt == null ? "" : systemPrompt, deadline, dataPolicy);
 	}
 
 	@Override
 	public ChatModelCall start(ChatModelRequest request, Duration timeout) {
 		return delegate.start(request, timeout);
+	}
+
+	@Override
+	public ChatModelCall start(PreparedRequest request, Duration timeout) {
+		return delegate.start(request, timeout);
+	}
+
+	@Override
+	public PreparedRequest prepare(ChatModelRequest request, int maxInputTokens) {
+		return delegate.prepare(request, maxInputTokens);
 	}
 
 	@Override

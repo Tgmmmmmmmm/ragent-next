@@ -7,8 +7,32 @@ export type Me = {
 export type ConversationSummary = {
   id: string
   title: string
+  mode: 'FAKE' | 'STUB' | 'LIVE'
   createdAt: string
   updatedAt: string
+}
+
+export type RuntimeStatus = {
+  mode: 'FAKE' | 'STUB' | 'LIVE'
+  syntheticDataOnly: boolean
+  externalProviderTransmission: boolean
+  provider: string
+  model: string
+  dataPolicy: string
+  authorizationState: string
+  validFrom: string | null
+  expiresAt: string | null
+  maxCalls: number | null
+  usedCalls: number
+  maxInputTokensPerCall: number | null
+  maxOutputTokensPerCall: number | null
+  deadlineMs: number | null
+  maxCostUsd: string | null
+  estimatedSettledUsd: string | null
+  unreleasedReservationUsd: string | null
+  availableUsd: string | null
+  unknownReservations: number
+  actualProviderBill: string
 }
 
 export type TurnRecord = {
@@ -134,6 +158,34 @@ export async function requestConversations(signal: AbortSignal): Promise<Convers
   return page.items
 }
 
+export async function requestChatStatus(signal: AbortSignal): Promise<RuntimeStatus> {
+  const response = await fetch('/api/chat/status', {
+    cache: 'no-store',
+    credentials: 'same-origin',
+    headers: { Accept: 'application/json' },
+    signal,
+  })
+  if (!response.ok) {
+    throw await problem(response)
+  }
+  const status = (await response.json()) as Partial<RuntimeStatus>
+  if (
+    !['FAKE', 'STUB', 'LIVE'].includes(status.mode ?? '') ||
+    typeof status.authorizationState !== 'string' ||
+    typeof status.provider !== 'string' ||
+    typeof status.model !== 'string' ||
+    typeof status.unknownReservations !== 'number' ||
+    typeof status.actualProviderBill !== 'string'
+  ) {
+    throw new ApiError(
+      response.status,
+      'invalid_status',
+      'The model status response was invalid.',
+    )
+  }
+  return status as RuntimeStatus
+}
+
 export async function requestCreateConversation(
   signal: AbortSignal,
 ): Promise<ConversationSummary> {
@@ -192,4 +244,31 @@ export async function requestDeleteConversation(
   if (!response.ok && response.status !== 204) {
     throw await problem(response)
   }
+}
+
+export async function requestRenameConversation(
+  conversationId: string,
+  title: string,
+  signal: AbortSignal,
+): Promise<ConversationSummary> {
+  const headers = await csrfHeaders(signal)
+  const response = await fetch(
+    `/api/conversations/${encodeURIComponent(conversationId)}`,
+    {
+      method: 'PATCH',
+      cache: 'no-store',
+      credentials: 'same-origin',
+      headers: {
+        Accept: 'application/json',
+        'Content-Type': 'application/json',
+        ...headers,
+      },
+      body: JSON.stringify({ title }),
+      signal,
+    },
+  )
+  if (!response.ok) {
+    throw await problem(response)
+  }
+  return (await response.json()) as ConversationSummary
 }

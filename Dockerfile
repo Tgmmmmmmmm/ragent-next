@@ -18,7 +18,17 @@ COPY backend/ ./
 COPY --from=frontend /workspace/frontend/dist ./src/main/resources/static
 RUN --mount=type=cache,id=maven,target=/root/.m2,sharing=locked \
     chmod +x mvnw \
-    && ./mvnw --batch-mode --no-transfer-progress -DskipTests package
+    && attempt=1 \
+    && while true; do \
+         if ./mvnw --batch-mode --no-transfer-progress -DskipTests package; then \
+           break; \
+         fi; \
+         if [ "$attempt" -ge 3 ]; then \
+           exit 1; \
+         fi; \
+         attempt=$((attempt + 1)); \
+         sleep 5; \
+       done
 
 
 FROM eclipse-temurin:21.0.13.1_2-jre-jammy@sha256:a1f290685211bdddc1bae17d9de360807e6e2c21db84111d9420416786905e9c

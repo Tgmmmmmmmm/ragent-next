@@ -35,19 +35,20 @@ services:
       stub-chat:
         condition: service_healthy
     environment:
+      JAVA_TOOL_OPTIONS: "-Djava.io.tmpdir=/tmp -Dreactor.netty.native=false"
       APP_CHAT_MODE: stub
       APP_CHAT_STUB_BASE_URL: http://stub-chat:8081
       APP_CHAT_STUB_ALLOWED_HOST: stub-chat
       APP_CHAT_STUB_MODEL: deepseek-flash
       APP_CHAT_STUB_DUMMY_KEY: dummy-local-key
       APP_CHAT_STUB_MAX_CALLS: "4"
-      APP_CHAT_STUB_MAX_INPUT_TOKENS: "4096"
-      APP_CHAT_STUB_MAX_OUTPUT_TOKENS: "512"
+      APP_CHAT_STUB_MAX_INPUT_TOKENS: "32768"
+      APP_CHAT_STUB_MAX_OUTPUT_TOKENS: "4096"
       APP_CHAT_STUB_MAX_COST_USD: "0.10"
       APP_CHAT_STUB_INPUT_USD_PER_TOKEN: "0.000001"
       APP_CHAT_STUB_OUTPUT_USD_PER_TOKEN: "0.000002"
       APP_CHAT_STUB_CONNECT_TIMEOUT: 2s
-      APP_CHAT_STUB_RESPONSE_TIMEOUT: 3s
+      APP_CHAT_STUB_RESPONSE_TIMEOUT: 10s
 
   e2e-stub:
     profiles:

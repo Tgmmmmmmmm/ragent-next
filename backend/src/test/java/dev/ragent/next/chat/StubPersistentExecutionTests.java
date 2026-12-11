@@ -28,8 +28,8 @@ import tools.jackson.databind.ObjectMapper;
 		"app.chat.stub.dummy-key=dummy-local-key",
 		"app.chat.stub.grant-key=f11-stub-integration",
 		"app.chat.stub.max-calls=8",
-		"app.chat.stub.max-input-tokens=4096",
-		"app.chat.stub.max-output-tokens=512",
+		"app.chat.stub.max-input-tokens=32768",
+		"app.chat.stub.max-output-tokens=4096",
 		"app.chat.stub.max-cost-usd=1.00",
 		"app.chat.stub.input-usd-per-token=0.000001",
 		"app.chat.stub.output-usd-per-token=0.000002",
@@ -59,10 +59,22 @@ class StubPersistentExecutionTests extends PostgresIntegrationTest {
 	@BeforeEach
 	void resetStub() {
 		jdbc.sql("""
-				update live_grant
-				set state = 'ACTIVE', valid_from = now() - interval '1 minute',
-					expires_at = now() + interval '1 day', updated_at = now()
+				delete from live_grant
 				where grant_key = 'f11-stub-integration'
+				""").update();
+		jdbc.sql("""
+				insert into live_grant
+					(id, grant_key, environment, provider, model, data_policy, state,
+						valid_from, expires_at, max_calls, max_input_tokens_per_call,
+						max_output_tokens_per_call, max_cost_usd, input_usd_per_token,
+						output_usd_per_token, deadline_ms, budget_scope,
+						cache_hit_input_usd_per_token, cache_miss_input_usd_per_token,
+						created_at, updated_at)
+				values (gen_random_uuid(), 'f11-stub-integration', 'STUB_SYNTHETIC',
+					'127.0.0.1', 'deepseek-flash', 'SYNTHETIC_ONLY', 'ACTIVE',
+					now() - interval '1 minute', now() + interval '1 day', 8, 32768, 4096,
+					1.00, 0.000001, 0.000002, 5000, 'f11-stub-integration',
+					0.000001, 0.000001, now(), now())
 				""").update();
 		STUB.reset((exchange, request) -> DeterministicOpenAiStub.sse(exchange,
 				List.of(DeterministicOpenAiStub.roleChunk(),

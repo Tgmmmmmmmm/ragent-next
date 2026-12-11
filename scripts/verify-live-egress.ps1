@@ -1,14 +1,10 @@
+param(
+    [switch]$ReuseFakeOnlyNetwork
+)
+
 $ErrorActionPreference = 'Stop'
 
 $projectName = 'ragent-next-egress-verify'
-$dockerCompose = @(
-    'compose',
-    '-f', 'compose.yaml',
-    '-f', 'compose.live.yaml',
-    '--profile', 'verify',
-    '--profile', 'egress-verify',
-    '-p', $projectName
-)
 $temporaryRoot = Join-Path ([IO.Path]::GetTempPath()) "ragent-egress-$([Guid]::NewGuid().ToString('N'))"
 $temporaryRootResolved = [IO.Path]::GetFullPath($temporaryRoot)
 $systemTempResolved = [IO.Path]::GetFullPath([IO.Path]::GetTempPath())
@@ -16,6 +12,24 @@ $systemTempResolved = [IO.Path]::GetFullPath([IO.Path]::GetTempPath())
 if (-not $temporaryRootResolved.StartsWith($systemTempResolved, [StringComparison]::OrdinalIgnoreCase)) {
     throw 'Temporary verification directory is outside the system temporary directory'
 }
+
+New-Item -ItemType Directory -Path $temporaryRootResolved | Out-Null
+$composeFiles = @('-f', 'compose.yaml', '-f', 'compose.live.yaml')
+if ($ReuseFakeOnlyNetwork) {
+    $overridePath = Join-Path $temporaryRootResolved 'reuse-fake-only-network.yaml'
+    @'
+networks:
+  fake-only:
+    external: true
+    name: ragent-next_fake-only
+'@ | Set-Content -Encoding utf8 -LiteralPath $overridePath
+    $composeFiles += @('-f', $overridePath)
+}
+$dockerCompose = @('compose') + $composeFiles + @(
+    '--profile', 'verify',
+    '--profile', 'egress-verify',
+    '-p', $projectName
+)
 
 function Invoke-Compose {
     & docker @dockerCompose @Args
@@ -63,11 +77,9 @@ function Get-SniCount {
     return $count
 }
 
-New-Item -ItemType Directory -Path $temporaryRootResolved | Out-Null
-$dummyGrant = Join-Path $temporaryRootResolved 'unused-empty-grant'
 $dummyKey = Join-Path $temporaryRootResolved 'unused-empty-key'
-New-Item -ItemType File -Path $dummyGrant, $dummyKey | Out-Null
-$env:RAGENT_LIVE_GRANT_FILE = $dummyGrant
+New-Item -ItemType File -Path $dummyKey | Out-Null
+$env:RAGENT_LIVE_GRANT_KEY = 'unused-product-grant'
 $env:RAGENT_LIVE_API_KEY_FILE = $dummyKey
 
 try {

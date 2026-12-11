@@ -8,6 +8,7 @@ import java.util.UUID;
 
 import dev.ragent.next.chat.ChatModelClient.ChatModelRequest;
 import dev.ragent.next.chat.ChatModelClient.DispatchProfile;
+import dev.ragent.next.chat.ChatModelClient.PreparedRequest;
 import dev.ragent.next.chat.ChatModelClient.Usage;
 
 public interface ChatStore {
@@ -23,10 +24,22 @@ public interface ChatStore {
 	AcceptedRun accept(UUID accountId, int accountVersion, UUID conversationId, UUID runId,
 			boolean startsConversation, String message, InstanceOwnership ownership);
 
+	default AcceptedRun accept(UUID accountId, int accountVersion, UUID conversationId, UUID runId,
+			boolean startsConversation, String message, InstanceOwnership ownership,
+			ContextPolicy contextPolicy) {
+		return accept(accountId, accountVersion, conversationId, runId, startsConversation, message,
+				ownership);
+	}
+
 	void rollback(AcceptedRun acceptedRun);
 
 	DispatchAttempt prepareAttempt(AcceptedRun acceptedRun, ChatModelRequest request,
 			DispatchProfile dispatchProfile);
+
+	default DispatchAttempt prepareAttempt(AcceptedRun acceptedRun, PreparedRequest request,
+			DispatchProfile dispatchProfile) {
+		return prepareAttempt(acceptedRun, request.request(), dispatchProfile);
+	}
 
 	void dispatchStarted(DispatchAttempt attempt);
 
@@ -64,6 +77,13 @@ public interface ChatStore {
 	boolean hasUnfinishedRuns(UUID instanceId);
 
 	record InstanceOwnership(UUID instanceId, boolean required) {
+	}
+
+	record ContextPolicy(ChatMode mode, String systemPrompt, int maxInputTokens) {
+
+		static ContextPolicy unbounded() {
+			return new ContextPolicy(ChatMode.FAKE, "", Integer.MAX_VALUE);
+		}
 	}
 
 	record TurnRecord(String userMessage, String assistantMessage) {

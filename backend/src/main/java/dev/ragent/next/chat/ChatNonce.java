@@ -8,6 +8,12 @@ public record ChatNonce(
 		String token,
 		String mode,
 		boolean syntheticDataOnly,
+		boolean externalProviderTransmission,
+		String provider,
+		String model,
+		String dataPolicy,
 		long streamTimeoutMs,
+		int maxInputCodePoints,
+		int maxOutputCodePoints,
 		List<ChatFixture> fixtures) {
 }

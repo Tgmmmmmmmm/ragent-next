@@ -1,11 +1,14 @@
 package dev.ragent.next.application;
 
+import java.math.BigDecimal;
 import java.time.Clock;
+import java.time.Instant;
 import java.util.Locale;
 import java.util.UUID;
 import java.util.regex.Pattern;
 
 import dev.ragent.next.chat.InstanceOccupancyStore;
+import dev.ragent.next.chat.ProductGrantMaintenanceService;
 import dev.ragent.next.identity.AccountMaintenanceProperties;
 import dev.ragent.next.identity.AccountRepository;
 import org.slf4j.Logger;
@@ -36,11 +39,14 @@ public class AccountMaintenanceRunner implements ApplicationRunner {
 	private final Environment environment;
 	private final JdbcClient jdbc;
 	private final InstanceOccupancyStore instanceOccupancy;
+	private final ProductGrantMaintenanceService productGrants;
+	private final RestoreVerificationService restoreVerification;
 
 	public AccountMaintenanceRunner(AccountMaintenanceProperties properties, AccountRepository accounts,
 			AccountChatCoordinator coordinator, PasswordEncoder passwordEncoder, Clock clock,
 			ApplicationContext context, Environment environment, JdbcClient jdbc,
-			InstanceOccupancyStore instanceOccupancy) {
+			InstanceOccupancyStore instanceOccupancy, ProductGrantMaintenanceService productGrants,
+			RestoreVerificationService restoreVerification) {
 		this.properties = properties;
 		this.accounts = accounts;
 		this.coordinator = coordinator;
@@ -50,6 +56,8 @@ public class AccountMaintenanceRunner implements ApplicationRunner {
 		this.environment = environment;
 		this.jdbc = jdbc;
 		this.instanceOccupancy = instanceOccupancy;
+		this.productGrants = productGrants;
+		this.restoreVerification = restoreVerification;
 	}
 
 	@Override
@@ -65,14 +73,16 @@ public class AccountMaintenanceRunner implements ApplicationRunner {
 						"Account maintenance requires the 'maintenance' profile");
 			}
 			String normalizedCommand = command.strip();
+			String result;
 			if ("release-instance".equals(normalizedCommand)) {
 				instanceOccupancy.releaseForMaintenance(instanceId());
+				result = "released instance " + properties.instanceId();
 			}
 			else {
 				requireInitializedSchema();
-				execute(normalizedCommand);
+				result = execute(normalizedCommand);
 			}
-			log.info("Account maintenance command completed: {}", command.strip());
+			log.info("Maintenance command completed: {}", result);
 			code = 0;
 		}
 		catch (RuntimeException exception) {
@@ -85,31 +95,145 @@ public class AccountMaintenanceRunner implements ApplicationRunner {
 		}
 	}
 
-	private void execute(String command) {
-		String username = username();
+	private String execute(String command) {
+		String username;
 		switch (command) {
 			case "create-account" -> {
+				username = username();
 				if (accounts.findByUsername(username).isPresent()) {
 					throw new IllegalStateException("Account already exists");
 				}
 				accounts.create(UUID.randomUUID(), username, passwordHash(), clock.instant());
+				return "created account " + username;
 			}
 			case "ensure-account" -> {
+				username = username();
 				if (accounts.findByUsername(username).isEmpty()) {
 					accounts.create(UUID.randomUUID(), username, passwordHash(), clock.instant());
 				}
+				return "ensured account " + username;
 			}
 			case "disable-account" -> {
+				username = username();
 				if (!coordinator.disable(username)) {
 					throw new IllegalStateException("Account does not exist");
 				}
+				return "disabled account " + username;
 			}
 			case "reset-password" -> {
+				username = username();
 				if (!coordinator.resetPassword(username, passwordHash())) {
 					throw new IllegalStateException("Account does not exist");
 				}
+				return "reset password for " + username;
 			}
-			default -> throw new IllegalArgumentException("Unknown account maintenance command");
+			case "upsert-product-grant" -> {
+				return productGrants.upsert(new ProductGrantMaintenanceService.GrantSpec(
+						required(properties.grantKey(), "grant-key"),
+						defaultIfBlank(properties.budgetScope(), properties.grantKey()),
+						instant(properties.validFrom(), "valid-from"),
+						instant(properties.expiresAt(), "expires-at"),
+						requiredInt(properties.maxCalls(), "max-calls"),
+						requiredInt(properties.maxInputTokens(), "max-input-tokens"),
+						requiredInt(properties.maxOutputTokens(), "max-output-tokens"),
+						requiredInt(properties.deadlineMs(), "deadline-ms"),
+						requiredDecimal(properties.maxCostUsd(), "max-cost-usd")));
+			}
+			case "product-grant-status" ->
+					productGrants.status(required(properties.grantKey(), "grant-key"));
+			case "revoke-product-grant" ->
+					productGrants.changeState(required(properties.grantKey(), "grant-key"),
+							"REVOKED", reason());
+			case "freeze-product-grant" ->
+					productGrants.changeState(required(properties.grantKey(), "grant-key"),
+							"FROZEN", reason());
+			case "resume-product-grant" ->
+					productGrants.resume(required(properties.grantKey(), "grant-key"),
+							required(properties.evidence(), "evidence"));
+			case "append-product-grant-budget" ->
+					productGrants.appendBudget(required(properties.grantKey(), "grant-key"),
+							requiredInt(properties.additionalCalls(), "additional-calls"),
+							requiredDecimal(properties.additionalCostUsd(), "additional-cost-usd"),
+							required(properties.evidence(), "evidence"));
+			case "confirm-product-budget-review" ->
+					productGrants.confirmProductBudgetReview(
+							required(properties.evidence(), "evidence"));
+			case "resolve-product-anomaly" ->
+					productGrants.resolveProductAnomaly(
+							uuid(properties.attemptId(), "attempt-id"),
+							required(properties.evidence(), "evidence"));
+			case "resolve-unknown-attempt" -> {
+				UUID attemptId = uuid(properties.attemptId(), "attempt-id");
+				String evidence = required(properties.evidence(), "evidence");
+				if ((properties.inputTokens() == null) != (properties.outputTokens() == null)) {
+					throw new IllegalArgumentException(
+							"input-tokens and output-tokens must be supplied together");
+				}
+				if (properties.inputTokens() == null && properties.outputTokens() == null) {
+					return productGrants.resolveUnknownAttempt(
+							ProductGrantMaintenanceService.UnknownResolution.released(
+									attemptId, evidence));
+				}
+				int cached = properties.cachedInputTokens() == null
+						? 0 : properties.cachedInputTokens();
+				return productGrants.resolveUnknownAttempt(
+						ProductGrantMaintenanceService.UnknownResolution.known(attemptId,
+								requiredInt(properties.inputTokens(), "input-tokens"),
+								requiredInt(properties.outputTokens(), "output-tokens"),
+								cached, evidence));
+			}
+			case "verify-restored-database" -> {
+				return restoreVerification.verifyV5();
+			}
+			default -> throw new IllegalArgumentException("Unknown maintenance command");
+		}
+		throw new IllegalStateException("Unreachable maintenance command result");
+	}
+
+	private String required(String value, String name) {
+		if (value == null || value.isBlank()) {
+			throw new IllegalArgumentException(name + " is required");
+		}
+		return value.strip();
+	}
+
+	private String defaultIfBlank(String value, String fallback) {
+		return value == null || value.isBlank() ? required(fallback, "grant-key") : value.strip();
+	}
+
+	private String reason() {
+		return required(properties.stateReason(), "state-reason");
+	}
+
+	private int requiredInt(Integer value, String name) {
+		if (value == null) {
+			throw new IllegalArgumentException(name + " is required");
+		}
+		return value;
+	}
+
+	private BigDecimal requiredDecimal(BigDecimal value, String name) {
+		if (value == null) {
+			throw new IllegalArgumentException(name + " is required");
+		}
+		return value;
+	}
+
+	private Instant instant(String value, String name) {
+		try {
+			return Instant.parse(required(value, name));
+		}
+		catch (RuntimeException exception) {
+			throw new IllegalArgumentException(name + " must be an ISO-8601 instant", exception);
+		}
+	}
+
+	private UUID uuid(String value, String name) {
+		try {
+			return UUID.fromString(required(value, name));
+		}
+		catch (RuntimeException exception) {
+			throw new IllegalArgumentException(name + " must be a UUID", exception);
 		}
 	}
 

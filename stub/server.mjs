@@ -33,7 +33,7 @@ const server = createServer((request, response) => {
   }
 
   requests++
-  readBody(request, 16 * 1024)
+  readBody(request, 128 * 1024)
     .then((body) => {
       let payload
       try {
@@ -46,7 +46,7 @@ const server = createServer((request, response) => {
         payload.model !== 'deepseek-flash' ||
         !Number.isInteger(payload.max_tokens) ||
         payload.max_tokens < 1 ||
-        payload.max_tokens > 512 ||
+        payload.max_tokens > 4096 ||
         Object.hasOwn(payload, 'max_completion_tokens') ||
         payload.thinking?.type !== 'disabled' ||
         !Array.isArray(payload.messages)
@@ -82,10 +82,14 @@ const server = createServer((request, response) => {
 
       const question = users.at(-1).content
       const historyCount = Math.max(0, users.length - 1)
+      const promptTokens = 7 + historyCount * 4
       const answer =
         historyCount === 0
           ? `Stub response to: ${question}`
           : `Stub response to: ${question} | history=${historyCount}`
+      const shouldHoldForCancellation = question.startsWith(
+        'Synthetic Stub response that should stop',
+      )
       const codePoints = Array.from(answer)
       const chunks = []
       for (let index = 0; index < codePoints.length; index += 32) {
@@ -101,15 +105,23 @@ const server = createServer((request, response) => {
         }
         if (index < chunks.length) {
           sendData(response, chunk(chunks[index++]))
+          if (shouldHoldForCancellation && index >= 2) {
+            clearInterval(timer)
+          }
           return
         }
         clearInterval(timer)
         sendData(
           response,
           chunk('', 'stop', {
-            prompt_tokens: 7 + historyCount * 4,
+            prompt_tokens: promptTokens,
             completion_tokens: chunks.length,
-            total_tokens: 7 + historyCount * 4 + chunks.length,
+            total_tokens: promptTokens + chunks.length,
+            prompt_cache_hit_tokens: 0,
+            prompt_cache_miss_tokens: promptTokens,
+            prompt_tokens_details: {
+              cached_tokens: 0,
+            },
           }),
         )
         sendData(response, '[DONE]')

@@ -51,9 +51,9 @@ class DeterministicFakeResponderTests {
 	}
 
 	private ChatProperties properties(int maxOutputCodePoints) {
-		return new ChatProperties(500, maxOutputCodePoints, 32, 2, 32, 1, 40, 640, 1280,
-				Math.max(500 + maxOutputCodePoints, 50000), Duration.ZERO, Duration.ofSeconds(10),
-				Duration.ofSeconds(15));
+		return new ChatProperties(8000, maxOutputCodePoints, 32768, 4096, 32, 2, 32, 1, 40,
+				640, 1280, Math.max(8000 + maxOutputCodePoints, 480000), Duration.ZERO,
+				Duration.ofSeconds(10), Duration.ofSeconds(15));
 	}
 
 }

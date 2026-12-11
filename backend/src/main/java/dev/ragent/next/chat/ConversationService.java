@@ -22,13 +22,15 @@ public class ConversationService {
 	private final TransactionTemplate transaction;
 	private final ChatProperties properties;
 	private final Clock clock;
+	private final ChatMode mode;
 
 	public ConversationService(JdbcClient jdbc, PlatformTransactionManager transactionManager,
-			ChatProperties properties, Clock clock) {
+			ChatProperties properties, Clock clock, ChatModeProperties modeProperties) {
 		this.jdbc = jdbc;
 		this.transaction = new TransactionTemplate(transactionManager);
 		this.properties = properties;
 		this.clock = clock;
+		this.mode = modeProperties.mode();
 	}
 
 	public ConversationView create(UUID accountId) {
@@ -45,14 +47,15 @@ public class ConversationService {
 			Instant now = clock.instant();
 			jdbc.sql("""
 					insert into conversation
-						(id, account_id, title, history_code_points, created_at, updated_at)
-					values (:id, :accountId, 'New chat', 0, :now, :now)
+						(id, account_id, title, history_code_points, mode, created_at, updated_at)
+					values (:id, :accountId, 'New chat', 0, :mode, :now, :now)
 					""")
 				.param("id", id)
 				.param("accountId", accountId)
+				.param("mode", mode.name())
 				.param("now", Timestamp.from(now))
 				.update();
-			return new ConversationView(id, "New chat", now, now);
+			return new ConversationView(id, "New chat", mode.name(), now, now);
 		});
 	}
 
@@ -60,23 +63,25 @@ public class ConversationService {
 		validatePaging(page, size);
 		Long total = jdbc.sql("""
 				select count(*) from conversation
-				where account_id = :accountId and deleted_at is null
+				where account_id = :accountId and mode = :mode and deleted_at is null
 				""")
 			.param("accountId", accountId)
+			.param("mode", mode.name())
 			.query(Long.class)
 			.single();
 		List<ConversationView> items = jdbc.sql("""
-				select id, title, created_at, updated_at
+				select id, title, mode, created_at, updated_at
 				from conversation
-				where account_id = :accountId and deleted_at is null
+				where account_id = :accountId and mode = :mode and deleted_at is null
 				order by updated_at desc, id
 				limit :limit offset :offset
 				""")
 			.param("accountId", accountId)
+			.param("mode", mode.name())
 			.param("limit", size)
 			.param("offset", (long) page * size)
 			.query((rs, row) -> new ConversationView(rs.getObject("id", UUID.class),
-					rs.getString("title"), rs.getTimestamp("created_at").toInstant(),
+					rs.getString("title"), rs.getString("mode"), rs.getTimestamp("created_at").toInstant(),
 					rs.getTimestamp("updated_at").toInstant()))
 			.list();
 		return new PageResult<>(List.copyOf(items), total, page, size);
@@ -114,11 +119,13 @@ public class ConversationService {
 					select id from conversation
 					where id = :conversationId
 						and account_id = :accountId
+						and mode = :mode
 						and deleted_at is null
 					for update
 					""")
 				.param("conversationId", conversationId)
 				.param("accountId", accountId)
+				.param("mode", mode.name())
 				.query(UUID.class)
 				.optional();
 			if (existing.isEmpty()) {
@@ -144,6 +151,50 @@ public class ConversationService {
 				.param("now", now)
 				.param("conversationId", conversationId)
 				.update();
+		});
+	}
+
+	public ConversationView rename(UUID accountId, UUID conversationId, String rawTitle) {
+		String title = rawTitle == null ? "" : rawTitle.strip();
+		if (title.isEmpty() || title.codePointCount(0, title.length()) > 200) {
+			throw ChatApiException.badRequest("invalid_title",
+					"Conversation title must contain 1 to 200 characters.");
+		}
+		return transaction.execute(status -> {
+			ChatDatabase.lockAccount(jdbc, accountId);
+			Optional<ConversationRow> existing = jdbc.sql("""
+					select id, created_at from conversation
+					where id = :conversationId
+						and account_id = :accountId
+						and mode = :mode
+						and deleted_at is null
+					for update
+					""")
+				.param("conversationId", conversationId)
+				.param("accountId", accountId)
+				.param("mode", mode.name())
+				.query((rs, row) -> new ConversationRow(rs.getObject("id", UUID.class),
+						rs.getTimestamp("created_at").toInstant()))
+				.optional();
+			if (existing.isEmpty()) {
+				throw ChatApiException.notFound(null);
+			}
+			Timestamp now = Timestamp.from(clock.instant());
+			jdbc.sql("""
+					update conversation set title = :title, updated_at = :now
+					where id = :conversationId
+						and account_id = :accountId
+						and mode = :mode
+						and deleted_at is null
+					""")
+				.param("title", title)
+				.param("now", now)
+				.param("conversationId", conversationId)
+				.param("accountId", accountId)
+				.param("mode", mode.name())
+				.update();
+			return new ConversationView(conversationId, title, mode.name(),
+					existing.get().createdAt(), now.toInstant());
 		});
 	}
 
@@ -190,11 +241,13 @@ public class ConversationService {
 					select 1 from conversation
 					where id = :conversationId
 						and account_id = :accountId
+						and mode = :mode
 						and deleted_at is null
 				)
 				""")
 			.param("conversationId", conversationId)
 			.param("accountId", accountId)
+			.param("mode", mode.name())
 			.query(Boolean.class)
 			.single();
 		if (!exists) {
@@ -210,6 +263,9 @@ public class ConversationService {
 	}
 
 	private record RunRow(String status, String failureCode) {
+	}
+
+	private record ConversationRow(UUID id, Instant createdAt) {
 	}
 
 }

@@ -1,4 +1,4 @@
-# Chat — 行为合同与验收基线（v0.1.0 已发布 / F-10 DONE / F-11 实施中）
+# Chat — 行为合同与验收基线（v0.1.0 已发布 / F-10、F-11 DONE / F-12 候选）
 
 v0.0.1 First Chat、v0.0.2 Local Chat 和 v0.1.0 Minimal Chat 已发布，其合同分别由
 FIRST-01–07 和 LOCAL-01–12 保留并继续用于适用回归。v0.0.2 的 F-04/F-05/F-06 已完成，
@@ -12,9 +12,10 @@ DONE。v0.1.0 发布源码为 `06e00c2e7e1a95000f4495728e48ec1794f240a0`，Tag/R
 
 v0.2.0 Reliable Chat 第五轮最终设计审批稿 Rev.1 已获维护者批准
 （`ROUND_5_DESIGN_APPROVED`）：接受产品范围、D1–D11、F-10–F-13、REL-01–12 及参数验证
-机制。F-10 已通过 PR #27 合并，提供认证与持久聊天基础。F-11 正在实施持久 Attempt、
-Stub 合成授权与预算、可靠事务、单实例和恢复；候选尚未合并，不能宣称 REL-05–09
-最终 PASS。F-12/F-13 与产品 Live 未开始。
+机制。F-10 已通过 PR #27 合并，F-11 已通过 PR #29 合并，提供认证、持久聊天、持久
+Attempt/预算、可靠事务、单实例和恢复。F-12 正在 Issue #30 完成产品授权、自由文本、
+安全 Markdown、重命名、资源参数和备份恢复候选；独立审查前不能宣称 REL 最终 PASS。
+F-13 与产品 Live 出站未开始。
 
 ## v0.0.1 First Chat（RELEASED）
 
@@ -490,10 +491,50 @@ v0.1.0 Tag/Release 及同一已验制品。供应商账单金额不冒充已知�
 只读 secret 流程。实际 Live grant 每次仍须单独批准。若要求改变协议、资源、安全或费用合同，须提交实证、
 最小替代方案和影响，由维护者决定，不能降低门禁。
 
-## v0.2.0 Reliable Chat（第五轮设计已批准 / 未实施）
+## v0.2.0 Reliable Chat（第五轮设计已批准 / F-10、F-11 DONE / F-12 候选）
 
-以下合同来自已批准的第五轮最终设计 Rev.1，是未来实施依据，不代表已实现；候选参数
-未冻结，具体 URL 和 JSON 不在本稿冻结。实施须 F-10–F-13 分别授权，REL 全部 `NOT_RUN`。
+以下合同来自已批准的第五轮最终设计 Rev.1。F-10/F-11 已实现并合并；F-12 是独立审查前
+候选。尚未执行的专项 Live、正式验收与发布仍不得标记 PASS。具体 URL 和 JSON 以当前
+实现与后续 F-13 验收为准。
+
+### F-12 核定与实现候选
+
+2026-12-11 根据 DeepSeek 官方
+[Models & Pricing](https://api-docs.deepseek.com/quick_start/pricing/) 与
+[Chat Completions API](https://api-docs.deepseek.com/api/create-chat-completion/) 核定：
+
+- 唯一 endpoint 为 `https://api.deepseek.com/chat/completions`，`deepseek-flash`
+  当前对应 `DeepSeek-V4.1-Flash-1017`，上下文长度 1M，最大输出 384K；产品合同仍采用
+  更小的本地资源上界。
+- 请求固定 `stream=true`、`stream_options.include_usage=true`、
+  `thinking.type=disabled`。官方以 SSE data-only 帧流式返回，最后 token usage 附在
+  `[DONE]` 前最后一个 choice 上；usage 可包含 `prompt_cache_hit_tokens` 与
+  `prompt_cache_miss_tokens`。收到非空 usage 时必须完整校验 prompt/completion、命中/
+  未命中、total 及重复缓存字段的一致性；完全未收到 usage 才是普通 unknown。
+- 费率快照采用官方高峰非缓存保守值：缓存命中输入 USD 0.006/百万 Token、未命中输入
+  USD 0.30/百万 Token、输出 USD 1.20/百万 Token。本地估算不声明等于供应商实际账单。
+- F-12 候选统一资源为输入 8,000 code points、输出 16,000 code points、输入 Token
+  32,768、输出 Token 4,096、请求体 128 KiB、Live deadline 120 秒、Session 空闲
+  30 分钟；Live 并发保持 1、单会话并发 1、零等待队列。
+- 持久 `live_grant` 绑定 PRODUCT 环境、非敏感普通文本数据政策、目标/模型、生效/到期、
+  累计调用/费用上界、单次 Token、deadline、缓存命中/未命中/输出费率快照和
+  `budget_scope`。全部 PRODUCT Grant 使用唯一 `product-global` 域，共享累计调用、费用、
+  unknown 和全局异常门；研发 `STUB_SYNTHETIC` 授权与 PRODUCT 授权在派发事务中强制隔离。
+- V5 migration 增加 `revoked_at`、一致性约束和不可更新触发器，将 REVOKED Grant 固化为
+  终态；撤销后不能恢复、追加额度或重新派发，必须新建授权。
+- 旧 Live grant 文件、进程内 `ChatCallBudget` 和可绕过持久预算的入口已移除。真实调用
+  只能经 T2 持久预留、T3 唯一终态和 T4 幂等结算；单次 unknown 保留预留但不冻结全部
+  Live，超预留、异常用量或证据不一致冻结授权并要求显式维护处理。
+- 对话增加 `mode` 并纳入账户查询与上下文读取；Fake/Stub 历史不会进入 Live 上下文。
+  上下文先计入 System Prompt 与当前输入，再从最近成功 Turn 向前选择连续完整窗口；
+  Provider 请求使用与实际 HTTP 发送相同的 JSON 序列化字节，并在 128 KiB 上限内从最旧
+  完整 Turn 开始缩减，System/current 不可容纳时派发前拒绝。
+- UI 使用 `react-markdown@10.1.0`（MIT），禁用原始 HTML、自动外部图片和危险链接协议；
+  支持代码块复制、手动重命名、首条成功消息有界标题，以及模式、授权、到期、估算费用、
+  未释放预留、unknown 数和“供应商账单 UNCONFIRMED”展示。
+- PostgreSQL 备份使用 `pg_dump` custom format；恢复使用独立数据库和 `pg_restore`。
+  恢复流程冻结 PRODUCT 授权、恢复遗留 Run 为不自动派发的终态、保留 unknown 预留和
+  实例占用标记，并要求维护者显式处理 unknown/异常后再开放 Live。
 
 ### 行为合同 D1–D11 摘要
 
@@ -639,14 +680,14 @@ FIRST、LOCAL、MIN 历史 PASS 仍为原版本事实，不回溯修改。第五
 | REL-01 | 认证、退出、禁用、Session 失效、本地安全 | F-10 | F-10 实现已合并；最终版本 NOT_RUN |
 | REL-02 | 双账户资源隔离、全部私有操作越权负例 | F-10 | F-10 实现已合并；最终版本 NOT_RUN |
 | REL-03 | 真实 PG、会话与历史持久化、删除 | F-10 | F-10 实现已合并；最终版本 NOT_RUN |
-| REL-04 | 自由文本、多轮窗口、增量、Markdown、复制、重命名 | F-12 | NOT_RUN |
+| REL-04 | 自由文本、多轮窗口、增量、Markdown、复制、重命名 | F-12 | F-12 候选单元/集成/Fake E2E 通过；最终版本仍 NOT_RUN |
 | REL-05 | Stop、断开、唯一终态、成功原子提交、物理退出 | F-11 | 候选证据中；最终 NOT_RUN |
 | REL-06 | 持久幂等、重复请求及禁止自动重新派发 | F-11 | 候选证据中；最终 NOT_RUN |
 | REL-07 | 派发前持久预留、幂等结算、预算拒绝 | F-11 | 候选证据中；最终 NOT_RUN |
-| REL-08 | 未知费用、异常冻结、持久授权、撤销及到期 | F-11/12 | F-11 合成授权子集候选证据中；产品 Live 仍 NOT_RUN |
+| REL-08 | 未知费用、异常冻结、持久授权、撤销及到期 | F-11/12 | F-11/F-12 持久授权、费率、撤销、续期、unknown 与冻结候选测试通过；真实产品 Live 仍 NOT_RUN |
 | REL-09 | 断线、崩溃、重启、持久结果恢复 | F-11 | 候选证据中；最终 NOT_RUN |
-| REL-10 | Fake/Stub 隔离、Live 出站限制与产品安全 | F-12 | NOT_RUN |
-| REL-11 | Flyway、实际备份恢复及旧预算保护 | F-12 | NOT_RUN |
+| REL-10 | Fake/Stub 隔离、Live 出站限制与产品安全 | F-12 | Fake/Stub E2E、外网隔离和受限 TLS gateway 候选通过；真实 Live F13 |
+| REL-11 | Flyway、实际备份恢复及旧预算保护 | F-12 | V1–V5 迁移链及 V5 撤销终态防护；实际 PG17、pg_dump/pg_restore 异库恢复与旧授权冻结候选证据绑定原 checkout；最终版本仍 NOT_RUN |
 | REL-12 | 专项真实 Live、完整回归及正式发布制品 | F-13 | NOT_RUN |
 
 ### F-11 实例所有权实现边界
