@@ -48,10 +48,14 @@ Tag/Release 与部署仍 `NOT AUTHORIZED`。完成候选后停止并等待独立
 （Issue #32），授予 72 小时非 Live 验收权限：精确 main 验证、唯一任务分支
 `f-13/reliable-chat-release`、权威文档状态同步、REL-01–11 非 Live 验收与适用历史回归、
 必要依赖下载/隔离测试、干净构建/实际制品/启动停止/数据库恢复、本地 stage/commit、
-独立只读审查及 REL-12 授权申请。真实 Provider、真实 Key、产品 Live 出站、推送、合并、
-Tag/Release 与部署仍 `NOT AUTHORIZED`。
+独立只读审查及 REL-12 授权申请。后续收敛阶段已追加受控专项 Live 与 push/PR/CI 授权；
+真实 Provider/Key 仍仅按专项边界使用，合并、Tag/Release 与部署仍 `NOT AUTHORIZED`。
 F-13 非 Live 验收与独立只读审查已完成；`REL-01–11 NON-LIVE PASS; REL-12 NOT_RUN`，
 专项 Live 仍等待维护者批准。
+
+2026-12-12 收敛更新：F-13 专项 Live 与独立复审已完成，REL-12 Live 场景 PASS；
+维护者已追加授权推送 F-13 分支、创建/更新唯一 PR 并执行完整 CI。合并、正式发布与部署
+仍未授权；精确 main 与发布制品在合并后另行确认。
 
 ## GitHub 与证据
 

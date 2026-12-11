@@ -62,7 +62,7 @@ F-09 已完成，v0.1.0 Tag/Release 已发布；部署未获授权。Release 不
 
 开发可使用 IDE/前台 Maven 与 Vite 命令（模型相关运行须满足隔离）；受控集成和首版交付优先 Compose + 同源 UI/API（Spring Boot 提供 React 静态资源）。宿主端口只绑定 loopback；容器网络按实际隔离验证。Compose/框架负责生命周期，必要包装保持薄；不继承 Win32/C# 启动器，不自建 PID/锁/进程身份系统。使用独立 Compose 项目和资源名，不操作旧项目。
 
-## v0.2.0 已批准架构合同（第五轮 Rev.1 / F-10–F-12 DONE / F-13 非 Live 验收完成）
+## v0.2.0 已批准架构合同（第五轮 Rev.1 / F-10–F-12 DONE / F-13 专项 Live PASS）
 
 保持模块化单体、单应用实例、单 Maven 后端工程及独立前端工程。React/TypeScript 经同源
 REST + POST SSE 访问 Spring MVC/Security。Identity 负责账户及认证，Chat 负责会话、
@@ -195,7 +195,7 @@ advisory lock（T1）→ 账户记录 → Conversation/Run → Grant → Attempt
   缺 DONE 的负结果、JDK HttpClient 重放及 Flow 并发缺陷只作历史线索；真实模型、网络和
   预算能力不得由依赖选型或设计批准继承。
 - v0.2.0 已批准 D1–D11（见上），按 F-10–F-13 与 REL-01–12 验收执行；F-10、F-11、F-12
-  已合并；F-13 非 Live 验收完成，REL-12、真实 Live 与发布未授权。优先 PostgreSQL、Spring JDBC、Flyway；
+  已合并；F-13 专项 Live 场景完成，完整 CI、合并与发布未授权。优先 PostgreSQL、Spring JDBC、Flyway；
   数据库约束和短事务保护一致性，不在外部调用中持长事务。不修改已发布 migration；
   真实 PG 验证约束/并发。单实例、重启未知结果不盲重发；持久预算保守预留、
   usage/费用未知不当零。
