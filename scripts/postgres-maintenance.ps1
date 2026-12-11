@@ -200,6 +200,9 @@ function New-PrivateBackupSnapshot {
         if ($copied -ne $Source.Length) {
             throw 'Private backup snapshot length does not match the opened source handle'
         }
+        if (-not $IsWindows) {
+            [IO.File]::SetUnixFileMode($snapshotPath, [IO.UnixFileMode]::UserRead)
+        }
         $writer.Position = 0
         Invoke-RestoreTestPause -PauseVariable 'RAGENT_MAINTENANCE_TEST_AFTER_SNAPSHOT_PAUSE_MS' `
             -MarkerVariable 'RAGENT_MAINTENANCE_TEST_AFTER_SNAPSHOT_READY_FILE' `
