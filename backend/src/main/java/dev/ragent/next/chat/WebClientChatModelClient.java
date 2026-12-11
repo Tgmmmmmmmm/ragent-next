@@ -330,10 +330,6 @@ final class WebClientChatModelClient implements ChatModelClient {
 			catch (RuntimeException exception) {
 				throw protocolError("invalid JSON frame");
 			}
-			JsonNode choices = root.path("choices");
-			if (!choices.isArray() || choices.size() > 1) {
-				throw protocolError("invalid choices");
-			}
 			JsonNode usageNode = root.path("usage");
 			if (!usageNode.isMissingNode() && !usageNode.isNull()) {
 				if (!usageNode.isObject()) {
@@ -344,6 +340,10 @@ final class WebClientChatModelClient implements ChatModelClient {
 					throw usageError("contradictory usage evidence");
 				}
 				usage = parsed;
+			}
+			JsonNode choices = root.path("choices");
+			if (!choices.isArray() || choices.size() > 1) {
+				throw protocolError("invalid choices");
 			}
 			if (choices.isEmpty()) {
 				return;

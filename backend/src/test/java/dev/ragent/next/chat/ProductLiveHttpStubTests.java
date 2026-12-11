@@ -1,6 +1,7 @@
 package dev.ragent.next.chat;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.io.IOException;
@@ -42,6 +43,9 @@ class ProductLiveHttpStubTests extends PostgresIntegrationTest {
 
 	@Autowired
 	private ChatProperties properties;
+
+	@Autowired
+	private ProductGrantMaintenanceService maintenance;
 
 	@Autowired
 	private DeterministicOpenAiStub stub;
@@ -175,6 +179,146 @@ class ProductLiveHttpStubTests extends PostgresIntegrationTest {
 	}
 
 	@Test
+	void invalidChoicesCannotDowngradeInvalidProviderUsageOrBypassGlobalFreeze() throws Exception {
+		stub.reset((exchange, request) -> DeterministicOpenAiStub.sse(exchange, List.of(
+				DeterministicOpenAiStub.roleChunk(),
+				DeterministicOpenAiStub.textChunk("Synthetic conflicting anomaly"),
+				DeterministicOpenAiStub.stopChunk(),
+				chunkWith("\"invalid\"",
+						"{\"prompt_tokens\":\"bad\",\"completion_tokens\":2}"),
+				"[DONE]")));
+		UUID runId = UUID.randomUUID();
+		ChatTestSupport.StreamResult result = ChatTestSupport.stream(mockMvc, objectMapper,
+				ChatTestSupport.nonce(mockMvc, objectMapper), UUID.randomUUID(), runId, true,
+				"Synthetic conflicting malformed usage");
+
+		assertThat(ChatTestSupport.events(result.body(), objectMapper).getLast().data()
+			.path("code").asText()).isEqualTo("provider_usage_anomaly");
+		UUID attemptId = jdbc.sql("select id from model_attempt where run_id = :runId")
+			.param("runId", runId)
+			.query(UUID.class)
+			.single();
+		assertThat(jdbc.sql("""
+				select provider_result, provider_failure_code, usage_state, cost_state,
+					actual_cost_usd, reserved_cost_usd, anomaly_state,
+					settled_at is not null as settled
+				from model_attempt where id = :attemptId
+				""")
+			.param("attemptId", attemptId)
+			.query((rs, row) -> new UsageAnomalyAttempt(rs.getString("provider_result"),
+					rs.getString("provider_failure_code"), rs.getString("usage_state"),
+					rs.getString("cost_state"), rs.getBigDecimal("actual_cost_usd"),
+					rs.getBigDecimal("reserved_cost_usd"), rs.getString("anomaly_state"),
+					rs.getBoolean("settled")))
+			.single())
+			.satisfies(row -> {
+				assertThat(row.providerResult()).isEqualTo("USAGE_ANOMALY");
+				assertThat(row.failureCode()).isEqualTo("provider_usage_anomaly");
+				assertThat(row.usageState()).isEqualTo("UNKNOWN");
+				assertThat(row.costState()).isEqualTo("UNKNOWN");
+				assertThat(row.actualCost()).isNull();
+				assertThat(row.reservedCost()).isPositive();
+				assertThat(row.anomalyState()).isEqualTo("UNRESOLVED");
+				assertThat(row.settled()).isTrue();
+			});
+		assertThat(jdbc.sql("select state from product_budget_guard where id = 1")
+			.query(String.class).single()).isEqualTo("FROZEN");
+		assertThat(jdbc.sql("""
+				select state from live_grant
+				where grant_key = :grantKey
+				""")
+			.param("grantKey", ProductLiveContract.MODEL + "-stub")
+			.query(String.class).single()).isEqualTo("FROZEN");
+
+		int attemptsBefore = count("select count(*) from model_attempt");
+		ChatTestSupport.StreamResult rejected = ChatTestSupport.stream(mockMvc, objectMapper,
+				ChatTestSupport.nonce(mockMvc, objectMapper), UUID.randomUUID(), UUID.randomUUID(),
+				true, "Synthetic blocked after conflicting anomaly");
+		assertThat(ChatTestSupport.events(rejected.body(), objectMapper).getLast().data()
+			.path("code").asText()).isEqualTo("product_budget_frozen");
+		assertThat(count("select count(*) from model_attempt")).isEqualTo(attemptsBefore);
+		assertThat(stub.requestCount()).isEqualTo(1);
+		assertThat(jdbc.sql("select id from model_attempt where id = :attemptId")
+			.param("attemptId", attemptId)
+			.query(UUID.class)
+			.single()).isEqualTo(attemptId);
+	}
+
+	@Test
+	void validUsageWithInvalidChoicesRemainsFailedWithoutFreezingProduct() throws Exception {
+		stub.reset((exchange, request) -> DeterministicOpenAiStub.sse(exchange, List.of(
+				DeterministicOpenAiStub.roleChunk(),
+				DeterministicOpenAiStub.textChunk("Synthetic ordinary protocol failure"),
+				DeterministicOpenAiStub.stopChunk(),
+				chunkWith("\"invalid\"",
+						"{\"prompt_tokens\":11,\"completion_tokens\":2,"
+								+ "\"total_tokens\":13,\"prompt_cache_hit_tokens\":3,"
+								+ "\"prompt_cache_miss_tokens\":8}"),
+				"[DONE]")));
+		UUID runId = UUID.randomUUID();
+		ChatTestSupport.StreamResult result = ChatTestSupport.stream(mockMvc, objectMapper,
+				ChatTestSupport.nonce(mockMvc, objectMapper), UUID.randomUUID(), runId, true,
+				"Synthetic valid usage invalid choices");
+
+		assertThat(ChatTestSupport.events(result.body(), objectMapper).getLast().data()
+			.path("code").asText()).isEqualTo("provider_failed");
+		assertThat(jdbc.sql("""
+				select provider_result, provider_failure_code, usage_state, cost_state,
+					anomaly_state
+				from model_attempt where run_id = :runId
+				""")
+			.param("runId", runId)
+			.query((rs, row) -> new OrdinaryFailure(rs.getString("provider_result"),
+					rs.getString("provider_failure_code"), rs.getString("usage_state"),
+					rs.getString("cost_state"), rs.getString("anomaly_state")))
+			.single()).isEqualTo(new OrdinaryFailure("FAILED", "provider_failed", "UNKNOWN",
+					"UNKNOWN", "NONE"));
+		assertThat(jdbc.sql("select state from product_budget_guard where id = 1")
+			.query(String.class).single()).isEqualTo("NORMAL");
+		assertThat(jdbc.sql("""
+				select state from live_grant
+				where grant_key = :grantKey
+				""")
+			.param("grantKey", ProductLiveContract.MODEL + "-stub")
+			.query(String.class).single()).isEqualTo("ACTIVE");
+	}
+
+	@Test
+	void revokedGrantCannotBeFrozenOrResumedAndNeverReachesProvider() throws Exception {
+		String grantKey = ProductLiveContract.MODEL + "-stub";
+		maintenance.changeState(grantKey, "REVOKED",
+				"Synthetic terminal revocation end-to-end.");
+		assertThatThrownBy(() -> maintenance.changeState(grantKey, "FROZEN",
+				"Synthetic forbidden freeze."))
+			.isInstanceOf(IllegalStateException.class)
+			.hasMessageContaining("terminal");
+		assertThatThrownBy(() -> maintenance.resume(grantKey,
+				"Synthetic forbidden resume."))
+			.isInstanceOf(IllegalStateException.class)
+			.hasMessageContaining("revoked");
+		assertThat(jdbc.sql("""
+				select state, revoked_at is not null
+				from live_grant where grant_key = :grantKey
+				""")
+			.param("grantKey", grantKey)
+			.query((rs, row) -> new GrantState(rs.getString("state"),
+					rs.getBoolean(2)))
+			.single()).isEqualTo(new GrantState("REVOKED", true));
+
+		UUID runId = UUID.randomUUID();
+		ChatTestSupport.StreamResult result = ChatTestSupport.stream(mockMvc, objectMapper,
+				ChatTestSupport.nonce(mockMvc, objectMapper), UUID.randomUUID(), runId, true,
+				"Synthetic blocked by terminal grant");
+		assertThat(ChatTestSupport.events(result.body(), objectMapper).getLast().data()
+			.path("code").asText()).isEqualTo("grant_revoked");
+		assertThat(jdbc.sql("select count(*) from model_attempt where run_id = :runId")
+			.param("runId", runId)
+			.query(Integer.class)
+			.single()).isZero();
+		assertThat(stub.requestCount()).isZero();
+	}
+
+	@Test
 	void validUsageBeyondTheReservationIsRecordedAndFreezesTheProductDomain() throws Exception {
 		stub.reset((exchange, request) -> DeterministicOpenAiStub.sse(exchange, List.of(
 				DeterministicOpenAiStub.roleChunk(),
@@ -259,6 +403,12 @@ class ProductLiveHttpStubTests extends PostgresIntegrationTest {
 				+ ",\"prompt_cache_miss_tokens\":" + miss + "}}";
 	}
 
+	private static String chunkWith(String choices, String usage) {
+		return "{\"id\":\"chatcmpl-stub\",\"object\":\"chat.completion.chunk\","
+				+ "\"created\":1,\"model\":\"deepseek-flash\",\"choices\":" + choices
+				+ ",\"usage\":" + usage + "}";
+	}
+
 	private int count(String sql) {
 		return jdbc.sql(sql).query(Integer.class).single();
 	}
@@ -271,6 +421,18 @@ class ProductLiveHttpStubTests extends PostgresIntegrationTest {
 
 	private record OverReservation(String usageState, String costState, BigDecimal actualCost,
 			BigDecimal reservedCost, String anomalyState) {
+	}
+
+	private record UsageAnomalyAttempt(String providerResult, String failureCode,
+			String usageState, String costState, BigDecimal actualCost, BigDecimal reservedCost,
+			String anomalyState, boolean settled) {
+	}
+
+	private record OrdinaryFailure(String providerResult, String failureCode, String usageState,
+			String costState, String anomalyState) {
+	}
+
+	private record GrantState(String state, boolean hasRevokedAt) {
 	}
 
 	@TestConfiguration

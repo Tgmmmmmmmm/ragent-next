@@ -143,6 +143,103 @@ class WebClientChatModelClientTests {
 	}
 
 	@Test
+	void invalidChoicesCannotDowngradeAnObservedUsageAnomaly() throws Exception {
+		String invalidChoicesAndUsage = "{\"id\":\"chatcmpl-stub\","
+				+ "\"object\":\"chat.completion.chunk\",\"created\":1,"
+				+ "\"model\":\"deepseek-flash\",\"choices\":\"invalid\","
+				+ "\"usage\":{\"prompt_tokens\":\"bad\",\"completion_tokens\":2}}";
+		try (var stub = DeterministicOpenAiStub.start((exchange, request) ->
+				DeterministicOpenAiStub.sse(exchange, List.of(
+						DeterministicOpenAiStub.roleChunk(),
+						invalidChoicesAndUsage, "[DONE]")))) {
+			assertFailed(collect(call(stub.baseUrl(), Duration.ofSeconds(3))),
+					FailureKind.USAGE_ANOMALY);
+			assertThat(stub.requestCount()).isEqualTo(1);
+		}
+	}
+
+	@Test
+	void usageAnomalyOutranksChoicesFinishAndUsageTypeFailures() throws Exception {
+		String malformedUsage = "{\"prompt_tokens\":\"bad\",\"completion_tokens\":2}";
+		List<String> conflictingFrames = List.of(
+				chunkWith("\"invalid\"", malformedUsage),
+				chunkWith("[{\"index\":0,\"delta\":{\"content\":42},"
+						+ "\"finish_reason\":null}]", malformedUsage),
+				chunkWith("[{\"index\":0,\"delta\":{},\"finish_reason\":\"stop\"}]",
+						"{\"prompt_tokens\":11,\"completion_tokens\":2,"
+								+ "\"total_tokens\":14,\"prompt_cache_hit_tokens\":3,"
+								+ "\"prompt_cache_miss_tokens\":8}"),
+				chunkWith("\"invalid\"", "\"not-an-object\""));
+		for (String conflicting : conflictingFrames) {
+			try (var stub = DeterministicOpenAiStub.start((exchange, request) ->
+					DeterministicOpenAiStub.sse(exchange, List.of(
+							DeterministicOpenAiStub.roleChunk(),
+							DeterministicOpenAiStub.textChunk("A"),
+							conflicting, "[DONE]")))) {
+				assertFailed(collect(call(stub.baseUrl(), Duration.ofSeconds(3))),
+						FailureKind.USAGE_ANOMALY);
+				assertThat(stub.requestCount()).isEqualTo(1);
+			}
+		}
+
+		try (var stub = DeterministicOpenAiStub.start((exchange, request) ->
+				DeterministicOpenAiStub.sse(exchange, List.of(
+						DeterministicOpenAiStub.roleChunk(),
+						DeterministicOpenAiStub.textChunk("A"),
+						DeterministicOpenAiStub.stopChunk(),
+						chunkWith("[{\"index\":0,\"delta\":{},\"finish_reason\":\"length\"}]",
+								"{\"prompt_tokens\":\"bad\",\"completion_tokens\":2}"),
+						"[DONE]")))) {
+			assertFailed(collect(call(stub.baseUrl(), Duration.ofSeconds(3))),
+					FailureKind.USAGE_ANOMALY);
+		}
+	}
+
+	@Test
+	void contradictoryUsageCannotBeDowngradedByLaterInvalidChoices() throws Exception {
+		String contradictory = "{\"prompt_tokens\":12,\"completion_tokens\":2,"
+				+ "\"total_tokens\":14,\"prompt_cache_hit_tokens\":3,"
+				+ "\"prompt_cache_miss_tokens\":9}";
+		try (var stub = DeterministicOpenAiStub.start((exchange, request) ->
+				DeterministicOpenAiStub.sse(exchange, List.of(
+						DeterministicOpenAiStub.roleChunk(),
+						DeterministicOpenAiStub.textChunk("A"),
+						DeterministicOpenAiStub.usageChunk(),
+						chunkWith("\"invalid\"", contradictory), "[DONE]")))) {
+			assertFailed(collect(call(stub.baseUrl(), Duration.ofSeconds(3))),
+					FailureKind.USAGE_ANOMALY);
+		}
+	}
+
+	@Test
+	void validUsageWithInvalidChoicesRemainsAnOrdinaryProtocolFailure() throws Exception {
+		String validUsage = "{\"prompt_tokens\":11,\"completion_tokens\":2,"
+				+ "\"total_tokens\":13,\"prompt_cache_hit_tokens\":3,"
+				+ "\"prompt_cache_miss_tokens\":8}";
+		try (var stub = DeterministicOpenAiStub.start((exchange, request) ->
+				DeterministicOpenAiStub.sse(exchange, List.of(
+						DeterministicOpenAiStub.roleChunk(),
+						DeterministicOpenAiStub.textChunk("A"),
+						chunkWith("\"invalid\"", validUsage), "[DONE]")))) {
+			assertFailed(collect(call(stub.baseUrl(), Duration.ofSeconds(3))),
+					FailureKind.FAILED);
+		}
+	}
+
+	@Test
+	void nullUsageRemainsAbsentUsageRatherThanAnAnomaly() throws Exception {
+		try (var stub = DeterministicOpenAiStub.start((exchange, request) ->
+				DeterministicOpenAiStub.sse(exchange, List.of(
+						DeterministicOpenAiStub.roleChunk(),
+						DeterministicOpenAiStub.textChunk("A"),
+						DeterministicOpenAiStub.stopChunk(),
+						chunkWith("[]", "null"), "[DONE]")))) {
+			List<ChatModelEvent> events = collect(call(stub.baseUrl(), Duration.ofSeconds(3)));
+			assertThat(events.getLast()).isEqualTo(new Completed(ChatModelClient.Usage.unknown()));
+		}
+	}
+
+	@Test
 	void rejectsAnEmptyStreamEvenWithStopAndDone() throws Exception {
 		try (var stub = DeterministicOpenAiStub.start((exchange, request) -> DeterministicOpenAiStub.sse(exchange,
 				List.of(DeterministicOpenAiStub.roleChunk(), DeterministicOpenAiStub.stopChunk(), "[DONE]")))) {
@@ -411,6 +508,12 @@ class WebClientChatModelClientTests {
 		return "{\"id\":\"chatcmpl-stub\",\"object\":\"chat.completion.chunk\","
 				+ "\"created\":1,\"model\":\"deepseek-flash\",\"choices\":[],"
 				+ "\"usage\":" + usage + "}";
+	}
+
+	private static String chunkWith(String choices, String usage) {
+		return "{\"id\":\"chatcmpl-stub\",\"object\":\"chat.completion.chunk\","
+				+ "\"created\":1,\"model\":\"deepseek-flash\",\"choices\":" + choices
+				+ ",\"usage\":" + usage + "}";
 	}
 
 	private static String text(List<ChatModelEvent> events) {
