@@ -145,9 +145,17 @@ public class ProductGrantMaintenanceService {
 			if (!ProductLiveContract.ENVIRONMENT.equals(grant.environment())) {
 				throw new IllegalStateException("Grant is not a PRODUCT grant");
 			}
+			if ("REVOKED".equals(grant.state())) {
+				throw new IllegalStateException(
+						"A revoked grant is terminal and cannot be changed");
+			}
 			jdbc.sql("""
 					update live_grant
-					set state = :state, state_reason = :reason, updated_at = :now
+					set state = :state,
+						state_reason = :reason,
+						revoked_at = case when :state = 'REVOKED'
+							then coalesce(revoked_at, :now) else revoked_at end,
+						updated_at = :now
 					where id = :id
 					""")
 				.param("state", state)

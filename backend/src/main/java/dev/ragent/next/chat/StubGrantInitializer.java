@@ -69,6 +69,7 @@ final class StubGrantInitializer implements ApplicationRunner {
 					input_usd_per_token = excluded.input_usd_per_token,
 					output_usd_per_token = excluded.output_usd_per_token,
 					updated_at = excluded.updated_at
+				where live_grant.state <> 'REVOKED'
 				""")
 			.param("id", UUID.randomUUID())
 			.param("grantKey", stubProperties.grantKey())

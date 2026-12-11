@@ -272,6 +272,160 @@ class ProductGrantPersistenceTests extends PostgresIntegrationTest {
 	}
 
 	@Test
+	void revokedGrantIsTerminalAcrossMaintenanceAndDispatchPaths() {
+		provisionGrant("product-terminal", ProductLiveContract.PRODUCT_BUDGET_SCOPE, 4);
+		ChatStore.AcceptedRun knownRun = acceptLive("Synthetic known usage before revocation");
+		ChatStore.DispatchAttempt knownAttempt = store.prepareAttempt(knownRun,
+				new ChatModelRequest("Synthetic known usage before revocation", List.of()),
+				liveProfile("product-terminal"));
+		store.dispatchStarted(knownAttempt);
+		store.settleCompleted(knownAttempt, new Usage(true, 11, 2, 3));
+
+		ChatStore.AcceptedRun unknownRun = acceptLive("Synthetic unknown usage before revocation");
+		ChatStore.DispatchAttempt unknownAttempt = store.prepareAttempt(unknownRun,
+				new ChatModelRequest("Synthetic unknown usage before revocation", List.of()),
+				liveProfile("product-terminal"));
+		store.dispatchStarted(unknownAttempt);
+		store.settleCompleted(unknownAttempt, Usage.unknown());
+		UsageSnapshot usageBefore = productUsage();
+
+		maintenance.changeState("product-terminal", "REVOKED",
+				"Synthetic irreversible product revocation.");
+		assertThat(grantState("product-terminal")).isEqualTo("REVOKED");
+		assertThatThrownBy(() -> maintenance.changeState("product-terminal", "FROZEN",
+				"Synthetic attempt to freeze a revoked grant."))
+			.isInstanceOf(IllegalStateException.class)
+			.hasMessageContaining("revoked");
+		assertThatThrownBy(() -> maintenance.resume("product-terminal",
+				"Synthetic attempt to resume a revoked grant."))
+			.isInstanceOf(IllegalStateException.class)
+			.hasMessageContaining("revoked");
+		assertThatThrownBy(() -> maintenance.changeState("product-terminal", "REVOKED",
+				"Synthetic repeated revocation."))
+			.isInstanceOf(IllegalStateException.class)
+			.hasMessageContaining("revoked");
+		assertThatThrownBy(() -> maintenance.appendBudget("product-terminal", 1,
+				new BigDecimal("1.00"), "Synthetic forbidden extension."))
+			.isInstanceOf(IllegalStateException.class);
+		assertThatThrownBy(() -> replacementSpec("product-terminal"))
+			.isInstanceOf(IllegalStateException.class)
+			.hasMessageContaining("revoked");
+		assertThatThrownBy(() -> jdbc.sql("""
+				update live_grant set state = 'ACTIVE', updated_at = now()
+				where grant_key = 'product-terminal'
+				""").update())
+			.isInstanceOf(org.springframework.dao.DataAccessException.class);
+		assertThatThrownBy(() -> jdbc.sql("""
+				update live_grant set state = 'FROZEN', updated_at = now()
+				where grant_key = 'product-terminal'
+				""").update())
+			.isInstanceOf(org.springframework.dao.DataAccessException.class);
+		assertThatThrownBy(() -> jdbc.sql("""
+				update live_grant set revoked_at = null, updated_at = now()
+				where grant_key = 'product-terminal'
+				""").update())
+			.isInstanceOf(org.springframework.dao.DataAccessException.class);
+
+		GrantRevocationState revocation = jdbc.sql("""
+				select state, revoked_at
+				from live_grant
+				where grant_key = 'product-terminal'
+				""")
+			.query((rs, row) -> new GrantRevocationState(rs.getString("state"),
+					rs.getTimestamp("revoked_at") == null ? null
+							: rs.getTimestamp("revoked_at").toInstant()))
+			.single();
+		assertThat(revocation.state()).isEqualTo("REVOKED");
+		assertThat(revocation.revokedAt()).isNotNull();
+		assertThat(productUsage()).isEqualTo(usageBefore);
+		ChatStore.AcceptedRun blocked = acceptLive("Synthetic blocked after revocation");
+		assertThatThrownBy(() -> store.prepareAttempt(blocked,
+				new ChatModelRequest("Synthetic blocked after revocation", List.of()),
+				liveProfile("product-terminal")))
+			.isInstanceOfSatisfying(ChatApiException.class, exception ->
+					assertThat(exception.code()).isEqualTo("grant_revoked"));
+		assertThat(jdbc.sql("select count(*) from model_attempt where run_id = :runId")
+			.param("runId", blocked.runId())
+			.query(Integer.class)
+			.single()).isZero();
+	}
+
+	@Test
+	void replacementGrantAfterRevocationHasIndependentStateAndCumulativeUsage() {
+		provisionGrant("product-old", ProductLiveContract.PRODUCT_BUDGET_SCOPE, 2);
+		ChatStore.AcceptedRun oldRun = acceptLive("Synthetic old grant usage");
+		ChatStore.DispatchAttempt oldAttempt = store.prepareAttempt(oldRun,
+				new ChatModelRequest("Synthetic old grant usage", List.of()),
+				liveProfile("product-old"));
+		store.dispatchStarted(oldAttempt);
+		store.settleCompleted(oldAttempt, new Usage(true, 11, 2, 3));
+		UsageSnapshot usageBeforeReplacement = productUsage();
+		maintenance.changeState("product-old", "REVOKED",
+				"Synthetic replacement grant phase.");
+
+		provisionGrant("product-new", ProductLiveContract.PRODUCT_BUDGET_SCOPE, 2);
+		ChatStore.AcceptedRun newRun = acceptLive("Synthetic new grant usage");
+		store.prepareAttempt(newRun, new ChatModelRequest("Synthetic new grant usage", List.of()),
+				liveProfile("product-new"));
+
+		assertThat(grantState("product-old")).isEqualTo("REVOKED");
+		assertThat(grantState("product-new")).isEqualTo("ACTIVE");
+		UsageSnapshot usageAfterReplacement = productUsage();
+		assertThat(usageAfterReplacement.usedCalls())
+			.isEqualTo(usageBeforeReplacement.usedCalls() + 1);
+		assertThat(usageAfterReplacement.committedCost())
+			.isGreaterThan(usageBeforeReplacement.committedCost());
+		assertThat(usageAfterReplacement.unknownReservations())
+			.isEqualTo(usageBeforeReplacement.unknownReservations() + 1);
+	}
+
+	@Test
+	void concurrentRevokeAndFreezeAlwaysEndRevoked() throws Exception {
+		provisionGrant("product-race-freeze", ProductLiveContract.PRODUCT_BUDGET_SCOPE, 2);
+		CountDownLatch start = new CountDownLatch(1);
+		ExecutorService executor = Executors.newFixedThreadPool(2);
+		try {
+			Future<Boolean> revoke = executor.submit(() -> grantChangeOutcome(start,
+					() -> maintenance.changeState("product-race-freeze", "REVOKED",
+							"Synthetic concurrent revocation.")));
+			Future<Boolean> freeze = executor.submit(() -> grantChangeOutcome(start,
+					() -> maintenance.changeState("product-race-freeze", "FROZEN",
+							"Synthetic concurrent freeze.")));
+			start.countDown();
+			assertThat(revoke.get(10, TimeUnit.SECONDS)).isTrue();
+			freeze.get(10, TimeUnit.SECONDS);
+			assertThat(grantState("product-race-freeze")).isEqualTo("REVOKED");
+		}
+		finally {
+			executor.shutdownNow();
+		}
+	}
+
+	@Test
+	void concurrentRevokeAndResumeAlwaysEndRevoked() throws Exception {
+		provisionGrant("product-race-resume", ProductLiveContract.PRODUCT_BUDGET_SCOPE, 2);
+		maintenance.changeState("product-race-resume", "FROZEN",
+				"Synthetic pre-race freeze.");
+		CountDownLatch start = new CountDownLatch(1);
+		ExecutorService executor = Executors.newFixedThreadPool(2);
+		try {
+			Future<Boolean> revoke = executor.submit(() -> grantChangeOutcome(start,
+					() -> maintenance.changeState("product-race-resume", "REVOKED",
+							"Synthetic concurrent revocation.")));
+			Future<Boolean> resume = executor.submit(() -> grantChangeOutcome(start,
+					() -> maintenance.resume("product-race-resume",
+							"Synthetic concurrent explicit resume.")));
+			start.countDown();
+			assertThat(revoke.get(10, TimeUnit.SECONDS)).isTrue();
+			resume.get(10, TimeUnit.SECONDS);
+			assertThat(grantState("product-race-resume")).isEqualTo("REVOKED");
+		}
+		finally {
+			executor.shutdownNow();
+		}
+	}
+
+	@Test
 	void restoredFrozenGuardRequiresExplicitFeeReviewBeforeResumeOrReauthorization() {
 		provisionGrant("product-restored", ProductLiveContract.PRODUCT_BUDGET_SCOPE, 2);
 		jdbc.sql("""
@@ -382,6 +536,42 @@ class ProductGrantPersistenceTests extends PostgresIntegrationTest {
 			.single();
 	}
 
+	private void replacementSpec(String key) {
+		maintenance.upsert(new ProductGrantMaintenanceService.GrantSpec(key,
+				ProductLiveContract.PRODUCT_BUDGET_SCOPE, clock.instant().minusSeconds(5),
+				clock.instant().plus(Duration.ofHours(1)), 4, properties.maxInputTokens(),
+				properties.maxOutputTokens(), properties.deadline().toMillis(),
+				new BigDecimal("1.00")));
+	}
+
+	private boolean grantChangeOutcome(CountDownLatch start, Runnable command)
+			throws InterruptedException {
+		start.await();
+		try {
+			command.run();
+			return true;
+		}
+		catch (RuntimeException exception) {
+			return false;
+		}
+	}
+
+	private UsageSnapshot productUsage() {
+		return jdbc.sql("""
+				select count(*) as used_calls,
+					coalesce(sum(case when a.cost_state = 'KNOWN'
+						then a.actual_cost_usd else a.reserved_cost_usd end), 0) as committed_cost,
+					count(*) filter (where a.usage_state = 'UNKNOWN') as unknown_reservations
+				from model_attempt a
+				join live_grant g on g.id = a.grant_id
+				where g.environment = 'PRODUCT'
+				""")
+			.query((rs, row) -> new UsageSnapshot(rs.getLong("used_calls"),
+					rs.getBigDecimal("committed_cost"),
+					rs.getLong("unknown_reservations")))
+			.single();
+	}
+
 	private int insertRawProductGrant(String key, String scope, String state) {
 		Timestamp now = Timestamp.from(clock.instant());
 		return jdbc.sql("""
@@ -423,6 +613,13 @@ class ProductGrantPersistenceTests extends PostgresIntegrationTest {
 
 	private record ManualSettlement(BigDecimal actualCost, BigDecimal reservedCost,
 			String anomalyState, String evidence) {
+	}
+
+	private record UsageSnapshot(long usedCalls, BigDecimal committedCost,
+			long unknownReservations) {
+	}
+
+	private record GrantRevocationState(String state, Instant revokedAt) {
 	}
 
 	private static final String PRODUCT_GRANT = "product-integration";
