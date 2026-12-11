@@ -64,21 +64,24 @@ function Start-Command {
     foreach ($entry in $Environment.GetEnumerator()) {
         $startInfo.Environment[$entry.Key] = [string]$entry.Value
     }
-    return [System.Diagnostics.Process]::Start($startInfo)
+    $process = [System.Diagnostics.Process]::Start($startInfo)
+    $process | Add-Member -NotePropertyName StdoutTask `
+        -NotePropertyValue $process.StandardOutput.ReadToEndAsync()
+    $process | Add-Member -NotePropertyName StderrTask `
+        -NotePropertyValue $process.StandardError.ReadToEndAsync()
+    return $process
 }
 
 function Wait-ForExit {
     param([System.Diagnostics.Process]$Process, [int]$TimeoutSeconds = 60)
-    $stdoutTask = $Process.StandardOutput.ReadToEndAsync()
-    $stderrTask = $Process.StandardError.ReadToEndAsync()
     if (-not $Process.WaitForExit($TimeoutSeconds * 1000)) {
         Stop-ProcessStrict -Process $Process
-        $timeoutOutput = "$($stdoutTask.GetAwaiter().GetResult())`n" +
-            $stderrTask.GetAwaiter().GetResult()
+        $timeoutOutput = "$($Process.StdoutTask.GetAwaiter().GetResult())`n" +
+            $Process.StderrTask.GetAwaiter().GetResult()
         throw "Process $($Process.Id) timed out: $timeoutOutput"
     }
-    return "$($stdoutTask.GetAwaiter().GetResult())`n" +
-        $stderrTask.GetAwaiter().GetResult()
+    return "$($Process.StdoutTask.GetAwaiter().GetResult())`n" +
+        $Process.StderrTask.GetAwaiter().GetResult()
 }
 
 function Stop-ProcessStrict {
