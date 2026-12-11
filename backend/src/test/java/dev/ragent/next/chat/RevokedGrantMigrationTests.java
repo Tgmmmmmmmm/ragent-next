@@ -9,12 +9,18 @@ import java.util.UUID;
 
 import org.flywaydb.core.Flyway;
 import org.flywaydb.core.api.MigrationVersion;
+import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
 import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 
 class RevokedGrantMigrationTests {
+
+	@AfterAll
+	static void dropIsolatedDatabases() {
+		PostgresTestSupport.dropCreatedDatabases(RevokedGrantMigrationTests.class);
+	}
 
 	@Test
 	void v5BackfillsAndProtectsExistingRevokedGrants() {

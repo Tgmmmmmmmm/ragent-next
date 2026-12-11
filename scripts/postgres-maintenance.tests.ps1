@@ -14,6 +14,7 @@ $scriptPath = Join-Path $PSScriptRoot 'postgres-maintenance.ps1'
 $pwsh = (Get-Command pwsh).Source
 $instanceLockKey = 23152722451515731
 $tempFiles = [System.Collections.Generic.List[string]]::new()
+$cleanupFailures = [System.Collections.Generic.List[string]]::new()
 $pass = 0
 $fail = 0
 
@@ -388,17 +389,34 @@ function Assert-BackupSuccess {
 
 function Test-Case {
     param([string]$Name, [scriptblock]$Body)
+    $bodyFailure = $null
+    $cleanupFailure = $null
     try {
         & $Body
+    }
+    catch {
+        $bodyFailure = $_
+    }
+    try {
+        Stop-ProbeBlocker
+    }
+    catch {
+        $cleanupFailure = $_
+    }
+    if ($null -eq $bodyFailure -and $null -eq $cleanupFailure) {
         $script:pass++
         Write-Output "PASS $Name"
     }
-    catch {
+    else {
         $script:fail++
-        Write-Output "FAIL $Name : $($_.Exception.Message) $($_.ScriptStackTrace)"
-    }
-    finally {
-        Stop-ProbeBlocker
+        $messages = @()
+        if ($null -ne $bodyFailure) {
+            $messages += "$($bodyFailure.Exception.Message) $($bodyFailure.ScriptStackTrace)"
+        }
+        if ($null -ne $cleanupFailure) {
+            $messages += "cleanup failed: $($cleanupFailure.Exception.Message)"
+        }
+        Write-Output "FAIL $Name : $($messages -join ' | ')"
     }
 }
 
@@ -527,8 +545,8 @@ select count(*) from (
         finally {
             Stop-ProbeBlocker
             Stop-ProcessStrict -Process $backup -Description "backup process $($backup.Id)"
-            if (Test-Path -LiteralPath $path -PathType Container) {
-                Remove-Item -LiteralPath $path
+            if (Test-Path -LiteralPath $path) {
+                Remove-Item -LiteralPath $path -Recurse -Force -ErrorAction Stop
             }
         }
     }
@@ -628,17 +646,35 @@ where locktype = 'advisory' and granted
     }
 }
 finally {
-    Stop-ProbeBlocker
-    Invoke-Sql -Database $SourceDatabase `
-        -Sql 'drop table if exists ragent_backup_probe' | Out-Null
+    try {
+        Stop-ProbeBlocker
+    }
+    catch {
+        $cleanupFailures.Add("stop probe blocker failed: $($_.Exception.Message)")
+    }
+    try {
+        Invoke-Sql -Database $SourceDatabase `
+            -Sql 'drop table if exists ragent_backup_probe' | Out-Null
+    }
+    catch {
+        $cleanupFailures.Add("drop backup probe table failed: $($_.Exception.Message)")
+    }
     foreach ($path in $tempFiles) {
-        if (Test-Path -LiteralPath $path -PathType Leaf) {
-            Remove-Item -LiteralPath $path
+        if (Test-Path -LiteralPath $path) {
+            try {
+                Remove-Item -LiteralPath $path -Recurse -Force -ErrorAction Stop
+            }
+            catch {
+                $cleanupFailures.Add("remove test path $path failed: $($_.Exception.Message)")
+            }
         }
     }
 }
 
 Write-Output "SUMMARY pass=$pass fail=$fail"
-if ($fail -ne 0) {
+foreach ($cleanupFailure in $cleanupFailures) {
+    Write-Output "FAIL cleanup: $cleanupFailure"
+}
+if ($fail -ne 0 -or $cleanupFailures.Count -ne 0) {
     exit 1
 }

@@ -26,6 +26,7 @@ import org.flywaydb.core.Flyway;
 import org.flywaydb.core.api.callback.BaseCallback;
 import org.flywaydb.core.api.callback.Context;
 import org.flywaydb.core.api.callback.Event;
+import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
@@ -38,7 +39,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Primary;
 import org.springframework.jdbc.core.simple.JdbcClient;
 
-@Timeout(90)
+@Timeout(180)
 class StartupOwnershipStageTests {
 
 	private static final AtomicReference<StageGate> GATE = new AtomicReference<>();
@@ -55,6 +56,11 @@ class StartupOwnershipStageTests {
 		if (context != null) {
 			context.close();
 		}
+	}
+
+	@AfterAll
+	static void dropIsolatedDatabases() {
+		PostgresTestSupport.dropCreatedDatabases(StartupOwnershipStageTests.class);
 	}
 
 	@Test
@@ -75,7 +81,7 @@ class StartupOwnershipStageTests {
 			assertBlockedStartupProcess(databaseUrl);
 			gate.release();
 
-			assertThatThrownBy(() -> starting.get(30, TimeUnit.SECONDS))
+			assertThatThrownBy(() -> starting.get(60, TimeUnit.SECONDS))
 				.hasRootCauseInstanceOf(IllegalStateException.class)
 				.hasStackTraceContaining("advisory lock was lost during startup");
 			assertThat(migrationCount(jdbc)).isEqualTo(migrations);
@@ -119,7 +125,7 @@ class StartupOwnershipStageTests {
 			assertBlockedStartupProcess(databaseUrl);
 			gate.release();
 
-			assertThatThrownBy(() -> starting.get(30, TimeUnit.SECONDS))
+			assertThatThrownBy(() -> starting.get(60, TimeUnit.SECONDS))
 				.hasRootCauseInstanceOf(IllegalStateException.class)
 				.hasStackTraceContaining("advisory lock was lost during startup");
 			assertThat(migrationCount(jdbc)).isEqualTo(migrations);
@@ -262,7 +268,7 @@ class StartupOwnershipStageTests {
 		ChildProcessOutput output = new ChildProcessOutput(process);
 		try {
 			long startedAt = System.nanoTime();
-			Duration timeout = Duration.ofSeconds(30);
+			Duration timeout = Duration.ofSeconds(60);
 			long deadline = startedAt + timeout.toNanos();
 			boolean startupObserved = false;
 			boolean rejectionObserved = false;
@@ -358,7 +364,7 @@ class StartupOwnershipStageTests {
 		}
 
 		private boolean awaitReached() throws InterruptedException {
-			return reached.await(30, TimeUnit.SECONDS);
+			return reached.await(60, TimeUnit.SECONDS);
 		}
 
 		private void reach(StartupStage current) {

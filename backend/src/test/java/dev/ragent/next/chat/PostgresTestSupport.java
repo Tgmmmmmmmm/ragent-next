@@ -3,8 +3,14 @@ package dev.ragent.next.chat;
 import java.net.URI;
 import java.sql.Connection;
 import java.sql.DriverManager;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
 import java.sql.Statement;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentMap;
+import java.util.regex.Pattern;
 
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.testcontainers.containers.PostgreSQLContainer;
@@ -14,6 +20,11 @@ public final class PostgresTestSupport {
 
 	private static final String POSTGRES_IMAGE =
 			"postgres:17-alpine@sha256:cc4e2396139bef278ab10859a6c70354cdf388d845381a01ca0aadce12f104c0";
+	private static final Pattern DATABASE_NAME = Pattern.compile("[a-z0-9_]+");
+	private static final ConcurrentMap<String, Class<?>> CREATED_DATABASES =
+			new java.util.concurrent.ConcurrentHashMap<>();
+	private static final StackWalker STACK_WALKER =
+			StackWalker.getInstance(StackWalker.Option.RETAIN_CLASS_REFERENCE);
 
 	private static final String URL;
 	private static final String USERNAME;
@@ -36,6 +47,17 @@ public final class PostgresTestSupport {
 			URL = container.getJdbcUrl();
 			USERNAME = container.getUsername();
 			PASSWORD = container.getPassword();
+		}
+		if (externalUrl != null && !externalUrl.isBlank()) {
+			Runtime.getRuntime().addShutdownHook(new Thread(() -> {
+				try {
+					dropCreatedDatabases();
+				}
+				catch (RuntimeException exception) {
+					System.err.println(
+							"ISOLATED_TEST_DATABASE_CLEANUP_FAILED: " + exception.getMessage());
+				}
+			}, "isolated-postgres-test-cleanup"));
 		}
 	}
 
@@ -61,6 +83,9 @@ public final class PostgresTestSupport {
 	}
 
 	static String createIsolatedDatabase(String prefix) {
+		if (prefix == null || !DATABASE_NAME.matcher(prefix).matches()) {
+			throw new IllegalArgumentException("Invalid isolated PostgreSQL database prefix");
+		}
 		String databaseName = prefix + "_" + UUID.randomUUID().toString().replace("-", "");
 		URI uri = URI.create(URL.substring("jdbc:".length()));
 		int port = uri.getPort() < 0 ? 5432 : uri.getPort();
@@ -68,12 +93,96 @@ public final class PostgresTestSupport {
 		try (Connection connection = DriverManager.getConnection(serverUrl, USERNAME, PASSWORD);
 				Statement statement = connection.createStatement()) {
 			statement.execute("create database " + databaseName);
+			CREATED_DATABASES.put(databaseName, callerClass());
 		}
 		catch (Exception exception) {
 			throw new IllegalStateException("Unable to create isolated PostgreSQL test database",
 					exception);
 		}
 		return "jdbc:postgresql://" + uri.getHost() + ":" + port + "/" + databaseName;
+	}
+
+	static void dropCreatedDatabases() {
+		dropCreatedDatabases(List.copyOf(CREATED_DATABASES.keySet()));
+	}
+
+	static void dropCreatedDatabases(Class<?> owner) {
+		List<String> databases = CREATED_DATABASES.entrySet()
+			.stream()
+			.filter(entry -> entry.getValue().equals(owner))
+			.map(java.util.Map.Entry::getKey)
+			.toList();
+		dropCreatedDatabases(databases);
+	}
+
+	private static void dropCreatedDatabases(List<String> databases) {
+		if (databases.isEmpty()) {
+			return;
+		}
+		URI uri = URI.create(URL.substring("jdbc:".length()));
+		int port = uri.getPort() < 0 ? 5432 : uri.getPort();
+		String serverUrl = "jdbc:postgresql://" + uri.getHost() + ":" + port + "/postgres";
+		List<String> failures = new ArrayList<>();
+		try (Connection connection = DriverManager.getConnection(serverUrl, USERNAME, PASSWORD);
+				Statement statement = connection.createStatement()) {
+			waitForIdleDatabases(connection, databases);
+			for (String database : databases) {
+				try {
+					statement.execute("drop database if exists \"" + database + "\" with (force)");
+					CREATED_DATABASES.remove(database);
+				}
+				catch (Exception exception) {
+					failures.add(database + ": " + exception.getMessage());
+				}
+			}
+		}
+		catch (Exception exception) {
+			throw new IllegalStateException(
+					"Unable to connect while dropping isolated PostgreSQL test databases",
+					exception);
+		}
+		if (!failures.isEmpty()) {
+			throw new IllegalStateException(
+					"Unable to drop isolated PostgreSQL test databases: " + String.join("; ", failures));
+		}
+	}
+
+	private static Class<?> callerClass() {
+		return STACK_WALKER.walk(frames -> frames
+			.dropWhile(frame -> frame.getDeclaringClass().equals(PostgresTestSupport.class))
+			.findFirst()
+			.orElseThrow(() -> new IllegalStateException(
+					"Unable to determine isolated database owner"))
+			.getDeclaringClass());
+	}
+
+	private static void waitForIdleDatabases(Connection connection, List<String> databases)
+			throws java.sql.SQLException {
+		long deadline = System.nanoTime() + 5_000_000_000L;
+		try (PreparedStatement statement = connection.prepareStatement(
+				"select count(*) from pg_stat_activity where datname = ?")) {
+			while (System.nanoTime() < deadline) {
+				boolean busy = false;
+				for (String database : databases) {
+					statement.setString(1, database);
+					try (ResultSet result = statement.executeQuery()) {
+						if (result.next() && result.getLong(1) != 0) {
+							busy = true;
+						}
+					}
+				}
+				if (!busy) {
+					return;
+				}
+				try {
+					Thread.sleep(100);
+				}
+				catch (InterruptedException exception) {
+					Thread.currentThread().interrupt();
+					return;
+				}
+			}
+		}
 	}
 
 	private static String environmentOrDefault(String name, String fallback) {

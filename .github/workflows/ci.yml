@@ -109,6 +109,20 @@ jobs:
           RAGENT_TEST_DB_PASSWORD: ragent
         run: ./mvnw --batch-mode --no-transfer-progress test
 
+      - name: Verify isolated test database cleanup
+        env:
+          PGPASSWORD: ragent
+        run: |
+          set -euo pipefail
+          leftovers="$(psql -h 127.0.0.1 -U ragent -d postgres -Atc \
+            "select datname from pg_database where datname not in ('postgres','ragent','template0','template1') order by datname")"
+          if [[ -n "${leftovers}" ]]; then
+            echo "Unexpected test databases remain:"
+            printf '%s\n' "${leftovers}"
+            exit 1
+          fi
+          echo "ISOLATED_TEST_DATABASES_CLEAN=PASS"
+
       - name: Test dependency scan guard
         run: node --test scripts/check-maven-dependency-scan.test.mjs
 
@@ -218,7 +232,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          docker compose up --detach --wait --build postgres app
+          docker compose up --detach --wait --wait-timeout 120 --build postgres app
           docker compose exec -T postgres psql -U ragent -d ragent \
             -v ON_ERROR_STOP=1 -Atc "select version from flyway_schema_history where version = '5' and success"
           docker compose stop app
@@ -415,7 +429,7 @@ jobs:
           persist-credentials: false
 
       - name: Build and start isolated Fake Chat
-        run: docker compose up --detach --wait --build
+        run: docker compose up --detach --wait --wait-timeout 120 --build
 
       - name: Start controlled canary
         run: docker compose --profile verify up --detach --wait canary-target
@@ -431,6 +445,19 @@ jobs:
 
       - name: Run backend tests in isolated network
         run: docker compose --profile verify run --rm backend-test
+
+      - name: Verify backend test database cleanup
+        shell: bash
+        run: |
+          set -euo pipefail
+          leftovers="$(docker compose exec -T postgres psql -U ragent -d postgres -Atc \
+            "select datname from pg_database where datname not in ('postgres','ragent','template0','template1') order by datname")"
+          if [[ -n "${leftovers}" ]]; then
+            echo "Unexpected test databases remain:"
+            printf '%s\n' "${leftovers}"
+            exit 1
+          fi
+          echo "ISOLATED_TEST_DATABASES_CLEAN=PASS"
 
       - name: Create the synthetic E2E account
         run: docker compose --profile verify run --rm account-init
@@ -459,7 +486,7 @@ jobs:
       - name: Build and start isolated Stub Chat
         run: >-
           docker compose -f compose.yaml -f compose.stub.yaml
-          --profile verify --profile stub up --detach --wait --build
+          --profile verify --profile stub up --detach --wait --wait-timeout 120 --build
           app proxy stub-chat canary-target
 
       - name: Verify Stub isolation and local reachability

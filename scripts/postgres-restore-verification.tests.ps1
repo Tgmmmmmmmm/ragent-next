@@ -354,7 +354,8 @@ try {
         $filesBefore = $files.Count
         try {
             New-CorruptBackup -BaselineBackup $baselineBackup -Purpose 'bad_mutation' `
-                -Mutation 'select * from table_that_does_not_exist' -DefectSql 'select true'
+                -Mutation 'select true; select * from table_that_does_not_exist' `
+                -DefectSql 'select true'
             throw 'Attack fixture harness accepted a failed mutation'
         }
         catch {
@@ -364,6 +365,20 @@ try {
         }
         if ($files.Count -ne $filesBefore) {
             throw 'Failed mutation unexpectedly produced a backup'
+        }
+
+        try {
+            New-CorruptBackup -BaselineBackup $baselineBackup -Purpose 'bad_probe' `
+                -Mutation 'select 1' -DefectSql 'select * from table_that_does_not_exist'
+            throw 'Attack fixture harness accepted a failed SQL probe'
+        }
+        catch {
+            if ($_.Exception.Message -notmatch 'psql failed for database') {
+                throw
+            }
+        }
+        if ($files.Count -ne $filesBefore) {
+            throw 'Failed SQL probe unexpectedly produced a backup'
         }
 
         try {
@@ -600,6 +615,9 @@ try {
             -ExpectedSha256 $corruptSha -RestoreDatabase $database
         if ($result.ExitCode -eq 0 -or $result.Output -match 'restoreValidation=PASS') {
             throw 'Corrupt pg_restore input was reported as a successful restore'
+        }
+        if ($result.Output -notmatch 'pg_restore failed with exit code') {
+            throw "Corrupt archive was rejected for the wrong reason: $($result.Output)"
         }
     }
 
@@ -1010,7 +1028,8 @@ finally {
     foreach ($database in $databases) {
         try {
             Invoke-Docker -Arguments @(
-                'exec', $PostgresContainer, 'dropdb', '-U', 'ragent', '--if-exists', $database
+                'exec', $PostgresContainer, 'dropdb', '-U', 'ragent', '--if-exists', '--force',
+                $database
             )
         }
         catch {

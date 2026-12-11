@@ -3,10 +3,6 @@ package dev.ragent.next.chat;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import java.net.URI;
-import java.sql.Connection;
-import java.sql.DriverManager;
-import java.sql.Statement;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.UUID;
@@ -40,9 +36,8 @@ import org.springframework.test.context.ActiveProfiles;
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
 class SingleInstanceGuardTests {
 
-	private static final String DATABASE_NAME =
-			"ragent_instance_" + UUID.randomUUID().toString().replace("-", "");
-	private static final String DATABASE_URL = createIsolatedDatabase();
+	private static final String DATABASE_URL =
+			PostgresTestSupport.createIsolatedDatabase("ragent_instance");
 
 	@Autowired
 	private SingleInstanceGuard guard;
@@ -200,19 +195,4 @@ class SingleInstanceGuardTests {
 		assertThat(condition.getAsBoolean()).isTrue();
 	}
 
-	private static String createIsolatedDatabase() {
-		String baseUrl = PostgresTestSupport.jdbcUrl();
-		URI uri = URI.create(baseUrl.substring("jdbc:".length()));
-		int port = uri.getPort() < 0 ? 5432 : uri.getPort();
-		String serverUrl = "jdbc:postgresql://" + uri.getHost() + ":" + port + "/postgres";
-		try (Connection connection = DriverManager.getConnection(serverUrl,
-				PostgresTestSupport.username(), PostgresTestSupport.password());
-				Statement statement = connection.createStatement()) {
-			statement.execute("create database " + DATABASE_NAME);
-		}
-		catch (Exception exception) {
-			throw new ExceptionInInitializerError(exception);
-		}
-		return "jdbc:postgresql://" + uri.getHost() + ":" + port + "/" + DATABASE_NAME;
-	}
 }

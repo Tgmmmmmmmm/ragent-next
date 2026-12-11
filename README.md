@@ -187,6 +187,7 @@ pwsh -NoProfile -File scripts/postgres-maintenance.ps1 -Action Backup `
 pwsh -NoProfile -File scripts/postgres-maintenance.ps1 -Action RestoreVerify `
   -ComposeProject ragent-next -SourceDatabase ragent `
   -BackupPath .\backups\ragent-<timestamp>.dump `
+  -ExpectedSha256 <sha256-from-backup-output> `
   -RestoreDatabase ragent_restore_<timestamp>
 ```
 
@@ -196,7 +197,9 @@ pwsh -NoProfile -File scripts/postgres-maintenance.ps1 -Action RestoreVerify `
 已停止，再按精确 UUID 显式解除。恢复后的普通 resume 或新授权不能绕过全局费用审查。
 实际登录、双账户隔离、历史、费用、旧授权冻结和无自动重派发由
 `PostgresBackupRestoreTests` 在独立合成库中验证；支持脚本本身的备份恢复也需在独立合成
-Compose/PG 环境执行。备份文件和测试库不属于发布制品。
+Compose/PG 环境执行。非 Spring 测试的隔离库在测试类结束时回收，其余外部 PG 测试库在
+测试 JVM 退出时回收；回收失败或 CI 发现残留会使测试门禁失败。备份文件和测试库不属于
+发布制品。
 
 启动受控 canary，并验证 control 网络可达、Fake-only 网络拒绝、本地 Fake
 仍可用：

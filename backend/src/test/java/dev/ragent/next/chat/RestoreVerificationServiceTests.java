@@ -6,11 +6,17 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import dev.ragent.next.application.RestoreVerificationService;
 
 import org.flywaydb.core.Flyway;
+import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 
 class RestoreVerificationServiceTests {
+
+	@AfterAll
+	static void dropIsolatedDatabases() {
+		PostgresTestSupport.dropCreatedDatabases(RestoreVerificationServiceTests.class);
+	}
 
 	@Test
 	void verifiesV5SemanticsAndRollsBackItsBehaviorProbe() {

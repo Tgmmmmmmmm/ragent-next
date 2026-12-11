@@ -31,6 +31,7 @@ import dev.ragent.next.chat.ChatModelClient.DispatchProfile;
 import dev.ragent.next.chat.ChatModelClient.Failed;
 import dev.ragent.next.chat.ChatModelClient.FailureKind;
 import dev.ragent.next.identity.AccountPrincipal;
+import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
@@ -71,6 +72,11 @@ class InstanceOwnershipLifecycleTests {
 		if (blockingStub != null) {
 			blockingStub.close();
 		}
+	}
+
+	@AfterAll
+	static void dropIsolatedDatabases() {
+		PostgresTestSupport.dropCreatedDatabases(InstanceOwnershipLifecycleTests.class);
 	}
 
 	@Test

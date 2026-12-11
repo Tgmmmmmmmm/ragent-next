@@ -86,7 +86,12 @@ class DispatchOwnershipRaceTests {
 
 	@AfterAll
 	static void closeStub() {
-		STUB.close();
+		try {
+			STUB.close();
+		}
+		finally {
+			PostgresTestSupport.dropCreatedDatabases(DispatchOwnershipRaceTests.class);
+		}
 	}
 
 	@Test
