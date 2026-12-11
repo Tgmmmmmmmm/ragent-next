@@ -208,20 +208,42 @@ test('stops visible output, returns to capacity, and continues from prior succes
 })
 
 test('rejects a request body above the ingress limit', async ({ page }) => {
-  const response = await page.request.post('/api/chat', {
-    headers: {
-      Origin: chatOrigin,
-      'Content-Type': 'application/json',
+  await page.goto('/')
+  const status = await page.evaluate(
+    async ({ origin, conversationId, runId }) => {
+      const nonceResponse = await fetch('/api/chat/nonce', {
+        headers: { Origin: origin },
+        credentials: 'same-origin',
+      })
+      const nonce = (await nonceResponse.json()) as {
+        headerName: string
+        token: string
+      }
+      const response = await fetch('/api/chat', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: {
+          Origin: origin,
+          'Content-Type': 'application/json',
+          [nonce.headerName]: nonce.token,
+        },
+        body: JSON.stringify({
+          conversationId,
+          runId,
+          newConversation: true,
+          message: 'x'.repeat(129 * 1024),
+        }),
+      })
+      return response.status
     },
-    data: {
+    {
+      origin: chatOrigin,
       conversationId: randomUUID(),
       runId: randomUUID(),
-      newConversation: true,
-      message: 'x'.repeat(129 * 1024),
     },
-  })
+  )
 
-  expect(response.status()).toBe(413)
+  expect(status).toBe(413)
 })
 
 test('renders safe markdown, copies code, and renames a conversation', async ({
