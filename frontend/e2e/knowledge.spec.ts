@@ -32,8 +32,13 @@ test('manages a private knowledge base and plain-text source through Nginx', asy
   const row = page.getByTestId('knowledge-document')
   await expect(row).toHaveCount(1)
   await expect(row).toContainText('manual.md')
-  await expect(row).toContainText('UPLOADED')
+  await expect(row).toContainText('READY', { timeout: 10_000 })
   await expect(row).toContainText('v1')
+
+  await page.getByLabel('Search this knowledge base').fill('account-private')
+  await page.getByRole('button', { name: 'Search' }).click()
+  await expect(page.getByLabel('Search results')).toContainText('manual.md')
+  await expect(page.getByLabel('Search results')).toContainText('account-private')
 
   await page.getByRole('button', { name: 'View source' }).click()
   const sourcePanel = page.getByTestId('knowledge-source')

@@ -67,8 +67,22 @@ export type KnowledgeDocument = {
   contentType: string
   byteSize: number
   contentSha256: string
+  versionStatus: string
+  failureCode: string | null
   createdAt: string
   updatedAt: string
+}
+
+export type KnowledgeSearchHit = {
+  documentId: string
+  filename: string
+  versionId: string
+  chunkId: string
+  chunkIndex: number
+  text: string
+  startOffset: number
+  endOffset: number
+  score: number
 }
 
 export class ApiError extends Error {
@@ -437,6 +451,91 @@ export async function requestUploadKnowledgeDocument(
     throw await problem(response)
   }
   return (await response.json()) as KnowledgeDocument
+}
+
+export async function requestReplaceKnowledgeDocument(
+  knowledgeBaseId: string,
+  documentId: string,
+  file: File,
+  signal: AbortSignal,
+): Promise<KnowledgeDocument> {
+  if (file.size === 0 || file.size > 64 * 1024) {
+    throw new ApiError(400, 'invalid_file', 'Choose a non-empty file up to 64 KiB.')
+  }
+  const headers = await csrfHeaders(signal)
+  const contentType = /\.(md|markdown)$/i.test(file.name) ? 'text/markdown' : 'text/plain'
+  const response = await fetch(
+    `/api/knowledge-bases/${encodeURIComponent(knowledgeBaseId)}/documents/${encodeURIComponent(documentId)}/content?filename=${encodeURIComponent(file.name)}`,
+    {
+      method: 'PUT',
+      cache: 'no-store',
+      credentials: 'same-origin',
+      headers: {
+        Accept: 'application/json',
+        'Content-Type': contentType,
+        ...headers,
+      },
+      body: await file.arrayBuffer(),
+      signal,
+    },
+  )
+  if (!response.ok) {
+    throw await problem(response)
+  }
+  return (await response.json()) as KnowledgeDocument
+}
+
+export async function requestRetryKnowledgeIngestion(
+  knowledgeBaseId: string,
+  documentId: string,
+  signal: AbortSignal,
+): Promise<KnowledgeDocument> {
+  const headers = await csrfHeaders(signal)
+  const response = await fetch(
+    `/api/knowledge-bases/${encodeURIComponent(knowledgeBaseId)}/documents/${encodeURIComponent(documentId)}/ingestion`,
+    {
+      method: 'POST',
+      cache: 'no-store',
+      credentials: 'same-origin',
+      headers: { Accept: 'application/json', ...headers },
+      signal,
+    },
+  )
+  if (!response.ok) {
+    throw await problem(response)
+  }
+  return (await response.json()) as KnowledgeDocument
+}
+
+export async function requestKnowledgeSearch(
+  knowledgeBaseId: string,
+  query: string,
+  signal: AbortSignal,
+): Promise<KnowledgeSearchHit[]> {
+  const headers = await csrfHeaders(signal)
+  const response = await fetch(
+    `/api/knowledge-bases/${encodeURIComponent(knowledgeBaseId)}/search`,
+    {
+      method: 'POST',
+      cache: 'no-store',
+      credentials: 'same-origin',
+      headers: {
+        Accept: 'application/json',
+        'Content-Type': 'application/json',
+        ...headers,
+      },
+      body: JSON.stringify({ query, limit: 5 }),
+      signal,
+    },
+  )
+  if (!response.ok) {
+    throw await problem(response)
+  }
+  const hits = (await response.json()) as unknown
+  if (!Array.isArray(hits)) {
+    throw new ApiError(response.status, 'invalid_search', 'The search result was invalid.')
+  }
+  return hits as KnowledgeSearchHit[]
 }
 
 export async function requestKnowledgeSource(
