@@ -4,8 +4,8 @@
 v0.3.0 Basic RAG 的权威合同，记录已批准的产品范围、D1–D10、RAG-01–12 验收、最小技术
 准入、候选参数与 F-14–F-17 顺序任务。设计批准时技术候选尚未准入，新增验收为
 `NOT_RUN`、任务为 `NOT_STARTED`；实际进度与验收以 ROADMAP、Issue/PR 和精确候选
-证据为准。pgvector 已随 F-14 完成本地准入（未合并，见
-[F-14-ADMISSION](../F-14-ADMISSION.md)）。研发策略补充只调整实施顺序与研发投入，
+证据为准。pgvector 已随 F-14 合并到 main `546a2b983936c0dcc1bb73f4a168412a5a605c21`
+并完成本地准入（见 [F-14-ADMISSION](../F-14-ADMISSION.md)）。研发策略补充只调整实施顺序与研发投入，
 并明确 D10 资源必须有界：F-14 已实施限制为当前运行硬上限、F-15 未准入参数为候选值
 （与 [ROADMAP](../ROADMAP.md) 一致）；不改变已批准的产品范围、验收或产品授权。RAG 复用 [CHAT](CHAT.md) 的会话、Run、Attempt、预算、生成与
 SSE/Stop 生命周期合同；用途 CHAT/RAG 与既有 FAKE/STUB/LIVE 运行模式正交。
