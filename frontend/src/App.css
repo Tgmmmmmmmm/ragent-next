@@ -579,6 +579,30 @@ input:focus-visible {
 
   .page-header {
     max-width: none;
+    margin-bottom: 0.75rem;
+  }
+
+  .page-header p:last-child {
+    display: none;
+  }
+
+  .runtime-status {
+    max-height: 4rem;
+    margin-bottom: 0.75rem;
+    padding: 0.55rem 0.7rem;
+    overflow-y: auto;
+    gap: 0.25rem 0.7rem;
+  }
+
+  .provider-disclosure {
+    max-height: 4.5rem;
+    margin-bottom: 0.75rem;
+    padding: 0.55rem 0.7rem;
+    overflow-y: auto;
+  }
+
+  .chat-panel > .composer textarea {
+    min-height: 3.5rem;
   }
 
   .conversation-list {
