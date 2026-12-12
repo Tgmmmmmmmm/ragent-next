@@ -27,8 +27,8 @@ F-11 已通过 PR #29 合并到 main `b5ce4fdc79df6910a00c9e974a8140db858f1421`�
 `dd85adbd0adddb3f307f1bf4dc9dc3a60611f4f3` 正式发布：PR #33 已合并，REL-01–12 PASS，
 发布后 CI `48923769004` 5/5 PASS，独立复审无阻断；发布未部署。专项 Live Grant 已撤销、
 Key 已删除、Live 出站已关闭，供应商实际账单保持 `UNCONFIRMED`。v0.3.0 Basic RAG
-第六轮设计 Rev.1 已获维护者批准（`ROUND_6_DESIGN_APPROVED`）：F-14 已合并 DONE，
-pgvector 已完成本地准入，Ollama 尚未准入；RAG-01–12 尚未完成版本级验收。
+第六轮设计 Rev.1 已获维护者批准（`ROUND_6_DESIGN_APPROVED`）：F-14/F-15 已合并 DONE，
+pgvector 与 Ollama 已完成实际准入；F-16 当前为候选，RAG-01–12 尚未完成版本级验收。
 详见 [ROADMAP](docs/ROADMAP.md)、[CHAT](docs/design/CHAT.md) 与
 [RAG](docs/design/RAG.md)。
 
@@ -86,8 +86,9 @@ PASS，发布后 CI `48923769004` 5/5 PASS，独立复审无阻断；发布制�
 部署；专项 Live Grant 已撤销，默认模式恢复为 Fake。
 
 v0.3.0 Basic RAG 第六轮设计 Rev.1 已获维护者批准：已同步产品范围、D1–D10、RAG-01–12
-验收、最小技术准入、候选参数与 F-14–F-17。pgvector 已完成 F-14 本地准入，Ollama
-尚未准入；F-15 进行中，F-16–F-17 未启动，版本级验收以实际 Issue/PR 和候选证据为准。合同见
+验收、最小技术准入、候选参数与 F-14–F-17。pgvector 与 Ollama 已完成 F-14/F-15
+实际准入；F-15 已合并到 main `4c96f62ca457fb776d5d95148808dc426ee8160b`，F-16
+进行中，F-17 未启动。版本级验收仍以实际 Issue/PR 和精确候选证据为准，合同见
 [RAG](docs/design/RAG.md)。
 
 main `546a2b983936c0dcc1bb73f4a168412a5a605c21` 已包含 F-14 Knowledge Foundation
@@ -168,7 +169,8 @@ docker compose --profile verify run --rm --no-deps account-init `
   --app.maintenance.max-input-tokens=32768 `
   --app.maintenance.max-output-tokens=4096 `
   --app.maintenance.deadline-ms=120000 `
-  --app.maintenance.max-cost-usd=1.00
+  --app.maintenance.max-cost-usd=1.00 `
+  --app.maintenance.rag-allowed=true
 ```
 
 全部 PRODUCT Grant 强制使用单一 `product-global` 预算域。新建、撤销、切换或续期
@@ -177,6 +179,8 @@ Grant 都共享累计调用、已结算费用、unknown 预留和全局异常状
 `upsert-product-grant` 会续期/调整上界但保留累计消费；显式追加额度使用
 `append-product-grant-budget`、`--app.maintenance.additional-calls`、
 `--app.maintenance.additional-cost-usd` 和非敏感 `--app.maintenance.evidence`。
+`--app.maintenance.rag-allowed` 必须显式给出；旧 Grant 及未开启该位的授权只能用于
+普通 Chat，不能用于 RAG Live。
 使用 `product-grant-status`、`revoke-product-grant` 或 `freeze-product-grant` 进行
 状态维护；撤销与冻结还需 `--app.maintenance.state-reason=<reason>`。ACTIVE 只能通过
 `resume-product-grant` 和明确的 `--app.maintenance.evidence` 恢复；REVOKED 是终态，
@@ -364,7 +368,7 @@ Live key 只允许由维护者从宿主机变量 `RAGENT_NEXT_KEY` 在专用运�
   截取，不调用模型生成标题。
 - 浏览器不自动重试；缺少 `done`、超时、空输出和协议错误均显示为不完整或失败。
 
-## Knowledge 基础、摄取与检索（F-14 已合并；F-15 候选）
+## Knowledge 基础、摄取与检索（F-14/F-15 已合并）
 
 登录后切换到 `Knowledge` 工作区，可创建账户私有知识库、上传 TXT/Markdown、查看文档状态
 与原文、重命名和删除。文档原始字节、元数据与解码后的 UTF-8 文本保存在 PostgreSQL；文件名
@@ -408,6 +412,20 @@ docker compose up --build --detach --wait
 Ollama 使用可选 `ollama` profile，只位于 internal `fake-only` 网络，不映射宿主端口；
 模型由临时 `ollama-provision` egress 容器下载和校验，随后停止该容器，运行时无外网。
 默认 Fake/CI 启动不会拉取或运行模型服务。真实外部生成 Live 仍默认关闭。
+
+## Grounded RAG Chat（F-16 候选）
+
+在 Chat 工作区选择 `Knowledge Q&A` 并绑定一个账户私有知识库后，新建 RAG 会话。每轮问题
+使用本地查询 Embedding、授权 Top-K 检索和 Evidence Gate；无有效证据时由程序返回
+`INSUFFICIENT_EVIDENCE`，不创建生成 Attempt。有证据时服务端校验模型只能引用提供的
+编号，并将同一编号写入 SSE `done.citations` 与历史引用。
+
+- `POST /api/conversations` 接受显式
+  `{"purpose":"RAG","knowledgeBaseId":"<id>"}`；普通 CHAT 不允许绑定知识库。
+- `POST /api/chat` 对 RAG 会话传 `"purpose":"RAG"`；已有 RAG 会话从数据库恢复固定知识库。
+- `GET /api/conversations/{id}/turns` 返回来源文件名、原文位置及
+  `deleted`/`historicalVersion` 状态；删除来源不会改写历史回答或开放旧原文。
+- Live RAG 还要求 PRODUCT Grant 显式 `ragAllowed=true`；旧 Grant 默认只能用于普通 Chat。
 
 ## 测试命令
 
@@ -576,9 +594,9 @@ commit/tree、app image ID 和 Nginx image ID。Tag/Release 必须由维护者�
 - v0.2.0 Reliable Chat 已正式发布（F-01–F-13 DONE、REL-01–12 PASS、发布后 CI
   `48923769004` 5/5 PASS）；Tag/Release `v0.2.0` 指向 main
   `dd85adbd0adddb3f307f1bf4dc9dc3a60611f4f3`，未部署。
-- v0.3.0 Basic RAG 第六轮设计 Rev.1 已批准：产品范围、D1–D10、RAG-01–12、最小技术
-  准入、候选参数与 F-14–F-17 已同步；pgvector 已完成 F-14 本地准入，Ollama 尚未
-  准入，F-15 进行中，F-16–F-17 未启动。合同见 [RAG](docs/design/RAG.md)。
+- v0.3.0 Basic RAG 第六轮设计 Rev.1 已批准：F-14/F-15 已实际准入并合并，F-16
+  进行中，F-17 未启动；版本级 RAG-01–12 仍以实际验收证据为准。合同见
+  [RAG](docs/design/RAG.md)。
 
 | 文档 | 权威职责 |
 | --- | --- |
@@ -586,7 +604,7 @@ commit/tree、app image ID 和 Nginx image ID。Tag/Release 必须由维护者�
 | [ROADMAP](docs/ROADMAP.md) | 版本交付、技术引入时机和验收 |
 | [ARCHITECTURE](docs/ARCHITECTURE.md) | 架构、技术取舍与已批准演进合同 |
 | [CHAT](docs/design/CHAT.md) | Chat 行为、安全与验收（v0.1.0 已发布；v0.2.0 已发布，REL-01–12 PASS） |
-| [RAG](docs/design/RAG.md) | v0.3.0 Basic RAG 合同、验收与准入（F-14 DONE；F-15 进行中，F-16–F-17 未启动） |
+| [RAG](docs/design/RAG.md) | v0.3.0 Basic RAG 合同、验收与准入（F-14/F-15 DONE；F-16 进行中，F-17 未启动） |
 | [F-07 ADMISSION](docs/F-07-ADMISSION.md) | 框架选型决定、依赖和回归证据 |
 | [F-09 RELEASE](docs/F-09-RELEASE.md) | v0.1.0 发布身份、Live 验收和账单限制 |
 | [F-14 ADMISSION](docs/F-14-ADMISSION.md) | pgvector 镜像身份、V5→V6 迁移与备份恢复准入证据 |

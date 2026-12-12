@@ -4,10 +4,10 @@
 v0.3.0 Basic RAG 的权威合同，记录已批准的产品范围、D1–D10、RAG-01–12 验收、最小技术
 准入、候选参数与 F-14–F-17 顺序任务。设计批准时技术候选尚未准入，新增验收为
 `NOT_RUN`、任务为 `NOT_STARTED`；实际进度与验收以 ROADMAP、Issue/PR 和精确候选
-证据为准。pgvector 已随 F-14 合并到 main `546a2b983936c0dcc1bb73f4a168412a5a605c21`
-并完成本地准入（见 [F-14-ADMISSION](../F-14-ADMISSION.md)）。研发策略补充只调整实施顺序与研发投入，
-并明确 D10 资源必须有界：F-14 已实施限制为当前运行硬上限、F-15 未准入参数为候选值
-（与 [ROADMAP](../ROADMAP.md) 一致）；不改变已批准的产品范围、验收或产品授权。RAG 复用 [CHAT](CHAT.md) 的会话、Run、Attempt、预算、生成与
+证据为准。pgvector 与 Ollama 已分别完成 F-14/F-15 实际准入并合并（见
+[F-14-ADMISSION](../F-14-ADMISSION.md)、[F-15-ADMISSION](../F-15-ADMISSION.md)）。
+D10 中 F-14/F-15 已实施值是当前运行硬上限（与 [ROADMAP](../ROADMAP.md) 一致），不是
+长期容量承诺；不改变已批准的产品范围、验收或产品授权。RAG 复用 [CHAT](CHAT.md) 的会话、Run、Attempt、预算、生成与
 SSE/Stop 生命周期合同；用途 CHAT/RAG 与既有 FAKE/STUB/LIVE 运行模式正交。
 
 ## 研究基线
@@ -194,21 +194,20 @@ V4 单一 ACTIVE 产品 Grant 与 V5 不可逆撤销保持。为现有单一有�
 | 单文件 | 64 KiB | F-14 已实施 |
 | 单账户原文总量（含历史版本） | 1 MiB | F-14 已实施 |
 | 全局原文总量（含历史版本） | 256 MiB | F-14 已实施 |
-| 单账户 Chunk 总量 | 2,000 | F-15 候选 |
-| 单文档 Chunk 上限 | 256 | F-15 候选 |
-| Chunk 目标长度 | 600 code points | F-15 候选 |
-| Chunk 最大长度 | 800 code points | F-15 候选 |
-| Overlap | 80 code points | F-15 候选 |
-| Embedding 维度 | 1024 | F-15 候选 |
-| Embedding 批量 | 4 | F-15 候选 |
-| 摄取并发 | 1 | F-15 候选 |
-| Embedding 推理并发 | 1 | F-15 候选 |
-| Top-K | 5 | F-15 候选 |
+| 单账户 Chunk 总量 | 2,000 | F-15 已实施 |
+| 单文档 Chunk 上限 | 256 | F-15 已实施 |
+| Chunk 目标长度 | 600 code points | F-15 已实施 |
+| Chunk 最大长度 | 800 code points | F-15 已实施 |
+| Overlap | 80 code points | F-15 已实施 |
+| Embedding 维度 | 1024 | F-15 已实施 |
+| Embedding 批量 | 4 | F-15 已实施 |
+| 摄取并发 | 1 | F-15 已实施 |
+| Embedding 推理并发 | 1 | F-15 已实施 |
+| Top-K | 5 | F-15 已实施 |
 | Live Run 总 deadline | 优先保持现有 120 秒 | 沿用现有 Chat |
 
-资源必须有界，是安全合同的一部分。上表 F-14 已实施的限制是当前运行的硬上限，不是长期
-容量承诺，后续可经维护者批准后调整；F-15 未准入参数仍为候选值，待实测核定，未核定
-不得冻结。F-14 的 create/upload 在同一数据库事务内获取 `pg_advisory_xact_lock`，
+资源必须有界，是安全合同的一部分。上表 F-14/F-15 已实施的限制是当前运行的硬上限，
+不是长期容量承诺，后续可经维护者批准后调整。F-14 的 create/upload 在同一数据库事务内获取 `pg_advisory_xact_lock`，
 完成账户/全局计数、校验和写入，并发请求不得突破当前上限；删除只减少资源，不新增
 配额路径。现有 Chat 已批准参数不随意扩大，不以低资源环境降低安全合同。
 

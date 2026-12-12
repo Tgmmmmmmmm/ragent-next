@@ -686,7 +686,7 @@ $$;
     }
     $summary = @(
         "restoredDatabase=$RestoreDatabase",
-        'flywayVersion=7',
+        'flywayVersion=8',
         "sha256=$($actualBackupSha256.ToLowerInvariant())",
         "restoreInputSha256=$($restoreInputSha256.ToLowerInvariant())",
         'restoreInput=STDIN',
