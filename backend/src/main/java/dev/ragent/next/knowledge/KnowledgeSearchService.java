@@ -1,6 +1,8 @@
 package dev.ragent.next.knowledge;
 
 import java.util.List;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.UUID;
 
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -23,6 +25,11 @@ public class KnowledgeSearchService {
 
 	public List<KnowledgeSearchHit> search(UUID accountId, UUID knowledgeBaseId,
 			KnowledgeSearchRequest request) {
+		return search(accountId, knowledgeBaseId, request, null);
+	}
+
+	public List<KnowledgeSearchHit> search(UUID accountId, UUID knowledgeBaseId,
+			KnowledgeSearchRequest request, Duration timeout) {
 		String query = normalizeQuery(request == null ? null : request.query());
 		int limit = request == null || request.limit() == null ? DEFAULT_LIMIT : request.limit();
 		if (limit < 1 || limit > MAX_LIMIT) {
@@ -30,7 +37,9 @@ public class KnowledgeSearchService {
 					"Search limit must be between 1 and 5.");
 		}
 		requireAuthorizedBase(accountId, knowledgeBaseId);
-		KnowledgeEmbeddingClient.EmbeddingResult result = embeddings.embed(List.of(query));
+		KnowledgeEmbeddingClient.EmbeddingResult result = timeout == null
+				? embeddings.embed(List.of(query))
+				: embeddings.embed(List.of(query), Instant.now().plus(timeout));
 		requireAuthorizedBase(accountId, knowledgeBaseId);
 		if (result.vectors().size() != 1) {
 			throw new IllegalStateException("Embedding count did not match the search query");

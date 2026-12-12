@@ -27,8 +27,10 @@ public class ConversationController {
 	}
 
 	@PostMapping
-	ResponseEntity<ConversationView> create(@AuthenticationPrincipal AccountPrincipal account) {
-		return ResponseEntity.status(HttpStatus.CREATED).body(conversations.create(account.id()));
+	ResponseEntity<ConversationView> create(@AuthenticationPrincipal AccountPrincipal account,
+			@RequestBody(required = false) ConversationCreateRequest request) {
+		return ResponseEntity.status(HttpStatus.CREATED)
+			.body(conversations.create(account.id(), request));
 	}
 
 	@GetMapping

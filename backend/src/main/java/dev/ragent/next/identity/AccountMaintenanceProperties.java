@@ -18,6 +18,7 @@ public record AccountMaintenanceProperties(
 		Integer maxOutputTokens,
 		Integer deadlineMs,
 		BigDecimal maxCostUsd,
+		Boolean ragAllowed,
 		Integer additionalCalls,
 		BigDecimal additionalCostUsd,
 		String attemptId,

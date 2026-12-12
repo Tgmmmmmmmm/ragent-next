@@ -25,7 +25,7 @@ class RestoreVerificationServiceTests {
 		String result = fixture.service().verifyCurrent();
 
 		assertThat(result)
-			.contains("flywayVersion=7")
+			.contains("flywayVersion=8")
 			.contains("knowledgeFoundation=PASS")
 			.contains("knowledgeConstraints=SEMANTIC_PASS")
 			.contains("knowledgeIngestion=PASS")
@@ -210,6 +210,34 @@ class RestoreVerificationServiceTests {
 		assertThatThrownBy(fixture.service()::verifyCurrent)
 			.isInstanceOf(IllegalStateException.class)
 			.hasMessageContaining("missing Knowledge constraint: knowledge_chunk.knowledge_chunk_embedding_dimension");
+	}
+
+	@Test
+	void rejectsWeakenedRagPurposeBindingConstraint() {
+		Fixture fixture = fixture("weakened_rag_binding");
+		fixture.jdbc().sql("""
+				alter table conversation drop constraint conversation_purpose_binding
+				""").update();
+		fixture.jdbc().sql("""
+				alter table conversation
+					add constraint conversation_purpose_binding check (true)
+				""").update();
+
+		assertThatThrownBy(fixture.service()::verifyCurrent)
+			.isInstanceOf(IllegalStateException.class)
+			.hasMessageContaining(
+					"invalid RAG constraint: conversation.conversation_purpose_binding");
+	}
+
+	@Test
+	void rejectsMissingRagCitationIndex() {
+		Fixture fixture = fixture("missing_rag_citation_index");
+		fixture.jdbc().sql("drop index chat_turn_citation_document_idx").update();
+
+		assertThatThrownBy(fixture.service()::verifyCurrent)
+			.isInstanceOf(IllegalStateException.class)
+			.hasMessageContaining(
+					"missing RAG index: chat_turn_citation_document_idx");
 	}
 
 	@Test

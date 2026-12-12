@@ -92,7 +92,8 @@ public class JdbcChatStore implements ChatStore {
 		}
 
 		Optional<ConversationRow> conversation = jdbc.sql("""
-				select id, account_id, history_code_points, mode, deleted_at
+				select id, account_id, history_code_points, mode, purpose, knowledge_base_id,
+					deleted_at
 				from conversation
 				where id = :conversationId
 				for update
@@ -101,14 +102,28 @@ public class JdbcChatStore implements ChatStore {
 			.query((rs, row) -> new ConversationRow(rs.getObject("id", UUID.class),
 					rs.getObject("account_id", UUID.class), rs.getInt("history_code_points"),
 					ChatMode.valueOf(rs.getString("mode")),
+					ChatPurpose.valueOf(rs.getString("purpose")),
+					rs.getObject("knowledge_base_id", UUID.class),
 					rs.getTimestamp("deleted_at") == null ? null
 							: rs.getTimestamp("deleted_at").toInstant()))
 			.optional();
 		if (conversation.isPresent()
 				&& (!accountId.equals(conversation.get().accountId())
 						|| conversation.get().deletedAt() != null
-						|| conversation.get().mode() != contextPolicy.mode())) {
+						|| conversation.get().mode() != contextPolicy.mode()
+						|| conversation.get().purpose() != contextPolicy.purpose()
+						|| (contextPolicy.knowledgeBaseId() != null
+								&& !java.util.Objects.equals(conversation.get().knowledgeBaseId(),
+										contextPolicy.knowledgeBaseId())))) {
 			throw ChatApiException.notFound(runId);
+		}
+		UUID effectiveKnowledgeBaseId = contextPolicy.knowledgeBaseId();
+		if (effectiveKnowledgeBaseId == null && conversation.isPresent()) {
+			effectiveKnowledgeBaseId = conversation.get().knowledgeBaseId();
+		}
+		if (contextPolicy.purpose() == ChatPurpose.RAG && effectiveKnowledgeBaseId == null) {
+			throw ChatApiException.badRequest("knowledge_base_required",
+					"RAG conversations require a knowledge base.");
 		}
 
 		boolean conversationCreated = false;
@@ -122,13 +137,17 @@ public class JdbcChatStore implements ChatStore {
 			}
 			jdbc.sql("""
 					insert into conversation
-						(id, account_id, title, history_code_points, mode, created_at, updated_at)
-					values (:id, :accountId, :title, 0, :mode, :now, :now)
+						(id, account_id, title, history_code_points, mode, purpose,
+							knowledge_base_id, created_at, updated_at)
+					values (:id, :accountId, :title, 0, :mode, :purpose,
+						:knowledgeBaseId, :now, :now)
 					""")
 				.param("id", conversationId)
 				.param("accountId", accountId)
 				.param("title", NEW_CHAT_TITLE)
 				.param("mode", contextPolicy.mode().name())
+				.param("purpose", contextPolicy.purpose().name())
+				.param("knowledgeBaseId", effectiveKnowledgeBaseId)
 				.param("now", Timestamp.from(now))
 				.update();
 			conversationCreated = true;
@@ -223,7 +242,7 @@ public class JdbcChatStore implements ChatStore {
 				contextPolicy.systemPrompt(), message, storedHistory, contextPolicy.maxInputTokens());
 		return new AcceptedRun(accountId, conversationId, runId, message, selected.history(), now,
 				conversationCreated, account.sessionVersion(), ownership.instanceId(),
-				ownership.required());
+				ownership.required(), contextPolicy.purpose(), effectiveKnowledgeBaseId);
 	}
 
 	@Override
@@ -281,7 +300,8 @@ public class JdbcChatStore implements ChatStore {
 			throw ChatApiException.accountRevoked(acceptedRun.runId());
 		}
 		RunDispatchRow run = jdbc.sql("""
-				select r.status, r.account_version, r.instance_id, c.mode, c.deleted_at
+				select r.status, r.account_version, r.instance_id, c.mode, c.purpose,
+					c.knowledge_base_id, c.deleted_at
 				from chat_run r
 				join conversation c on c.id = r.conversation_id
 				where r.id = :runId
@@ -295,6 +315,8 @@ public class JdbcChatStore implements ChatStore {
 			.query((rs, row) -> new RunDispatchRow(RunStatus.valueOf(rs.getString("status")),
 					rs.getInt("account_version"), rs.getObject("instance_id", UUID.class),
 					ChatMode.valueOf(rs.getString("mode")),
+					ChatPurpose.valueOf(rs.getString("purpose")),
+					rs.getObject("knowledge_base_id", UUID.class),
 					rs.getTimestamp("deleted_at") == null ? null
 							: rs.getTimestamp("deleted_at").toInstant()))
 			.optional()
@@ -307,6 +329,14 @@ public class JdbcChatStore implements ChatStore {
 			throw ChatApiException.conflict("conversation_mode_mismatch",
 					"The conversation is isolated to a different Chat mode.", acceptedRun.runId(),
 					run.status());
+		}
+		if (run.purpose() != acceptedRun.purpose()) {
+			throw ChatApiException.conflict("dispatch_not_allowed",
+					"The Run purpose no longer matches its conversation.", acceptedRun.runId(),
+					run.status());
+		}
+		if (acceptedRun.purpose() == ChatPurpose.RAG) {
+			requireDispatchableEvidence(acceptedRun, run.knowledgeBaseId(), request.evidence());
 		}
 		if (run.accountVersion() != acceptedRun.accountVersion()) {
 			throw ChatApiException.accountRevoked(acceptedRun.runId());
@@ -335,7 +365,8 @@ public class JdbcChatStore implements ChatStore {
 		}
 
 		GrantRow grant = jdbc.sql("""
-				select id, environment, data_policy, provider, model, state, valid_from, expires_at,
+				select id, environment, data_policy, rag_allowed, provider, model, state,
+					valid_from, expires_at,
 					deadline_ms, budget_scope,
 					max_calls, max_input_tokens_per_call, max_output_tokens_per_call,
 					max_cost_usd, input_usd_per_token, output_usd_per_token,
@@ -346,6 +377,7 @@ public class JdbcChatStore implements ChatStore {
 			.param("grantKey", dispatchProfile.grantKey())
 			.query((rs, row) -> new GrantRow(rs.getObject("id", UUID.class),
 					rs.getString("environment"), rs.getString("data_policy"),
+					rs.getBoolean("rag_allowed"),
 					rs.getString("provider"), rs.getString("model"),
 					rs.getString("state"), rs.getTimestamp("valid_from").toInstant(),
 					rs.getTimestamp("expires_at").toInstant(), rs.getLong("deadline_ms"),
@@ -369,7 +401,8 @@ public class JdbcChatStore implements ChatStore {
 			}
 		}
 		grant = lockGrantById(grant.id());
-		requireDispatchableGrant(grant, dispatchProfile, acceptedRun.runId(), now);
+		requireDispatchableGrant(grant, dispatchProfile, acceptedRun.runId(),
+				acceptedRun.purpose(), now);
 
 		if (reservedInputTokens > grant.maxInputTokensPerCall()) {
 			throw ChatApiException.conflict("budget_exhausted",
@@ -419,8 +452,58 @@ public class JdbcChatStore implements ChatStore {
 				AttemptUsageState.UNKNOWN, AttemptCostState.UNKNOWN, null);
 	}
 
+	private void requireDispatchableEvidence(ChatStore.AcceptedRun run, UUID knowledgeBaseId,
+			List<RagEvidence> evidence) {
+		if (knowledgeBaseId == null || !knowledgeBaseId.equals(run.knowledgeBaseId())
+				|| evidence.isEmpty()) {
+			throw ChatApiException.conflict("evidence_stale",
+					"The RAG knowledge base or retrieved evidence is no longer dispatchable.",
+					run.runId(), RunStatus.RUNNING);
+		}
+		for (RagEvidence item : evidence) {
+			boolean active = jdbc.sql("""
+					select exists (
+						select 1
+						from knowledge_base b
+						join knowledge_document d
+							on d.knowledge_base_id = b.id and d.account_id = b.account_id
+						join knowledge_document_version v
+							on v.id = d.active_version_id and v.document_id = d.id
+						join knowledge_chunk c on c.version_id = v.id
+						where b.id = :knowledgeBaseId
+							and b.account_id = :accountId
+							and d.id = :documentId
+							and d.filename = :filename
+							and d.status = 'READY'
+							and v.id = :versionId
+							and v.status = 'READY'
+							and c.id = :chunkId
+							and c.content_text = :text
+							and c.start_offset = :startOffset
+							and c.end_offset = :endOffset
+					)
+					""")
+				.param("knowledgeBaseId", knowledgeBaseId)
+				.param("accountId", run.accountId())
+				.param("documentId", item.documentId())
+				.param("filename", item.filename())
+				.param("versionId", item.versionId())
+				.param("chunkId", item.chunkId())
+				.param("text", item.text())
+				.param("startOffset", item.startOffset())
+				.param("endOffset", item.endOffset())
+				.query(Boolean.class)
+				.single();
+			if (!active) {
+				throw ChatApiException.conflict("evidence_stale",
+						"The RAG knowledge base or retrieved evidence is no longer dispatchable.",
+						run.runId(), RunStatus.RUNNING);
+			}
+		}
+	}
+
 	private void requireDispatchableGrant(GrantRow grant, DispatchProfile profile, UUID runId,
-			Instant now) {
+			ChatPurpose purpose, Instant now) {
 		if (!"ACTIVE".equals(grant.state())) {
 			throw ChatApiException.conflict("grant_revoked",
 					"The persistent model grant is not active.", runId, RunStatus.RUNNING);
@@ -457,6 +540,11 @@ public class JdbcChatStore implements ChatStore {
 			throw ChatApiException.conflict("grant_mismatch",
 					"Fake execution does not accept a persistent model grant.", runId, RunStatus.RUNNING);
 		}
+		if (purpose == ChatPurpose.RAG && !grant.ragAllowed()) {
+			throw ChatApiException.conflict("grant_mismatch",
+					"The persistent model grant does not explicitly allow RAG.", runId,
+					RunStatus.RUNNING);
+		}
 		if (!profile.dataPolicy().equals(grant.dataPolicy())
 				|| profile.deadline().toMillis() != grant.deadlineMs()
 				|| grant.maxInputTokensPerCall() != properties.maxInputTokens()
@@ -469,7 +557,8 @@ public class JdbcChatStore implements ChatStore {
 
 	private GrantRow lockGrantById(UUID grantId) {
 		return jdbc.sql("""
-				select id, environment, data_policy, provider, model, state, valid_from, expires_at,
+				select id, environment, data_policy, rag_allowed, provider, model, state,
+					valid_from, expires_at,
 					deadline_ms, budget_scope,
 					max_calls, max_input_tokens_per_call, max_output_tokens_per_call,
 					max_cost_usd, input_usd_per_token, output_usd_per_token,
@@ -481,6 +570,7 @@ public class JdbcChatStore implements ChatStore {
 			.param("grantId", grantId)
 			.query((rs, row) -> new GrantRow(rs.getObject("id", UUID.class),
 					rs.getString("environment"), rs.getString("data_policy"),
+					rs.getBoolean("rag_allowed"),
 					rs.getString("provider"), rs.getString("model"),
 					rs.getString("state"), rs.getTimestamp("valid_from").toInstant(),
 					rs.getTimestamp("expires_at").toInstant(), rs.getLong("deadline_ms"),
@@ -678,7 +768,8 @@ public class JdbcChatStore implements ChatStore {
 			lockProductBudgetGuard();
 		}
 		return jdbc.sql("""
-				select id, environment, data_policy, provider, model, state, valid_from, expires_at,
+				select id, environment, data_policy, rag_allowed, provider, model, state,
+					valid_from, expires_at,
 					deadline_ms, budget_scope,
 					max_calls, max_input_tokens_per_call, max_output_tokens_per_call,
 					max_cost_usd, input_usd_per_token, output_usd_per_token,
@@ -690,6 +781,7 @@ public class JdbcChatStore implements ChatStore {
 			.param("grantId", attemptGrant.grantId())
 			.query((rs, row) -> new GrantRow(rs.getObject("id", UUID.class),
 					rs.getString("environment"), rs.getString("data_policy"),
+					rs.getBoolean("rag_allowed"),
 					rs.getString("provider"), rs.getString("model"),
 					rs.getString("state"), rs.getTimestamp("valid_from").toInstant(),
 					rs.getTimestamp("expires_at").toInstant(), rs.getLong("deadline_ms"),
@@ -854,6 +946,12 @@ public class JdbcChatStore implements ChatStore {
 
 	@Override
 	public boolean succeed(AcceptedRun acceptedRun, String assistantMessage) {
+		return succeed(acceptedRun, assistantMessage, List.of());
+	}
+
+	@Override
+	public boolean succeed(AcceptedRun acceptedRun, String assistantMessage,
+			List<RagCitation> citations) {
 		return Boolean.TRUE.equals(transaction.execute(status -> {
 			Instant now = clock.instant();
 			Optional<AccountRow> account = lockAccount(acceptedRun.accountId());
@@ -863,7 +961,8 @@ public class JdbcChatStore implements ChatStore {
 				return false;
 			}
 			Optional<ConversationRow> conversation = jdbc.sql("""
-					select id, account_id, history_code_points, mode, deleted_at
+					select id, account_id, history_code_points, mode, purpose,
+						knowledge_base_id, deleted_at
 					from conversation
 					where id = :conversationId
 						and account_id = :accountId
@@ -874,11 +973,18 @@ public class JdbcChatStore implements ChatStore {
 				.query((rs, row) -> new ConversationRow(rs.getObject("id", UUID.class),
 						rs.getObject("account_id", UUID.class), rs.getInt("history_code_points"),
 						ChatMode.valueOf(rs.getString("mode")),
+						ChatPurpose.valueOf(rs.getString("purpose")),
+						rs.getObject("knowledge_base_id", UUID.class),
 						rs.getTimestamp("deleted_at") == null ? null
 								: rs.getTimestamp("deleted_at").toInstant()))
 				.optional();
 			if (conversation.isEmpty() || conversation.get().deletedAt() != null) {
 				cancelRunningInTransaction(acceptedRun, "conversation_deleted", now);
+				return false;
+			}
+			if (acceptedRun.purpose() == ChatPurpose.RAG && !ragSourcesPresent(acceptedRun,
+					conversation.get().knowledgeBaseId(), citations)) {
+				cancelRunningInTransaction(acceptedRun, "knowledge_deleted", now);
 				return false;
 			}
 			int updated = jdbc.sql("""
@@ -922,6 +1028,32 @@ public class JdbcChatStore implements ChatStore {
 				status.setRollbackOnly();
 				return false;
 			}
+			if (!citations.isEmpty()) {
+				long turnId = jdbc.sql("select id from chat_turn where run_id = :runId")
+					.param("runId", acceptedRun.runId())
+					.query(Long.class)
+					.single();
+				for (RagCitation persisted : citations) {
+					RagEvidence citation = persisted.evidence();
+					jdbc.sql("""
+							insert into chat_turn_citation
+								(turn_id, citation_index, document_id, version_id, chunk_id,
+									filename, start_offset, end_offset, evidence_text)
+							values (:turnId, :index, :documentId, :versionId, :chunkId,
+								:filename, :startOffset, :endOffset, :text)
+							""")
+						.param("turnId", turnId)
+						.param("index", persisted.index())
+						.param("documentId", citation.documentId())
+						.param("versionId", citation.versionId())
+						.param("chunkId", citation.chunkId())
+						.param("filename", citation.filename())
+						.param("startOffset", citation.startOffset())
+						.param("endOffset", citation.endOffset())
+						.param("text", citation.text())
+						.update();
+				}
+			}
 			int added = acceptedRun.message().codePointCount(0, acceptedRun.message().length())
 					+ assistantMessage.codePointCount(0, assistantMessage.length());
 			int conversationUpdated = jdbc.sql("""
@@ -943,6 +1075,32 @@ public class JdbcChatStore implements ChatStore {
 			}
 			return true;
 		}));
+	}
+
+	private boolean ragSourcesPresent(AcceptedRun run, UUID knowledgeBaseId,
+			List<RagCitation> citations) {
+		if (knowledgeBaseId == null || !knowledgeBaseId.equals(run.knowledgeBaseId())) {
+			return false;
+		}
+		for (RagCitation citation : citations) {
+			boolean present = jdbc.sql("""
+					select exists (
+						select 1 from knowledge_document d
+						where d.id = :documentId
+							and d.account_id = :accountId
+							and d.knowledge_base_id = :knowledgeBaseId
+					)
+					""")
+				.param("documentId", citation.evidence().documentId())
+				.param("accountId", run.accountId())
+				.param("knowledgeBaseId", knowledgeBaseId)
+				.query(Boolean.class)
+				.single();
+			if (!present) {
+				return false;
+			}
+		}
+		return true;
 	}
 
 	@Override
@@ -1244,19 +1402,19 @@ public class JdbcChatStore implements ChatStore {
 	}
 
 	private record ConversationRow(UUID id, UUID accountId, int historyCodePoints, ChatMode mode,
-			Instant deletedAt) {
+			ChatPurpose purpose, UUID knowledgeBaseId, Instant deletedAt) {
 	}
 
 	private record AccountRow(boolean enabled, int sessionVersion) {
 	}
 
 	private record RunDispatchRow(RunStatus status, int accountVersion, UUID instanceId,
-			ChatMode mode, Instant deletedAt) {
+			ChatMode mode, ChatPurpose purpose, UUID knowledgeBaseId, Instant deletedAt) {
 	}
 
-	private record GrantRow(UUID id, String environment, String dataPolicy, String provider,
-			String model, String state, Instant validFrom, Instant expiresAt, long deadlineMs,
-			String budgetScope, int maxCalls,
+	private record GrantRow(UUID id, String environment, String dataPolicy, boolean ragAllowed,
+			String provider, String model, String state, Instant validFrom, Instant expiresAt,
+			long deadlineMs, String budgetScope, int maxCalls,
 			int maxInputTokensPerCall, int maxOutputTokensPerCall, BigDecimal maxCostUsd,
 			BigDecimal inputUsdPerToken, BigDecimal outputUsdPerToken,
 			BigDecimal cacheHitInputUsdPerToken, BigDecimal cacheMissInputUsdPerToken) {

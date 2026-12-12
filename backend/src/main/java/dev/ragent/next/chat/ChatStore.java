@@ -50,6 +50,11 @@ public interface ChatStore {
 
 	boolean succeed(AcceptedRun acceptedRun, String assistantMessage);
 
+	default boolean succeed(AcceptedRun acceptedRun, String assistantMessage,
+			List<RagCitation> citations) {
+		return succeed(acceptedRun, assistantMessage);
+	}
+
 	boolean fail(AcceptedRun acceptedRun, String failureCode);
 
 	Optional<RunStatus> cancel(UUID accountId, UUID conversationId, UUID runId);
@@ -79,7 +84,12 @@ public interface ChatStore {
 	record InstanceOwnership(UUID instanceId, boolean required) {
 	}
 
-	record ContextPolicy(ChatMode mode, String systemPrompt, int maxInputTokens) {
+	record ContextPolicy(ChatMode mode, String systemPrompt, int maxInputTokens,
+			ChatPurpose purpose, UUID knowledgeBaseId) {
+
+		ContextPolicy(ChatMode mode, String systemPrompt, int maxInputTokens) {
+			this(mode, systemPrompt, maxInputTokens, ChatPurpose.CHAT, null);
+		}
 
 		static ContextPolicy unbounded() {
 			return new ContextPolicy(ChatMode.FAKE, "", Integer.MAX_VALUE);
@@ -91,7 +101,16 @@ public interface ChatStore {
 
 	record AcceptedRun(UUID accountId, UUID conversationId, UUID runId, String message,
 			List<TurnRecord> history, Instant startedAt, boolean conversationCreated,
-			int accountVersion, UUID instanceId, boolean ownershipRequired) {
+			int accountVersion, UUID instanceId, boolean ownershipRequired, ChatPurpose purpose,
+			UUID knowledgeBaseId) {
+
+		AcceptedRun(UUID accountId, UUID conversationId, UUID runId, String message,
+				List<TurnRecord> history, Instant startedAt, boolean conversationCreated,
+				int accountVersion, UUID instanceId, boolean ownershipRequired) {
+			this(accountId, conversationId, runId, message, history, startedAt,
+					conversationCreated, accountVersion, instanceId, ownershipRequired,
+					ChatPurpose.CHAT, null);
+		}
 	}
 
 	record RunTerminal(RunStatus status, String failureCode) {

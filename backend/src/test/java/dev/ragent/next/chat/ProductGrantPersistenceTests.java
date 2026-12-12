@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
 import java.sql.Timestamp;
 import java.time.Clock;
 import java.time.Duration;
@@ -92,6 +93,111 @@ class ProductGrantPersistenceTests extends PostgresIntegrationTest {
 				new BigDecimal("2.00"))))
 			.isInstanceOf(IllegalArgumentException.class)
 			.hasMessageContaining("global budget scope");
+	}
+
+	@Test
+	void requiresAnExplicitRagGrantForRagDispatch() {
+		RagFixture fixture = insertReadyRagDocument("Live RAG library");
+		provisionGrant(PRODUCT_GRANT, ProductLiveContract.PRODUCT_BUDGET_SCOPE, 4);
+
+		ChatStore.AcceptedRun denied = acceptLiveRag("Synthetic RAG denial", fixture.knowledgeBaseId());
+		assertThatThrownBy(() -> store.prepareAttempt(denied,
+				new ChatModelRequest("Synthetic RAG denial", List.of(),
+						List.of(fixture.evidence())), liveProfile()))
+			.isInstanceOfSatisfying(ChatApiException.class,
+					exception -> assertThat(exception.code()).isEqualTo("grant_mismatch"))
+			.hasMessageContaining("explicitly allow RAG");
+
+		maintenance.upsert(new ProductGrantMaintenanceService.GrantSpec(PRODUCT_GRANT,
+				ProductLiveContract.PRODUCT_BUDGET_SCOPE, clock.instant().minusSeconds(5),
+				clock.instant().plus(Duration.ofHours(1)), 4, properties.maxInputTokens(),
+				properties.maxOutputTokens(), properties.deadline().toMillis(),
+				new BigDecimal("1.00"), true));
+		ChatStore.AcceptedRun allowed = acceptLiveRag("Synthetic RAG allowed",
+				fixture.knowledgeBaseId());
+		assertThat(store.prepareAttempt(allowed,
+				new ChatModelRequest("Synthetic RAG allowed", List.of(),
+						List.of(fixture.evidence())), liveProfile()))
+			.isNotNull();
+	}
+
+	@Test
+	void rejectsStaleRagEvidenceAtDispatchAndDeletionBeforeSuccessCommit() {
+		RagFixture changed = insertReadyRagDocument("Version race library");
+		ChatStore.AcceptedRun changedRun = acceptFakeRag(
+				"Synthetic version race", changed.knowledgeBaseId());
+		UUID nextVersionId = UUID.randomUUID();
+		jdbc.sql("""
+				insert into knowledge_document_version
+					(id, document_id, version_number, content_type, byte_size, content_sha256,
+						content_bytes, content_text, status, embedding_provider, embedding_model,
+						embedding_model_digest, embedding_dimension, embedding_input_strategy,
+						chunk_count, created_at, updated_at)
+				select :nextVersionId, d.id, 2, v.content_type, v.byte_size, v.content_sha256,
+					v.content_bytes, v.content_text, 'READY', v.embedding_provider,
+					v.embedding_model, v.embedding_model_digest, v.embedding_dimension,
+					v.embedding_input_strategy, 1, :now, :now
+				from knowledge_document d
+				join knowledge_document_version v on v.id = d.active_version_id
+				where d.id = :documentId
+				""")
+			.param("nextVersionId", nextVersionId)
+			.param("documentId", changed.documentId())
+			.param("now", Timestamp.from(clock.instant()))
+			.update();
+		jdbc.sql("""
+				update knowledge_document set active_version_id = :versionId
+				where id = :documentId
+				""")
+			.param("versionId", nextVersionId)
+			.param("documentId", changed.documentId())
+			.update();
+
+		assertThatThrownBy(() -> store.prepareAttempt(changedRun,
+				new ChatModelRequest("Synthetic version race", List.of(),
+						List.of(changed.evidence())), fakeProfile()))
+			.isInstanceOfSatisfying(ChatApiException.class,
+					exception -> assertThat(exception.code()).isEqualTo("evidence_stale"));
+		assertThat(jdbc.sql("select count(*) from model_attempt where run_id = :runId")
+			.param("runId", changedRun.runId())
+			.query(Long.class)
+			.single()).isZero();
+
+		RagFixture deleted = insertReadyRagDocument("Delete race library");
+		ChatStore.AcceptedRun deletedRun = acceptFakeRag(
+				"Synthetic deletion race", deleted.knowledgeBaseId());
+		jdbc.sql("delete from knowledge_base where id = :id")
+			.param("id", deleted.knowledgeBaseId())
+			.update();
+
+		assertThat(store.succeed(deletedRun, "Synthetic answer [1]",
+				List.of(new RagCitation(1, deleted.evidence())))).isFalse();
+		assertThat(jdbc.sql("""
+				select status, failure_code from chat_run where id = :runId
+				""")
+			.param("runId", deletedRun.runId())
+			.query((rs, row) -> rs.getString("status") + ":" + rs.getString("failure_code"))
+			.single()).isEqualTo("CANCELLED:knowledge_deleted");
+	}
+
+	@Test
+	void persistsTheOriginalServerCitationIndex() {
+		RagFixture fixture = insertReadyRagDocument("Citation index library");
+		ChatStore.AcceptedRun run = acceptFakeRag(
+				"Synthetic citation index", fixture.knowledgeBaseId());
+
+		assertThat(store.succeed(run, "Synthetic answer [2]",
+				List.of(new RagCitation(2, fixture.evidence())))).isTrue();
+
+		assertThat(jdbc.sql("""
+				select c.citation_index
+				from chat_turn_citation c
+				join chat_turn t on t.id = c.turn_id
+				where t.run_id = :runId
+				""")
+			.param("runId", run.runId())
+			.query(Integer.class)
+			.single()).isEqualTo(2);
 	}
 
 	@Test
@@ -512,6 +618,96 @@ class ProductGrantPersistenceTests extends PostgresIntegrationTest {
 						properties.maxInputTokens()));
 	}
 
+	private ChatStore.AcceptedRun acceptLiveRag(String message, UUID knowledgeBaseId) {
+		return store.accept(TEST_ACCOUNT_ID, 0, UUID.randomUUID(), UUID.randomUUID(), true,
+				message, new ChatStore.InstanceOwnership(ChatStore.UNBOUND_INSTANCE_ID, false),
+				new ChatStore.ContextPolicy(ChatMode.LIVE, "Chat system prompt.",
+						properties.maxInputTokens(), ChatPurpose.RAG, knowledgeBaseId));
+	}
+
+	private ChatStore.AcceptedRun acceptFakeRag(String message, UUID knowledgeBaseId) {
+		return store.accept(TEST_ACCOUNT_ID, 0, UUID.randomUUID(), UUID.randomUUID(), true,
+				message, new ChatStore.InstanceOwnership(ChatStore.UNBOUND_INSTANCE_ID, false),
+				new ChatStore.ContextPolicy(ChatMode.FAKE, "Chat system prompt.",
+						properties.maxInputTokens(), ChatPurpose.RAG, knowledgeBaseId));
+	}
+
+	private DispatchProfile fakeProfile() {
+		return new DispatchProfile(ChatMode.FAKE, null, "local", "deterministic-fake", "");
+	}
+
+	private RagFixture insertReadyRagDocument(String baseName) {
+		UUID knowledgeBaseId = UUID.randomUUID();
+		UUID documentId = UUID.randomUUID();
+		UUID versionId = UUID.randomUUID();
+		UUID chunkId = UUID.randomUUID();
+		Timestamp now = Timestamp.from(clock.instant());
+		String text = "Synthetic refunds return to the original payment method within five days.";
+		byte[] content = text.getBytes(StandardCharsets.UTF_8);
+		jdbc.sql("""
+				insert into knowledge_base (id, account_id, name, created_at, updated_at)
+				values (:id, :accountId, :name, :now, :now)
+				""")
+			.param("id", knowledgeBaseId)
+			.param("accountId", TEST_ACCOUNT_ID)
+			.param("name", baseName)
+			.param("now", now)
+			.update();
+		jdbc.sql("""
+				insert into knowledge_document
+					(id, knowledge_base_id, account_id, filename, status,
+						active_version_id, created_at, updated_at)
+				values (:id, :knowledgeBaseId, :accountId, 'refund.md', 'UPLOADED',
+					null, :now, :now)
+				""")
+			.param("id", documentId)
+			.param("knowledgeBaseId", knowledgeBaseId)
+			.param("accountId", TEST_ACCOUNT_ID)
+			.param("now", now)
+			.update();
+		jdbc.sql("""
+				insert into knowledge_document_version
+					(id, document_id, version_number, content_type, byte_size, content_sha256,
+						content_bytes, content_text, status, embedding_provider, embedding_model,
+						embedding_model_digest, embedding_dimension, embedding_input_strategy,
+						chunk_count, created_at, updated_at)
+				values (:id, :documentId, 1, 'text/markdown', :byteSize, repeat('d', 64),
+					:content, :text, 'READY', 'test', 'synthetic', 'v1', 1024, 'test', 1,
+					:now, :now)
+				""")
+			.param("id", versionId)
+			.param("documentId", documentId)
+			.param("byteSize", content.length)
+			.param("content", content)
+			.param("text", text)
+			.param("now", now)
+			.update();
+		jdbc.sql("""
+				update knowledge_document
+				set active_version_id = :versionId, status = 'READY'
+				where id = :documentId
+				""")
+			.param("versionId", versionId)
+			.param("documentId", documentId)
+			.update();
+		jdbc.sql("""
+				insert into knowledge_chunk
+					(id, version_id, chunk_index, content_text, start_offset, end_offset,
+						embedding, created_at)
+				values (:id, :versionId, 0, :text, 0, :endOffset,
+					cast(:embedding as vector), :now)
+				""")
+			.param("id", chunkId)
+			.param("versionId", versionId)
+			.param("text", text)
+			.param("endOffset", text.length())
+			.param("embedding", "[" + "1" + ",0".repeat(1023) + "]")
+			.param("now", now)
+			.update();
+		return new RagFixture(knowledgeBaseId, documentId, new RagEvidence(documentId, versionId,
+				chunkId, "refund.md", text, 0, text.length(), 0.99));
+	}
+
 	private DispatchProfile liveProfile() {
 		return liveProfile(PRODUCT_GRANT);
 	}
@@ -620,6 +816,9 @@ class ProductGrantPersistenceTests extends PostgresIntegrationTest {
 	}
 
 	private record GrantRevocationState(String state, Instant revokedAt) {
+	}
+
+	private record RagFixture(UUID knowledgeBaseId, UUID documentId, RagEvidence evidence) {
 	}
 
 	private static final String PRODUCT_GRANT = "product-integration";

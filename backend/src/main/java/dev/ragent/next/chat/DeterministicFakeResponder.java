@@ -21,7 +21,19 @@ public class DeterministicFakeResponder {
 	}
 
 	public List<String> chunks(String message, List<ChatStore.TurnRecord> history) {
-		String response = PREFIX + message;
+		return chunksForResponse(message, history, PREFIX + message);
+	}
+
+	public List<String> chunks(String message, List<ChatStore.TurnRecord> history,
+			List<RagEvidence> evidence) {
+		String response = evidence.isEmpty()
+				? PREFIX + message
+				: "Synthetic grounded answer [1]: " + truncate(evidence.getFirst().text(), 180);
+		return chunksForResponse(message, history, response);
+	}
+
+	private List<String> chunksForResponse(String message, List<ChatStore.TurnRecord> history,
+			String response) {
 		if (!history.isEmpty()) {
 			ChatStore.TurnRecord latest = history.get(history.size() - 1);
 			response += " | history=" + history.size()

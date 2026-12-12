@@ -43,7 +43,11 @@ final class FakeChatModelClient implements ChatModelClient {
 			}
 			if (chunks == null) {
 				try {
-					chunks = responder.chunks(request.message(), request.history()).iterator();
+					chunks = (request.evidence().isEmpty()
+							? responder.chunks(request.message(), request.history())
+							: responder.chunks(request.message(), request.history(),
+									request.evidence()))
+						.iterator();
 				}
 				catch (RuntimeException exception) {
 					failed = true;

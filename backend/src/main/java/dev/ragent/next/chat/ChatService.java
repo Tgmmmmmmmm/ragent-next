@@ -2,6 +2,7 @@ package dev.ragent.next.chat;
 
 import java.io.IOException;
 import java.time.Duration;
+import java.util.List;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Optional;
@@ -46,6 +47,7 @@ public class ChatService implements ExecutionDrain {
 	private final ChatCapacityLimiter capacity;
 	private final ChatStore store;
 	private final SingleInstanceGuard instanceGuard;
+	private final RagRetriever ragRetriever;
 	private final Map<RunKey, ActiveExecution> executions = new ConcurrentHashMap<>();
 	private final Object admissionLock = new Object();
 	private final AtomicBoolean workerBookkeepingFailed = new AtomicBoolean();
@@ -54,18 +56,19 @@ public class ChatService implements ExecutionDrain {
 	@Autowired
 	ChatService(ChatProperties properties, ChatModelClient modelClient,
 			@Qualifier("chatExecutor") AsyncTaskExecutor executor, ChatCapacityLimiter capacity, ChatStore store,
-			SingleInstanceGuard instanceGuard) {
+			SingleInstanceGuard instanceGuard, RagRetriever ragRetriever) {
 		this.properties = properties;
 		this.modelClient = modelClient;
 		this.executor = executor;
 		this.capacity = capacity;
 		this.store = store;
 		this.instanceGuard = instanceGuard;
+		this.ragRetriever = ragRetriever;
 	}
 
 	ChatService(ChatProperties properties, ChatModelClient modelClient, AsyncTaskExecutor executor,
 			ChatCapacityLimiter capacity, ChatStore store) {
-		this(properties, modelClient, executor, capacity, store, null);
+		this(properties, modelClient, executor, capacity, store, null, null);
 	}
 
 	public SseEmitter start(AccountPrincipal account, ChatRequest request) {
@@ -82,11 +85,21 @@ public class ChatService implements ExecutionDrain {
 		requireModeConfirmation(request, profile);
 		String message = normalize(request.message());
 		String admittedMessage = modelClient.prepareMessage(request, message);
+		ChatPurpose purpose = ChatPurpose.parse(request.purpose());
+		UUID knowledgeBaseId = request.knowledgeBaseId();
+		if (purpose == ChatPurpose.CHAT && knowledgeBaseId != null) {
+			throw ChatApiException.badRequest("invalid_knowledge_base",
+					"CHAT conversations cannot bind a knowledge base.");
+		}
+		if (purpose == ChatPurpose.RAG && ragRetriever == null) {
+			throw ChatApiException.badRequest("rag_unavailable", "RAG retrieval is unavailable.");
+		}
 		ChatStore.AcceptedRun acceptedRun = withExecutionPermit(
 				() -> store.accept(account.id(), account.sessionVersion(), request.conversationId(),
 						request.runId(), request.startsConversation(), admittedMessage,
 						currentOwnership(), new ChatStore.ContextPolicy(profile.mode(),
-								profile.systemPrompt(), properties.maxInputTokens())));
+								profile.systemPrompt(), properties.maxInputTokens(), purpose,
+								knowledgeBaseId)));
 		if (!capacity.tryAcquire(properties.maxConcurrent())) {
 			store.rollback(acceptedRun);
 			throw ChatApiException.capacity("The local chat execution capacity is exhausted.", request.runId());
@@ -321,7 +334,28 @@ public class ChatService implements ExecutionDrain {
 				failAndReport(run, emitter, "deadline_exceeded", sequence);
 				return;
 			}
-			ChatModelRequest modelRequest = new ChatModelRequest(run.message(), run.history());
+			List<RagEvidence> evidence = List.of();
+			if (run.purpose() == ChatPurpose.RAG) {
+				try {
+					evidence = ragRetriever.retrieve(run.accountId(), run.knowledgeBaseId(),
+							run.message(), 5, remaining(deadlineNanos));
+				}
+				catch (ChatApiException exception) {
+					failAndReport(run, emitter, "retrieval_failed", sequence);
+					return;
+				}
+				catch (RuntimeException exception) {
+					log.warn("Knowledge retrieval failed for Run {}", run.runId(), exception);
+					failAndReport(run, emitter, "retrieval_failed", sequence);
+					return;
+				}
+				if (evidence.isEmpty()) {
+					streamProgramRefusal(run, emitter, sequence, deadlineNanos);
+					return;
+				}
+			}
+			ChatModelRequest modelRequest = new ChatModelRequest(run.message(), run.history(),
+					evidence);
 			PreparedRequest preparedRequest;
 			try {
 				preparedRequest = withExecutionPermit(
@@ -432,21 +466,29 @@ public class ChatService implements ExecutionDrain {
 						return;
 					}
 					String answer = chunks.output();
+					RagCitationPolicy.Result citations = run.purpose() == ChatPurpose.RAG
+							? RagCitationPolicy.validate(answer, evidence)
+							: new RagCitationPolicy.Result(List.of(), true);
 					if (answer.isEmpty()
 							|| answer.codePointCount(0, answer.length()) > properties.maxOutputCodePoints()
 							|| chunks.count() > maxDownstreamChunks()
-							|| !store.succeed(run, answer)) {
+							|| !citations.valid()
+							|| !store.succeed(run, answer, citations.citations())) {
 						closeAndAwait(call);
 						if (!store.isRunning(run)) {
 							reportTerminal(run, emitter, chunks.sequence());
 						}
 						else {
-							failAndReport(run, emitter, "provider_failed", chunks.sequence());
+							failAndReport(run, emitter,
+									run.purpose() == ChatPurpose.RAG && !citations.valid()
+											? "invalid_citation" : "provider_failed",
+									chunks.sequence());
 						}
 						return;
 					}
 					succeeded = true;
-					send(emitter, "done", doneData(run, chunks.sequence(), chunks.count(), completed.usage()));
+					send(emitter, "done", doneData(run, chunks.sequence(), chunks.count(),
+							completed.usage(), citations.citations()));
 					emitter.complete();
 					closeAndAwait(call);
 					return;
@@ -503,13 +545,47 @@ public class ChatService implements ExecutionDrain {
 		}
 	}
 
-	private Map<String, Object> doneData(ChatStore.AcceptedRun run, int sequence, int chunks, Usage usage) {
+	private void streamProgramRefusal(ChatStore.AcceptedRun run, SseEmitter emitter, int sequence,
+			long deadlineNanos) throws IOException {
+		String refusal = "INSUFFICIENT_EVIDENCE: The selected knowledge base does not contain "
+				+ "enough relevant evidence.";
+		ChunkWriter chunks = new ChunkWriter(run, emitter, deadlineNanos);
+		if (!chunks.append(refusal) || !chunks.finish()
+				|| !store.succeed(run, refusal, List.of())) {
+			failAndReport(run, emitter, "provider_failed", chunks.sequence());
+			return;
+		}
+		send(emitter, "done", doneData(run, chunks.sequence(), chunks.count(), Usage.unknown(),
+				List.of()));
+		emitter.complete();
+	}
+
+	private Map<String, Object> doneData(ChatStore.AcceptedRun run, int sequence, int chunks,
+			Usage usage, List<RagCitation> citations) {
 		Map<String, Object> data = new LinkedHashMap<>();
 		data.put("runId", run.runId());
 		data.put("sequence", sequence);
 		data.put("chunks", chunks);
 		data.put("usage", usageData(usage));
+		data.put("citations", citationData(citations));
 		return data;
+	}
+
+	private List<Map<String, Object>> citationData(List<RagCitation> citations) {
+		List<Map<String, Object>> data = new java.util.ArrayList<>(citations.size());
+		for (RagCitation citation : citations) {
+			RagEvidence evidence = citation.evidence();
+			Map<String, Object> item = new LinkedHashMap<>();
+			item.put("index", citation.index());
+			item.put("documentId", evidence.documentId());
+			item.put("versionId", evidence.versionId());
+			item.put("chunkId", evidence.chunkId());
+			item.put("filename", evidence.filename());
+			item.put("startOffset", evidence.startOffset());
+			item.put("endOffset", evidence.endOffset());
+			data.add(item);
+		}
+		return List.copyOf(data);
 	}
 
 	private Map<String, Object> usageData(Usage usage) {
