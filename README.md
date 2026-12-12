@@ -27,7 +27,7 @@ F-11 已通过 PR #29 合并到 main `b5ce4fdc79df6910a00c9e974a8140db858f1421`�
 `dd85adbd0adddb3f307f1bf4dc9dc3a60611f4f3` 正式发布：PR #33 已合并，REL-01–12 PASS，
 发布后 CI `48923769004` 5/5 PASS，独立复审无阻断；发布未部署。专项 Live Grant 已撤销、
 Key 已删除、Live 出站已关闭，供应商实际账单保持 `UNCONFIRMED`。v0.3.0 Basic RAG
-第六轮设计 Rev.1 已获维护者批准（`ROUND_6_DESIGN_APPROVED`）：F-14 正在进行收口，
+第六轮设计 Rev.1 已获维护者批准（`ROUND_6_DESIGN_APPROVED`）：F-14 已合并 DONE，
 pgvector 已完成本地准入，Ollama 尚未准入；RAG-01–12 尚未完成版本级验收。
 详见 [ROADMAP](docs/ROADMAP.md)、[CHAT](docs/design/CHAT.md) 与
 [RAG](docs/design/RAG.md)。
@@ -87,11 +87,11 @@ PASS，发布后 CI `48923769004` 5/5 PASS，独立复审无阻断；发布制�
 
 v0.3.0 Basic RAG 第六轮设计 Rev.1 已获维护者批准：已同步产品范围、D1–D10、RAG-01–12
 验收、最小技术准入、候选参数与 F-14–F-17。pgvector 已完成 F-14 本地准入，Ollama
-尚未准入；F-15–F-17 尚未启动，版本级验收以实际 Issue/PR 和候选证据为准。合同见
+尚未准入；F-15 进行中，F-16–F-17 未启动，版本级验收以实际 Issue/PR 和候选证据为准。合同见
 [RAG](docs/design/RAG.md)。
 
-本分支已实现 F-14 Knowledge Foundation（知识库/文档管理、V6 迁移与 pgvector 本地准入），
-独立审查已完成，当前修复审查发现并等待增量复审；F-14 尚未合并，RAG-01–03 的版本级
+main `546a2b983936c0dcc1bb73f4a168412a5a605c21` 已包含 F-14 Knowledge Foundation
+（PR #35）；源分支 `feat/f14-knowledge-foundation` 保留用于回退。RAG-01–03 的版本级
 验收仍为 NOT_RUN。准入证据见
 [F-14 ADMISSION](docs/F-14-ADMISSION.md)。
 
@@ -364,7 +364,7 @@ Live key 只允许由维护者从宿主机变量 `RAGENT_NEXT_KEY` 在专用运�
   截取，不调用模型生成标题。
 - 浏览器不自动重试；缺少 `done`、超时、空输出和协议错误均显示为不完整或失败。
 
-## Knowledge 基础能力（F-14 候选实现，待合并）
+## Knowledge 基础、摄取与检索（F-14 已合并；F-15 候选）
 
 登录后切换到 `Knowledge` 工作区，可创建账户私有知识库、上传 TXT/Markdown、查看文档状态
 与原文、重命名和删除。文档原始字节、元数据与解码后的 UTF-8 文本保存在 PostgreSQL；文件名
@@ -374,7 +374,13 @@ Live key 只允许由维护者从宿主机变量 `RAGENT_NEXT_KEY` 在专用运�
   `PATCH /api/knowledge-bases/{id}`、`DELETE /api/knowledge-bases/{id}`：知识库创建、
   列表、重命名和删除。
 - `POST /api/knowledge-bases/{id}/documents?filename=manual.md`：原始 UTF-8 请求体上传；
-  `Content-Type` 为 `text/plain` 或 `text/markdown`。
+  `Content-Type` 为 `text/plain` 或 `text/markdown`；提交后自动进入单槽摄取。
+- `PUT /api/knowledge-bases/{id}/documents/{documentId}/content?filename=manual-v2.md`：
+  创建新版本并摄取，失败时旧有效版本继续可用。
+- `POST /api/knowledge-bases/{id}/documents/{documentId}/ingestion`：显式重试失败或未执行的
+  最新版本；不自动重发已完成版本。
+- `POST /api/knowledge-bases/{id}/search`：JSON `{"query":"...","limit":5}`，返回账户和
+  知识库范围内当前有效版本的精确 cosine Top-K Chunk 与原文位置。
 - `GET /api/knowledge-bases/{id}/documents`、
   `GET /api/knowledge-bases/{id}/documents/{documentId}`：文档列表、状态与版本元数据。
 - `GET /api/knowledge-bases/{id}/documents/{documentId}/source`：以 `text/plain` 返回原文。
@@ -383,8 +389,25 @@ Live key 只允许由维护者从宿主机变量 `RAGENT_NEXT_KEY` 在专用运�
 单文件上限 64 KiB，单账户原文总量（含历史版本）上限 1 MiB；单账户最多 10 个知识库、
 100 个文档，全局最多 1,000 个知识库、10,000 个文档、50,000 个版本和 256 MiB 原文。
 空文件、非法 UTF-8、超限、非白名单格式、含路径分隔符或 ISO 控制字符的文件名均拒绝。
-所有读取、上传和删除均按服务端认证账户授权，跨账户访问统一返回不存在。当前文档状态为
-`UPLOADED`，表示内容已保存、尚未进入 F-15 摄取；`activeVersionId=null` 表示尚未完成索引激活。
+所有读取、上传、替换、重试、检索和删除均按服务端认证账户授权，跨账户访问统一返回不存在。
+当前文档状态为
+`UPLOADED`、`PROCESSING`、`READY` 或 `FAILED`；只有全部 Chunk/向量在同一短事务完成后，
+Document 才切换 `activeVersionId` 并标记 `READY`。替换失败保留旧有效版本。分块目标
+600、最大 800 code points、overlap 80；单文档最多 256 Chunk、单账户最多 2,000 Chunk。
+
+默认 `APP_KNOWLEDGE_EMBEDDING_MODE=fake` 用于 Fake/CI 确定性验证。真实 CPU-only 本地
+Embedding 使用内部 `ollama` 服务、固定模型 `qwen3-embedding:0.6b` 和 digest；模型不会由
+应用自动下载。显式制备并启用：
+
+```powershell
+.\scripts\provision-ollama-embedding.ps1
+$env:RAGENT_KNOWLEDGE_EMBEDDING_MODE = 'ollama'
+docker compose up --build --detach --wait
+```
+
+Ollama 使用可选 `ollama` profile，只位于 internal `fake-only` 网络，不映射宿主端口；
+模型由临时 `ollama-provision` egress 容器下载和校验，随后停止该容器，运行时无外网。
+默认 Fake/CI 启动不会拉取或运行模型服务。真实外部生成 Live 仍默认关闭。
 
 ## 测试命令
 
@@ -555,7 +578,7 @@ commit/tree、app image ID 和 Nginx image ID。Tag/Release 必须由维护者�
   `dd85adbd0adddb3f307f1bf4dc9dc3a60611f4f3`，未部署。
 - v0.3.0 Basic RAG 第六轮设计 Rev.1 已批准：产品范围、D1–D10、RAG-01–12、最小技术
   准入、候选参数与 F-14–F-17 已同步；pgvector 已完成 F-14 本地准入，Ollama 尚未
-  准入，F-15–F-17 尚未启动。合同见 [RAG](docs/design/RAG.md)。
+  准入，F-15 进行中，F-16–F-17 未启动。合同见 [RAG](docs/design/RAG.md)。
 
 | 文档 | 权威职责 |
 | --- | --- |
@@ -563,9 +586,10 @@ commit/tree、app image ID 和 Nginx image ID。Tag/Release 必须由维护者�
 | [ROADMAP](docs/ROADMAP.md) | 版本交付、技术引入时机和验收 |
 | [ARCHITECTURE](docs/ARCHITECTURE.md) | 架构、技术取舍与已批准演进合同 |
 | [CHAT](docs/design/CHAT.md) | Chat 行为、安全与验收（v0.1.0 已发布；v0.2.0 已发布，REL-01–12 PASS） |
-| [RAG](docs/design/RAG.md) | v0.3.0 Basic RAG 合同、验收与准入（设计已批准；F-14 收口中，F-15–F-17 未启动） |
+| [RAG](docs/design/RAG.md) | v0.3.0 Basic RAG 合同、验收与准入（F-14 DONE；F-15 进行中，F-16–F-17 未启动） |
 | [F-07 ADMISSION](docs/F-07-ADMISSION.md) | 框架选型决定、依赖和回归证据 |
 | [F-09 RELEASE](docs/F-09-RELEASE.md) | v0.1.0 发布身份、Live 验收和账单限制 |
 | [F-14 ADMISSION](docs/F-14-ADMISSION.md) | pgvector 镜像身份、V5→V6 迁移与备份恢复准入证据 |
+| [F-15 ADMISSION](docs/F-15-ADMISSION.md) | Ollama 固定 Embedding、V7 摄取检索与备份恢复准入证据 |
 | [DEVELOPMENT](docs/DEVELOPMENT.md) | 协作、授权、Git、测试及交付规则 |
 | [AGENTS](AGENTS.md) | Codex 常驻规则及文档导航 |

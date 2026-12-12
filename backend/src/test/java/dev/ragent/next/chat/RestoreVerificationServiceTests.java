@@ -25,9 +25,11 @@ class RestoreVerificationServiceTests {
 		String result = fixture.service().verifyCurrent();
 
 		assertThat(result)
-			.contains("flywayVersion=6")
+			.contains("flywayVersion=7")
 			.contains("knowledgeFoundation=PASS")
 			.contains("knowledgeConstraints=SEMANTIC_PASS")
+			.contains("knowledgeIngestion=PASS")
+			.contains("chunkVectors=PASS")
 			.contains("knowledgeIndexes=PASS")
 			.contains("vectorExtension=1.0.0 EXACT_PASS")
 			.contains("revocationTrigger=SEMANTIC_PASS")
@@ -183,6 +185,31 @@ class RestoreVerificationServiceTests {
 		assertThatThrownBy(fixture.service()::verifyCurrent)
 			.isInstanceOf(IllegalStateException.class)
 			.hasMessageContaining("pgvector extension version must be 1.0.0");
+	}
+
+	@Test
+	void rejectsDisabledKnowledgeVersionImmutabilityTrigger() {
+		Fixture fixture = fixture("disabled_knowledge_immutability");
+		fixture.jdbc().sql("""
+				alter table knowledge_document_version
+					disable trigger knowledge_version_content_immutable
+				""").update();
+
+		assertThatThrownBy(fixture.service()::verifyCurrent)
+			.isInstanceOf(IllegalStateException.class)
+			.hasMessageContaining("Knowledge immutability trigger is invalid");
+	}
+
+	@Test
+	void rejectsMissingChunkVectorConstraint() {
+		Fixture fixture = fixture("missing_chunk_vector_constraint");
+		fixture.jdbc().sql("""
+				alter table knowledge_chunk drop constraint knowledge_chunk_embedding_dimension
+				""").update();
+
+		assertThatThrownBy(fixture.service()::verifyCurrent)
+			.isInstanceOf(IllegalStateException.class)
+			.hasMessageContaining("missing Knowledge constraint: knowledge_chunk.knowledge_chunk_embedding_dimension");
 	}
 
 	private static Fixture fixture(String purpose) {

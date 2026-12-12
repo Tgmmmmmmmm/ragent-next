@@ -714,6 +714,47 @@ input:focus-visible {
   font-size: 0.75rem;
 }
 
+.knowledge-search {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0.65rem;
+  margin: 1rem 0;
+}
+
+.knowledge-search label {
+  grid-column: 1 / -1;
+  font-weight: 600;
+}
+
+.knowledge-search-results {
+  display: grid;
+  gap: 0.75rem;
+  margin: 1rem 0;
+}
+
+.knowledge-search-results article {
+  padding: 0.8rem;
+  border: 1px solid #cbd5cf;
+  border-radius: 0.75rem;
+  background: #f7f9f6;
+}
+
+.knowledge-search-results article span {
+  margin-left: 0.5rem;
+  color: #526159;
+  font-size: 0.85rem;
+}
+
+.knowledge-search-results article p {
+  margin: 0.5rem 0 0;
+  white-space: pre-wrap;
+}
+
+.knowledge-failure {
+  display: block;
+  color: #9d2f2f;
+}
+
 .knowledge-source {
   margin-top: 1.2rem;
   padding: 1rem;

@@ -1,6 +1,8 @@
 # F-14 pgvector 技术准入记录
 
-状态：`LOCAL_ADMITTED / NOT_DEPLOYED`。本记录绑定 F-14 分支实现，不代表合并、发布或部署。
+状态：`MERGED_MAIN / NOT_DEPLOYED`。PR #35 已 squash 合并为 main
+`546a2b983936c0dcc1bb73f4a168412a5a605c21`；源分支 `feat/f14-knowledge-foundation`
+保留在 `10b8f67` 供回退。本记录不代表发布或部署。
 
 ## 候选身份
 
@@ -53,7 +55,7 @@
 ## 未完成与风险
 
 - 未部署到生产，也未执行 F-15 的 Ollama、Embedding、索引或检索准入。
-- F-14 尚未合并；RAG-01–03 的版本级验收仍为 `NOT_RUN`，不能把本记录的局部证据扩大为正式发布证据。
+- RAG-01–03 的版本级验收仍为 `NOT_RUN`，不能把本记录的局部证据扩大为正式发布证据。
 - 本 Windows 宿主无法由 Testcontainers 访问 Docker Desktop 命名管道，因此本机验证使用一次性
   pgvector 容器/Compose PostgreSQL；CI 使用固定 digest 的 service。
 - 未创建 ANN 索引；F-14 不包含向量索引、Top-K 或 RAG Workflow。

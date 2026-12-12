@@ -31,10 +31,20 @@ abstract class KnowledgeIntegrationTest extends PostgresIntegrationTest {
 	@Autowired
 	protected KnowledgeService knowledge;
 
+	@Autowired
+	protected KnowledgeIngestionService ingestion;
+
 	@BeforeEach
-	void resetDatabase() {
+	void resetDatabase() throws InterruptedException {
+		long deadline = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(5);
+		while (ingestion.hasRunningIngestion() && System.nanoTime() < deadline) {
+			Thread.sleep(25);
+		}
+		if (ingestion.hasRunningIngestion()) {
+			throw new AssertionError("Knowledge ingestion did not stop before test reset");
+		}
 		jdbc.sql("""
-				truncate table knowledge_document_version, knowledge_document, knowledge_base,
+				truncate table knowledge_chunk, knowledge_document_version, knowledge_document, knowledge_base,
 					model_attempt, chat_turn, chat_run, conversation
 				""").update();
 		jdbc.sql("delete from account where username like 'knowledge-%'").update();

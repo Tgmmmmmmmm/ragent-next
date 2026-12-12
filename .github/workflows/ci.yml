@@ -228,13 +228,13 @@ jobs:
             echo "EVENT_NAME=${GITHUB_EVENT_NAME}"
           } >> "${GITHUB_STEP_SUMMARY}"
 
-      - name: Start PostgreSQL 17 + pgvector and initialize V6 schema
+      - name: Start PostgreSQL 17 + pgvector and initialize V7 schema
         shell: bash
         run: |
           set -euo pipefail
           docker compose up --detach --wait --wait-timeout 120 --build postgres app
           docker compose exec -T postgres psql -U ragent -d ragent \
-            -v ON_ERROR_STOP=1 -Atc "select version from flyway_schema_history where version = '6' and success"
+            -v ON_ERROR_STOP=1 -Atc "select version from flyway_schema_history where version = '7' and success"
           docker compose stop app
           docker compose rm --force app
           occupancy="$(docker compose exec -T postgres psql -U ragent -d ragent \
@@ -362,7 +362,7 @@ jobs:
 
           $restoreOutput = Get-Content -LiteralPath $restoreLog -Raw
           $requiredRestoreCases = @(
-              'PASS normal V6 backup verifies with case-insensitive SHA',
+              'PASS normal V7 backup verifies with case-insensitive SHA',
               'PASS attack fixture harness rejects failed mutations and unchanged databases',
               'PASS restore failure assertion rejects a successful restore',
               'PASS missing malformed and wrong SHA never invoke pg_restore',
@@ -371,7 +371,7 @@ jobs:
               'PASS verified private snapshot survives post-hash source and snapshot replacement attempts',
               'PASS concurrent source writes during private snapshot are blocked',
               'PASS matching SHA of a corrupt archive reports pg_restore failure',
-              'PASS V4 backup is rejected instead of reported as V6',
+              'PASS V4 backup is rejected instead of reported as V7',
               'PASS V3 history is rejected instead of applying undeclared migrations',
               'PASS corrupt structure is rejected: noguard',
               'PASS corrupt structure is rejected: noknowledge',
