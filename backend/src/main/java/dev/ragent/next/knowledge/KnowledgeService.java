@@ -20,12 +20,14 @@ public class KnowledgeService {
 
 	private final JdbcClient jdbc;
 	private final TransactionTemplate transaction;
+	private final KnowledgeIngestionService ingestion;
 	private final Clock clock;
 
 	public KnowledgeService(JdbcClient jdbc, PlatformTransactionManager transactionManager,
-			Clock clock) {
+			KnowledgeIngestionService ingestion, Clock clock) {
 		this.jdbc = jdbc;
 		this.transaction = new TransactionTemplate(transactionManager);
+		this.ingestion = ingestion;
 		this.clock = clock;
 	}
 
@@ -122,7 +124,7 @@ public class KnowledgeService {
 	public DocumentView upload(UUID accountId, UUID knowledgeBaseId, String filename,
 			byte[] content) {
 		KnowledgeFilePolicy.ValidatedFile file = KnowledgeFilePolicy.validate(filename, content);
-		return transaction.execute(status -> {
+		UploadResult result = transaction.execute(status -> {
 			lockActiveAccount(accountId);
 			lockKnowledgeWrite();
 			lockBase(accountId, knowledgeBaseId);
@@ -158,9 +160,10 @@ public class KnowledgeService {
 			jdbc.sql("""
 					insert into knowledge_document_version
 						(id, document_id, version_number, content_type, byte_size,
-							content_sha256, content_bytes, content_text, status, created_at)
+							content_sha256, content_bytes, content_text, status, created_at,
+							updated_at)
 					values (:id, :documentId, 1, :contentType, :byteSize,
-						:sha256, :bytes, :text, 'UPLOADED', :now)
+						:sha256, :bytes, :text, 'UPLOADED', :now, :now)
 					""")
 				.param("id", versionId)
 				.param("documentId", documentId)
@@ -172,9 +175,145 @@ public class KnowledgeService {
 				.param("now", Timestamp.from(now))
 				.update();
 			touchBase(accountId, knowledgeBaseId, now);
-			return new DocumentView(documentId, knowledgeBaseId, file.filename(), "UPLOADED",
-					null, 1, file.contentType(), file.bytes().length, file.sha256(), now, now);
+			return new UploadResult(documentId, versionId);
 		});
+		ingestion.schedule(result.documentId(), result.versionId());
+		return document(accountId, knowledgeBaseId, result.documentId());
+	}
+
+	public DocumentView replace(UUID accountId, UUID knowledgeBaseId, UUID documentId,
+			String filename, byte[] content) {
+		KnowledgeFilePolicy.ValidatedFile file = KnowledgeFilePolicy.validate(filename, content);
+		UploadResult result = transaction.execute(status -> {
+			lockActiveAccount(accountId);
+			lockKnowledgeWrite();
+			lockBase(accountId, knowledgeBaseId);
+			lockDocument(accountId, knowledgeBaseId, documentId);
+			String latestVersionStatus = jdbc.sql("""
+					select status from knowledge_document_version
+					where document_id = :documentId
+					order by version_number desc
+					limit 1
+					for update
+					""")
+				.param("documentId", documentId)
+				.query(String.class)
+				.optional()
+				.orElseThrow(KnowledgeApiException::notFound);
+			if ("UPLOADED".equals(latestVersionStatus)
+					|| "PROCESSING".equals(latestVersionStatus)) {
+				throw KnowledgeApiException.limit("ingestion_in_progress",
+						"The document already has an ingestion candidate in progress.");
+			}
+			Instant now = clock.instant();
+			UUID versionId = UUID.randomUUID();
+			KnowledgeLimits.checkUpload(new KnowledgeLimits.Usage(
+					0, 0, 0, 0,
+					count("select count(*) from knowledge_document_version where document_id = :documentId",
+							"documentId", documentId),
+					count("select count(*) from knowledge_document_version"),
+					sum("select coalesce(sum(v.byte_size), 0) from knowledge_document_version v "
+							+ "join knowledge_document d on d.id = v.document_id "
+							+ "where d.account_id = :accountId", "accountId", accountId),
+					sum("select coalesce(sum(byte_size), 0) from knowledge_document_version")),
+				file.bytes().length);
+			int versionNumber = jdbc.sql("""
+					select coalesce(max(version_number), 0) + 1
+					from knowledge_document_version where document_id = :documentId
+					""")
+				.param("documentId", documentId)
+				.query(Integer.class)
+				.single();
+			jdbc.sql("""
+					insert into knowledge_document_version
+						(id, document_id, version_number, content_type, byte_size,
+							content_sha256, content_bytes, content_text, status, created_at,
+							updated_at)
+					values (:id, :documentId, :versionNumber, :contentType, :byteSize,
+						:sha256, :bytes, :text, 'UPLOADED', :now, :now)
+					""")
+				.param("id", versionId)
+				.param("documentId", documentId)
+				.param("versionNumber", versionNumber)
+				.param("contentType", file.contentType())
+				.param("byteSize", file.bytes().length)
+				.param("sha256", file.sha256())
+				.param("bytes", file.bytes())
+				.param("text", file.text())
+				.param("now", Timestamp.from(now))
+				.update();
+			jdbc.sql("""
+					update knowledge_document
+					set filename = :filename,
+						status = case when active_version_id is null then 'PROCESSING' else 'READY' end,
+						updated_at = :now
+					where id = :documentId and account_id = :accountId
+					""")
+				.param("filename", file.filename())
+				.param("now", Timestamp.from(now))
+				.param("documentId", documentId)
+				.param("accountId", accountId)
+				.update();
+			touchBase(accountId, knowledgeBaseId, now);
+			return new UploadResult(documentId, versionId);
+		});
+		ingestion.schedule(result.documentId(), result.versionId());
+		return document(accountId, knowledgeBaseId, result.documentId());
+	}
+
+	public DocumentView retryIngestion(UUID accountId, UUID knowledgeBaseId, UUID documentId) {
+		VersionState version = transaction.execute(status -> {
+			lockActiveAccount(accountId);
+			lockBase(accountId, knowledgeBaseId);
+			lockDocument(accountId, knowledgeBaseId, documentId);
+			VersionState latest = jdbc.sql("""
+					select id, status
+					from knowledge_document_version
+					where document_id = :documentId
+					order by version_number desc
+					limit 1
+					for update
+					""")
+				.param("documentId", documentId)
+				.query((rs, row) -> new VersionState(rs.getObject("id", UUID.class),
+						rs.getString("status")))
+				.optional()
+				.orElseThrow(KnowledgeApiException::notFound);
+			if ("PROCESSING".equals(latest.status())) {
+				throw KnowledgeApiException.limit("ingestion_in_progress",
+						"The document is already being ingested.");
+			}
+			if (!"FAILED".equals(latest.status()) && !"UPLOADED".equals(latest.status())) {
+				return latest;
+			}
+			Instant now = clock.instant();
+			jdbc.sql("""
+					update knowledge_document_version
+					set status = 'UPLOADED', failure_code = null, updated_at = :now
+					where id = :versionId and status in ('FAILED', 'UPLOADED')
+					""")
+				.param("now", Timestamp.from(now))
+				.param("versionId", latest.versionId())
+				.update();
+			jdbc.sql("""
+					update knowledge_document
+					set status = case when active_version_id is null then 'PROCESSING' else 'READY' end,
+						updated_at = :now
+					where id = :documentId
+					""")
+				.param("now", Timestamp.from(now))
+				.param("documentId", documentId)
+				.update();
+			return new VersionState(latest.versionId(), "UPLOADED");
+		});
+		if (!"FAILED".equals(version.status()) && !"UPLOADED".equals(version.status())) {
+			return document(accountId, knowledgeBaseId, documentId);
+		}
+		if (!ingestion.schedule(documentId, version.versionId())) {
+			throw KnowledgeApiException.limit("ingestion_busy",
+					"Knowledge ingestion capacity is busy; retry later.");
+		}
+		return document(accountId, knowledgeBaseId, documentId);
 	}
 
 	public PageResult<DocumentView> documents(UUID accountId, UUID knowledgeBaseId, int page,
@@ -197,10 +336,12 @@ public class KnowledgeService {
 		List<DocumentView> items = jdbc.sql("""
 				select d.id, d.knowledge_base_id, d.filename, d.status, d.active_version_id,
 					v.version_number, v.content_type, v.byte_size, v.content_sha256,
+					v.status as version_status, v.failure_code,
 					d.created_at, d.updated_at
 				from knowledge_document d
 				join lateral (
-					select v.version_number, v.content_type, v.byte_size, v.content_sha256
+					select v.version_number, v.content_type, v.byte_size, v.content_sha256,
+						v.status, v.failure_code
 					from knowledge_document_version v
 					where v.document_id = d.id
 					order by v.version_number desc
@@ -234,7 +375,8 @@ public class KnowledgeService {
 					select v.content_bytes
 					from knowledge_document_version v
 					where v.document_id = d.id
-					order by v.version_number desc
+					order by case when v.id = d.active_version_id then 0 else 1 end,
+						v.version_number desc
 					limit 1
 				) v on true
 				where d.id = :documentId
@@ -322,6 +464,24 @@ public class KnowledgeService {
 			.orElseThrow(KnowledgeApiException::notFound);
 	}
 
+	private DocumentHeader lockDocument(UUID accountId, UUID knowledgeBaseId, UUID documentId) {
+		return jdbc.sql("""
+				select id, filename, created_at
+				from knowledge_document
+				where id = :documentId
+					and knowledge_base_id = :knowledgeBaseId
+					and account_id = :accountId
+				for update
+				""")
+			.param("documentId", documentId)
+			.param("knowledgeBaseId", knowledgeBaseId)
+			.param("accountId", accountId)
+			.query((rs, row) -> new DocumentHeader(rs.getObject("id", UUID.class),
+					rs.getString("filename"), rs.getTimestamp("created_at").toInstant()))
+			.optional()
+			.orElseThrow(KnowledgeApiException::notFound);
+	}
+
 	private void requireBase(UUID accountId, UUID knowledgeBaseId) {
 		boolean exists = jdbc.sql("""
 				select exists (
@@ -361,10 +521,12 @@ public class KnowledgeService {
 		return jdbc.sql("""
 				select d.id, d.knowledge_base_id, d.filename, d.status, d.active_version_id,
 					v.version_number, v.content_type, v.byte_size, v.content_sha256,
+					v.status as version_status, v.failure_code,
 					d.created_at, d.updated_at
 				from knowledge_document d
 				join lateral (
-					select v.version_number, v.content_type, v.byte_size, v.content_sha256
+					select v.version_number, v.content_type, v.byte_size, v.content_sha256,
+						v.status, v.failure_code
 					from knowledge_document_version v
 					where v.document_id = d.id
 					order by v.version_number desc
@@ -410,6 +572,7 @@ public class KnowledgeService {
 				rs.getString("status"), rs.getObject("active_version_id", UUID.class),
 				rs.getInt("version_number"), rs.getString("content_type"),
 				rs.getInt("byte_size"), rs.getString("content_sha256"),
+				rs.getString("version_status"), rs.getString("failure_code"),
 				rs.getTimestamp("created_at").toInstant(),
 				rs.getTimestamp("updated_at").toInstant());
 	}
@@ -421,6 +584,15 @@ public class KnowledgeService {
 	}
 
 	private record BaseRow(UUID id, Instant createdAt) {
+	}
+
+	private record DocumentHeader(UUID id, String filename, Instant createdAt) {
+	}
+
+	private record UploadResult(UUID documentId, UUID versionId) {
+	}
+
+	private record VersionState(UUID versionId, String status) {
 	}
 
 }

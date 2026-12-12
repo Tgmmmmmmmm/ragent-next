@@ -18,7 +18,7 @@ class KnowledgeMigrationTests {
 	}
 
 	@Test
-	void migratesV1ThroughV5ForwardToV6WithPgvector() {
+	void migratesV1ThroughV6ForwardToV7WithPgvectorAndChunks() {
 		String url = PostgresTestSupport.createIsolatedDatabase("knowledge_migration");
 		DriverManagerDataSource dataSource = new DriverManagerDataSource(url,
 				PostgresTestSupport.username(), PostgresTestSupport.password());
@@ -42,7 +42,10 @@ class KnowledgeMigrationTests {
 			.locations("classpath:db/migration")
 			.load()
 			.migrate();
-		assertThat(latestVersion(jdbc)).isEqualTo("6");
+		assertThat(latestVersion(jdbc)).isEqualTo("7");
+		assertThat(jdbc.sql("select to_regclass('public.knowledge_chunk') is not null")
+			.query(Boolean.class)
+			.single()).isTrue();
 		assertThat(jdbc.sql("select to_regclass('public.knowledge_base') is not null")
 			.query(Boolean.class)
 			.single()).isTrue();

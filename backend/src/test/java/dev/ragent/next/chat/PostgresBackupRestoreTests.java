@@ -53,6 +53,7 @@ class PostgresBackupRestoreTests {
 	private static final UUID KNOWLEDGE_BASE_ID = UUID.randomUUID();
 	private static final UUID KNOWLEDGE_DOCUMENT_ID = UUID.randomUUID();
 	private static final UUID KNOWLEDGE_VERSION_ID = UUID.randomUUID();
+	private static final UUID KNOWLEDGE_CHUNK_ID = UUID.randomUUID();
 	private static final String KNOWLEDGE_TEXT = "Synthetic restored knowledge";
 	private static final Path DUMP = createDump();
 	private static final String RESTORED_URL = createRestoredDatabase();
@@ -85,7 +86,7 @@ class PostgresBackupRestoreTests {
 			.validate();
 		assertThat(jdbc.sql("select version from flyway_schema_history where success order by installed_rank desc limit 1")
 			.query(String.class)
-			.single()).isEqualTo("6");
+			.single()).isEqualTo("7");
 		assertThat(jdbc.sql("""
 				select count(*) from pg_extension where extname = 'vector'
 				""").query(Integer.class).single()).isEqualTo(1);
@@ -140,6 +141,15 @@ class PostgresBackupRestoreTests {
 			.andReturn();
 		assertThat(source.getResponse().getContentAsString(StandardCharsets.UTF_8))
 			.isEqualTo(KNOWLEDGE_TEXT);
+		assertThat(jdbc.sql("""
+				select content_text, vector_dims(embedding)
+				from knowledge_chunk where id = :id
+				""")
+			.param("id", KNOWLEDGE_CHUNK_ID)
+			.query((rs, row) -> new RestoredChunk(rs.getString("content_text"),
+					rs.getInt("vector_dims")))
+			.single())
+			.isEqualTo(new RestoredChunk(KNOWLEDGE_TEXT, 1024));
 		mockMvc.perform(get("/api/knowledge-bases/{id}", KNOWLEDGE_BASE_ID)
 				.header(HttpHeaders.HOST, ChatTestSupport.HOST)
 				.session(bob.session()))
@@ -310,8 +320,9 @@ class PostgresBackupRestoreTests {
 			try (var statement = connection.prepareStatement("""
 					insert into knowledge_document_version
 						(id, document_id, version_number, content_type, byte_size,
-							content_sha256, content_bytes, content_text, status, created_at)
-					values (?, ?, 1, 'text/plain', ?, ?, ?, ?, 'UPLOADED', ?)
+							content_sha256, content_bytes, content_text, status, created_at,
+							updated_at)
+					values (?, ?, 1, 'text/plain', ?, ?, ?, ?, 'UPLOADED', ?, ?)
 					""")) {
 				statement.setObject(1, KNOWLEDGE_VERSION_ID);
 				statement.setObject(2, KNOWLEDGE_DOCUMENT_ID);
@@ -320,13 +331,45 @@ class PostgresBackupRestoreTests {
 				statement.setBytes(5, knowledgeBytes);
 				statement.setString(6, KNOWLEDGE_TEXT);
 				statement.setTimestamp(7, Timestamp.from(now));
+				statement.setTimestamp(8, Timestamp.from(now));
 				statement.executeUpdate();
 			}
 			try (var statement = connection.prepareStatement("""
-					update knowledge_document set active_version_id = ? where id = ?
+					update knowledge_document
+					set active_version_id = ?, status = 'READY' where id = ?
 					""")) {
 				statement.setObject(1, KNOWLEDGE_VERSION_ID);
 				statement.setObject(2, KNOWLEDGE_DOCUMENT_ID);
+				statement.executeUpdate();
+			}
+			try (var statement = connection.prepareStatement("""
+					insert into knowledge_chunk
+						(id, version_id, chunk_index, content_text, start_offset, end_offset,
+							embedding, created_at)
+					values (?, ?, 0, ?, 0, ?, cast(? as vector), ?)
+					""")) {
+				statement.setObject(1, KNOWLEDGE_CHUNK_ID);
+				statement.setObject(2, KNOWLEDGE_VERSION_ID);
+				statement.setString(3, KNOWLEDGE_TEXT);
+				statement.setInt(4, KNOWLEDGE_TEXT.codePointCount(0, KNOWLEDGE_TEXT.length()));
+				statement.setString(5, oneHotVector());
+				statement.setTimestamp(6, Timestamp.from(now));
+				statement.executeUpdate();
+			}
+			try (var statement = connection.prepareStatement("""
+					update knowledge_document_version
+					set status = 'READY',
+						embedding_provider = 'local',
+						embedding_model = 'synthetic-hash-embedding',
+						embedding_model_digest = 'synthetic-v1',
+						embedding_dimension = 1024,
+						embedding_input_strategy = 'test',
+						chunk_count = 1,
+						updated_at = ?
+					where id = ?
+					""")) {
+				statement.setTimestamp(1, Timestamp.from(now));
+				statement.setObject(2, KNOWLEDGE_VERSION_ID);
 				statement.executeUpdate();
 			}
 			insertRun(connection, SUCCESS_RUN_ID, "SUCCEEDED", now.minusSeconds(20), now.minusSeconds(10));
@@ -535,7 +578,18 @@ class PostgresBackupRestoreTests {
 		}
 	}
 
+	private static String oneHotVector() {
+		StringBuilder vector = new StringBuilder(1024 * 2).append("[1");
+		for (int index = 1; index < 1024; index++) {
+			vector.append(",0");
+		}
+		return vector.append(']').toString();
+	}
+
 	private record UnknownAttempt(String usageState, String costState, BigDecimal reservedCost,
 			BigDecimal actualCost) {
+	}
+
+	private record RestoredChunk(String text, int dimension) {
 	}
 }

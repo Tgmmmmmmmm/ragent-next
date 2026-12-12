@@ -101,9 +101,9 @@ public class RestoreVerificationService {
 			.optional()
 			.orElseThrow(() -> new IllegalStateException(
 					"Restored database has no successful Flyway migration history"));
-		if (!"6".equals(version)) {
+		if (!"7".equals(version)) {
 			throw new IllegalStateException(
-					"Restored database Flyway version must be 6, but was " + version);
+					"Restored database Flyway version must be 7, but was " + version);
 		}
 		long failed = jdbc.sql("""
 				select count(*) from flyway_schema_history where success = false
@@ -144,9 +144,10 @@ public class RestoreVerificationService {
 					"Restored database still contains an ACTIVE PRODUCT grant");
 		}
 		verifyRevocationBehavior();
-		return "restoreValidation=PASS flywayVersion=6 checksum=PASS "
+		return "restoreValidation=PASS flywayVersion=7 checksum=PASS "
 				+ "productGuard=FROZEN activeProductGrants=0 "
 				+ "knowledgeFoundation=PASS knowledgeConstraints=SEMANTIC_PASS "
+				+ "knowledgeIngestion=PASS chunkVectors=PASS "
 				+ "knowledgeIndexes=PASS vectorExtension=1.0.0 EXACT_PASS "
 				+ "revokedAt=PRESENT revocationTrigger=SEMANTIC_PASS "
 				+ "revocationConstraint=SEMANTIC_PASS revocationProbe=ROLLED_BACK";
@@ -156,6 +157,7 @@ public class RestoreVerificationService {
 		requireTable("knowledge_base");
 		requireTable("knowledge_document");
 		requireTable("knowledge_document_version");
+		requireTable("knowledge_chunk");
 		requireColumns("knowledge_base",
 				Set.of("id", "account_id", "name", "created_at", "updated_at"));
 		requireColumns("knowledge_document",
@@ -164,7 +166,12 @@ public class RestoreVerificationService {
 		requireColumns("knowledge_document_version",
 				Set.of("id", "document_id", "version_number", "content_type", "byte_size",
 						"content_sha256", "content_bytes", "content_text", "status",
-						"created_at"));
+						"embedding_provider", "embedding_model", "embedding_model_digest",
+						"embedding_dimension", "embedding_input_strategy", "chunk_count",
+						"failure_code", "created_at", "updated_at"));
+		requireColumns("knowledge_chunk",
+				Set.of("id", "version_id", "chunk_index", "content_text", "start_offset",
+						"end_offset", "embedding", "created_at"));
 
 		requireConstraint("knowledge_base", "knowledge_base_pkey", "p",
 				"PRIMARY KEY (id)");
@@ -182,7 +189,12 @@ public class RestoreVerificationService {
 		requireConstraint("knowledge_document", "knowledge_document_id_account_unique", "u",
 				"UNIQUE (id, account_id)");
 		requireConstraint("knowledge_document", "knowledge_document_status_valid", "c",
-				"CHECK (status::text = 'UPLOADED'::text)");
+				"CHECK (status::text = ANY (ARRAY['UPLOADED'::character varying, 'PROCESSING'::character varying, 'READY'::character varying, 'FAILED'::character varying]::text[]))",
+				"CHECK (status::text = ANY (ARRAY['UPLOADED'::character varying::text, 'PROCESSING'::character varying::text, 'READY'::character varying::text, 'FAILED'::character varying::text]))");
+		requireConstraint("knowledge_document", "knowledge_document_ready_has_active_version", "c",
+				"CHECK (status::text <> 'READY'::text OR active_version_id IS NOT NULL)");
+		requireConstraint("knowledge_document", "knowledge_document_active_status", "c",
+				"CHECK (active_version_id IS NULL OR status::text = 'READY'::text)");
 		requireConstraint("knowledge_document", "knowledge_document_filename_not_blank", "c",
 				"CHECK (btrim(filename::text) <> ''::text)");
 		requireConstraint("knowledge_document", "knowledge_document_active_version_fk", "f",
@@ -211,13 +223,38 @@ public class RestoreVerificationService {
 				"CHECK (content_sha256::text ~ '^[0-9a-f]{64}$'::text)");
 		requireConstraint("knowledge_document_version",
 				"knowledge_document_version_status_valid", "c",
-				"CHECK (status::text = 'UPLOADED'::text)");
+				"CHECK (status::text = ANY (ARRAY['UPLOADED'::character varying, 'PROCESSING'::character varying, 'READY'::character varying, 'FAILED'::character varying]::text[]))",
+				"CHECK (status::text = ANY (ARRAY['UPLOADED'::character varying::text, 'PROCESSING'::character varying::text, 'READY'::character varying::text, 'FAILED'::character varying::text]))");
+		requireConstraint("knowledge_document_version",
+				"knowledge_document_version_failure", "c",
+				"CHECK (status::text = 'FAILED'::text AND failure_code IS NOT NULL AND btrim(failure_code::text) <> ''::text OR status::text <> 'FAILED'::text AND failure_code IS NULL)");
+		requireConstraint("knowledge_document_version",
+				"knowledge_document_version_ready_metadata", "c",
+				"CHECK (status::text <> 'READY'::text OR embedding_provider IS NOT NULL AND embedding_model IS NOT NULL AND embedding_model_digest IS NOT NULL AND embedding_dimension = 1024 AND embedding_input_strategy IS NOT NULL AND chunk_count >= 1 AND chunk_count <= 256)");
+		requireConstraint("knowledge_document_version",
+				"knowledge_document_version_chunk_count_bounded", "c",
+				"CHECK (chunk_count >= 0 AND chunk_count <= 256)");
 		requireConstraint("knowledge_document_version",
 				"knowledge_document_version_document_number_unique", "u",
 				"UNIQUE (document_id, version_number)");
 		requireConstraint("knowledge_document_version",
 				"knowledge_document_version_id_document_unique", "u",
 				"UNIQUE (id, document_id)");
+
+		requireConstraint("knowledge_chunk", "knowledge_chunk_pkey", "p",
+				"PRIMARY KEY (id)");
+		requireConstraint("knowledge_chunk", "knowledge_chunk_version_id_fkey", "f",
+				"FOREIGN KEY (version_id) REFERENCES knowledge_document_version(id) ON DELETE CASCADE");
+		requireConstraint("knowledge_chunk", "knowledge_chunk_index_bounded", "c",
+				"CHECK (chunk_index >= 0 AND chunk_index <= 255)");
+		requireConstraint("knowledge_chunk", "knowledge_chunk_text_not_blank", "c",
+				"CHECK (btrim(content_text) <> ''::text)");
+		requireConstraint("knowledge_chunk", "knowledge_chunk_offsets_valid", "c",
+				"CHECK (start_offset >= 0 AND end_offset > start_offset)");
+		requireConstraint("knowledge_chunk", "knowledge_chunk_embedding_dimension", "c",
+				"CHECK (vector_dims(embedding) = 1024)");
+		requireConstraint("knowledge_chunk", "knowledge_chunk_version_index_unique", "u",
+				"UNIQUE (version_id, chunk_index)");
 
 		requireIndex("knowledge_base_account_updated_idx",
 				"CREATE INDEX knowledge_base_account_updated_idx ON public.knowledge_base USING btree (account_id, updated_at DESC)");
@@ -227,6 +264,8 @@ public class RestoreVerificationService {
 				"CREATE INDEX knowledge_document_account_idx ON public.knowledge_document USING btree (account_id)");
 		requireIndex("knowledge_document_version_document_idx",
 				"CREATE INDEX knowledge_document_version_document_idx ON public.knowledge_document_version USING btree (document_id, version_number DESC)");
+		requireIndex("knowledge_chunk_version_index_idx",
+				"CREATE INDEX knowledge_chunk_version_index_idx ON public.knowledge_chunk USING btree (version_id, chunk_index)");
 
 		requireColumn("knowledge_base", "id", "uuid", false);
 		requireColumn("knowledge_base", "account_id", "uuid", false);
@@ -250,7 +289,85 @@ public class RestoreVerificationService {
 		requireColumn("knowledge_document_version", "content_bytes", "bytea", false);
 		requireColumn("knowledge_document_version", "content_text", "text", false);
 		requireColumn("knowledge_document_version", "status", "character varying", false);
+		requireColumn("knowledge_document_version", "embedding_provider",
+				"character varying", true);
+		requireColumn("knowledge_document_version", "embedding_model",
+				"character varying", true);
+		requireColumn("knowledge_document_version", "embedding_model_digest",
+				"character varying", true);
+		requireColumn("knowledge_document_version", "embedding_dimension", "integer", true);
+		requireColumn("knowledge_document_version", "embedding_input_strategy",
+				"character varying", true);
+		requireColumn("knowledge_document_version", "chunk_count", "integer", false);
+		requireColumn("knowledge_document_version", "failure_code",
+				"character varying", true);
 		requireColumn("knowledge_document_version", "created_at", "timestamp with time zone", false);
+		requireColumn("knowledge_document_version", "updated_at",
+				"timestamp with time zone", false);
+		requireColumn("knowledge_chunk", "id", "uuid", false);
+		requireColumn("knowledge_chunk", "version_id", "uuid", false);
+		requireColumn("knowledge_chunk", "chunk_index", "integer", false);
+		requireColumn("knowledge_chunk", "content_text", "text", false);
+		requireColumn("knowledge_chunk", "start_offset", "integer", false);
+		requireColumn("knowledge_chunk", "end_offset", "integer", false);
+		requireColumn("knowledge_chunk", "embedding", "USER-DEFINED", false);
+		requireColumn("knowledge_chunk", "created_at", "timestamp with time zone", false);
+		verifyKnowledgeVersionImmutability();
+	}
+
+	private void verifyKnowledgeVersionImmutability() {
+		TriggerMetadata trigger = jdbc.sql("""
+				select t.tgenabled,
+					t.tgisinternal,
+					t.tgtype,
+					tn.nspname as table_schema,
+					tc.relname as table_name,
+					pn.nspname as function_schema,
+					p.proname as function_name,
+					p.prorettype::regtype::text as return_type,
+					l.lanname as language,
+					pg_get_triggerdef(t.oid, true) as trigger_definition,
+					pg_get_functiondef(p.oid) as function_definition
+				from pg_trigger t
+				join pg_class tc on tc.oid = t.tgrelid
+				join pg_namespace tn on tn.oid = tc.relnamespace
+				join pg_proc p on p.oid = t.tgfoid
+				join pg_namespace pn on pn.oid = p.pronamespace
+				join pg_language l on l.oid = p.prolang
+				where tn.nspname = 'public'
+					and tc.relname = 'knowledge_document_version'
+					and t.tgname = 'knowledge_version_content_immutable'
+					and not t.tgisinternal
+				""")
+			.query((rs, row) -> new TriggerMetadata(
+					rs.getString("tgenabled"),
+					rs.getBoolean("tgisinternal"),
+					rs.getInt("tgtype"),
+					rs.getString("table_schema"),
+					rs.getString("table_name"),
+					rs.getString("function_schema"),
+					rs.getString("function_name"),
+					rs.getString("return_type"),
+					rs.getString("language"),
+					rs.getString("trigger_definition"),
+					rs.getString("function_definition")))
+			.optional()
+			.orElseThrow(() -> new IllegalStateException(
+					"Restored database is missing the Knowledge immutability trigger"));
+		if (!"O".equals(trigger.enabled()) || trigger.internal()
+				|| !"public".equals(trigger.tableSchema())
+				|| !"knowledge_document_version".equals(trigger.tableName())
+				|| !"public".equals(trigger.functionSchema())
+				|| !"ragent_guard_knowledge_version_content".equals(trigger.functionName())
+				|| !"trigger".equals(trigger.returnType())
+				|| !"plpgsql".equals(trigger.language())
+				|| !"CREATE TRIGGER knowledge_version_content_immutable BEFORE UPDATE ON knowledge_document_version FOR EACH ROW EXECUTE FUNCTION ragent_guard_knowledge_version_content()"
+					.equals(normalizeWhitespace(trigger.definition()))
+				|| !normalizeWhitespace(trigger.functionDefinition())
+					.contains("Knowledge version content is immutable")) {
+			throw new IllegalStateException(
+					"Restored Knowledge immutability trigger is invalid");
+		}
 	}
 
 	private void requireConstraint(String table, String name, String type,

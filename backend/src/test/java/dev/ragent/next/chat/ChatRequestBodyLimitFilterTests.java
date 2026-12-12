@@ -81,7 +81,23 @@ class ChatRequestBodyLimitFilterTests {
 	}
 
 	@Test
-	void doesNotApplyThePostLimitToOtherMethods() throws Exception {
+	void rejectsOversizedBodyBearingRequestsBeforeTheController() throws Exception {
+		byte[] body = "x".repeat(ChatRequestBodyLimitFilter.MAX_REQUEST_BODY_BYTES + 1)
+			.getBytes(StandardCharsets.UTF_8);
+		for (String method : new String[] { "PUT", "PATCH" }) {
+			MockHttpServletRequest request = request(method, "/api/knowledge-bases/1", body);
+			MockHttpServletResponse response = new MockHttpServletResponse();
+			MockFilterChain chain = new MockFilterChain();
+
+			filter.doFilter(request, response, chain);
+
+			assertThat(response.getStatus()).isEqualTo(413);
+			assertThat(chain.getRequest()).isNull();
+		}
+	}
+
+	@Test
+	void doesNotApplyTheBodyLimitToOtherMethods() throws Exception {
 		MockHttpServletRequest request = new MockHttpServletRequest("GET", "/api/chat") {
 
 			@Override
@@ -114,7 +130,11 @@ class ChatRequestBodyLimitFilterTests {
 	}
 
 	private MockHttpServletRequest request(String path, byte[] body) {
-		MockHttpServletRequest request = new MockHttpServletRequest("POST", path);
+		return request("POST", path, body);
+	}
+
+	private MockHttpServletRequest request(String method, String path, byte[] body) {
+		MockHttpServletRequest request = new MockHttpServletRequest(method, path);
 		request.setContent(body);
 		return request;
 	}

@@ -13,6 +13,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -23,9 +24,11 @@ import org.springframework.web.bind.annotation.RestController;
 public class KnowledgeController {
 
 	private final KnowledgeService knowledge;
+	private final KnowledgeSearchService search;
 
-	public KnowledgeController(KnowledgeService knowledge) {
+	public KnowledgeController(KnowledgeService knowledge, KnowledgeSearchService search) {
 		this.knowledge = knowledge;
+		this.search = search;
 	}
 
 	@PostMapping
@@ -77,6 +80,27 @@ public class KnowledgeController {
 			@RequestParam(defaultValue = "0") int page,
 			@RequestParam(defaultValue = "20") int size) {
 		return knowledge.documents(account.id(), knowledgeBaseId, page, size);
+	}
+
+	@PutMapping(path = "/{knowledgeBaseId}/documents/{documentId}/content",
+			consumes = { MediaType.TEXT_PLAIN_VALUE, "text/markdown" })
+	DocumentView replace(@AuthenticationPrincipal AccountPrincipal account,
+			@PathVariable UUID knowledgeBaseId, @PathVariable UUID documentId,
+			@RequestParam("filename") String filename,
+			@RequestBody(required = false) byte[] content) {
+		return knowledge.replace(account.id(), knowledgeBaseId, documentId, filename, content);
+	}
+
+	@PostMapping("/{knowledgeBaseId}/documents/{documentId}/ingestion")
+	DocumentView retryIngestion(@AuthenticationPrincipal AccountPrincipal account,
+			@PathVariable UUID knowledgeBaseId, @PathVariable UUID documentId) {
+		return knowledge.retryIngestion(account.id(), knowledgeBaseId, documentId);
+	}
+
+	@PostMapping(path = "/{knowledgeBaseId}/search", consumes = MediaType.APPLICATION_JSON_VALUE)
+	java.util.List<KnowledgeSearchHit> search(@AuthenticationPrincipal AccountPrincipal account,
+			@PathVariable UUID knowledgeBaseId, @RequestBody KnowledgeSearchRequest request) {
+		return search.search(account.id(), knowledgeBaseId, request);
 	}
 
 	@GetMapping("/{knowledgeBaseId}/documents/{documentId}")

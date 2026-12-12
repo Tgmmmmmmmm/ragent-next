@@ -1,0 +1,97 @@
+{
+  "version": 1,
+  "documents": [
+    {
+      "id": "refund",
+      "filename": "refund-policy.md",
+      "text": "Synthetic refund policy. Standard orders may be returned within thirty days of delivery. Opened software is non-refundable unless it is defective. Refunds return to the original payment method within five business days after approval."
+    },
+    {
+      "id": "shipping",
+      "filename": "shipping-guide.txt",
+      "text": "Synthetic shipping guide. Standard delivery takes three to five business days. Express delivery takes one business day when ordered before 14:00. Tracking appears after the warehouse dispatches the parcel."
+    },
+    {
+      "id": "warranty",
+      "filename": "warranty.txt",
+      "text": "Synthetic warranty. Electronics include a twelve-month limited warranty. Water damage and unauthorized repair are excluded. A warranty claim requires the synthetic order number and a description of the fault."
+    },
+    {
+      "id": "account",
+      "filename": "account-help.md",
+      "text": "Synthetic account help. Users can reset a forgotten password from the sign-in page. Five failed sign-in attempts lock the account for fifteen minutes. Disabled accounts cannot start new requests."
+    },
+    {
+      "id": "privacy",
+      "filename": "data-guide.md",
+      "text": "Synthetic data guide. Account knowledge is private and is not shared between accounts. Deleting a document removes its current source and vectors. Historical backups and external copies are not erased by a single deletion."
+    },
+    {
+      "id": "support-cn",
+      "filename": "support-cn.txt",
+      "text": "合成售后手册。普通工单在创建后两个工作日内首次响应。紧急工单必须在描述中说明影响范围，并由值班人员评估。升级工单需要补充可复现步骤和期望结果。"
+    },
+    {
+      "id": "orders-cn",
+      "filename": "orders-cn.txt",
+      "text": "合成订单说明。订单提交后十五分钟内可以无理由取消。发货后只能按退货流程处理。修改收货地址需要订单仍处于待发货状态。"
+    },
+    {
+      "id": "security",
+      "filename": "security.md",
+      "text": "Synthetic security guide. Provider keys must remain outside source control. Requests require same-origin and CSRF protection. Unknown external side effects are never retried automatically."
+    },
+    {
+      "id": "rag-guide",
+      "filename": "rag-guide.md",
+      "text": "Synthetic RAG guide. Answers must use the active document version and only the evidence supplied for the current question. Missing evidence produces a refusal. Citation numbers are assigned by the server."
+    },
+    {
+      "id": "operations",
+      "filename": "operations.txt",
+      "text": "Synthetic operations guide. Only one ingestion job runs at a time. A restarted application marks unfinished ingestion failed instead of retrying it. The ingestion worker must exit before capacity is released."
+    }
+  ],
+  "questions": [
+    {"id": "q01", "question": "How long do standard returns take?", "expectedDocumentId": "refund", "answerable": true},
+    {"id": "q02", "question": "Can opened software be refunded?", "expectedDocumentId": "refund", "answerable": true},
+    {"id": "q03", "question": "When does an approved refund reach the payment method?", "expectedDocumentId": "refund", "answerable": true},
+    {"id": "q04", "question": "What is excluded from a refund after opening?", "expectedDocumentId": "refund", "answerable": true},
+    {"id": "q05", "question": "How many business days does standard shipping take?", "expectedDocumentId": "shipping", "answerable": true},
+    {"id": "q06", "question": "What express cut-off time is required?", "expectedDocumentId": "shipping", "answerable": true},
+    {"id": "q07", "question": "When does tracking become visible?", "expectedDocumentId": "shipping", "answerable": true},
+    {"id": "q08", "question": "Which delivery option takes one business day?", "expectedDocumentId": "shipping", "answerable": true},
+    {"id": "q09", "question": "How long is the electronics warranty?", "expectedDocumentId": "warranty", "answerable": true},
+    {"id": "q10", "question": "Is water damage covered by warranty?", "expectedDocumentId": "warranty", "answerable": true},
+    {"id": "q11", "question": "What is required for a warranty claim?", "expectedDocumentId": "warranty", "answerable": true},
+    {"id": "q12", "question": "Are unauthorized repairs covered?", "expectedDocumentId": "warranty", "answerable": true},
+    {"id": "q13", "question": "How can a password be reset?", "expectedDocumentId": "account", "answerable": true},
+    {"id": "q14", "question": "After how many failed sign-ins is an account locked?", "expectedDocumentId": "account", "answerable": true},
+    {"id": "q15", "question": "How long is the sign-in lock?", "expectedDocumentId": "account", "answerable": true},
+    {"id": "q16", "question": "Can a disabled account start new requests?", "expectedDocumentId": "account", "answerable": true},
+    {"id": "q17", "question": "Can another account read my knowledge?", "expectedDocumentId": "privacy", "answerable": true},
+    {"id": "q18", "question": "What happens to a deleted document's vectors?", "expectedDocumentId": "privacy", "answerable": true},
+    {"id": "q19", "question": "Does deleting a document erase every external backup copy?", "expectedDocumentId": "privacy", "answerable": true},
+    {"id": "q20", "question": "Is private account knowledge shared by default?", "expectedDocumentId": "privacy", "answerable": true},
+    {"id": "q21", "question": "普通工单多久首次响应？", "expectedDocumentId": "support-cn", "answerable": true},
+    {"id": "q22", "question": "紧急工单需要说明什么？", "expectedDocumentId": "support-cn", "answerable": true},
+    {"id": "q23", "question": "升级工单需要哪些材料？", "expectedDocumentId": "support-cn", "answerable": true},
+    {"id": "q24", "question": "工单升级需要可复现步骤吗？", "expectedDocumentId": "support-cn", "answerable": true},
+    {"id": "q25", "question": "订单提交后多久可以无理由取消？", "expectedDocumentId": "orders-cn", "answerable": true},
+    {"id": "q26", "question": "发货后如何取消订单？", "expectedDocumentId": "orders-cn", "answerable": true},
+    {"id": "q27", "question": "什么时候可以修改收货地址？", "expectedDocumentId": "orders-cn", "answerable": true},
+    {"id": "q28", "question": "已发货订单能否直接修改地址？", "expectedDocumentId": "orders-cn", "answerable": true},
+    {"id": "q29", "question": "Where may provider keys be stored?", "expectedDocumentId": "security", "answerable": true},
+    {"id": "q30", "question": "What request protections are required?", "expectedDocumentId": "security", "answerable": true},
+    {"id": "q31", "question": "Are unknown side effects retried automatically?", "expectedDocumentId": "security", "answerable": true},
+    {"id": "q32", "question": "May secrets be committed to source control?", "expectedDocumentId": "security", "answerable": true},
+    {"id": "q33", "question": "Which document version may an answer use?", "expectedDocumentId": "rag-guide", "answerable": true},
+    {"id": "q34", "question": "What happens when evidence is missing?", "expectedDocumentId": "rag-guide", "answerable": true},
+    {"id": "q35", "question": "Who assigns citation numbers?", "expectedDocumentId": "rag-guide", "answerable": true},
+    {"id": "q36", "question": "Can an answer use old inactive evidence?", "expectedDocumentId": "rag-guide", "answerable": true},
+    {"id": "q37", "question": "How many ingestion jobs may run at once?", "expectedDocumentId": "operations", "answerable": true},
+    {"id": "q38", "question": "What happens to unfinished ingestion after restart?", "expectedDocumentId": "operations", "answerable": true},
+    {"id": "q39", "question": "When is ingestion capacity released?", "expectedDocumentId": "operations", "answerable": true},
+    {"id": "q40", "question": "Does the application retry unfinished ingestion after restart?", "expectedDocumentId": "operations", "answerable": true}
+  ]
+}
