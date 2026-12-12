@@ -20,32 +20,8 @@ class KnowledgeFilePolicyTests {
 
 	@Test
 	void rejectsEveryIsoControlCharacterInFilename() {
-		for (char control : new char[] { '\n', '\r', '\t', '\u0000', '\u001b', '\u007f',
-				'\u0085' }) {
-			assertThatThrownBy(() -> KnowledgeFilePolicy.validate(
-					"bad" + control + ".txt", "synthetic".getBytes(StandardCharsets.UTF_8)))
-				.isInstanceOf(KnowledgeApiException.class)
-				.extracting(exception -> ((KnowledgeApiException) exception).code())
-				.isEqualTo("invalid_filename");
-			assertThatThrownBy(() -> KnowledgeFilePolicy.validate(
-					"prefix" + control + "suffix.txt",
-					"synthetic".getBytes(StandardCharsets.UTF_8)))
-				.isInstanceOf(KnowledgeApiException.class)
-				.extracting(exception -> ((KnowledgeApiException) exception).code())
-				.isEqualTo("invalid_filename");
-			assertThatThrownBy(() -> KnowledgeFilePolicy.validate(
-					control + "manual.txt",
-					"synthetic".getBytes(StandardCharsets.UTF_8)))
-				.isInstanceOf(KnowledgeApiException.class)
-				.extracting(exception -> ((KnowledgeApiException) exception).code())
-				.isEqualTo("invalid_filename");
-			assertThatThrownBy(() -> KnowledgeFilePolicy.validate(
-					"manual.txt" + control,
-					"synthetic".getBytes(StandardCharsets.UTF_8)))
-				.isInstanceOf(KnowledgeApiException.class)
-				.extracting(exception -> ((KnowledgeApiException) exception).code())
-				.isEqualTo("invalid_filename");
-		}
+		assertEveryControlCharacterIsRejected(0x00, 0x1F);
+		assertEveryControlCharacterIsRejected(0x7F, 0x9F);
 	}
 
 	@Test
@@ -68,6 +44,18 @@ class KnowledgeFilePolicyTests {
 			.isEqualTo("invalid_name");
 		assertThatCode(() -> KnowledgeFilePolicy.validateName("手册"))
 			.doesNotThrowAnyException();
+	}
+
+	private static void assertEveryControlCharacterIsRejected(int first, int last) {
+		for (int value = first; value <= last; value++) {
+			String control = new String(Character.toChars(value));
+			assertThatThrownBy(() -> KnowledgeFilePolicy.validate(
+					"prefix" + control + "suffix.txt",
+					"synthetic".getBytes(StandardCharsets.UTF_8)))
+				.isInstanceOf(KnowledgeApiException.class)
+				.extracting(exception -> ((KnowledgeApiException) exception).code())
+				.isEqualTo("invalid_filename");
+		}
 	}
 
 }
