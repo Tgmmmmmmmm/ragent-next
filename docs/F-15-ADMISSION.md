@@ -32,7 +32,7 @@ head 的实际测试、CI 和增量独立审查为准。
 | 运行时 ownership/drain | PASS；Knowledge API 全请求持 permit，摄取 worker 同受 guard 控制 |
 | Ollama 模型固定身份与 1024 维 | PASS；`RealOllamaAdmissionTests`，模型 `qwen3-embedding:0.6b`，1024 维 |
 | 真实中英文检索质量 | PASS；英文 warranty 与中文售后工单均 Top-1 |
-| 热查询/冷启动/20 Chunk 延迟 | PASS；最终 Head 待复跑；上一精确 CI Head `1ee8dc4` 为 71ms / 1,221ms / 1,756ms（目标 3s / 30s / 120s） |
+| 热查询/冷启动/20 Chunk 延迟 | PASS；精确 CI Head `db8c3bd` 为 35ms / 1,335ms / 999ms（目标 3s / 30s / 120s） |
 | CPU-only、动态内存与非 OOM | PASS；观测峰值 1.24 GiB；`OOMKilled=false`，无 GPU 设备 |
 | Compose internal 网络与外网隔离 | PASS；external egress 不可达，internal Ollama 可达，无宿主端口映射 |
 | 取消/超时/实际退出 | FAIL-CLOSED；传输超时/中断封闭当前进程推理槽，候选保持 `PROCESSING`，需受控重启恢复；不宣称 Ollama 实际退出 |
@@ -44,14 +44,14 @@ head 的实际测试、CI 和增量独立审查为准。
 - 首次全量后端：`Tests run: 234, Failures: 0, Errors: 3, Skipped: 3`；其中 2 项为宿主未安装
   `pg_dump`，1 项为新增容量拒绝暴露的旧并发测试排队假设。后续隔离镜像
   `PostgresBackupRestoreTests` PASS，并发存储上限测试保留硬断言并 PASS。
-- 上一精确 Head CI `49016933557`：Build & Test `236/0/0/3`，PostgreSQL
+- 精确 Head CI `49019782017`：Build & Test `239/0/0/3`，PostgreSQL
   Backup/Restore `8/8`、`28/28`，Fake/Stub E2E PASS，Real Ollama `1/1`。
 - 本轮新增阻断修复回归：当前定向 `3/3 PASS`，覆盖写库前容量预留拒绝与数据库零副作用、
   运行任务许可释放后的队列交接不拒绝、shutdown 精确回收 running/queued 槽；前序
   `KnowledgeInferenceGateTests`、`OllamaKnowledgeEmbeddingClientTests` 与
-  `KnowledgeInferenceUncertainTests` 继续覆盖 fail-closed；最终 exact-head CI pending。
+  `KnowledgeInferenceUncertainTests` 继续覆盖 fail-closed。
 - PostgreSQL 备份安全：8/8 PASS。
-- PostgreSQL 恢复故障注入：上一精确 Head 28/28 PASS，合计 36/36；最终 Head 待复跑。
+- PostgreSQL 恢复故障注入：28/28 PASS，合计 36/36。
 - Playwright 经实际 Nginx：8/8 PASS。
 - 前端：lint PASS、Vitest 36/36、类型检查和生产构建 PASS。
 
