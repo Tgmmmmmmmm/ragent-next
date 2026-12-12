@@ -100,7 +100,11 @@ public class KnowledgeIngestionService implements ExecutionDrain {
 
 	public boolean schedule(UUID documentId, UUID versionId) {
 		ScheduledWork work = new ScheduledWork(documentId, versionId);
-		if (!accepting.get() || scheduled.putIfAbsent(versionId, work) != null) {
+		if (!accepting.get()) {
+			markFailed(documentId, versionId, "ingestion_busy");
+			return false;
+		}
+		if (scheduled.putIfAbsent(versionId, work) != null) {
 			return false;
 		}
 		try {
