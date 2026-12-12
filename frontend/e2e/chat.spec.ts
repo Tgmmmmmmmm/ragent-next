@@ -138,11 +138,16 @@ test('keeps Composer anchored and the message viewport independently scrollable'
   expect(streamingBox).not.toBeNull()
   expect(streamingBox!.y).toBeCloseTo(desktopBox!.y, 0)
 
-  await viewport.evaluate((element) => {
-    element.scrollTop = 0
-  })
+  await viewport.hover()
+  await page.mouse.wheel(0, -800)
+  await expect
+    .poll(() => viewport.evaluate((element) => element.scrollTop))
+    .toBeLessThan(100)
+  const manualScrollTop = await viewport.evaluate((element) => element.scrollTop)
   await page.waitForTimeout(400)
-  expect(await viewport.evaluate((element) => element.scrollTop)).toBe(0)
+  expect(
+    await viewport.evaluate((element) => element.scrollTop),
+  ).toBeLessThanOrEqual(manualScrollTop + 1)
 
   await page.getByTestId('stop-button').click()
   await expect(page.getByTestId('chat-status')).toHaveText(

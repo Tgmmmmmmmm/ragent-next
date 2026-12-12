@@ -268,15 +268,13 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
   }, [])
 
   useEffect(() => {
+    if (!autoScrollRef.current) {
+      return
+    }
     const viewport = conversationViewportRef.current
-    if (viewport === null || !autoScrollRef.current) {
-      return
+    if (viewport !== null) {
+      viewport.scrollTop = viewport.scrollHeight
     }
-    if (!isConversationNearBottom(viewport)) {
-      autoScrollRef.current = false
-      return
-    }
-    viewport.scrollTop = viewport.scrollHeight
   }, [messages, loadingHistory])
 
   function handleConversationScroll(event: UIEvent<HTMLDivElement>) {

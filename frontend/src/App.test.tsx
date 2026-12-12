@@ -393,13 +393,78 @@ describe('App', () => {
     )
     expect(viewport.scrollTop).toBe(100)
 
-    viewport.scrollTop = 600
+    viewport.scrollTop = 1200
     fireEvent.scroll(viewport)
+    Object.defineProperty(viewport, 'scrollHeight', {
+      configurable: true,
+      value: 2200,
+    })
     streamController?.enqueue(
       event('chunk', { runId: chatBody!.runId, sequence: 3, text: ' more' }),
     )
-    await waitFor(() => expect(viewport.scrollTop).toBe(1000))
+    await waitFor(() => expect(viewport.scrollTop).toBe(2200))
+
+    viewport.scrollTop = 100
+    fireEvent.scroll(viewport)
+    Object.defineProperty(viewport, 'scrollHeight', {
+      configurable: true,
+      value: 2800,
+    })
+    streamController?.enqueue(
+      event('chunk', { runId: chatBody!.runId, sequence: 4, text: ' kept' }),
+    )
+    await waitFor(() =>
+      expect(screen.getByTestId('assistant-message')).toHaveTextContent(
+        'Partial more kept',
+      ),
+    )
+    expect(viewport.scrollTop).toBe(100)
     streamController?.close()
+  })
+
+  it('scrolls a newly loaded long history to its latest message', async () => {
+    const history = deferred<Response>()
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input)
+      if (url === '/api/auth/me') {
+        return json({ username: 'alice' })
+      }
+      if (url === '/api/chat/nonce') {
+        return nonceResponse()
+      }
+      if (url === '/api/conversations?page=0&size=50') {
+        return conversations({ id: 'conversation-1', title: 'Long history' })
+      }
+      if (url === '/api/chat/status') {
+        return chatStatusResponse()
+      }
+      if (url === '/api/conversations/conversation-1/turns?page=0&size=50') {
+        return history.promise
+      }
+      throw new Error(`Unexpected request: ${url}`)
+    })
+
+    render(<App />)
+    const viewport = await screen.findByTestId('conversation-viewport')
+    Object.defineProperty(viewport, 'scrollHeight', {
+      configurable: true,
+      value: 2400,
+    })
+    Object.defineProperty(viewport, 'clientHeight', {
+      configurable: true,
+      value: 600,
+    })
+    history.resolve(
+      turns(
+        ...Array.from({ length: 20 }, (_, index) => ({
+          sequence: index + 1,
+          userMessage: `Synthetic question ${index + 1}`,
+          assistantMessage: `Synthetic answer ${index + 1}`,
+        })),
+      ),
+    )
+
+    await waitFor(() => expect(viewport.scrollTop).toBe(2400))
   })
 
   it('shows a bounded rejected state for a ProblemDetail', async () => {
