@@ -558,54 +558,15 @@ input:focus-visible {
 @media (max-width: 52rem) {
   .app-shell {
     grid-template-columns: 1fr;
-    grid-template-rows: minmax(0, 34dvh) minmax(0, 1fr);
-    height: 100dvh;
-    min-height: 0;
-    gap: 0.75rem;
-    padding: 0.75rem;
-    overflow: hidden;
+    height: auto;
+    min-height: 100vh;
   }
 
-  .sidebar {
-    height: 100%;
-    max-height: none;
-    overflow-y: auto;
+  .conversation-list {
+    max-height: 14rem;
   }
 
   .chat-panel {
     height: auto;
-    padding: 1rem;
-  }
-
-  .page-header {
-    max-width: none;
-    margin-bottom: 0.75rem;
-  }
-
-  .page-header p:last-child {
-    display: none;
-  }
-
-  .runtime-status {
-    max-height: 4rem;
-    margin-bottom: 0.75rem;
-    padding: 0.55rem 0.7rem;
-    overflow-y: auto;
-    gap: 0.25rem 0.7rem;
-  }
-
-  .provider-disclosure {
-    max-height: 4.5rem;
-    margin-bottom: 0.75rem;
-    padding: 0.55rem 0.7rem;
-    overflow-y: auto;
-  }
-
-  .chat-panel > .composer textarea {
-    min-height: 3.5rem;
-  }
-
-  .conversation-list {
-    max-height: 10rem;
   }
 }

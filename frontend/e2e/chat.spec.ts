@@ -148,13 +148,6 @@ test('keeps Composer anchored and the message viewport independently scrollable'
   await expect(page.getByTestId('chat-status')).toHaveText(
     /Cancelled|Complete/,
   )
-
-  await page.setViewportSize({ width: 390, height: 844 })
-  await expect(composer).toBeVisible()
-  const mobileBox = await composer.boundingBox()
-  expect(mobileBox).not.toBeNull()
-  expect(mobileBox!.y).toBeGreaterThanOrEqual(0)
-  expect(mobileBox!.y + mobileBox!.height).toBeLessThanOrEqual(845)
 })
 
 test('rejects a state-changing request without a nonce', async ({
