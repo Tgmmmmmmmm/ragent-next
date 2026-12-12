@@ -1038,9 +1038,9 @@ public class JdbcChatStore implements ChatStore {
 					jdbc.sql("""
 							insert into chat_turn_citation
 								(turn_id, citation_index, document_id, version_id, chunk_id,
-									filename, start_offset, end_offset, evidence_text)
+									filename, start_offset, end_offset)
 							values (:turnId, :index, :documentId, :versionId, :chunkId,
-								:filename, :startOffset, :endOffset, :text)
+								:filename, :startOffset, :endOffset)
 							""")
 						.param("turnId", turnId)
 						.param("index", persisted.index())
@@ -1050,7 +1050,6 @@ public class JdbcChatStore implements ChatStore {
 						.param("filename", citation.filename())
 						.param("startOffset", citation.startOffset())
 						.param("endOffset", citation.endOffset())
-						.param("text", citation.text())
 						.update();
 				}
 			}

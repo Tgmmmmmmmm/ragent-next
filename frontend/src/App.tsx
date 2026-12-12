@@ -1187,6 +1187,12 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
               to {runtime?.provider ?? 'the configured Provider'}. Do not submit
               sensitive information, private documents, or real business records.
               Keyword filtering cannot reliably identify every sensitive input.
+              {selectedPurpose === 'RAG' && (
+                <>
+                  {' '}The retrieved original text from the selected knowledge base
+                  will also be sent to the Provider.
+                </>
+              )}
             </p>
             {modelStatus && modelStatus.authorizationState !== 'ACTIVE' && (
               <p className="error-message" role="alert">
@@ -1260,7 +1266,7 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
                   item.state === 'complete' &&
                   item.citations &&
                   item.citations.length > 0 && (
-                    <ol className="citation-list" aria-label="Answer sources">
+                    <ul className="citation-list" aria-label="Answer sources">
                       {item.citations.map((citation) => (
                         <li key={`${citation.index}-${citation.chunkId}`}>
                           [{citation.index}] {citation.filename} at characters{' '}
@@ -1274,7 +1280,7 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
                             : ''}
                         </li>
                       ))}
-                    </ol>
+                    </ul>
                   )}
               </article>
             ))}

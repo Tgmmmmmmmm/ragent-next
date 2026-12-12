@@ -639,6 +639,13 @@ describe('App', () => {
     expect(
       screen.getByText(/This message and the selected earlier successful turns/),
     ).toBeVisible()
+    expect(screen.queryByText(/retrieved original text/)).not.toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText('New conversation type'), {
+      target: { value: 'RAG' },
+    })
+    expect(
+      screen.getByText(/retrieved original text from the selected knowledge base/),
+    ).toBeVisible()
     expect(screen.queryByRole('checkbox')).not.toBeInTheDocument()
     expect(
       screen.getByText(/Each send requires the explicit/),
@@ -1150,10 +1157,10 @@ describe('App', () => {
     let createBody: { purpose: string; knowledgeBaseId: string } | undefined
     let chatBody: ReturnType<typeof requestJson> | undefined
     const citation = {
-      index: 1,
-      documentId: 'document-1',
-      versionId: 'version-1',
-      chunkId: 'chunk-1',
+      index: 2,
+      documentId: '44444444-4444-4444-8444-444444444444',
+      versionId: '55555555-5555-4555-8555-555555555555',
+      chunkId: '66666666-6666-4666-8666-666666666666',
       filename: 'refund.md',
       startOffset: 0,
       endOffset: 42,
@@ -1194,7 +1201,7 @@ describe('App', () => {
         chatBody = requestJson(init)
         return completedStream(
           chatBody.runId,
-          'Refund answer [1].',
+          'Refund answer [2].',
           [citation],
         )
       }
@@ -1228,7 +1235,10 @@ describe('App', () => {
       }),
     )
     expect(screen.getByLabelText('Answer sources')).toHaveTextContent(
-      '[1] refund.md at characters 0–42',
+      '[2] refund.md at characters 0–42',
+    )
+    expect(screen.getByLabelText('Answer sources')).not.toHaveTextContent(
+      '1. [2]',
     )
   })
 })

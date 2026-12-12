@@ -230,6 +230,23 @@ class RestoreVerificationServiceTests {
 	}
 
 	@Test
+	void acceptsPostgresRestoredPurposeConstraintDefinition() {
+		Fixture fixture = fixture("restored_rag_purpose_definition");
+		fixture.jdbc().sql("""
+				alter table conversation drop constraint conversation_purpose_valid
+				""").update();
+		fixture.jdbc().sql("""
+				alter table conversation
+					add constraint conversation_purpose_valid
+					check (purpose::text = any (
+						array['CHAT'::character varying::text, 'RAG'::character varying::text]
+					))
+				""").update();
+
+		assertThat(fixture.service().verifyCurrent()).contains("ragChat=PASS");
+	}
+
+	@Test
 	void rejectsMissingRagCitationIndex() {
 		Fixture fixture = fixture("missing_rag_citation_index");
 		fixture.jdbc().sql("drop index chat_turn_citation_document_idx").update();
@@ -238,6 +255,31 @@ class RestoreVerificationServiceTests {
 			.isInstanceOf(IllegalStateException.class)
 			.hasMessageContaining(
 					"missing RAG index: chat_turn_citation_document_idx");
+	}
+
+	@Test
+	void rejectsRagGrantDefaultThatEnablesNewGrants() {
+		Fixture fixture = fixture("rag_grant_default");
+		fixture.jdbc().sql("""
+				alter table live_grant alter column rag_allowed set default true
+				""").update();
+
+		assertThatThrownBy(fixture.service()::verifyCurrent)
+			.isInstanceOf(IllegalStateException.class)
+			.hasMessageContaining("invalid RAG default: live_grant.rag_allowed");
+	}
+
+	@Test
+	void rejectsPersistedCitationEvidenceText() {
+		Fixture fixture = fixture("rag_citation_evidence_text");
+		fixture.jdbc().sql("""
+				alter table chat_turn_citation add column evidence_text text
+				""").update();
+
+		assertThatThrownBy(fixture.service()::verifyCurrent)
+			.isInstanceOf(IllegalStateException.class)
+			.hasMessageContaining(
+					"forbidden RAG column: chat_turn_citation.evidence_text");
 	}
 
 	@Test

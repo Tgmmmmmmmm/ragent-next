@@ -677,7 +677,15 @@ try {
         -Mutation @'
 drop trigger live_grant_revocation_guard on live_grant;
 alter table live_grant drop constraint live_grant_revocation_fact;
+alter table live_grant drop column rag_allowed;
 alter table live_grant drop column revoked_at;
+drop table chat_turn_citation;
+alter table conversation drop constraint conversation_knowledge_owner_fk;
+alter table conversation drop constraint conversation_purpose_valid;
+alter table conversation drop constraint conversation_purpose_binding;
+drop index conversation_knowledge_base_idx;
+alter table conversation drop column knowledge_base_id;
+alter table conversation drop column purpose;
 drop table knowledge_chunk;
 alter table knowledge_document drop constraint knowledge_document_active_version_fk;
 drop table knowledge_document_version;
@@ -692,6 +700,17 @@ select (select max(version) from flyway_schema_history where success) = '4'
         where table_schema = 'public' and table_name = 'live_grant'
             and column_name = 'revoked_at'
     )
+    and not exists (
+        select 1 from information_schema.columns
+        where table_schema = 'public' and table_name = 'live_grant'
+            and column_name = 'rag_allowed'
+    )
+    and not exists (
+        select 1 from information_schema.columns
+        where table_schema = 'public' and table_name = 'conversation'
+            and column_name in ('purpose', 'knowledge_base_id')
+    )
+    and to_regclass('public.chat_turn_citation') is null
     and to_regclass('public.knowledge_base') is null;
 '@
     Test-Case -Name 'V4 backup is rejected instead of reported as V8' -Body {
@@ -709,6 +728,17 @@ select (select max(version) from flyway_schema_history where success) = '4'
         where table_schema = 'public' and table_name = 'live_grant'
             and column_name = 'revoked_at'
     )
+    and not exists (
+        select 1 from information_schema.columns
+        where table_schema = 'public' and table_name = 'live_grant'
+            and column_name = 'rag_allowed'
+    )
+    and not exists (
+        select 1 from information_schema.columns
+        where table_schema = 'public' and table_name = 'conversation'
+            and column_name in ('purpose', 'knowledge_base_id')
+    )
+    and to_regclass('public.chat_turn_citation') is null
     and to_regclass('public.knowledge_base') is null;
 '@
     }

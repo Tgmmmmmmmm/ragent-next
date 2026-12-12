@@ -27,6 +27,13 @@ class RagCitationPolicyTests {
 	@Test
 	void rejectsInventedIndexesAndExternalUrls() {
 		assertThat(RagCitationPolicy.validate("Invented [3]", List.of(first)).valid()).isFalse();
+		assertThat(RagCitationPolicy.validate("Supported [1], invented [0]", List.of(first)).valid())
+			.isFalse();
+		assertThat(RagCitationPolicy.validate("Supported [1], invented [-1]", List.of(first)).valid())
+			.isFalse();
+		assertThat(RagCitationPolicy.validate("Supported [1], invented [note]", List.of(first)).valid())
+			.isFalse();
+		assertThat(RagCitationPolicy.validate("Supported [1", List.of(first)).valid()).isFalse();
 		assertThat(RagCitationPolicy.validate("See https://example.test [1]", List.of(first)).valid())
 			.isFalse();
 		assertThat(RagCitationPolicy.validate("No citation", List.of(first)).valid()).isFalse();

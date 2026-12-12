@@ -98,6 +98,7 @@ class KnowledgeMigrationTests {
 			.param("now", now)
 			.update();
 		UUID legacyGrantId = UUID.randomUUID();
+		String legacyGrantLabel = "synthetic-legacy";
 		jdbc.sql("""
 				insert into live_grant
 					(id, grant_key, environment, provider, model, data_policy, state,
@@ -113,7 +114,7 @@ class KnowledgeMigrationTests {
 					:now, :now)
 				""")
 			.param("id", legacyGrantId)
-			.param("grantKey", "legacy-before-v8")
+			.param("grantKey", legacyGrantLabel)
 			.param("now", now)
 			.param("expiresAt", Timestamp.from(Instant.now().plusSeconds(3600)))
 			.update();
@@ -127,6 +128,13 @@ class KnowledgeMigrationTests {
 		assertThat(jdbc.sql("select to_regclass('public.knowledge_chunk') is not null")
 			.query(Boolean.class)
 			.single()).isTrue();
+		assertThat(jdbc.sql("""
+				select count(*) from information_schema.columns
+				where table_schema = 'public' and table_name = 'chat_turn_citation'
+					and column_name = 'evidence_text'
+				""")
+			.query(Long.class)
+			.single()).isZero();
 		assertThat(jdbc.sql("select to_regclass('public.knowledge_base') is not null")
 			.query(Boolean.class)
 			.single()).isTrue();

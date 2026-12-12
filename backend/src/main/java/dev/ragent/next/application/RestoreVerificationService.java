@@ -162,10 +162,11 @@ public class RestoreVerificationService {
 		requireTable("chat_turn_citation");
 		requireColumns("chat_turn_citation",
 				Set.of("turn_id", "citation_index", "document_id", "version_id", "chunk_id",
-						"filename", "start_offset", "end_offset", "evidence_text"));
+						"filename", "start_offset", "end_offset"));
 		requireRagColumn("conversation", "purpose", "character varying", false);
 		requireRagColumn("conversation", "knowledge_base_id", "uuid", true);
 		requireRagColumn("live_grant", "rag_allowed", "boolean", false);
+		requireRagDefault("live_grant", "rag_allowed", "false", "'false'::boolean");
 		requireRagColumn("chat_turn_citation", "turn_id", "bigint", false);
 		requireRagColumn("chat_turn_citation", "citation_index", "integer", false);
 		requireRagColumn("chat_turn_citation", "document_id", "uuid", false);
@@ -174,9 +175,10 @@ public class RestoreVerificationService {
 		requireRagColumn("chat_turn_citation", "filename", "character varying", false);
 		requireRagColumn("chat_turn_citation", "start_offset", "integer", false);
 		requireRagColumn("chat_turn_citation", "end_offset", "integer", false);
-		requireRagColumn("chat_turn_citation", "evidence_text", "text", false);
+		requireRagColumnAbsent("chat_turn_citation", "evidence_text");
 		requireRagConstraint("conversation", "conversation_purpose_valid", "c",
-				"CHECK (purpose::text = ANY (ARRAY['CHAT'::character varying, 'RAG'::character varying]::text[]))");
+				"CHECK (purpose::text = ANY (ARRAY['CHAT'::character varying, 'RAG'::character varying]::text[]))",
+				"CHECK (purpose::text = ANY (ARRAY['CHAT'::character varying::text, 'RAG'::character varying::text]))");
 		requireRagConstraint("conversation", "conversation_purpose_binding", "c",
 				"CHECK (purpose::text = 'CHAT'::text AND knowledge_base_id IS NULL OR purpose::text = 'RAG'::text)");
 		requireRagConstraint("conversation", "conversation_knowledge_owner_fk", "f",
@@ -189,8 +191,6 @@ public class RestoreVerificationService {
 				"CHECK (citation_index >= 1 AND citation_index <= 5)");
 		requireRagConstraint("chat_turn_citation", "chat_turn_citation_offsets_valid", "c",
 				"CHECK (start_offset >= 0 AND end_offset > start_offset)");
-		requireRagConstraint("chat_turn_citation", "chat_turn_citation_text_not_blank", "c",
-				"CHECK (btrim(evidence_text) <> ''::text)");
 		requireRagIndex("conversation_knowledge_base_idx",
 				"CREATE INDEX conversation_knowledge_base_idx ON public.conversation USING btree (knowledge_base_id) WHERE (knowledge_base_id IS NOT NULL)");
 		requireRagIndex("chat_turn_citation_document_idx",
@@ -581,6 +581,42 @@ public class RestoreVerificationService {
 
 	private void requireColumn(String table, String column, String dataType, boolean nullable) {
 		requireColumnForArea("Knowledge", table, column, dataType, nullable);
+	}
+
+	private void requireRagDefault(String table, String column, String... expectedDefaults) {
+		String actual = jdbc.sql("""
+				select coalesce(column_default, '')
+				from information_schema.columns
+				where table_schema = 'public' and table_name = :table and column_name = :column
+				""")
+			.param("table", table)
+			.param("column", column)
+			.query(String.class)
+			.optional()
+			.orElseThrow(() -> new IllegalStateException(
+					"Restored database is missing RAG column: " + table + "." + column));
+		if (java.util.Arrays.stream(expectedDefaults)
+			.noneMatch(expected -> expected.equals(actual.strip()))) {
+			throw new IllegalStateException(
+					"Restored database has an invalid RAG default: " + table + "." + column);
+		}
+	}
+
+	private void requireRagColumnAbsent(String table, String column) {
+		boolean exists = jdbc.sql("""
+				select exists (
+					select 1 from information_schema.columns
+					where table_schema = 'public' and table_name = :table and column_name = :column
+				)
+				""")
+			.param("table", table)
+			.param("column", column)
+			.query(Boolean.class)
+			.single();
+		if (exists) {
+			throw new IllegalStateException(
+					"Restored database contains forbidden RAG column: " + table + "." + column);
+		}
 	}
 
 	private void requireRagColumn(String table, String column, String dataType, boolean nullable) {

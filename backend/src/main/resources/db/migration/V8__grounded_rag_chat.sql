@@ -29,14 +29,11 @@ create table chat_turn_citation (
     filename varchar(255) not null,
     start_offset integer not null,
     end_offset integer not null,
-    evidence_text text not null,
     primary key (turn_id, citation_index),
     constraint chat_turn_citation_index_bounded
         check (citation_index between 1 and 5),
     constraint chat_turn_citation_offsets_valid
-        check (start_offset >= 0 and end_offset > start_offset),
-    constraint chat_turn_citation_text_not_blank
-        check (btrim(evidence_text) <> '')
+        check (start_offset >= 0 and end_offset > start_offset)
 );
 
 create index chat_turn_citation_document_idx

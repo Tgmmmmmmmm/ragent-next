@@ -10,7 +10,7 @@ import java.util.regex.Pattern;
 
 final class RagCitationPolicy {
 
-	private static final Pattern CITATION = Pattern.compile("\\[([1-9][0-9]*)]");
+	private static final Pattern CITATION = Pattern.compile("\\[([^\\]\\r\\n]{1,32})]");
 
 	private RagCitationPolicy() {
 	}
@@ -23,9 +23,13 @@ final class RagCitationPolicy {
 		Map<Integer, RagEvidence> indexes = new LinkedHashMap<>();
 		Matcher matcher = CITATION.matcher(answer);
 		while (matcher.find()) {
+			String token = matcher.group(1);
+			if (!token.matches("[1-9][0-9]*")) {
+				return Result.invalid();
+			}
 			int index;
 			try {
-				index = Integer.parseInt(matcher.group(1));
+				index = Integer.parseInt(token);
 			}
 			catch (NumberFormatException exception) {
 				return Result.invalid();
@@ -34,6 +38,10 @@ final class RagCitationPolicy {
 				return Result.invalid();
 			}
 			indexes.putIfAbsent(index, evidence.get(index - 1));
+		}
+		String withoutCitations = matcher.replaceAll("");
+		if (withoutCitations.indexOf('[') >= 0 || withoutCitations.indexOf(']') >= 0) {
+			return Result.invalid();
 		}
 		if (indexes.isEmpty()) {
 			if ("INSUFFICIENT_EVIDENCE".equals(answer.strip())) {

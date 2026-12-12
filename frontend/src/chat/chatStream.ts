@@ -464,29 +464,43 @@ function parseCitations(value: unknown): ChatCitation[] {
   if (!Array.isArray(value)) {
     throw protocolError('The Chat response contained invalid citations.', true)
   }
+  const indexes = new Set<number>()
+  const uuid =
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
   return value.map((item) => {
+    const citation = item as Partial<ChatCitation>
     if (
       typeof item !== 'object' ||
       item === null ||
-      !Number.isInteger((item as { index?: unknown }).index) ||
-      typeof (item as { documentId?: unknown }).documentId !== 'string' ||
-      typeof (item as { versionId?: unknown }).versionId !== 'string' ||
-      typeof (item as { chunkId?: unknown }).chunkId !== 'string' ||
-      typeof (item as { filename?: unknown }).filename !== 'string' ||
-      !Number.isInteger((item as { startOffset?: unknown }).startOffset) ||
-      !Number.isInteger((item as { endOffset?: unknown }).endOffset)
+      !Number.isInteger(citation.index) ||
+      citation.index! < 1 ||
+      citation.index! > 5 ||
+      indexes.has(citation.index!) ||
+      typeof citation.documentId !== 'string' ||
+      !uuid.test(citation.documentId) ||
+      typeof citation.versionId !== 'string' ||
+      !uuid.test(citation.versionId) ||
+      typeof citation.chunkId !== 'string' ||
+      !uuid.test(citation.chunkId) ||
+      typeof citation.filename !== 'string' ||
+      citation.filename.trim() === '' ||
+      citation.filename.length > 255 ||
+      !Number.isInteger(citation.startOffset) ||
+      citation.startOffset! < 0 ||
+      !Number.isInteger(citation.endOffset) ||
+      citation.endOffset! <= citation.startOffset!
     ) {
       throw protocolError('The Chat response contained invalid citations.', true)
     }
-    const citation = item as ChatCitation
+    indexes.add(citation.index!)
     return {
-      index: citation.index,
+      index: citation.index!,
       documentId: citation.documentId,
       versionId: citation.versionId,
       chunkId: citation.chunkId,
       filename: citation.filename,
-      startOffset: citation.startOffset,
-      endOffset: citation.endOffset,
+      startOffset: citation.startOffset!,
+      endOffset: citation.endOffset!,
     }
   })
 }
