@@ -732,7 +732,9 @@ Live 未获验证不得宣称正式 Reliable Chat 已完成。
 ## v0.3.0 Basic RAG（Chat 必要增量）
 
 第六轮设计 Rev.1 已获维护者批准；RAG 权威合同集中在 [RAG](RAG.md)，本节只记录 Chat 侧
-必要增量与边界。RAG-01–12 全部 NOT_RUN，F-14–F-17 全部 NOT_STARTED。
+必要增量与边界。设计批准时 RAG-01–12 全部 NOT_RUN、F-14–F-17 全部 NOT_STARTED；
+当前任务状态以 [ROADMAP](../ROADMAP.md) 与实际 Issue/PR 为准（F-14 本地准入见
+[F-14-ADMISSION](../F-14-ADMISSION.md)）。
 
 - 用途 CHAT/RAG 与既有 FAKE/STUB/LIVE 运行模式正交，不新增 ChatMode；RAG 会话固定绑定
   一个知识库，用户新建会话时显式选择用途。

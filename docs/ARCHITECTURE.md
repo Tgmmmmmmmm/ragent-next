@@ -186,7 +186,7 @@ shutdown deadline。许可未在时限内静默时保持新准入关闭、尽力
 advisory lock（T1）→ 账户记录 → Conversation/Run → Grant → Attempt；T4 收尾不使用
 本地执行读取许可，也不依赖新准入。
 
-## v0.3.0 已批准架构合同（第六轮 Rev.1 / F-14–F-17 NOT_STARTED / RAG-01–12 NOT_RUN）
+## v0.3.0 已批准架构合同（第六轮 Rev.1）
 
 保持模块化单体、单应用实例、单 Maven 后端与独立前端工程；Java 21 / Spring MVC /
 Security、同源 REST + POST SSE、Compose、本地 PostgreSQL 17 / JDBC / Flyway 全部延续。
@@ -221,8 +221,9 @@ Security、同源 REST + POST SSE、Compose、本地 PostgreSQL 17 / JDBC / Flyw
 - 候选部署拓扑：浏览器 → Spring 应用 → PG17+pgvector 与 internal CPU-only Ollama；
   生成沿用现有受限 Gateway → DeepSeek，默认出站关闭。仅新增 pgvector 与 Ollama 两项
   主要基础设施；不新增 Redis/MQ、MinIO/Milvus、通用 Job/Model/Workflow/Vector 平台或
-  评测服务。两项候选均未通过准入，准入项、候选参数与可用性目标见 [RAG](design/RAG.md)；
-  版本与 digest 准入后锁定。
+  评测服务。pgvector 已完成 F-14 本地准入（未合并，见
+  [F-14-ADMISSION](../F-14-ADMISSION.md)），Ollama 尚未准入；准入项、候选参数与
+  可用性目标见 [RAG](design/RAG.md)；版本与 digest 准入后锁定。
 
 ## 演进约束
 
@@ -237,7 +238,7 @@ Security、同源 REST + POST SSE、Compose、本地 PostgreSQL 17 / JDBC / Flyw
   数据库约束和短事务保护一致性，不在外部调用中持长事务。不修改已发布 migration；
   真实 PG 验证约束/并发。单实例、重启未知结果不盲重发；持久预算保守预留、
   usage/费用未知不当零。
-- v0.3.0 Basic RAG 已批准设计（第六轮 Rev.1）：pgvector 与 CPU-only Ollama 为技术候选，Qwen3-Embedding-0.6B 优先准入，准入后锁定版本与 digest；先建立精确检索基线，不引入 ANN。文件名不作路径，资源有界，授权过滤必须进入数据库检索条件，并在证据发送至外部模型前完成；版本激活原子；撤权按 D8 定义的派发准入与成功提交事务竞争语义生效；迟到摄取不得复活删除文档；来源可定位。F-14–F-17 未启动，RAG-01–12 未运行。
+- v0.3.0 Basic RAG 已批准设计（第六轮 Rev.1）：pgvector 与 CPU-only Ollama 为技术候选，Qwen3-Embedding-0.6B 优先准入，准入后锁定版本与 digest；先建立精确检索基线，不引入 ANN。文件名不作路径，资源有界，授权过滤必须进入数据库检索条件，并在证据发送至外部模型前完成；版本激活原子；撤权按 D8 定义的派发准入与成功提交事务竞争语义生效；迟到摄取不得复活删除文档；来源可定位。pgvector 已完成 F-14 本地准入（未合并，见 [F-14-ADMISSION](../F-14-ADMISSION.md)）；F-15–F-17 未启动，版本级 RAG-01–12 以实际验收证据为准。
 
 v0.4.0 根据实验结果评估混合检索、RRF、Rerank、ANN 等能力，不预先承诺全部纳入。详细合同见 [RAG](design/RAG.md)。
 

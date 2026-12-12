@@ -46,8 +46,10 @@ PR #33 已合并到 main `dd85adbd0adddb3f307f1bf4dc9dc3a60611f4f3`，发布后 
 
 v0.3.0 Basic RAG 第六轮最终设计审批稿 Rev.1 已获维护者整体批准
 （`ROUND_6_DESIGN_APPROVED`）：接受产品范围、D1–D10、F-14–F-17、RAG-01–12 验收、
-最小技术准入与候选参数。pgvector 与 CPU-only Ollama 固定 Embedding 技术候选尚未通过
-准入；全部新增验收为 `NOT_RUN`，F-14–F-17 均为 `NOT_STARTED`。详细合同见
+最小技术准入与候选参数。设计批准时两项技术候选均未通过准入，全部新增验收为
+`NOT_RUN`，F-14–F-17 均为 `NOT_STARTED`。pgvector 已随 F-14 完成本地准入
+（未合并，见 [F-14-ADMISSION](F-14-ADMISSION.md)）；
+Ollama 尚未准入。实际任务状态以 Issue/PR 为准。详细合同见
 [RAG](design/RAG.md)。
 
 | ID | 状态 / 前置 | 任务与退出条件 |
@@ -59,16 +61,19 @@ v0.3.0 Basic RAG 第六轮最终设计审批稿 Rev.1 已获维护者整体批�
 | F-05 | DONE | 独立取消与生命周期：Cancel API、Stop/Stopping、完整终态竞争、物理 worker 退出和容量恢复、历史一致性、前端异步隔离、安全负例及真实 E2E 已合并；精确 main CI 通过。 |
 | F-06 | DONE / v0.0.2 RELEASED | 版本验收与发布准备：完整 LOCAL 与适用 FIRST 回归，依赖漏洞/许可/秘密门禁，精确源码与构建输入，实际制品、逐文件 SHA-256、独立加载和真实 Nginx 验证。Tag/Release 已单独批准并发布；未部署。 |
 | F-07 | DONE | 框架准入与最小模型边界：已淘汰 Spring AI 2.1.0，确定 WebClient + Reactor Netty；统一 Fake 与 Adapter 的 ChatService、Store、执行和 SSE 路径，完成明确终止、无重试、不可重置 deadline、有界读取、取消与真实 transport 退出及适用错误映射。已合并到 main `c6e405407420a0cc68768c26272f5da6d3d18945`。 |
-| F-08 | DONE | 受控 Minimal Chat：Fake 默认、Stub 和显式 fail-closed Live 模式、安全拓扑、只读 secret、固定合成 fixture、预算、取消/超时、UI 模式和 usage 已合并；Stub via Nginx、物理请求计数及外网隔离通过，精确 PR CI 与增量独立审查通过。真实 Live 未启动，MIN-11 未运行。 |
+| F-08 | DONE | 受控 Minimal Chat：Fake 默认、Stub 和显式 fail-closed Live 模式、安全拓扑、只读 secret、固定合成 fixture、预算、取消/超时、UI 模式和 usage 已合并；Stub via Nginx、物理请求计数及外网隔离通过，精确 PR CI 与增量独立审查通过。真实 Live 未启动（MIN-11 由 F-09 完成并 PASS）。 |
 | F-09 | DONE / v0.1.0 RELEASED | 正式验收与发布：FIRST/LOCAL/MIN-01–12 完成，受控 DeepSeek Live 与平台记录确认，v0.1.0 Release 已发布；未部署。实际供应商账单金额保持 `UNCONFIRMED`。 |
 | F-10 | DONE | 认证与持久聊天基础已从 PR #27/审查 Head `2532059710bac6de88a9e05e6a43190b0612d089` 合并；提供 Spring Security Session、账户隔离、PostgreSQL 持久 Conversation/Run/Turn、认证会话管理和持久结果查询。 |
 | F-11 | DONE | PR #29 已合并到 main `b5ce4fdc79df6910a00c9e974a8140db858f1421`；提供持久 Attempt、T1–T4、派发前预留、known/unknown 费用、幂等结算、单实例和重启恢复。 |
 | F-12 | DONE | Reliable Chat 产品化：持久产品授权、单一真实执行路径、自由文本、安全 Markdown、代码复制、重命名、预算展示、资源参数、上下文隔离、V4/V5 迁移和备份恢复；已通过 PR #31 合并到 main `311e00b85c3c5a26ffcf7c12dcea2efee15698ec`。 |
 | F-13 | DONE / v0.2.0 RELEASED | 正式验收与发布：完整 REL、适用历史回归、独立审查、专项 Live、精确 Main 与实际制品。REL-01–11 非 Live PASS；REL-12 Live 场景 PASS；PR #33 已合并到 main `dd85adbd0adddb3f307f1bf4dc9dc3a60611f4f3`，发布后 CI `48923769004` 5/5 PASS；v0.2.0 Tag/Release 已发布，未部署。 |
-| F-14 | NOT_STARTED | Knowledge Foundation：pgvector 准入、Knowledge 数据模型、知识库、文件上传/原文查看及权限隔离；交付用户管理文档能力。 |
+| F-14 | IN_PROGRESS（未合并） | Knowledge Foundation：pgvector 准入、Knowledge 数据模型、知识库、文件上传/原文查看及权限隔离；交付用户管理文档能力。 |
 | F-15 | NOT_STARTED | Ingestion & Retrieval：Ollama 准入、分块、真实 Embedding、原子激活、更新删除、授权检索与恢复；交付真实语义检索，开始固定 Eval 数据集。 |
 | F-16 | NOT_STARTED | Grounded RAG Chat：RAG 会话、固定 Workflow、引用拒答、执行生命周期、产品授权、前端体验及回答质量验证；交付完整证据问答。 |
 | F-17 | NOT_STARTED | Basic RAG Release：完整 RAG-01–12、固定 Eval、适用历史回归、实际备份恢复、专项 Live、独立审查、精确候选及正式制品。 |
+
+F-14–F-17 与 RAG-01–12 的状态随 Issue/PR 与验收证据更新；上表为最近一次文档同步时的
+实际状态，不构成实施或操作授权。
 
 F-01 是短准备工作，不是 Bootstrap 版本。初始仓库尚未存在时允许经明确授权提交并推送基线；首个代码任务采用分支与 PR。没有远端/CI 时如实记录缺口并请求明确替代方案，不能以长期本地闭门开发代替计划。F-04 开工前已先合并 v0.0.2 文档交接；v0.1.0 文档交接合并只形成 F-07 进入门禁，不构成框架试验、代码实施、依赖引入、Live、验收、合并或发布授权。即使文档合同已同步，仍须维护者另行授权 F-07。
 
@@ -129,7 +134,7 @@ F-01 是短准备工作，不是 Bootstrap 版本。初始仓库尚未存在时�
   当期验收、适用历史回归、实际运行制品和有界真实 Live 证据；必需 FAIL/NOT_RUN 阻断
   发布；合并、发布与部署仍分别单独批准。
 
-### v0.3.0 已批准合同基线（第六轮 Rev.1；F-14–F-17 NOT_STARTED，RAG-01–12 NOT_RUN）
+### v0.3.0 已批准合同基线（第六轮 Rev.1；设计批准时 F-14–F-17 NOT_STARTED、RAG-01–12 NOT_RUN）
 
 - 已批准合同 D1–D10：D1 知识权限与数据政策（账户私有知识库、服务端所有权授权、授权
   过滤进入数据库检索条件；合成数据与明确授权的非敏感公开资料，私有/敏感禁止）；D2
@@ -144,7 +149,8 @@ F-01 是短准备工作，不是 Bootstrap 版本。初始仓库尚未存在时�
   能引用给定编号、非法引用不得成为正式成功回答、无证据拒答是合法成功）；D8 更新删除
   撤权与历史（历史引用保留旧版本、删除不开放旧原文、撤权竞争语义、迟到摄取不得复活）；
   D9 Live 授权与费用（复用 T1–T4/UNKNOWN/冻结/不可逆撤销，单一 ACTIVE Grant 增加明确
-  RAG 用途，继续共用 `product-global`）；D10 资源边界（初始候选参数表，待实测核定）。
+  RAG 用途，继续共用 `product-global`）；D10 资源边界（普通情况预估，非硬上限，待实测
+  核定）。
   详细合同以 [RAG](design/RAG.md) 为准。
 - 最小技术准入：pgvector（PG17 兼容、V1–V5 前向迁移、JDBC 向量查询/事务、实际备份
   恢复、版本锁定）与 Ollama（CPU-only 加载、固定模型身份/digest、检索质量、OOM、
@@ -155,9 +161,9 @@ F-01 是短准备工作，不是 Bootstrap 版本。初始仓库尚未存在时�
   回答正确率 ≥85%、无答案拒答率 ≥90%，准入阶段核定；报告分子、分母与失败案例，安全及
   数据完整性用确定性硬门禁。
 - 顺序任务 F-14 → F-17，每个任务一个 Issue、一个任务分支、一个聚焦 PR，按风险独立
-  审查；技术准入嵌入实际任务，不额外建设平台。RAG-01–12 全部 NOT_RUN；候选参数未核定
-  不冻结，现有 Chat 已批准参数不随意扩大；合并、发布、部署、真实外部模型调用分别单独
-  批准。
+  审查；技术准入嵌入实际任务，不额外建设平台。版本级 RAG-01–12 以实际验收证据为准
+  （设计批准时全部 NOT_RUN）；候选参数未核定不冻结，现有 Chat 已批准参数不随意扩大；
+  合并、发布、部署、真实外部模型调用分别单独批准。
 
 ## 3. 引入时间表（阶段，不是日历工期）
 
