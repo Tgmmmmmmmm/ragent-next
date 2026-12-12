@@ -10,9 +10,11 @@ import java.util.UUID;
 import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.Semaphore;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import jakarta.annotation.PostConstruct;
 import jakarta.annotation.PreDestroy;
@@ -41,6 +43,9 @@ public class KnowledgeIngestionService implements ExecutionDrain {
 	private final RuntimeExecutionGuard ownership;
 	private final Clock clock;
 	private final ThreadPoolExecutor executor;
+	private final Semaphore availableSlots = new Semaphore(MAX_PENDING_INGESTIONS + 1, true);
+	private final AtomicInteger activeReservations = new AtomicInteger();
+	private final Object reservationMonitor = new Object();
 	private final ConcurrentHashMap<UUID, ScheduledWork> scheduled = new ConcurrentHashMap<>();
 	private final AtomicBoolean accepting = new AtomicBoolean(true);
 	private final AtomicBoolean shutdownRequested = new AtomicBoolean();
@@ -99,12 +104,31 @@ public class KnowledgeIngestionService implements ExecutionDrain {
 	}
 
 	public boolean schedule(UUID documentId, UUID versionId) {
-		ScheduledWork work = new ScheduledWork(documentId, versionId);
-		if (!accepting.get()) {
+		Reservation reservation = reserve();
+		if (reservation == null) {
 			markFailed(documentId, versionId, "ingestion_busy");
 			return false;
 		}
+		return schedule(documentId, versionId, reservation);
+	}
+
+	Reservation reserve() {
+		synchronized (reservationMonitor) {
+			if (!accepting.get() || !availableSlots.tryAcquire()) {
+				return null;
+			}
+			activeReservations.incrementAndGet();
+			return new Reservation();
+		}
+	}
+
+	boolean schedule(UUID documentId, UUID versionId, Reservation reservation) {
+		if (reservation == null || !reservation.commit()) {
+			return false;
+		}
+		ScheduledWork work = new ScheduledWork(documentId, versionId, reservation);
 		if (scheduled.putIfAbsent(versionId, work) != null) {
+			reservation.releaseSlot();
 			return false;
 		}
 		try {
@@ -119,19 +143,21 @@ public class KnowledgeIngestionService implements ExecutionDrain {
 				}
 				finally {
 					scheduled.remove(versionId);
+					reservation.releaseSlot();
 				}
 			});
 			return true;
 		}
 		catch (RejectedExecutionException exception) {
 			scheduled.remove(versionId);
+			reservation.releaseSlot();
 			markFailed(documentId, versionId, "ingestion_busy");
 			return false;
 		}
 	}
 
 	public boolean hasRunningIngestion() {
-		return !scheduled.isEmpty();
+		return !scheduled.isEmpty() || activeReservations.get() > 0;
 	}
 
 	@PreDestroy
@@ -141,8 +167,17 @@ public class KnowledgeIngestionService implements ExecutionDrain {
 
 	@Override
 	public boolean shutdownAndAwait(long deadlineNanos) {
-		accepting.set(false);
+		synchronized (reservationMonitor) {
+			accepting.set(false);
+		}
 		shutdownRequested.set(true);
+		while (activeReservations.get() > 0 && System.nanoTime() < deadlineNanos) {
+			long remainingNanos = deadlineNanos - System.nanoTime();
+			if (remainingNanos <= 0 || !sleep(Duration.ofNanos(
+					Math.min(remainingNanos, Duration.ofMillis(25).toNanos())))) {
+				break;
+			}
+		}
 		if (shutdownStarted.compareAndSet(false, true)) {
 			executor.shutdownNow();
 			scheduled.values().forEach(this::markQueuedInterrupted);
@@ -158,6 +193,17 @@ public class KnowledgeIngestionService implements ExecutionDrain {
 				log.warn("Knowledge ingestion did not confirm worker exit before shutdown deadline");
 			}
 			return terminated;
+		}
+		catch (InterruptedException exception) {
+			Thread.currentThread().interrupt();
+			return false;
+		}
+	}
+
+	private boolean sleep(Duration duration) {
+		try {
+			Thread.sleep(duration);
+			return true;
 		}
 		catch (InterruptedException exception) {
 			Thread.currentThread().interrupt();
@@ -503,7 +549,32 @@ public class KnowledgeIngestionService implements ExecutionDrain {
 	private record WorkItem(UUID accountId, UUID knowledgeBaseId, String text) {
 	}
 
-	private record ScheduledWork(UUID documentId, UUID versionId) {
+	private record ScheduledWork(UUID documentId, UUID versionId, Reservation reservation) {
+	}
+
+	final class Reservation implements AutoCloseable {
+
+		private final AtomicBoolean active = new AtomicBoolean(true);
+
+		private boolean commit() {
+			if (!active.compareAndSet(true, false)) {
+				return false;
+			}
+			activeReservations.decrementAndGet();
+			return true;
+		}
+
+		private void releaseSlot() {
+			availableSlots.release();
+		}
+
+		@Override
+		public void close() {
+			if (active.compareAndSet(true, false)) {
+				activeReservations.decrementAndGet();
+				releaseSlot();
+			}
+		}
 	}
 
 	private record DocumentRow(UUID knowledgeBaseId, UUID accountId) {

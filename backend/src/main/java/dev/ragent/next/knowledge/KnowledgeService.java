@@ -124,7 +124,12 @@ public class KnowledgeService {
 	public DocumentView upload(UUID accountId, UUID knowledgeBaseId, String filename,
 			byte[] content) {
 		KnowledgeFilePolicy.ValidatedFile file = KnowledgeFilePolicy.validate(filename, content);
-		UploadResult result = transaction.execute(status -> {
+		KnowledgeIngestionService.Reservation reservation = ingestion.reserve();
+		if (reservation == null) {
+			throw ingestionBusy();
+		}
+		try {
+			UploadResult result = transaction.execute(status -> {
 			lockActiveAccount(accountId);
 			lockKnowledgeWrite();
 			lockBase(accountId, knowledgeBaseId);
@@ -175,35 +180,31 @@ public class KnowledgeService {
 				.param("now", Timestamp.from(now))
 				.update();
 			touchBase(accountId, knowledgeBaseId, now);
-			return new UploadResult(documentId, knowledgeBaseId, versionId);
-		});
-		if (!ingestion.schedule(result.documentId(), result.versionId())) {
-			compensateRejectedUpload(accountId, knowledgeBaseId, result.documentId(),
-					result.versionId());
-			throw ingestionBusy();
+			return new UploadResult(documentId, versionId);
+			});
+			if (!ingestion.schedule(result.documentId(), result.versionId(), reservation)) {
+				throw KnowledgeApiException.inferenceUnavailable();
+			}
+			return document(accountId, knowledgeBaseId, result.documentId());
 		}
-		return document(accountId, knowledgeBaseId, result.documentId());
+		finally {
+			reservation.close();
+		}
 	}
 
 	public DocumentView replace(UUID accountId, UUID knowledgeBaseId, UUID documentId,
 			String filename, byte[] content) {
 		KnowledgeFilePolicy.ValidatedFile file = KnowledgeFilePolicy.validate(filename, content);
-		ReplaceResult result = transaction.execute(status -> {
+		KnowledgeIngestionService.Reservation reservation = ingestion.reserve();
+		if (reservation == null) {
+			throw ingestionBusy();
+		}
+		try {
+			UploadResult result = transaction.execute(status -> {
 			lockActiveAccount(accountId);
 			lockKnowledgeWrite();
 			lockBase(accountId, knowledgeBaseId);
 			lockDocument(accountId, knowledgeBaseId, documentId);
-			DocumentState previous = jdbc.sql("""
-					select filename, status, active_version_id from knowledge_document
-					where id = :documentId and account_id = :accountId
-					for update
-					""")
-				.param("documentId", documentId)
-				.param("accountId", accountId)
-				.query((rs, row) -> new DocumentState(rs.getString("filename"),
-						rs.getString("status"),
-						rs.getObject("active_version_id", UUID.class)))
-				.single();
 			String latestVersionStatus = jdbc.sql("""
 					select status from knowledge_document_version
 					where document_id = :documentId
@@ -270,17 +271,16 @@ public class KnowledgeService {
 				.param("accountId", accountId)
 				.update();
 			touchBase(accountId, knowledgeBaseId, now);
-			return new ReplaceResult(new UploadResult(documentId, knowledgeBaseId, versionId),
-					previous.filename(), previous.status(), file.filename(),
-					previous.activeVersionId() == null ? "PROCESSING" : "READY");
-		});
-		UploadResult upload = result.upload();
-		if (!ingestion.schedule(upload.documentId(), upload.versionId())) {
-			compensateRejectedReplace(accountId, upload, result.previousFilename(),
-					result.previousStatus(), result.rejectedFilename(), result.rejectedStatus());
-			throw ingestionBusy();
+			return new UploadResult(documentId, versionId);
+			});
+			if (!ingestion.schedule(result.documentId(), result.versionId(), reservation)) {
+				throw KnowledgeApiException.inferenceUnavailable();
+			}
+			return document(accountId, knowledgeBaseId, result.documentId());
 		}
-		return document(accountId, knowledgeBaseId, upload.documentId());
+		finally {
+			reservation.close();
+		}
 	}
 
 	public DocumentView retryIngestion(UUID accountId, UUID knowledgeBaseId, UUID documentId) {
@@ -587,96 +587,6 @@ public class KnowledgeService {
 			.update();
 	}
 
-	private void compensateRejectedUpload(UUID accountId, UUID knowledgeBaseId, UUID documentId,
-			UUID versionId) {
-		transaction.executeWithoutResult(status -> {
-			lockActiveAccount(accountId);
-			lockKnowledgeWrite();
-			lockBase(accountId, knowledgeBaseId);
-			lockDocument(accountId, knowledgeBaseId, documentId);
-			int deleted = jdbc.sql("""
-					delete from knowledge_document
-					where id = :documentId and account_id = :accountId
-						and active_version_id is null
-						and exists (
-							select 1 from knowledge_document_version v
-							where v.id = :versionId and v.document_id = :documentId
-								and v.status = 'FAILED'
-								and v.failure_code = 'ingestion_busy'
-						)
-					""")
-				.param("documentId", documentId)
-				.param("accountId", accountId)
-				.param("versionId", versionId)
-				.update();
-			if (deleted > 1) {
-				throw new IllegalStateException("Rejected upload compensation deleted multiple documents");
-			}
-		});
-	}
-
-	private void compensateRejectedReplace(UUID accountId, UploadResult result,
-			String previousFilename, String previousStatus, String rejectedFilename,
-			String rejectedStatus) {
-		transaction.executeWithoutResult(status -> {
-			lockActiveAccount(accountId);
-			lockKnowledgeWrite();
-			lockBase(accountId, result.knowledgeBaseId());
-			lockDocument(accountId, result.knowledgeBaseId(), result.documentId());
-			CandidateState candidate = jdbc.sql("""
-					select status, failure_code, version_number
-					from knowledge_document_version
-					where id = :versionId and document_id = :documentId
-					for update
-					""")
-				.param("versionId", result.versionId())
-				.param("documentId", result.documentId())
-				.query((rs, row) -> new CandidateState(rs.getString("status"),
-						rs.getString("failure_code"), rs.getInt("version_number")))
-				.optional()
-				.orElse(null);
-			if (candidate == null || !"FAILED".equals(candidate.status())
-					|| !"ingestion_busy".equals(candidate.failureCode())) {
-				return;
-			}
-			boolean hasNewerVersion = jdbc.sql("""
-					select exists (
-						select 1 from knowledge_document_version
-						where document_id = :documentId and version_number > :versionNumber
-					)
-					""")
-				.param("documentId", result.documentId())
-				.param("versionNumber", candidate.versionNumber())
-				.query(Boolean.class)
-				.single();
-			jdbc.sql("""
-					delete from knowledge_document_version
-					where id = :versionId and document_id = :documentId
-						and status = 'FAILED' and failure_code = 'ingestion_busy'
-					""")
-				.param("versionId", result.versionId())
-				.param("documentId", result.documentId())
-				.update();
-			if (hasNewerVersion) {
-				return;
-			}
-			jdbc.sql("""
-					update knowledge_document
-					set filename = :filename, status = :status, updated_at = :now
-					where id = :documentId and account_id = :accountId
-						and filename = :rejectedFilename and status = :rejectedStatus
-					""")
-				.param("filename", previousFilename)
-				.param("status", previousStatus)
-				.param("now", Timestamp.from(clock.instant()))
-				.param("documentId", result.documentId())
-				.param("accountId", accountId)
-				.param("rejectedFilename", rejectedFilename)
-				.param("rejectedStatus", rejectedStatus)
-				.update();
-		});
-	}
-
 	private static KnowledgeApiException ingestionBusy() {
 		return KnowledgeApiException.limit("ingestion_busy",
 				"Knowledge ingestion capacity is busy; retry later.");
@@ -706,20 +616,10 @@ public class KnowledgeService {
 	private record DocumentHeader(UUID id, String filename, Instant createdAt) {
 	}
 
-	private record UploadResult(UUID documentId, UUID knowledgeBaseId, UUID versionId) {
+	private record UploadResult(UUID documentId, UUID versionId) {
 	}
 
 	private record VersionState(UUID versionId, String status) {
-	}
-
-	private record DocumentState(String filename, String status, UUID activeVersionId) {
-	}
-
-	private record ReplaceResult(UploadResult upload, String previousFilename,
-			String previousStatus, String rejectedFilename, String rejectedStatus) {
-	}
-
-	private record CandidateState(String status, String failureCode, int versionNumber) {
 	}
 
 }
