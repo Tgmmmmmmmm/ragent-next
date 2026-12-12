@@ -33,7 +33,7 @@ public class KnowledgeIngestionService implements ExecutionDrain {
 
 	private static final Logger log = LoggerFactory.getLogger(KnowledgeIngestionService.class);
 	private static final int MAX_CHUNK_INSERT_BATCH = 64;
-	private static final int MAX_PENDING_INGESTIONS = 8;
+	static final int MAX_PENDING_INGESTIONS = 8;
 
 	private final JdbcClient jdbc;
 	private final TransactionTemplate transaction;
@@ -63,7 +63,9 @@ public class KnowledgeIngestionService implements ExecutionDrain {
 		this.ownership = ownership;
 		this.clock = clock;
 		this.executor = new ThreadPoolExecutor(1, 1, 0, TimeUnit.MILLISECONDS,
-				new ArrayBlockingQueue<>(MAX_PENDING_INGESTIONS), runnable -> {
+				// One extra slot covers the interval after a task releases its permit but
+				// before the sole worker returns and dequeues the next task.
+				new ArrayBlockingQueue<>(MAX_PENDING_INGESTIONS + 1), runnable -> {
 					Thread thread = new Thread(runnable, "knowledge-ingestion");
 					thread.setDaemon(false);
 					return thread;
@@ -123,16 +125,20 @@ public class KnowledgeIngestionService implements ExecutionDrain {
 	}
 
 	boolean schedule(UUID documentId, UUID versionId, Reservation reservation) {
-		if (reservation == null || !reservation.commit()) {
+		if (reservation == null) {
 			return false;
 		}
 		ScheduledWork work = new ScheduledWork(documentId, versionId, reservation);
 		if (scheduled.putIfAbsent(versionId, work) != null) {
-			reservation.releaseSlot();
+			reservation.close();
 			return false;
 		}
 		try {
 			executor.execute(() -> {
+				if (!work.start()) {
+					scheduled.remove(versionId, work);
+					return;
+				}
 				try {
 					try (RuntimeExecutionGuard.Permit ignored = ownership.acquire()) {
 						ingest(documentId, versionId);
@@ -146,11 +152,14 @@ public class KnowledgeIngestionService implements ExecutionDrain {
 					reservation.releaseSlot();
 				}
 			});
+			if (!reservation.commit()) {
+				throw new IllegalStateException("Knowledge ingestion reservation was already released");
+			}
 			return true;
 		}
 		catch (RejectedExecutionException exception) {
 			scheduled.remove(versionId);
-			reservation.releaseSlot();
+			reservation.close();
 			markFailed(documentId, versionId, "ingestion_busy");
 			return false;
 		}
@@ -180,7 +189,13 @@ public class KnowledgeIngestionService implements ExecutionDrain {
 		}
 		if (shutdownStarted.compareAndSet(false, true)) {
 			executor.shutdownNow();
-			scheduled.values().forEach(this::markQueuedInterrupted);
+			scheduled.forEach((versionId, work) -> {
+				if (work.cancelBeforeStart()) {
+					scheduled.remove(versionId, work);
+					markQueuedInterrupted(work);
+					work.reservation().releaseSlot();
+				}
+			});
 		}
 		long remainingNanos = deadlineNanos - System.nanoTime();
 		if (remainingNanos <= 0) {
@@ -549,7 +564,38 @@ public class KnowledgeIngestionService implements ExecutionDrain {
 	private record WorkItem(UUID accountId, UUID knowledgeBaseId, String text) {
 	}
 
-	private record ScheduledWork(UUID documentId, UUID versionId, Reservation reservation) {
+	private static final class ScheduledWork {
+
+		private final UUID documentId;
+		private final UUID versionId;
+		private final Reservation reservation;
+		private final AtomicInteger state = new AtomicInteger();
+
+		private ScheduledWork(UUID documentId, UUID versionId, Reservation reservation) {
+			this.documentId = documentId;
+			this.versionId = versionId;
+			this.reservation = reservation;
+		}
+
+		private boolean start() {
+			return state.compareAndSet(0, 1);
+		}
+
+		private boolean cancelBeforeStart() {
+			return state.compareAndSet(0, 2);
+		}
+
+		private UUID documentId() {
+			return documentId;
+		}
+
+		private UUID versionId() {
+			return versionId;
+		}
+
+		private Reservation reservation() {
+			return reservation;
+		}
 	}
 
 	final class Reservation implements AutoCloseable {

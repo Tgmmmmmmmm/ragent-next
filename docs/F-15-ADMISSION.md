@@ -46,9 +46,10 @@ head 的实际测试、CI 和增量独立审查为准。
   `PostgresBackupRestoreTests` PASS，并发存储上限测试保留硬断言并 PASS。
 - 上一精确 Head CI `49016933557`：Build & Test `236/0/0/3`，PostgreSQL
   Backup/Restore `8/8`、`28/28`，Fake/Stub E2E PASS，Real Ollama `1/1`。
-- 本轮新增阻断修复回归：当前定向 `3/3 PASS`，覆盖不确定传输封闭推理槽、候选保持
-  `PROCESSING`、写库前容量预留拒绝、数据库零副作用及容量释放后 replace 恢复；最终
-  exact-head CI pending。
+- 本轮新增阻断修复回归：当前定向 `3/3 PASS`，覆盖写库前容量预留拒绝与数据库零副作用、
+  运行任务许可释放后的队列交接不拒绝、shutdown 精确回收 running/queued 槽；前序
+  `KnowledgeInferenceGateTests`、`OllamaKnowledgeEmbeddingClientTests` 与
+  `KnowledgeInferenceUncertainTests` 继续覆盖 fail-closed；最终 exact-head CI pending。
 - PostgreSQL 备份安全：8/8 PASS。
 - PostgreSQL 恢复故障注入：上一精确 Head 28/28 PASS，合计 36/36；最终 Head 待复跑。
 - Playwright 经实际 Nginx：8/8 PASS。
