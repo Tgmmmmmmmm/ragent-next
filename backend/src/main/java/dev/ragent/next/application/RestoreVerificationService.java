@@ -114,20 +114,9 @@ public class RestoreVerificationService {
 		}
 		requireTable("product_budget_guard");
 		requireTable("live_grant");
-		requireTable("knowledge_base");
-		requireTable("knowledge_document");
-		requireTable("knowledge_document_version");
 		requireColumns("live_grant", LIVE_GRANT_COLUMNS);
 		requireColumns("product_budget_guard", PRODUCT_GUARD_COLUMNS);
-		requireColumns("knowledge_base",
-				Set.of("id", "account_id", "name", "created_at", "updated_at"));
-		requireColumns("knowledge_document",
-				Set.of("id", "knowledge_base_id", "account_id", "filename", "status",
-						"active_version_id", "created_at", "updated_at"));
-		requireColumns("knowledge_document_version",
-				Set.of("id", "document_id", "version_number", "content_type", "byte_size",
-						"content_sha256", "content_bytes", "content_text", "status",
-						"created_at"));
+		verifyKnowledgeFoundation();
 		verifyVectorExtension();
 		verifyRevocationMetadata();
 
@@ -156,9 +145,130 @@ public class RestoreVerificationService {
 		verifyRevocationBehavior();
 		return "restoreValidation=PASS flywayVersion=6 checksum=PASS "
 				+ "productGuard=FROZEN activeProductGrants=0 "
-				+ "knowledgeFoundation=PASS vectorExtension=SEMANTIC_PASS "
+				+ "knowledgeFoundation=PASS knowledgeConstraints=SEMANTIC_PASS "
+				+ "knowledgeIndexes=PASS vectorExtension=SEMANTIC_PASS "
 				+ "revokedAt=PRESENT revocationTrigger=SEMANTIC_PASS "
 				+ "revocationConstraint=SEMANTIC_PASS revocationProbe=ROLLED_BACK";
+	}
+
+	private void verifyKnowledgeFoundation() {
+		requireTable("knowledge_base");
+		requireTable("knowledge_document");
+		requireTable("knowledge_document_version");
+		requireColumns("knowledge_base",
+				Set.of("id", "account_id", "name", "created_at", "updated_at"));
+		requireColumns("knowledge_document",
+				Set.of("id", "knowledge_base_id", "account_id", "filename", "status",
+						"active_version_id", "created_at", "updated_at"));
+		requireColumns("knowledge_document_version",
+				Set.of("id", "document_id", "version_number", "content_type", "byte_size",
+						"content_sha256", "content_bytes", "content_text", "status",
+						"created_at"));
+
+		requireConstraint("knowledge_base", "knowledge_base_pkey", "p", "PRIMARY KEY (id)");
+		requireConstraint("knowledge_base", "knowledge_base_account_id_fkey", "f",
+				"FOREIGN KEY (account_id) REFERENCES account(id)");
+		requireConstraint("knowledge_base", "knowledge_base_id_account_unique", "u",
+				"UNIQUE (id, account_id)");
+		requireConstraint("knowledge_base", "knowledge_base_name_not_blank", "c",
+				"btrim", "name");
+
+		requireConstraint("knowledge_document", "knowledge_document_pkey", "p",
+				"PRIMARY KEY (id)");
+		requireConstraint("knowledge_document", "knowledge_document_kb_owner_fk", "f",
+				"FOREIGN KEY (knowledge_base_id, account_id)",
+				"REFERENCES knowledge_base(id, account_id)", "ON DELETE CASCADE");
+		requireConstraint("knowledge_document", "knowledge_document_id_account_unique", "u",
+				"UNIQUE (id, account_id)");
+		requireConstraint("knowledge_document", "knowledge_document_status_valid", "c",
+				"status", "UPLOADED");
+		requireConstraint("knowledge_document", "knowledge_document_filename_not_blank", "c",
+				"btrim", "filename");
+		requireConstraint("knowledge_document", "knowledge_document_active_version_fk", "f",
+				"FOREIGN KEY (active_version_id, id)",
+				"REFERENCES knowledge_document_version(id, document_id)");
+
+		requireConstraint("knowledge_document_version", "knowledge_document_version_pkey", "p",
+				"PRIMARY KEY (id)");
+		requireConstraint("knowledge_document_version",
+				"knowledge_document_version_document_id_fkey", "f",
+				"FOREIGN KEY (document_id) REFERENCES knowledge_document(id)",
+				"ON DELETE CASCADE");
+		requireConstraint("knowledge_document_version",
+				"knowledge_document_version_number_positive", "c", "version_number", ">= 1");
+		requireConstraint("knowledge_document_version",
+				"knowledge_document_version_content_type_valid", "c", "content_type",
+				"text/plain", "text/markdown");
+		requireConstraint("knowledge_document_version",
+				"knowledge_document_version_byte_size_bounded", "c", "byte_size", "65536");
+		requireConstraint("knowledge_document_version",
+				"knowledge_document_version_byte_length", "c", "octet_length", "content_bytes");
+		requireConstraint("knowledge_document_version",
+				"knowledge_document_version_sha256_hex", "c", "content_sha256");
+		requireConstraint("knowledge_document_version",
+				"knowledge_document_version_status_valid", "c", "status", "UPLOADED");
+		requireConstraint("knowledge_document_version",
+				"knowledge_document_version_document_number_unique", "u",
+				"UNIQUE (document_id, version_number)");
+		requireConstraint("knowledge_document_version",
+				"knowledge_document_version_id_document_unique", "u",
+				"UNIQUE (id, document_id)");
+
+		requireIndex("knowledge_base_account_updated_idx", "account_id", "updated_at");
+		requireIndex("knowledge_document_kb_created_idx", "knowledge_base_id", "created_at");
+		requireIndex("knowledge_document_account_idx", "account_id");
+		requireIndex("knowledge_document_version_document_idx", "document_id",
+				"version_number");
+	}
+
+	private void requireConstraint(String table, String name, String type,
+			String... definitionFragments) {
+		ConstraintRow constraint = jdbc.sql("""
+				select c.contype, c.convalidated,
+					pg_get_constraintdef(c.oid, true) as definition
+				from pg_constraint c
+				join pg_class t on t.oid = c.conrelid
+				join pg_namespace n on n.oid = t.relnamespace
+				where n.nspname = 'public' and t.relname = :table and c.conname = :name
+				""")
+			.param("table", table)
+			.param("name", name)
+			.query((rs, row) -> new ConstraintRow(rs.getString("contype"),
+					rs.getBoolean("convalidated"), rs.getString("definition")))
+			.optional()
+			.orElseThrow(() -> new IllegalStateException(
+					"Restored database is missing Knowledge constraint: " + table + "." + name));
+		String definition = normalizeWhitespace(constraint.definition());
+		if (!type.equals(constraint.type()) || !constraint.validated()
+				|| !containsAll(definition, definitionFragments)) {
+			throw new IllegalStateException(
+					"Restored database has an invalid Knowledge constraint: " + table + "." + name);
+		}
+	}
+
+	private void requireIndex(String name, String... definitionFragments) {
+		String definition = jdbc.sql("""
+				select indexdef from pg_indexes
+				where schemaname = 'public' and indexname = :name
+				""")
+			.param("name", name)
+			.query(String.class)
+			.optional()
+			.orElseThrow(() -> new IllegalStateException(
+					"Restored database is missing Knowledge index: " + name));
+		if (!containsAll(normalizeWhitespace(definition), definitionFragments)) {
+			throw new IllegalStateException(
+					"Restored database has an invalid Knowledge index: " + name);
+		}
+	}
+
+	private static boolean containsAll(String value, String[] fragments) {
+		for (String fragment : fragments) {
+			if (!value.contains(fragment)) {
+				return false;
+			}
+		}
+		return true;
 	}
 
 	private void verifyVectorExtension() {
@@ -493,5 +603,8 @@ public class RestoreVerificationService {
 
 	private record ConstraintMetadata(String type, boolean validated, String tableSchema,
 			String tableName, String definition) {
+	}
+
+	private record ConstraintRow(String type, boolean validated, String definition) {
 	}
 }

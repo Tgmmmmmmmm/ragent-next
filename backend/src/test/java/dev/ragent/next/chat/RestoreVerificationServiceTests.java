@@ -27,6 +27,8 @@ class RestoreVerificationServiceTests {
 		assertThat(result)
 			.contains("flywayVersion=6")
 			.contains("knowledgeFoundation=PASS")
+			.contains("knowledgeConstraints=SEMANTIC_PASS")
+			.contains("knowledgeIndexes=PASS")
 			.contains("vectorExtension=SEMANTIC_PASS")
 			.contains("revocationTrigger=SEMANTIC_PASS")
 			.contains("revocationConstraint=SEMANTIC_PASS")
@@ -70,6 +72,46 @@ class RestoreVerificationServiceTests {
 		assertThatThrownBy(fixture.service()::verifyCurrent)
 			.isInstanceOf(IllegalStateException.class)
 			.hasMessageContaining("trigger metadata is invalid");
+	}
+
+	@Test
+	void rejectsMissingKnowledgeOwnerForeignKey() {
+		Fixture fixture = fixture("missing_knowledge_fk");
+		fixture.jdbc().sql("""
+				alter table knowledge_document drop constraint knowledge_document_kb_owner_fk
+				""").update();
+
+		assertThatThrownBy(fixture.service()::verifyCurrent)
+			.isInstanceOf(IllegalStateException.class)
+			.hasMessageContaining(
+					"missing Knowledge constraint: knowledge_document.knowledge_document_kb_owner_fk");
+	}
+
+	@Test
+	void rejectsWeakenedKnowledgeCheckConstraint() {
+		Fixture fixture = fixture("weakened_knowledge_check");
+		fixture.jdbc().sql("""
+				alter table knowledge_document drop constraint knowledge_document_status_valid
+				""").update();
+		fixture.jdbc().sql("""
+				alter table knowledge_document
+					add constraint knowledge_document_status_valid check (true)
+				""").update();
+
+		assertThatThrownBy(fixture.service()::verifyCurrent)
+			.isInstanceOf(IllegalStateException.class)
+			.hasMessageContaining(
+					"invalid Knowledge constraint: knowledge_document.knowledge_document_status_valid");
+	}
+
+	@Test
+	void rejectsMissingKnowledgeIndex() {
+		Fixture fixture = fixture("missing_knowledge_index");
+		fixture.jdbc().sql("drop index knowledge_document_account_idx").update();
+
+		assertThatThrownBy(fixture.service()::verifyCurrent)
+			.isInstanceOf(IllegalStateException.class)
+			.hasMessageContaining("missing Knowledge index: knowledge_document_account_idx");
 	}
 
 	private static Fixture fixture(String purpose) {

@@ -33,6 +33,12 @@ public class KnowledgeService {
 		String name = KnowledgeFilePolicy.validateName(rawName);
 		return transaction.execute(status -> {
 			lockActiveAccount(accountId);
+			lockKnowledgeWrite();
+			KnowledgeLimits.checkCreate(new KnowledgeLimits.Usage(
+					count("select count(*) from knowledge_base where account_id = :accountId",
+							"accountId", accountId),
+					count("select count(*) from knowledge_base"),
+					0, 0, 0, 0, 0, 0));
 			UUID id = UUID.randomUUID();
 			Instant now = clock.instant();
 			jdbc.sql("""
@@ -118,22 +124,24 @@ public class KnowledgeService {
 		KnowledgeFilePolicy.ValidatedFile file = KnowledgeFilePolicy.validate(filename, content);
 		return transaction.execute(status -> {
 			lockActiveAccount(accountId);
+			lockKnowledgeWrite();
 			lockBase(accountId, knowledgeBaseId);
-			long usedBytes = jdbc.sql("""
-					select coalesce(sum(v.byte_size), 0)
-					from knowledge_document_version v
-					join knowledge_document d on d.id = v.document_id
-					where d.account_id = :accountId
-					""")
-				.param("accountId", accountId)
-				.query(Long.class)
-				.single();
-			if (usedBytes + file.bytes().length > KnowledgeFilePolicy.MAX_ACCOUNT_BYTES) {
-				throw KnowledgeApiException.accountStorageFull();
-			}
 			Instant now = clock.instant();
 			UUID documentId = UUID.randomUUID();
 			UUID versionId = UUID.randomUUID();
+			KnowledgeLimits.checkUpload(new KnowledgeLimits.Usage(
+					0, 0,
+					count("select count(*) from knowledge_document where account_id = :accountId",
+							"accountId", accountId),
+					count("select count(*) from knowledge_document"),
+					count("select count(*) from knowledge_document_version where document_id = :documentId",
+							"documentId", documentId),
+					count("select count(*) from knowledge_document_version"),
+					sum("select coalesce(sum(v.byte_size), 0) from knowledge_document_version v "
+							+ "join knowledge_document d on d.id = v.document_id "
+							+ "where d.account_id = :accountId", "accountId", accountId),
+					sum("select coalesce(sum(byte_size), 0) from knowledge_document_version")),
+				file.bytes().length);
 			jdbc.sql("""
 					insert into knowledge_document
 						(id, knowledge_base_id, account_id, filename, status,
@@ -278,6 +286,25 @@ public class KnowledgeService {
 		if (!enabled) {
 			throw KnowledgeApiException.accountInactive();
 		}
+	}
+
+	private void lockKnowledgeWrite() {
+		jdbc.sql("select pg_advisory_xact_lock(:key)")
+			.param("key", KnowledgeLimits.KNOWLEDGE_WRITE_LOCK_KEY)
+			.query((rs, row) -> Boolean.TRUE)
+			.single();
+	}
+
+	private long count(String sql, Object... arguments) {
+		var spec = jdbc.sql(sql);
+		for (int index = 0; index < arguments.length; index += 2) {
+			spec = spec.param((String) arguments[index], arguments[index + 1]);
+		}
+		return spec.query(Long.class).single();
+	}
+
+	private long sum(String sql, Object... arguments) {
+		return count(sql, arguments);
 	}
 
 	private BaseRow lockBase(UUID accountId, UUID knowledgeBaseId) {

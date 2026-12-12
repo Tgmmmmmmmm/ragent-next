@@ -184,9 +184,29 @@ class KnowledgeApiIntegrationTests extends KnowledgeIntegrationTest {
 				"Synthetic path".getBytes(StandardCharsets.UTF_8), 400, "invalid_filename");
 		assertRejected(login.session(), csrf, knowledgeBaseId, "control.txt", "text/plain",
 				"ok\u0000bad".getBytes(StandardCharsets.UTF_8), 400, "invalid_text");
+		assertRejected(login.session(), csrf, knowledgeBaseId, "line\nbreak.txt", "text/plain",
+				"Synthetic line".getBytes(StandardCharsets.UTF_8), 400, "invalid_filename");
+		assertRejected(login.session(), csrf, knowledgeBaseId, "tab\tname.txt", "text/plain",
+				"Synthetic tab".getBytes(StandardCharsets.UTF_8), 400, "invalid_filename");
+		assertRejected(login.session(), csrf, knowledgeBaseId, "c1\u0085name.txt", "text/plain",
+				"Synthetic C1".getBytes(StandardCharsets.UTF_8), 400, "invalid_filename");
 		assertRejected(login.session(), csrf, knowledgeBaseId, "too-big.txt", "text/plain",
 				"a".repeat(129 * 1024).getBytes(StandardCharsets.UTF_8), 413,
 				"request_too_large");
+
+		MvcResult unicode = upload(login.session(), csrf, knowledgeBaseId, "手册.txt",
+				"text/plain", "Synthetic Unicode filename".getBytes(StandardCharsets.UTF_8))
+			.andExpect(status().isCreated())
+			.andReturn();
+		UUID unicodeDocumentId = UUID.fromString(json(unicode).path("id").asText());
+		mockMvc.perform(delete("/api/knowledge-bases/{kb}/documents/{doc}", knowledgeBaseId,
+				unicodeDocumentId)
+				.header(HttpHeaders.HOST, KnowledgeTestSupport.HOST)
+				.header(HttpHeaders.ORIGIN, KnowledgeTestSupport.ORIGIN)
+				.header(KnowledgeTestSupport.CSRF_HEADER, csrf.token())
+				.cookie(csrf.cookie())
+				.session(login.session()))
+			.andExpect(status().isNoContent());
 
 		assertThat(jdbc.sql("select count(*) from knowledge_document")
 			.query(Long.class)

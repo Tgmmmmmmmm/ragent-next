@@ -23,7 +23,7 @@ final class KnowledgeFilePolicy {
 		String name = rawName == null ? "" : rawName.strip();
 		int codePoints = name.codePointCount(0, name.length());
 		if (codePoints < 1 || codePoints > MAX_NAME_CODE_POINTS
-				|| name.codePoints().anyMatch(KnowledgeFilePolicy::isForbiddenControl)) {
+				|| name.codePoints().anyMatch(KnowledgeFilePolicy::isIsoControl)) {
 			throw KnowledgeApiException.badRequest("invalid_name",
 					"Knowledge base name must contain 1 to 200 printable characters.");
 		}
@@ -36,7 +36,7 @@ final class KnowledgeFilePolicy {
 		if (nameCodePoints < 1 || nameCodePoints > MAX_FILENAME_CODE_POINTS
 				|| filename.indexOf('/') >= 0 || filename.indexOf('\\') >= 0
 				|| filename.equals(".") || filename.equals("..")
-				|| filename.codePoints().anyMatch(KnowledgeFilePolicy::isForbiddenControl)) {
+				|| filename.codePoints().anyMatch(KnowledgeFilePolicy::isIsoControl)) {
 			throw KnowledgeApiException.badRequest("invalid_filename",
 					"Filename must be a bounded basename without path separators.");
 		}
@@ -58,7 +58,7 @@ final class KnowledgeFilePolicy {
 		}
 		for (int index = 0; index < text.length(); ) {
 			int codePoint = text.codePointAt(index);
-			if (isForbiddenControl(codePoint)) {
+			if (isForbiddenContentControl(codePoint)) {
 				throw KnowledgeApiException.badRequest("invalid_text",
 						"The uploaded file contains unsupported control characters.");
 			}
@@ -92,7 +92,11 @@ final class KnowledgeFilePolicy {
 		}
 	}
 
-	private static boolean isForbiddenControl(int codePoint) {
+	private static boolean isIsoControl(int codePoint) {
+		return Character.getType(codePoint) == Character.CONTROL;
+	}
+
+	private static boolean isForbiddenContentControl(int codePoint) {
 		if (codePoint == '\t' || codePoint == '\n' || codePoint == '\r') {
 			return false;
 		}

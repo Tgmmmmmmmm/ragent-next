@@ -26,7 +26,11 @@
 | 既有数据保留 | PASS；迁移后该卷仍有 2 个账户、7 个会话，新增 Knowledge 表为空 |
 | 全新数据库 V1–V5→V6 迁移 | PASS；`KnowledgeMigrationTests`；V6 前无 Knowledge 表/扩展，V6 后为版本 6 |
 | 扩展安装权限 | PASS；迁移用户可执行 `create extension if not exists vector` |
-| JDBC 与真实 PostgreSQL 事务 | PASS；Knowledge 集成测试、事务回滚测试与 183 项后端测试 |
+| JDBC 与真实 PostgreSQL 事务 | PASS；Knowledge 集成测试、事务回滚测试与 198 项后端测试 |
+| 资源硬上限 | PASS；账户 10 知识库/100 文档，全局 1,000/10,000/50,000 版本，账户 1 MiB/全局 256 MiB 原文 |
+| 并发资源边界 | PASS；事务级 `pg_advisory_xact_lock`，账户/全局知识库上限与并发上传均有确定性测试 |
+| 文件元数据 | PASS；文件名拒绝全部 ISO 控制字符（Cc），合法 Unicode 文件名可用 |
+| 版本指针完整性 | PASS；NULL 允许，非 NULL 由组合外键保证属于当前 Document，跨文档引用提交失败 |
 | pgvector 类型与距离算子 | PASS；`vector_dims('[1,2,3]')=3`、L2 距离、cosine 距离测试通过 |
 | Compose 与现有应用/代理共存 | PASS；pgvector PostgreSQL、Spring 应用、Nginx 代理全部健康 |
 | 真实备份与恢复 | PASS；`PostgresBackupRestoreTests` 恢复 Knowledge 原文并验证双账户隔离 |
@@ -37,7 +41,7 @@
 ## 执行摘要
 
 - `KnowledgeMigrationTests`：V5 目标迁移后最新版本 `5`，随后升级到 `6`，扩展版本非空。
-- 后端 Compose 完整门禁：`Tests run: 183, Failures: 0, Errors: 0, Skipped: 0`。
+- 后端 Compose 完整门禁：`Tests run: 198, Failures: 0, Errors: 0, Skipped: 0`。
 - 前端：lint PASS、Vitest `35 passed`、生产构建 PASS。
 - 维护备份套件：`SUMMARY pass=8 fail=0`。
 - 维护恢复套件：`SUMMARY pass=28 fail=0`。

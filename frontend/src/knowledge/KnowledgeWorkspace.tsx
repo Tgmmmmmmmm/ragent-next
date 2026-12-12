@@ -32,6 +32,17 @@ function friendlyError(caught: unknown): string {
       return 'The document exceeds the 64 KiB file limit.'
     case 'account_storage_limit':
       return 'This account has reached its 1 MiB source-text limit.'
+    case 'global_storage_limit':
+      return 'The local knowledge store has reached its 256 MiB source-text limit.'
+    case 'knowledge_base_limit':
+    case 'global_knowledge_base_limit':
+      return 'The knowledge base limit has been reached.'
+    case 'document_limit':
+    case 'global_document_limit':
+      return 'The document limit has been reached.'
+    case 'version_limit':
+    case 'global_version_limit':
+      return 'The document version limit has been reached.'
     case 'invalid_utf8':
       return 'The document must be strict UTF-8 text.'
     case 'empty_file':

@@ -42,6 +42,10 @@ public class KnowledgeApiException extends RuntimeException {
 				"The account has reached its 1 MiB source-text limit.");
 	}
 
+	public static KnowledgeApiException limit(String code, String detail) {
+		return new KnowledgeApiException(HttpStatus.CONFLICT, code, detail);
+	}
+
 	public static KnowledgeApiException invalidPagination() {
 		return badRequest("invalid_pagination",
 				"page must be between 0 and 100000 and size between 1 and 50.");
