@@ -10,7 +10,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 
-abstract class PostgresIntegrationTest {
+public abstract class PostgresIntegrationTest {
 
 	static final UUID TEST_ACCOUNT_ID = UUID.fromString("00000000-0000-4000-8000-000000000001");
 	static final String TEST_USERNAME = "tester";
@@ -27,7 +27,10 @@ abstract class PostgresIntegrationTest {
 
 	@BeforeEach
 	void ensureTestAccount() {
-		jdbc.sql("truncate table model_attempt, chat_turn, chat_run, conversation").update();
+		jdbc.sql("""
+				truncate table knowledge_document_version, knowledge_document, knowledge_base,
+					model_attempt, chat_turn, chat_run, conversation
+				""").update();
 		jdbc.sql("delete from account where id <> :id")
 			.param("id", TEST_ACCOUNT_ID)
 			.update();

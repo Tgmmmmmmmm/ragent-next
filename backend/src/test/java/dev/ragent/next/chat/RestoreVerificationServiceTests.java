@@ -19,12 +19,17 @@ class RestoreVerificationServiceTests {
 	}
 
 	@Test
-	void verifiesV5SemanticsAndRollsBackItsBehaviorProbe() {
+	void verifiesCurrentSemanticsAndRollsBackItsBehaviorProbe() {
 		Fixture fixture = fixture("normal_semantics");
 
-		String result = fixture.service().verifyV5();
+		String result = fixture.service().verifyCurrent();
 
 		assertThat(result)
+			.contains("flywayVersion=6")
+			.contains("knowledgeFoundation=PASS")
+			.contains("knowledgeConstraints=SEMANTIC_PASS")
+			.contains("knowledgeIndexes=PASS")
+			.contains("vectorExtension=1.0.0 EXACT_PASS")
 			.contains("revocationTrigger=SEMANTIC_PASS")
 			.contains("revocationConstraint=SEMANTIC_PASS")
 			.contains("revocationProbe=ROLLED_BACK");
@@ -52,7 +57,7 @@ class RestoreVerificationServiceTests {
 					add constraint live_grant_revocation_fact check (true)
 				""").update();
 
-		assertThatThrownBy(fixture.service()::verifyV5)
+		assertThatThrownBy(fixture.service()::verifyCurrent)
 			.isInstanceOf(IllegalStateException.class)
 			.hasMessageContaining("trigger function definition is invalid");
 	}
@@ -64,9 +69,120 @@ class RestoreVerificationServiceTests {
 				alter table live_grant disable trigger live_grant_revocation_guard
 				""").update();
 
-		assertThatThrownBy(fixture.service()::verifyV5)
+		assertThatThrownBy(fixture.service()::verifyCurrent)
 			.isInstanceOf(IllegalStateException.class)
 			.hasMessageContaining("trigger metadata is invalid");
+	}
+
+	@Test
+	void rejectsMissingKnowledgeOwnerForeignKey() {
+		Fixture fixture = fixture("missing_knowledge_fk");
+		fixture.jdbc().sql("""
+				alter table knowledge_document drop constraint knowledge_document_kb_owner_fk
+				""").update();
+
+		assertThatThrownBy(fixture.service()::verifyCurrent)
+			.isInstanceOf(IllegalStateException.class)
+			.hasMessageContaining(
+					"missing Knowledge constraint: knowledge_document.knowledge_document_kb_owner_fk");
+	}
+
+	@Test
+	void rejectsWeakenedKnowledgeCheckConstraint() {
+		Fixture fixture = fixture("weakened_knowledge_check");
+		fixture.jdbc().sql("""
+				alter table knowledge_document drop constraint knowledge_document_status_valid
+				""").update();
+		fixture.jdbc().sql("""
+				alter table knowledge_document
+					add constraint knowledge_document_status_valid check (true)
+				""").update();
+
+		assertThatThrownBy(fixture.service()::verifyCurrent)
+			.isInstanceOf(IllegalStateException.class)
+			.hasMessageContaining(
+					"invalid Knowledge constraint: knowledge_document.knowledge_document_status_valid");
+	}
+
+	@Test
+	void rejectsMissingKnowledgeIndex() {
+		Fixture fixture = fixture("missing_knowledge_index");
+		fixture.jdbc().sql("drop index knowledge_document_account_idx").update();
+
+		assertThatThrownBy(fixture.service()::verifyCurrent)
+			.isInstanceOf(IllegalStateException.class)
+			.hasMessageContaining("missing Knowledge index: knowledge_document_account_idx");
+	}
+
+	@Test
+	void rejectsStatusConstraintWeakenedWithOrTrue() {
+		Fixture fixture = fixture("or_true_knowledge_check");
+		fixture.jdbc().sql("""
+				alter table knowledge_document drop constraint knowledge_document_status_valid
+				""").update();
+		fixture.jdbc().sql("""
+				alter table knowledge_document
+					add constraint knowledge_document_status_valid
+					check (status in ('UPLOADED') or true)
+				""").update();
+
+		assertThatThrownBy(fixture.service()::verifyCurrent)
+			.isInstanceOf(IllegalStateException.class)
+			.hasMessageContaining(
+					"invalid Knowledge constraint: knowledge_document.knowledge_document_status_valid");
+	}
+
+	@Test
+	void rejectsDroppedNotNullKnowledgeColumn() {
+		Fixture fixture = fixture("dropped_not_null");
+		fixture.jdbc().sql("""
+				alter table knowledge_document alter column account_id drop not null
+				""").update();
+
+		assertThatThrownBy(fixture.service()::verifyCurrent)
+			.isInstanceOf(IllegalStateException.class)
+			.hasMessageContaining(
+					"invalid Knowledge column: knowledge_document.account_id");
+	}
+
+	@Test
+	void rejectsIndexWithSameNameOnWrongTable() {
+		Fixture fixture = fixture("wrong_index_table");
+		fixture.jdbc().sql("drop index knowledge_document_account_idx").update();
+		fixture.jdbc().sql("""
+				create index knowledge_document_account_idx
+				on knowledge_base (updated_at)
+				""").update();
+
+		assertThatThrownBy(fixture.service()::verifyCurrent)
+			.isInstanceOf(IllegalStateException.class)
+			.hasMessageContaining("invalid Knowledge index: knowledge_document_account_idx");
+	}
+
+	@Test
+	void rejectsInvalidKnowledgeIndexState() {
+		Fixture fixture = fixture("invalid_index_state");
+		fixture.jdbc().sql("""
+				update pg_index
+				set indisvalid = false, indisready = false
+				where indexrelid = 'public.knowledge_document_account_idx'::regclass
+				""").update();
+
+		assertThatThrownBy(fixture.service()::verifyCurrent)
+			.isInstanceOf(IllegalStateException.class)
+			.hasMessageContaining("invalid Knowledge index: knowledge_document_account_idx");
+	}
+
+	@Test
+	void rejectsUnsupportedPgvectorVersion() {
+		Fixture fixture = fixture("unsupported_vector_version");
+		fixture.jdbc().sql("""
+				update pg_extension set extversion = '0.8.0' where extname = 'vector'
+				""").update();
+
+		assertThatThrownBy(fixture.service()::verifyCurrent)
+			.isInstanceOf(IllegalStateException.class)
+			.hasMessageContaining("pgvector extension version must be 1.0.0");
 	}
 
 	private static Fixture fixture(String purpose) {

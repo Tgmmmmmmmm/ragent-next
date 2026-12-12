@@ -17,6 +17,7 @@ import {
   type ChatUsage,
 } from './chat/chatStream'
 import { MarkdownContent } from './chat/MarkdownContent'
+import { KnowledgeWorkspace } from './knowledge/KnowledgeWorkspace'
 import {
   ApiError,
   requestChatStatus,
@@ -144,6 +145,7 @@ function messagesFromTurns(turns: TurnRecord[]): DisplayMessage[] {
 
 function App({ streamTimeoutMs = 15_000 }: AppProps) {
   const [auth, setAuth] = useState<AuthState>('checking')
+  const [view, setView] = useState<'chat' | 'knowledge'>('chat')
   const [username, setUsername] = useState('')
   const [loginUsername, setLoginUsername] = useState('')
   const [loginPassword, setLoginPassword] = useState('')
@@ -919,6 +921,26 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
           <h1>Local Chat</h1>
           <p className="signed-in">Signed in as {username}</p>
         </div>
+        <nav className="workspace-switch" aria-label="Workspace">
+          <button
+            type="button"
+            className={view === 'chat' ? 'workspace-tab active' : 'workspace-tab'}
+            aria-pressed={view === 'chat'}
+            onClick={() => setView('chat')}
+          >
+            Chat
+          </button>
+          <button
+            type="button"
+            className={view === 'knowledge' ? 'workspace-tab active' : 'workspace-tab'}
+            aria-pressed={view === 'knowledge'}
+            onClick={() => setView('knowledge')}
+          >
+            Knowledge
+          </button>
+        </nav>
+        {view === 'chat' ? (
+          <>
         <button
           type="button"
           className="new-chat-button"
@@ -954,6 +976,13 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
             </li>
           ))}
         </ul>
+          </>
+        ) : (
+          <p className="workspace-note">
+            Account-private TXT and Markdown knowledge. Text is shown as plain source;
+            Markdown HTML and external resources are never executed.
+          </p>
+        )}
         <div className="sidebar-footer">
           <p>
             Persistent private history. Current mode: <strong>{mode}</strong>.
@@ -967,6 +996,9 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
         </div>
       </aside>
 
+      {view === 'knowledge' ? (
+        <KnowledgeWorkspace />
+      ) : (
       <section className="chat-panel" aria-label={`${modeLabel} Chat`}>
         <header className="page-header">
           <p className="eyebrow">Private conversation</p>
@@ -1204,6 +1236,7 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
           {error !== '' && <span className="error-message">{error}</span>}
         </div>
       </section>
+      )}
     </main>
   )
 }

@@ -190,7 +190,7 @@ public class AccountMaintenanceRunner implements ApplicationRunner {
 								cached, evidence));
 			}
 			case "verify-restored-database" -> {
-				return restoreVerification.verifyV5();
+				return restoreVerification.verifyCurrent();
 			}
 			default -> throw new IllegalArgumentException("Unknown maintenance command");
 		}

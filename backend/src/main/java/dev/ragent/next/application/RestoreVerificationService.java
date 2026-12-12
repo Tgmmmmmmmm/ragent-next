@@ -27,6 +27,7 @@ public class RestoreVerificationService {
 	private static final String FUNCTION_NAME = "ragent_guard_live_grant_revocation";
 	private static final String CONSTRAINT_NAME = "live_grant_revocation_fact";
 	private static final int EXPECTED_TRIGGER_TYPE = 23;
+	private static final String EXPECTED_VECTOR_VERSION = "1.0.0";
 	private static final String EXPECTED_TRIGGER_DEFINITION =
 			"CREATE TRIGGER live_grant_revocation_guard BEFORE INSERT OR UPDATE ON live_grant "
 					+ "FOR EACH ROW EXECUTE FUNCTION ragent_guard_live_grant_revocation()";
@@ -75,7 +76,7 @@ public class RestoreVerificationService {
 		this.jdbc = jdbc;
 	}
 
-	public String verifyV5() {
+	public String verifyCurrent() {
 		try {
 			Flyway.configure()
 				.dataSource(dataSource)
@@ -100,9 +101,9 @@ public class RestoreVerificationService {
 			.optional()
 			.orElseThrow(() -> new IllegalStateException(
 					"Restored database has no successful Flyway migration history"));
-		if (!"5".equals(version)) {
+		if (!"6".equals(version)) {
 			throw new IllegalStateException(
-					"Restored database Flyway version must be 5, but was " + version);
+					"Restored database Flyway version must be 6, but was " + version);
 		}
 		long failed = jdbc.sql("""
 				select count(*) from flyway_schema_history where success = false
@@ -116,6 +117,8 @@ public class RestoreVerificationService {
 		requireTable("live_grant");
 		requireColumns("live_grant", LIVE_GRANT_COLUMNS);
 		requireColumns("product_budget_guard", PRODUCT_GUARD_COLUMNS);
+		verifyKnowledgeFoundation();
+		verifyVectorExtension();
 		verifyRevocationMetadata();
 
 		String guardState = jdbc.sql("""
@@ -141,10 +144,210 @@ public class RestoreVerificationService {
 					"Restored database still contains an ACTIVE PRODUCT grant");
 		}
 		verifyRevocationBehavior();
-		return "restoreValidation=PASS flywayVersion=5 checksum=PASS "
+		return "restoreValidation=PASS flywayVersion=6 checksum=PASS "
 				+ "productGuard=FROZEN activeProductGrants=0 "
+				+ "knowledgeFoundation=PASS knowledgeConstraints=SEMANTIC_PASS "
+				+ "knowledgeIndexes=PASS vectorExtension=1.0.0 EXACT_PASS "
 				+ "revokedAt=PRESENT revocationTrigger=SEMANTIC_PASS "
 				+ "revocationConstraint=SEMANTIC_PASS revocationProbe=ROLLED_BACK";
+	}
+
+	private void verifyKnowledgeFoundation() {
+		requireTable("knowledge_base");
+		requireTable("knowledge_document");
+		requireTable("knowledge_document_version");
+		requireColumns("knowledge_base",
+				Set.of("id", "account_id", "name", "created_at", "updated_at"));
+		requireColumns("knowledge_document",
+				Set.of("id", "knowledge_base_id", "account_id", "filename", "status",
+						"active_version_id", "created_at", "updated_at"));
+		requireColumns("knowledge_document_version",
+				Set.of("id", "document_id", "version_number", "content_type", "byte_size",
+						"content_sha256", "content_bytes", "content_text", "status",
+						"created_at"));
+
+		requireConstraint("knowledge_base", "knowledge_base_pkey", "p",
+				"PRIMARY KEY (id)");
+		requireConstraint("knowledge_base", "knowledge_base_account_id_fkey", "f",
+				"FOREIGN KEY (account_id) REFERENCES account(id)");
+		requireConstraint("knowledge_base", "knowledge_base_id_account_unique", "u",
+				"UNIQUE (id, account_id)");
+		requireConstraint("knowledge_base", "knowledge_base_name_not_blank", "c",
+				"CHECK (btrim(name::text) <> ''::text)");
+
+		requireConstraint("knowledge_document", "knowledge_document_pkey", "p",
+				"PRIMARY KEY (id)");
+		requireConstraint("knowledge_document", "knowledge_document_kb_owner_fk", "f",
+				"FOREIGN KEY (knowledge_base_id, account_id) REFERENCES knowledge_base(id, account_id) ON DELETE CASCADE");
+		requireConstraint("knowledge_document", "knowledge_document_id_account_unique", "u",
+				"UNIQUE (id, account_id)");
+		requireConstraint("knowledge_document", "knowledge_document_status_valid", "c",
+				"CHECK (status::text = 'UPLOADED'::text)");
+		requireConstraint("knowledge_document", "knowledge_document_filename_not_blank", "c",
+				"CHECK (btrim(filename::text) <> ''::text)");
+		requireConstraint("knowledge_document", "knowledge_document_active_version_fk", "f",
+				"FOREIGN KEY (active_version_id, id) REFERENCES knowledge_document_version(id, document_id) DEFERRABLE INITIALLY DEFERRED");
+
+		requireConstraint("knowledge_document_version", "knowledge_document_version_pkey", "p",
+				"PRIMARY KEY (id)");
+		requireConstraint("knowledge_document_version",
+				"knowledge_document_version_document_id_fkey", "f",
+				"FOREIGN KEY (document_id) REFERENCES knowledge_document(id) ON DELETE CASCADE");
+		requireConstraint("knowledge_document_version",
+				"knowledge_document_version_number_bounded", "c",
+				"CHECK (version_number >= 1 AND version_number <= 10)");
+		requireConstraint("knowledge_document_version",
+				"knowledge_document_version_content_type_valid", "c",
+				"CHECK (content_type::text = ANY (ARRAY['text/plain'::character varying, 'text/markdown'::character varying]::text[]))",
+				"CHECK (content_type::text = ANY (ARRAY['text/plain'::character varying::text, 'text/markdown'::character varying::text]))");
+		requireConstraint("knowledge_document_version",
+				"knowledge_document_version_byte_size_bounded", "c",
+				"CHECK (byte_size >= 1 AND byte_size <= 65536)");
+		requireConstraint("knowledge_document_version",
+				"knowledge_document_version_byte_length", "c",
+				"CHECK (octet_length(content_bytes) = byte_size)");
+		requireConstraint("knowledge_document_version",
+				"knowledge_document_version_sha256_hex", "c",
+				"CHECK (content_sha256::text ~ '^[0-9a-f]{64}$'::text)");
+		requireConstraint("knowledge_document_version",
+				"knowledge_document_version_status_valid", "c",
+				"CHECK (status::text = 'UPLOADED'::text)");
+		requireConstraint("knowledge_document_version",
+				"knowledge_document_version_document_number_unique", "u",
+				"UNIQUE (document_id, version_number)");
+		requireConstraint("knowledge_document_version",
+				"knowledge_document_version_id_document_unique", "u",
+				"UNIQUE (id, document_id)");
+
+		requireIndex("knowledge_base_account_updated_idx",
+				"CREATE INDEX knowledge_base_account_updated_idx ON public.knowledge_base USING btree (account_id, updated_at DESC)");
+		requireIndex("knowledge_document_kb_created_idx",
+				"CREATE INDEX knowledge_document_kb_created_idx ON public.knowledge_document USING btree (knowledge_base_id, created_at DESC, id)");
+		requireIndex("knowledge_document_account_idx",
+				"CREATE INDEX knowledge_document_account_idx ON public.knowledge_document USING btree (account_id)");
+		requireIndex("knowledge_document_version_document_idx",
+				"CREATE INDEX knowledge_document_version_document_idx ON public.knowledge_document_version USING btree (document_id, version_number DESC)");
+
+		requireColumn("knowledge_base", "id", "uuid", false);
+		requireColumn("knowledge_base", "account_id", "uuid", false);
+		requireColumn("knowledge_base", "name", "character varying", false);
+		requireColumn("knowledge_base", "created_at", "timestamp with time zone", false);
+		requireColumn("knowledge_base", "updated_at", "timestamp with time zone", false);
+		requireColumn("knowledge_document", "id", "uuid", false);
+		requireColumn("knowledge_document", "knowledge_base_id", "uuid", false);
+		requireColumn("knowledge_document", "account_id", "uuid", false);
+		requireColumn("knowledge_document", "filename", "character varying", false);
+		requireColumn("knowledge_document", "status", "character varying", false);
+		requireColumn("knowledge_document", "active_version_id", "uuid", true);
+		requireColumn("knowledge_document", "created_at", "timestamp with time zone", false);
+		requireColumn("knowledge_document", "updated_at", "timestamp with time zone", false);
+		requireColumn("knowledge_document_version", "id", "uuid", false);
+		requireColumn("knowledge_document_version", "document_id", "uuid", false);
+		requireColumn("knowledge_document_version", "version_number", "integer", false);
+		requireColumn("knowledge_document_version", "content_type", "character varying", false);
+		requireColumn("knowledge_document_version", "byte_size", "integer", false);
+		requireColumn("knowledge_document_version", "content_sha256", "character varying", false);
+		requireColumn("knowledge_document_version", "content_bytes", "bytea", false);
+		requireColumn("knowledge_document_version", "content_text", "text", false);
+		requireColumn("knowledge_document_version", "status", "character varying", false);
+		requireColumn("knowledge_document_version", "created_at", "timestamp with time zone", false);
+	}
+
+	private void requireConstraint(String table, String name, String type,
+			String... expectedDefinitions) {
+		ConstraintRow constraint = jdbc.sql("""
+				select c.contype, c.convalidated,
+					pg_get_constraintdef(c.oid, true) as definition
+				from pg_constraint c
+				join pg_class t on t.oid = c.conrelid
+				join pg_namespace n on n.oid = t.relnamespace
+				where n.nspname = 'public' and t.relname = :table and c.conname = :name
+				""")
+			.param("table", table)
+			.param("name", name)
+			.query((rs, row) -> new ConstraintRow(rs.getString("contype"),
+					rs.getBoolean("convalidated"), rs.getString("definition")))
+			.optional()
+			.orElseThrow(() -> new IllegalStateException(
+					"Restored database is missing Knowledge constraint: " + table + "." + name));
+		String definition = normalizeWhitespace(constraint.definition());
+		boolean definitionMatches = false;
+		for (String expectedDefinition : expectedDefinitions) {
+			if (normalizeWhitespace(expectedDefinition).equals(definition)) {
+				definitionMatches = true;
+				break;
+			}
+		}
+		if (!type.equals(constraint.type()) || !constraint.validated() || !definitionMatches) {
+			throw new IllegalStateException(
+					"Restored database has an invalid Knowledge constraint: " + table + "." + name);
+		}
+	}
+
+	private void requireIndex(String name, String expectedDefinition) {
+		IndexRow index = jdbc.sql("""
+				select i.indisvalid, i.indisready, pg_get_indexdef(i.indexrelid) as definition
+				from pg_index i
+				join pg_class idx on idx.oid = i.indexrelid
+				join pg_namespace n on n.oid = idx.relnamespace
+				where n.nspname = 'public' and idx.relname = :name
+				""")
+			.param("name", name)
+			.query((rs, row) -> new IndexRow(rs.getBoolean("indisvalid"),
+					rs.getBoolean("indisready"), rs.getString("definition")))
+			.optional()
+			.orElseThrow(() -> new IllegalStateException(
+					"Restored database is missing Knowledge index: " + name));
+		if (!index.valid() || !index.ready()
+				|| !normalizeWhitespace(expectedDefinition)
+					.equals(normalizeWhitespace(index.definition()))) {
+			throw new IllegalStateException(
+					"Restored database has an invalid Knowledge index: " + name);
+		}
+	}
+
+	private void requireColumn(String table, String column, String dataType, boolean nullable) {
+		ColumnRow actual = jdbc.sql("""
+				select data_type, is_nullable
+				from information_schema.columns
+				where table_schema = 'public' and table_name = :table and column_name = :column
+				""")
+			.param("table", table)
+			.param("column", column)
+			.query((rs, row) -> new ColumnRow(rs.getString("data_type"),
+					rs.getString("is_nullable")))
+			.optional()
+			.orElseThrow(() -> new IllegalStateException(
+					"Restored database is missing Knowledge column: " + table + "." + column));
+		boolean actualNullable = "YES".equals(actual.nullable());
+		if (!dataType.equals(actual.dataType()) || actualNullable != nullable) {
+			throw new IllegalStateException(
+					"Restored database has an invalid Knowledge column: " + table + "." + column);
+		}
+	}
+
+	private void verifyVectorExtension() {
+		String version = jdbc.sql("""
+				select extversion from pg_extension where extname = 'vector'
+				""")
+			.query(String.class)
+			.optional()
+			.orElseThrow(() -> new IllegalStateException(
+					"Restored database is missing the pgvector extension"));
+		if (!EXPECTED_VECTOR_VERSION.equals(version)) {
+			throw new IllegalStateException(
+					"Restored database pgvector extension version must be "
+							+ EXPECTED_VECTOR_VERSION + ", but was " + version);
+		}
+		Double distance = jdbc.sql("""
+				select '[1,2,3]'::vector <-> '[1,2,4]'::vector
+				""")
+			.query(Double.class)
+			.single();
+		if (distance == null || Math.abs(distance - 1.0d) > 0.000001d) {
+			throw new IllegalStateException(
+					"Restored database pgvector distance probe returned an unexpected result");
+		}
 	}
 
 	private void requireTable(String table) {
@@ -456,5 +659,14 @@ public class RestoreVerificationService {
 
 	private record ConstraintMetadata(String type, boolean validated, String tableSchema,
 			String tableName, String definition) {
+	}
+
+	private record ConstraintRow(String type, boolean validated, String definition) {
+	}
+
+	private record ColumnRow(String dataType, String nullable) {
+	}
+
+	private record IndexRow(boolean valid, boolean ready, String definition) {
 	}
 }

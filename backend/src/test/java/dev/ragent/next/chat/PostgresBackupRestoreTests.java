@@ -10,8 +10,11 @@ import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.sql.Timestamp;
 import java.time.Instant;
+import java.util.HexFormat;
 import java.util.UUID;
 
 import javax.sql.DataSource;
@@ -47,6 +50,10 @@ class PostgresBackupRestoreTests {
 	private static final UUID RUNNING_RUN_ID = UUID.randomUUID();
 	private static final UUID GRANT_ID = UUID.randomUUID();
 	private static final UUID OLD_INSTANCE_ID = UUID.randomUUID();
+	private static final UUID KNOWLEDGE_BASE_ID = UUID.randomUUID();
+	private static final UUID KNOWLEDGE_DOCUMENT_ID = UUID.randomUUID();
+	private static final UUID KNOWLEDGE_VERSION_ID = UUID.randomUUID();
+	private static final String KNOWLEDGE_TEXT = "Synthetic restored knowledge";
 	private static final Path DUMP = createDump();
 	private static final String RESTORED_URL = createRestoredDatabase();
 
@@ -78,7 +85,10 @@ class PostgresBackupRestoreTests {
 			.validate();
 		assertThat(jdbc.sql("select version from flyway_schema_history where success order by installed_rank desc limit 1")
 			.query(String.class)
-			.single()).isEqualTo("5");
+			.single()).isEqualTo("6");
+		assertThat(jdbc.sql("""
+				select count(*) from pg_extension where extname = 'vector'
+				""").query(Integer.class).single()).isEqualTo(1);
 		assertThat(jdbc.sql("""
 				select count(*)
 				from information_schema.columns
@@ -113,6 +123,29 @@ class PostgresBackupRestoreTests {
 			.contains("Synthetic restored answer");
 
 		mockMvc.perform(get("/api/conversations/{id}/turns", CONVERSATION_ID)
+				.header(HttpHeaders.HOST, ChatTestSupport.HOST)
+				.session(bob.session()))
+			.andExpect(status().isNotFound());
+
+		mockMvc.perform(get("/api/knowledge-bases/{id}", KNOWLEDGE_BASE_ID)
+				.header(HttpHeaders.HOST, ChatTestSupport.HOST)
+				.session(alice.session()))
+			.andExpect(status().isOk());
+		MvcResult source = mockMvc.perform(get(
+				"/api/knowledge-bases/{kb}/documents/{doc}/source",
+				KNOWLEDGE_BASE_ID, KNOWLEDGE_DOCUMENT_ID)
+				.header(HttpHeaders.HOST, ChatTestSupport.HOST)
+				.session(alice.session()))
+			.andExpect(status().isOk())
+			.andReturn();
+		assertThat(source.getResponse().getContentAsString(StandardCharsets.UTF_8))
+			.isEqualTo(KNOWLEDGE_TEXT);
+		mockMvc.perform(get("/api/knowledge-bases/{id}", KNOWLEDGE_BASE_ID)
+				.header(HttpHeaders.HOST, ChatTestSupport.HOST)
+				.session(bob.session()))
+			.andExpect(status().isNotFound());
+		mockMvc.perform(get("/api/knowledge-bases/{kb}/documents/{doc}/source",
+				KNOWLEDGE_BASE_ID, KNOWLEDGE_DOCUMENT_ID)
 				.header(HttpHeaders.HOST, ChatTestSupport.HOST)
 				.session(bob.session()))
 			.andExpect(status().isNotFound());
@@ -247,6 +280,53 @@ class PostgresBackupRestoreTests {
 				statement.setInt(4, 50);
 				statement.setTimestamp(5, Timestamp.from(now));
 				statement.setTimestamp(6, Timestamp.from(now));
+				statement.executeUpdate();
+			}
+			byte[] knowledgeBytes = KNOWLEDGE_TEXT.getBytes(StandardCharsets.UTF_8);
+			try (var statement = connection.prepareStatement("""
+					insert into knowledge_base
+						(id, account_id, name, created_at, updated_at)
+					values (?, ?, 'Restored knowledge', ?, ?)
+					""")) {
+				statement.setObject(1, KNOWLEDGE_BASE_ID);
+				statement.setObject(2, ALICE_ID);
+				statement.setTimestamp(3, Timestamp.from(now));
+				statement.setTimestamp(4, Timestamp.from(now));
+				statement.executeUpdate();
+			}
+			try (var statement = connection.prepareStatement("""
+					insert into knowledge_document
+						(id, knowledge_base_id, account_id, filename, status,
+							active_version_id, created_at, updated_at)
+					values (?, ?, ?, 'restored.txt', 'UPLOADED', null, ?, ?)
+					""")) {
+				statement.setObject(1, KNOWLEDGE_DOCUMENT_ID);
+				statement.setObject(2, KNOWLEDGE_BASE_ID);
+				statement.setObject(3, ALICE_ID);
+				statement.setTimestamp(4, Timestamp.from(now));
+				statement.setTimestamp(5, Timestamp.from(now));
+				statement.executeUpdate();
+			}
+			try (var statement = connection.prepareStatement("""
+					insert into knowledge_document_version
+						(id, document_id, version_number, content_type, byte_size,
+							content_sha256, content_bytes, content_text, status, created_at)
+					values (?, ?, 1, 'text/plain', ?, ?, ?, ?, 'UPLOADED', ?)
+					""")) {
+				statement.setObject(1, KNOWLEDGE_VERSION_ID);
+				statement.setObject(2, KNOWLEDGE_DOCUMENT_ID);
+				statement.setInt(3, knowledgeBytes.length);
+				statement.setString(4, sha256(knowledgeBytes));
+				statement.setBytes(5, knowledgeBytes);
+				statement.setString(6, KNOWLEDGE_TEXT);
+				statement.setTimestamp(7, Timestamp.from(now));
+				statement.executeUpdate();
+			}
+			try (var statement = connection.prepareStatement("""
+					update knowledge_document set active_version_id = ? where id = ?
+					""")) {
+				statement.setObject(1, KNOWLEDGE_VERSION_ID);
+				statement.setObject(2, KNOWLEDGE_DOCUMENT_ID);
 				statement.executeUpdate();
 			}
 			insertRun(connection, SUCCESS_RUN_ID, "SUCCEEDED", now.minusSeconds(20), now.minusSeconds(10));
@@ -444,6 +524,15 @@ class PostgresBackupRestoreTests {
 
 	private static String postgresUri(String jdbcUrl) {
 		return jdbcUrl.substring("jdbc:".length());
+	}
+
+	private static String sha256(byte[] content) {
+		try {
+			return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(content));
+		}
+		catch (NoSuchAlgorithmException exception) {
+			throw new IllegalStateException("SHA-256 is not available", exception);
+		}
 	}
 
 	private record UnknownAttempt(String usageState, String costState, BigDecimal reservedCost,

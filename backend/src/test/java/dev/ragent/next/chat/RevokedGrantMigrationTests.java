@@ -64,7 +64,7 @@ class RevokedGrantMigrationTests {
 		assertThat(jdbc.sql("""
 				select version from flyway_schema_history
 				where success order by installed_rank desc limit 1
-				""").query(String.class).single()).isEqualTo("5");
+				""").query(String.class).single()).isEqualTo("6");
 		assertThat(jdbc.sql("""
 				select revoked_at from live_grant where grant_key = 'legacy-revoked'
 				""").query(Timestamp.class).single().toInstant()).isEqualTo(revokedAt);

@@ -555,6 +555,183 @@ input:focus-visible {
   color: #66736c;
 }
 
+.workspace-switch {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.45rem;
+}
+
+.workspace-tab {
+  min-width: 0;
+  padding: 0.55rem 0.7rem;
+  color: #17473f;
+  background: #edf4f1;
+}
+
+.workspace-tab.active {
+  color: #fff;
+  background: #0f766e;
+}
+
+.workspace-note {
+  margin: 0;
+  padding: 0.9rem;
+  border: 1px solid #d8dfda;
+  border-radius: 0.8rem;
+  color: #526159;
+  background: #f7f9f6;
+  font-size: 0.84rem;
+}
+
+.knowledge-panel {
+  overflow-y: auto;
+}
+
+.knowledge-layout {
+  display: grid;
+  grid-template-columns: minmax(15rem, 20rem) minmax(0, 1fr);
+  gap: 1.4rem;
+  min-height: 0;
+}
+
+.knowledge-sidebar {
+  display: grid;
+  align-content: start;
+  gap: 1rem;
+  min-width: 0;
+}
+
+.knowledge-form {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.knowledge-form label {
+  margin-bottom: 0;
+}
+
+.knowledge-form button {
+  width: 100%;
+}
+
+.knowledge-list {
+  display: grid;
+  gap: 0.45rem;
+  max-height: 60vh;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.knowledge-list li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.35rem;
+  align-items: center;
+}
+
+.knowledge-list small {
+  display: block;
+  margin-top: 0.2rem;
+  font-size: 0.72rem;
+  font-weight: 500;
+  opacity: 0.8;
+}
+
+.knowledge-documents {
+  min-width: 0;
+}
+
+.knowledge-heading {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+
+.knowledge-heading .title-row,
+.knowledge-heading .rename-form {
+  flex: 1;
+}
+
+.knowledge-heading h2,
+.knowledge-heading h3 {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.knowledge-upload {
+  margin-bottom: 1rem;
+  padding: 1rem;
+  border: 1px solid #d8dfda;
+  border-radius: 0.85rem;
+  background: #f7f9f6;
+}
+
+.knowledge-upload input[type='file'] {
+  padding: 0.55rem;
+  background: #fff;
+}
+
+.knowledge-policy {
+  margin: 0.65rem 0 0;
+  color: #526159;
+  font-size: 0.8rem;
+}
+
+.knowledge-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.88rem;
+}
+
+.knowledge-table th,
+.knowledge-table td {
+  padding: 0.65rem 0.5rem;
+  border-bottom: 1px solid #e1e6e2;
+  text-align: left;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+
+.knowledge-table th {
+  color: #526159;
+  font-size: 0.76rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.knowledge-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.knowledge-actions button {
+  min-width: 0;
+  padding: 0.4rem 0.6rem;
+  font-size: 0.75rem;
+}
+
+.knowledge-source {
+  margin-top: 1.2rem;
+  padding: 1rem;
+  border: 1px solid #cbd5cf;
+  border-radius: 0.85rem;
+  background: #f7f9f6;
+}
+
+.knowledge-source pre {
+  max-height: 26rem;
+  margin: 0.7rem 0 0;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font: inherit;
+  line-height: 1.55;
+}
+
 @media (max-width: 52rem) {
   .app-shell {
     grid-template-columns: 1fr;
@@ -568,5 +745,13 @@ input:focus-visible {
 
   .chat-panel {
     height: auto;
+  }
+
+  .knowledge-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .knowledge-list {
+    max-height: 14rem;
   }
 }

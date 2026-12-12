@@ -19,7 +19,7 @@ import org.testcontainers.utility.DockerImageName;
 public final class PostgresTestSupport {
 
 	private static final String POSTGRES_IMAGE =
-			"postgres:17-alpine@sha256:cc4e2396139bef278ab10859a6c70354cdf388d845381a01ca0aadce12f104c0";
+			"pgvector/pgvector:pg17@sha256:5b07d56d9dff59b4dcfa6bb385f1870c9c4a2f30389bab4444e8d361e0739061";
 	private static final Pattern DATABASE_NAME = Pattern.compile("[a-z0-9_]+");
 	private static final ConcurrentMap<String, Class<?>> CREATED_DATABASES =
 			new java.util.concurrent.ConcurrentHashMap<>();
@@ -70,19 +70,19 @@ public final class PostgresTestSupport {
 		registry.add("spring.datasource.password", () -> PASSWORD);
 	}
 
-	static String jdbcUrl() {
+	public static String jdbcUrl() {
 		return URL;
 	}
 
-	static String username() {
+	public static String username() {
 		return USERNAME;
 	}
 
-	static String password() {
+	public static String password() {
 		return PASSWORD;
 	}
 
-	static String createIsolatedDatabase(String prefix) {
+	public static String createIsolatedDatabase(String prefix) {
 		if (prefix == null || !DATABASE_NAME.matcher(prefix).matches()) {
 			throw new IllegalArgumentException("Invalid isolated PostgreSQL database prefix");
 		}
@@ -102,11 +102,11 @@ public final class PostgresTestSupport {
 		return "jdbc:postgresql://" + uri.getHost() + ":" + port + "/" + databaseName;
 	}
 
-	static void dropCreatedDatabases() {
+	public static void dropCreatedDatabases() {
 		dropCreatedDatabases(List.copyOf(CREATED_DATABASES.keySet()));
 	}
 
-	static void dropCreatedDatabases(Class<?> owner) {
+	public static void dropCreatedDatabases(Class<?> owner) {
 		List<String> databases = CREATED_DATABASES.entrySet()
 			.stream()
 			.filter(entry -> entry.getValue().equals(owner))
