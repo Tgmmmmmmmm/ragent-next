@@ -17,6 +17,8 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import jakarta.annotation.PostConstruct;
 import jakarta.annotation.PreDestroy;
 import dev.ragent.next.lifecycle.ExecutionDrain;
+import dev.ragent.next.lifecycle.RuntimeExecutionGuard;
+import dev.ragent.next.lifecycle.RuntimeGuardUnavailableException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -36,6 +38,7 @@ public class KnowledgeIngestionService implements ExecutionDrain {
 	private final KnowledgeEmbeddingClient embeddings;
 	private final KnowledgeChunker chunker;
 	private final KnowledgeIngestionProperties properties;
+	private final RuntimeExecutionGuard ownership;
 	private final Clock clock;
 	private final ThreadPoolExecutor executor;
 	private final ConcurrentHashMap<UUID, ScheduledWork> scheduled = new ConcurrentHashMap<>();
@@ -45,13 +48,14 @@ public class KnowledgeIngestionService implements ExecutionDrain {
 
 	KnowledgeIngestionService(JdbcClient jdbc, PlatformTransactionManager transactionManager,
 			KnowledgeEmbeddingClient embeddings, KnowledgeIngestionProperties properties,
-			Clock clock) {
+			RuntimeExecutionGuard ownership, Clock clock) {
 		this.jdbc = jdbc;
 		this.transaction = new TransactionTemplate(transactionManager);
 		this.embeddings = embeddings;
 		this.chunker = new KnowledgeChunker(properties.targetCodePoints(),
 				properties.maxCodePoints(), properties.overlapCodePoints());
 		this.properties = properties;
+		this.ownership = ownership;
 		this.clock = clock;
 		this.executor = new ThreadPoolExecutor(1, 1, 0, TimeUnit.MILLISECONDS,
 				new ArrayBlockingQueue<>(MAX_PENDING_INGESTIONS), runnable -> {
@@ -102,7 +106,12 @@ public class KnowledgeIngestionService implements ExecutionDrain {
 		try {
 			executor.execute(() -> {
 				try {
-					ingest(documentId, versionId);
+					try (RuntimeExecutionGuard.Permit ignored = ownership.acquire()) {
+						ingest(documentId, versionId);
+					}
+					catch (RuntimeGuardUnavailableException exception) {
+						log.warn("Knowledge ingestion stopped because runtime ownership is unavailable");
+					}
 				}
 				finally {
 					scheduled.remove(versionId);
@@ -201,6 +210,10 @@ public class KnowledgeIngestionService implements ExecutionDrain {
 		}
 		catch (ChunkLimitExceeded exception) {
 			markFailed(documentId, versionId, "account_chunk_limit");
+		}
+		catch (KnowledgeApiException exception) {
+			markFailed(documentId, versionId,
+					"inference_busy".equals(exception.code()) ? "ingestion_busy" : "ingestion_failed");
 		}
 		catch (RuntimeException exception) {
 			log.warn("Knowledge ingestion failed for document {} version {}", documentId,

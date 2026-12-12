@@ -230,9 +230,11 @@ class KnowledgeApiIntegrationTests extends KnowledgeIntegrationTest {
 		for (int index = 0; index < 15; index++) {
 			knowledge.upload(accountId, knowledgeBaseId, "chunk-" + index + ".txt",
 					"a".repeat(64 * 1024).getBytes(StandardCharsets.UTF_8));
+			awaitIngestionIdle();
 		}
 		knowledge.upload(accountId, knowledgeBaseId, "chunk-15.txt",
 				"a".repeat(16 * 1024).getBytes(StandardCharsets.UTF_8));
+		awaitIngestionIdle();
 
 		ExecutorService executor = Executors.newFixedThreadPool(2);
 		try {
@@ -272,6 +274,14 @@ class KnowledgeApiIntegrationTests extends KnowledgeIntegrationTest {
 		assertThat(jdbc.sql("select count(*) from knowledge_document")
 			.query(Long.class)
 			.single()).isEqualTo(17);
+	}
+
+	private void awaitIngestionIdle() throws InterruptedException {
+		long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+		while (ingestion.hasRunningIngestion() && System.nanoTime() < deadline) {
+			Thread.sleep(25);
+		}
+		assertThat(ingestion.hasRunningIngestion()).isFalse();
 	}
 
 	@Test

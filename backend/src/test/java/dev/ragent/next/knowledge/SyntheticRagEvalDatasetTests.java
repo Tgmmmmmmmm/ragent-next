@@ -25,8 +25,25 @@ class SyntheticRagEvalDatasetTests {
 				.hasSize(10)
 				.doesNotHaveDuplicates();
 			var documentIds = new HashSet<>(values(root.path("documents"), "id"));
-			assertThat(values(root.path("questions"), "expectedDocumentId"))
-				.allMatch(documentIds::contains);
+			assertThat(values(root.path("questions"), "category"))
+				.containsExactlyInAnyOrderElementsOf(java.util.stream.Stream.concat(
+						java.util.stream.Stream.concat(
+								java.util.Collections.nCopies(16, "direct").stream(),
+								java.util.Collections.nCopies(8, "paraphrase").stream()),
+						java.util.stream.Stream.concat(
+								java.util.Collections.nCopies(8, "cross_section").stream(),
+								java.util.Collections.nCopies(8, "no_answer").stream()))
+					.toList());
+			for (tools.jackson.databind.JsonNode question : root.path("questions")) {
+				if (question.path("answerable").asBoolean()) {
+					assertThat(documentIds.contains(question.path("expectedDocumentId").asText()))
+						.isTrue();
+				}
+				else {
+					assertThat(question.path("category").asText()).isEqualTo("no_answer");
+					assertThat(question.path("expectedDocumentId").isNull()).isTrue();
+				}
+			}
 		}
 	}
 

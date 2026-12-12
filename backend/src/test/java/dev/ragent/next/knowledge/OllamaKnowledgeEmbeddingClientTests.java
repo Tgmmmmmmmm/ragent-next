@@ -18,13 +18,19 @@ import tools.jackson.databind.ObjectMapper;
 
 class OllamaKnowledgeEmbeddingClientTests {
 
+	private static final String MODEL = "qwen3-embedding:0.6b";
+	private static final String DIGEST =
+			"ac6da0dfba84a81fdbfbaf330198c33cd77c4cdfc53e8bc50eb581914a15621d";
+
 	private HttpServer server;
 	private final AtomicReference<String> requestBody = new AtomicReference<>();
+	private final AtomicReference<String> tagsResponse = new AtomicReference<>();
 	private volatile String responseBody;
 	private volatile int responseStatus;
 
 	@BeforeEach
 	void startServer() throws Exception {
+		responseStatus = 200;
 		server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
 		server.createContext("/api/embed", exchange -> {
 			requestBody.set(new String(exchange.getRequestBody().readAllBytes(),
@@ -35,6 +41,14 @@ class OllamaKnowledgeEmbeddingClientTests {
 			exchange.getResponseBody().write(body);
 			exchange.close();
 		});
+		server.createContext("/api/tags", exchange -> {
+			byte[] body = tagsResponse.get().getBytes(StandardCharsets.UTF_8);
+			exchange.getResponseHeaders().set("Content-Type", "application/json");
+			exchange.sendResponseHeaders(200, body.length);
+			exchange.getResponseBody().write(body);
+			exchange.close();
+		});
+		tagsResponse.set(tags(DIGEST));
 		server.start();
 	}
 
@@ -75,6 +89,38 @@ class OllamaKnowledgeEmbeddingClientTests {
 	}
 
 	@Test
+	void rejectsInvalidDimensionsValuesAndZeroVectors() {
+		OllamaKnowledgeEmbeddingClient client = client();
+
+		responseBody = embeddingResponse("[" + "1" + ",0".repeat(1022) + "]");
+		assertThatThrownBy(() -> client.embed(List.of("Synthetic")))
+			.isInstanceOf(IllegalStateException.class)
+			.hasMessageContaining("dimension did not match");
+
+		String invalid = "[" + "1" + ",0".repeat(1022) + ",\"x\"]";
+		responseBody = embeddingResponse(invalid);
+		assertThatThrownBy(() -> client.embed(List.of("Synthetic")))
+			.isInstanceOf(IllegalStateException.class)
+			.hasMessageContaining("invalid value");
+
+		String zero = "[" + "0" + ",0".repeat(1023) + "]";
+		responseBody = embeddingResponse(zero);
+		assertThatThrownBy(() -> client.embed(List.of("Synthetic")))
+			.isInstanceOf(IllegalStateException.class)
+			.hasMessageContaining("vector was zero");
+	}
+
+	@Test
+	void rejectsAnOversizedResponse() {
+		OllamaKnowledgeEmbeddingClient client = client();
+		responseBody = "{\"padding\":\"" + "x".repeat(2 * 1024 * 1024) + "\"}";
+
+		assertThatThrownBy(() -> client.embed(List.of("Synthetic")))
+			.isInstanceOf(IllegalStateException.class)
+			.hasMessageContaining("response exceeded its limit");
+	}
+
+	@Test
 	void rejectsAnElapsedIngestionDeadlineBeforeNetworkAccess() {
 		OllamaKnowledgeEmbeddingClient client = client();
 
@@ -85,12 +131,26 @@ class OllamaKnowledgeEmbeddingClientTests {
 		assertThat(requestBody.get()).isNull();
 	}
 
+	@Test
+	void rejectsAChangedRuntimeModelDigest() {
+		tagsResponse.set(tags("0".repeat(64)));
+
+		assertThatThrownBy(this::client)
+			.isInstanceOf(IllegalStateException.class)
+			.hasMessageContaining("runtime model digest did not match");
+	}
+
 	private OllamaKnowledgeEmbeddingClient client() {
 		KnowledgeEmbeddingProperties properties = new KnowledgeEmbeddingProperties(
 				"ollama", "http://127.0.0.1:" + server.getAddress().getPort(),
-				"qwen3-embedding:0.6b", "ac6da0dfba84a81fdbfbaf330198c33cd77c4cdfc53e8bc50eb581914a15621d",
+				MODEL, DIGEST,
 				1024, Duration.ofSeconds(5), 4);
 		return new OllamaKnowledgeEmbeddingClient(properties, new ObjectMapper());
+	}
+
+	private static String tags(String digest) {
+		return "{\"models\":[{\"name\":\"" + MODEL + "\",\"model\":\"" + MODEL
+				+ "\",\"digest\":\"" + digest + "\"}]}";
 	}
 
 	private static String response(String model, int count) {
@@ -104,5 +164,9 @@ class OllamaKnowledgeEmbeddingClientTests {
 		}
 		embeddings.append(']');
 		return "{\"model\":\"" + model + "\",\"embeddings\":" + embeddings + "}";
+	}
+
+	private static String embeddingResponse(String vector) {
+		return "{\"model\":\"" + MODEL + "\",\"embeddings\":[" + vector + "]}";
 	}
 }

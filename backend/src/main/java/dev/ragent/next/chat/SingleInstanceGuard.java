@@ -23,6 +23,9 @@ import org.springframework.context.annotation.Profile;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
+import dev.ragent.next.lifecycle.RuntimeExecutionGuard;
+import dev.ragent.next.lifecycle.RuntimeGuardUnavailableException;
+
 /**
  * Holds one PostgreSQL session advisory lock for the lifetime of the web
  * runtime. The dedicated connection is released only after a clean shutdown
@@ -30,7 +33,7 @@ import org.springframework.stereotype.Component;
  */
 @Component
 @Profile("!test")
-public final class SingleInstanceGuard {
+public final class SingleInstanceGuard implements RuntimeExecutionGuard {
 
 	private static final Logger log = LoggerFactory.getLogger(SingleInstanceGuard.class);
 
@@ -135,28 +138,45 @@ public final class SingleInstanceGuard {
 	}
 
 	<T> T withExecutionPermit(Supplier<T> operation) {
+		try {
+			try (Permit ignored = acquire()) {
+				return operation.get();
+			}
+		}
+		catch (RuntimeGuardUnavailableException exception) {
+			throw ChatApiException.unavailable(exception.getMessage());
+		}
+	}
+
+	@Override
+	public Permit acquire() {
 		Lock permit = executionPermits.readLock();
 		permit.lock();
 		boolean ownershipLost = false;
+		boolean handedOff = false;
 		try {
 			if (permitsClosed || state != State.READY) {
-				throw ChatApiException.unavailable("Chat runtime is not available.");
+				throw new RuntimeGuardUnavailableException("Runtime is not available.");
 			}
 			if (enabled && (!lockHealthy() || !persistentOwnershipHealthy())) {
 				permitsClosed = true;
 				ownershipLost = true;
 			}
 			else {
-				return operation.get();
+				handedOff = true;
+				return permit::unlock;
 			}
 		}
 		finally {
-			permit.unlock();
+			if (!handedOff) {
+				permit.unlock();
+			}
 		}
 		if (ownershipLost) {
 			markLost();
 		}
-		throw ChatApiException.unavailable("The single-instance database lock was lost.");
+		throw new RuntimeGuardUnavailableException(
+				"The single-instance database lock was lost.");
 	}
 
 	@Scheduled(fixedDelayString = "${app.runtime.instance-lock-check-interval:1s}")

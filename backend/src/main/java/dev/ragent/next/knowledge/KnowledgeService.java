@@ -177,7 +177,10 @@ public class KnowledgeService {
 			touchBase(accountId, knowledgeBaseId, now);
 			return new UploadResult(documentId, versionId);
 		});
-		ingestion.schedule(result.documentId(), result.versionId());
+		if (!ingestion.schedule(result.documentId(), result.versionId())) {
+			throw KnowledgeApiException.limit("ingestion_busy",
+					"Knowledge ingestion capacity is busy; retry later.");
+		}
 		return document(accountId, knowledgeBaseId, result.documentId());
 	}
 
@@ -257,7 +260,10 @@ public class KnowledgeService {
 			touchBase(accountId, knowledgeBaseId, now);
 			return new UploadResult(documentId, versionId);
 		});
-		ingestion.schedule(result.documentId(), result.versionId());
+		if (!ingestion.schedule(result.documentId(), result.versionId())) {
+			throw KnowledgeApiException.limit("ingestion_busy",
+					"Knowledge ingestion capacity is busy; retry later.");
+		}
 		return document(accountId, knowledgeBaseId, result.documentId());
 	}
 

@@ -36,6 +36,7 @@ class RealOllamaAdmissionTests {
 		var documentVectors = client.embed(documents).vectors();
 		long coldStartMillis = Duration.ofNanos(System.nanoTime() - coldStartNanos).toMillis();
 		assertThat(documentVectors).hasSize(6).allSatisfy(vector -> assertThat(vector).hasSize(1024));
+		assertThat(coldStartMillis).isLessThanOrEqualTo(30_000);
 
 		long hotQueryNanos = System.nanoTime();
 		float[] englishQuery = client.embed(List.of("How long is the warranty?"))

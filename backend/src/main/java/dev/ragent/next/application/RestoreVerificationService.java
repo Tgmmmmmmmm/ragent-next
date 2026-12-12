@@ -1,6 +1,7 @@
 package dev.ragent.next.application;
 
 import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -367,6 +368,100 @@ public class RestoreVerificationService {
 					.contains("Knowledge version content is immutable")) {
 			throw new IllegalStateException(
 					"Restored Knowledge immutability trigger is invalid");
+		}
+		verifyKnowledgeImmutabilityBehavior();
+	}
+
+	private void verifyKnowledgeImmutabilityBehavior() {
+		UUID accountId = UUID.randomUUID();
+		UUID knowledgeBaseId = UUID.randomUUID();
+		UUID documentId = UUID.randomUUID();
+		UUID versionId = UUID.randomUUID();
+		Timestamp now = Timestamp.from(Instant.now());
+		try (Connection connection = dataSource.getConnection()) {
+			boolean previousAutoCommit = connection.getAutoCommit();
+			connection.setAutoCommit(false);
+			try {
+				try (PreparedStatement statement = connection.prepareStatement("""
+						insert into account
+							(id, username, password_hash, enabled, session_version, created_at, updated_at)
+						values (?, ?, 'synthetic', true, 0, ?, ?)
+						""")) {
+					statement.setObject(1, accountId);
+					statement.setString(2, "restore-immutability-" + accountId);
+					statement.setTimestamp(3, now);
+					statement.setTimestamp(4, now);
+					statement.executeUpdate();
+				}
+				try (PreparedStatement statement = connection.prepareStatement("""
+						insert into knowledge_base (id, account_id, name, created_at, updated_at)
+						values (?, ?, 'Synthetic restore probe', ?, ?)
+						""")) {
+					statement.setObject(1, knowledgeBaseId);
+					statement.setObject(2, accountId);
+					statement.setTimestamp(3, now);
+					statement.setTimestamp(4, now);
+					statement.executeUpdate();
+				}
+				try (PreparedStatement statement = connection.prepareStatement("""
+						insert into knowledge_document
+							(id, knowledge_base_id, account_id, filename, status,
+								active_version_id, created_at, updated_at)
+						values (?, ?, ?, 'restore-probe.txt', 'UPLOADED', null, ?, ?)
+						""")) {
+					statement.setObject(1, documentId);
+					statement.setObject(2, knowledgeBaseId);
+					statement.setObject(3, accountId);
+					statement.setTimestamp(4, now);
+					statement.setTimestamp(5, now);
+					statement.executeUpdate();
+				}
+				try (PreparedStatement statement = connection.prepareStatement("""
+						insert into knowledge_document_version
+							(id, document_id, version_number, content_type, byte_size,
+								content_sha256, content_bytes, content_text, status,
+								created_at, updated_at)
+						values (?, ?, 1, 'text/plain', 5, repeat('a', 64), ?, 'probe',
+							'UPLOADED', ?, ?)
+						""")) {
+					statement.setObject(1, versionId);
+					statement.setObject(2, documentId);
+					statement.setBytes(3, "probe".getBytes(StandardCharsets.UTF_8));
+					statement.setTimestamp(4, now);
+					statement.setTimestamp(5, now);
+					statement.executeUpdate();
+				}
+				SQLException rejected = null;
+				try (PreparedStatement statement = connection.prepareStatement("""
+						update knowledge_document_version
+						set content_text = 'changed' where id = ?
+						""")) {
+					statement.setObject(1, versionId);
+					statement.executeUpdate();
+				}
+				catch (SQLException exception) {
+					rejected = exception;
+				}
+				if (rejected == null || !"23514".equals(rejected.getSQLState())
+						|| !rejected.getMessage().contains(
+								"Knowledge version content is immutable")) {
+					throw new IllegalStateException(
+							"Restored Knowledge immutability trigger did not reject content mutation",
+							rejected);
+				}
+				connection.rollback();
+			}
+			catch (SQLException | RuntimeException exception) {
+				connection.rollback();
+				throw exception;
+			}
+			finally {
+				connection.setAutoCommit(previousAutoCommit);
+			}
+		}
+		catch (SQLException exception) {
+			throw new IllegalStateException(
+					"Restored database failed the Knowledge immutability behavior probe", exception);
 		}
 	}
 

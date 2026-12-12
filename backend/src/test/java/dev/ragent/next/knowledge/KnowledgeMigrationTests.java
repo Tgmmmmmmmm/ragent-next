@@ -2,6 +2,11 @@ package dev.ragent.next.knowledge;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.nio.charset.StandardCharsets;
+import java.sql.Timestamp;
+import java.time.Instant;
+import java.util.UUID;
+
 import dev.ragent.next.chat.PostgresTestSupport;
 import org.flywaydb.core.Flyway;
 import org.flywaydb.core.api.MigrationVersion;
@@ -40,6 +45,62 @@ class KnowledgeMigrationTests {
 		Flyway.configure()
 			.dataSource(dataSource)
 			.locations("classpath:db/migration")
+			.target(MigrationVersion.fromVersion("6"))
+			.load()
+			.migrate();
+		assertThat(latestVersion(jdbc)).isEqualTo("6");
+		UUID accountId = UUID.randomUUID();
+		UUID knowledgeBaseId = UUID.randomUUID();
+		UUID documentId = UUID.randomUUID();
+		UUID versionId = UUID.randomUUID();
+		byte[] content = "synthetic V6 knowledge".getBytes(StandardCharsets.UTF_8);
+		Timestamp now = Timestamp.from(Instant.now());
+		jdbc.sql("""
+				insert into account
+					(id, username, password_hash, enabled, session_version, created_at, updated_at)
+				values (:id, :username, 'synthetic', true, 0, :now, :now)
+				""")
+			.param("id", accountId)
+			.param("username", "knowledge-migration-" + accountId)
+			.param("now", now)
+			.update();
+		jdbc.sql("""
+				insert into knowledge_base (id, account_id, name, created_at, updated_at)
+				values (:id, :accountId, 'V6 knowledge', :now, :now)
+				""")
+			.param("id", knowledgeBaseId)
+			.param("accountId", accountId)
+			.param("now", now)
+			.update();
+		jdbc.sql("""
+				insert into knowledge_document
+					(id, knowledge_base_id, account_id, filename, status,
+						active_version_id, created_at, updated_at)
+				values (:id, :knowledgeBaseId, :accountId, 'v6.txt', 'UPLOADED',
+					null, :now, :now)
+				""")
+			.param("id", documentId)
+			.param("knowledgeBaseId", knowledgeBaseId)
+			.param("accountId", accountId)
+			.param("now", now)
+			.update();
+		jdbc.sql("""
+				insert into knowledge_document_version
+					(id, document_id, version_number, content_type, byte_size,
+						content_sha256, content_bytes, content_text, status, created_at)
+				values (:id, :documentId, 1, 'text/plain', :byteSize,
+					repeat('c', 64), :content, 'synthetic V6 knowledge', 'UPLOADED', :now)
+				""")
+			.param("id", versionId)
+			.param("documentId", documentId)
+			.param("byteSize", content.length)
+			.param("content", content)
+			.param("now", now)
+			.update();
+
+		Flyway.configure()
+			.dataSource(dataSource)
+			.locations("classpath:db/migration")
 			.load()
 			.migrate();
 		assertThat(latestVersion(jdbc)).isEqualTo("7");
@@ -52,6 +113,21 @@ class KnowledgeMigrationTests {
 		assertThat(jdbc.sql("select extversion from pg_extension where extname = 'vector'")
 			.query(String.class)
 			.single()).isNotBlank();
+		assertThat(jdbc.sql("""
+				select content_text from knowledge_document_version where id = :id
+				""")
+			.param("id", versionId)
+			.query(String.class)
+			.single()).isEqualTo("synthetic V6 knowledge");
+		assertThat(jdbc.sql("""
+				select status from knowledge_document where id = :id
+				""")
+			.param("id", documentId)
+			.query(String.class)
+			.single()).isEqualTo("UPLOADED");
+		assertThat(jdbc.sql("select count(*) from knowledge_chunk")
+			.query(Long.class)
+			.single()).isZero();
 	}
 
 	private static String latestVersion(JdbcClient jdbc) {

@@ -20,6 +20,7 @@ final class OllamaKnowledgeEmbeddingClient implements KnowledgeEmbeddingClient {
 
 	private static final int MAX_RESPONSE_BYTES = 2 * 1024 * 1024;
 
+	private final URI baseUrl;
 	private final URI endpoint;
 	private final String model;
 	private final int dimension;
@@ -31,7 +32,8 @@ final class OllamaKnowledgeEmbeddingClient implements KnowledgeEmbeddingClient {
 
 	OllamaKnowledgeEmbeddingClient(KnowledgeEmbeddingProperties properties,
 			ObjectMapper objectMapper) {
-		this.endpoint = URI.create(properties.baseUrl().strip() + "/api/embed");
+		this.baseUrl = URI.create(properties.baseUrl().strip());
+		this.endpoint = URI.create(baseUrl + "/api/embed");
 		this.model = properties.model();
 		this.dimension = properties.dimension();
 		this.batchSize = properties.batchSize();
@@ -43,6 +45,7 @@ final class OllamaKnowledgeEmbeddingClient implements KnowledgeEmbeddingClient {
 			.connectTimeout(Duration.ofSeconds(2))
 			.followRedirects(HttpClient.Redirect.NEVER)
 			.build();
+		verifyRuntimeIdentity();
 	}
 
 	@Override
@@ -145,5 +148,52 @@ final class OllamaKnowledgeEmbeddingClient implements KnowledgeEmbeddingClient {
 				vectors.add(vector);
 			}
 		return vectors;
+	}
+
+	private void verifyRuntimeIdentity() {
+		try {
+			HttpRequest request = HttpRequest.newBuilder(URI.create(baseUrl + "/api/tags"))
+				.timeout(timeout)
+				.GET()
+				.build();
+			HttpResponse<InputStream> response = client.send(request,
+					HttpResponse.BodyHandlers.ofInputStream());
+			try (InputStream stream = response.body()) {
+				if (response.statusCode() != 200) {
+					throw new IllegalStateException(
+							"Ollama model inventory was rejected with status "
+									+ response.statusCode());
+				}
+				byte[] responseBody = stream.readNBytes(MAX_RESPONSE_BYTES + 1);
+				if (responseBody.length > MAX_RESPONSE_BYTES) {
+					throw new IllegalStateException("Ollama model inventory exceeded its limit");
+				}
+				JsonNode models = objectMapper.readTree(responseBody).path("models");
+				if (!models.isArray()) {
+					throw new IllegalStateException("Ollama model inventory was invalid");
+				}
+				for (JsonNode candidate : models) {
+					String name = candidate.path("name").asText();
+					String modelField = candidate.path("model").asText();
+					String digest = candidate.path("digest").asText();
+					if ((model.equals(name) || model.equals(modelField))
+							&& identity.digest().equals(digest.replaceFirst("^sha256:", ""))) {
+						return;
+					}
+				}
+				throw new IllegalStateException(
+						"Ollama runtime model digest did not match configuration");
+			}
+		}
+		catch (InterruptedException exception) {
+			Thread.currentThread().interrupt();
+			throw new IllegalStateException("Ollama model inventory was interrupted", exception);
+		}
+		catch (IOException | RuntimeException exception) {
+			if (exception instanceof IllegalStateException state) {
+				throw state;
+			}
+			throw new IllegalStateException("Ollama model inventory failed", exception);
+		}
 	}
 }

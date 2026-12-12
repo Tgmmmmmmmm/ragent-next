@@ -212,6 +212,45 @@ class RestoreVerificationServiceTests {
 			.hasMessageContaining("missing Knowledge constraint: knowledge_chunk.knowledge_chunk_embedding_dimension");
 	}
 
+	@Test
+	void rejectsNoopKnowledgeImmutabilityFunctionWithMisleadingComment() {
+		Fixture fixture = fixture("noop_knowledge_immutability");
+		fixture.jdbc().sql("""
+				create or replace function ragent_guard_knowledge_version_content()
+				returns trigger language plpgsql as $$
+				begin
+				    -- Knowledge version content is immutable
+				    return new;
+				end;
+				$$
+				""").update();
+
+		assertThatThrownBy(fixture.service()::verifyCurrent)
+			.isInstanceOf(IllegalStateException.class)
+			.hasMessageContaining("Knowledge immutability trigger did not reject content mutation");
+	}
+
+	@Test
+	void rejectsKnowledgeImmutabilityFunctionThatGuardsTheWrongColumn() {
+		Fixture fixture = fixture("wrong_knowledge_immutability");
+		fixture.jdbc().sql("""
+				create or replace function ragent_guard_knowledge_version_content()
+				returns trigger language plpgsql as $$
+				begin
+				    if new.status <> old.status then
+				        raise exception 'Knowledge version content is immutable'
+				            using errcode = '23514';
+				    end if;
+				    return new;
+				end;
+				$$;
+				""").update();
+
+		assertThatThrownBy(fixture.service()::verifyCurrent)
+			.isInstanceOf(IllegalStateException.class)
+			.hasMessageContaining("Knowledge immutability trigger did not reject content mutation");
+	}
+
 	private static Fixture fixture(String purpose) {
 		String databaseUrl = PostgresTestSupport.createIsolatedDatabase(
 				"restore_verification_" + purpose);
