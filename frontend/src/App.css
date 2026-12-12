@@ -1,5 +1,5 @@
 .page-header {
-  max-width: 42rem;
+  max-width: 60rem;
   margin-bottom: 2rem;
 }
 
@@ -33,7 +33,7 @@ label {
 
 textarea {
   width: 100%;
-  min-height: 8rem;
+  min-height: 5.5rem;
   resize: vertical;
   padding: 1rem;
   border: 1px solid #aebbb3;
@@ -119,6 +119,15 @@ button:disabled {
   margin-top: 1.5rem;
   padding-top: 1.5rem;
   border-top: 1px solid #e1e6e2;
+}
+
+.conversation-viewport {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+  padding-right: 0.2rem;
 }
 
 .message {
@@ -343,12 +352,16 @@ input:focus-visible {
 
 .app-shell {
   display: grid;
-  grid-template-columns: minmax(15rem, 19rem) minmax(0, 1fr);
-  gap: clamp(1rem, 3vw, 2rem);
-  align-items: start;
-  max-width: 84rem;
+  grid-template-columns: minmax(17rem, 21rem) minmax(0, 1fr);
+  gap: clamp(1.1rem, 2.5vw, 2rem);
+  align-items: stretch;
+  width: 100%;
+  max-width: 108rem;
+  height: 100dvh;
+  min-height: 100vh;
   margin: 0 auto;
   padding: clamp(1rem, 3vw, 2.5rem);
+  box-sizing: border-box;
 }
 
 .sidebar {
@@ -358,6 +371,9 @@ input:focus-visible {
   border: 1px solid #d8dfda;
   border-radius: 1.25rem;
   background: rgba(255, 255, 255, 0.78);
+  align-self: start;
+  max-height: 100%;
+  overflow-y: auto;
 }
 
 .sidebar h1 {
@@ -445,6 +461,31 @@ input:focus-visible {
 
 .chat-panel {
   min-width: 0;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+  box-sizing: border-box;
+}
+
+.chat-panel > .page-header,
+.chat-panel > .runtime-status,
+.chat-panel > .provider-disclosure {
+  flex: none;
+}
+
+.chat-panel > .composer {
+  flex: none;
+  margin-top: 0.35rem;
+  padding-top: 0.9rem;
+  border-top: 1px solid #e1e6e2;
+  background: rgba(247, 249, 246, 0.96);
+}
+
+.chat-panel > .status-row {
+  flex: none;
+  margin-top: 0.55rem;
 }
 
 .page-header h2 {
@@ -501,17 +542,11 @@ input:focus-visible {
   font-size: 0.88rem;
 }
 
-.acknowledgement {
-  display: flex;
-  align-items: flex-start;
-  gap: 0.55rem;
+.live-send-policy {
   margin: 0;
+  color: #713f12;
+  font-size: 0.88rem;
   font-weight: 600;
-}
-
-.acknowledgement input {
-  width: auto;
-  margin-top: 0.15rem;
 }
 
 .history-status,
@@ -523,9 +558,28 @@ input:focus-visible {
 @media (max-width: 52rem) {
   .app-shell {
     grid-template-columns: 1fr;
+    grid-template-rows: auto minmax(0, 1fr);
+    height: 100dvh;
+    min-height: 0;
+    gap: 0.75rem;
+    padding: 0.75rem;
+  }
+
+  .sidebar {
+    max-height: 34dvh;
+    overflow-y: auto;
+  }
+
+  .chat-panel {
+    height: 100%;
+    padding: 1rem;
+  }
+
+  .page-header {
+    max-width: none;
   }
 
   .conversation-list {
-    max-height: 14rem;
+    max-height: 10rem;
   }
 }

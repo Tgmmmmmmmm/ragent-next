@@ -112,6 +112,51 @@ test('streams a synthetic answer through the real Fake Chat app', async ({
   )
 })
 
+test('keeps Composer anchored and the message viewport independently scrollable', async ({
+  page,
+}) => {
+  await page.goto('/')
+  await login(page)
+  await newChat(page)
+
+  const viewport = page.getByTestId('conversation-viewport')
+  const composer = page.getByTestId('composer')
+  await expect(viewport).toBeVisible()
+  await expect(composer).toBeVisible()
+  expect(
+    await viewport.evaluate((element) => getComputedStyle(element).overflowY),
+  ).toBe('auto')
+
+  const desktopBox = await composer.boundingBox()
+  expect(desktopBox).not.toBeNull()
+  await page
+    .getByRole('textbox', { name: 'Message' })
+    .fill('Synthetic long streaming layout ' + 'x'.repeat(700))
+  await page.getByRole('button', { name: 'Send' }).click()
+  await expect(page.getByTestId('stop-button')).toBeVisible()
+  const streamingBox = await composer.boundingBox()
+  expect(streamingBox).not.toBeNull()
+  expect(streamingBox!.y).toBeCloseTo(desktopBox!.y, 0)
+
+  await viewport.evaluate((element) => {
+    element.scrollTop = 0
+  })
+  await page.waitForTimeout(400)
+  expect(await viewport.evaluate((element) => element.scrollTop)).toBe(0)
+
+  await page.getByTestId('stop-button').click()
+  await expect(page.getByTestId('chat-status')).toHaveText(
+    /Cancelled|Complete/,
+  )
+
+  await page.setViewportSize({ width: 390, height: 844 })
+  await expect(composer).toBeVisible()
+  const mobileBox = await composer.boundingBox()
+  expect(mobileBox).not.toBeNull()
+  expect(mobileBox!.y).toBeGreaterThanOrEqual(0)
+  expect(mobileBox!.y + mobileBox!.height).toBeLessThanOrEqual(845)
+})
+
 test('rejects a state-changing request without a nonce', async ({
   page,
 }) => {
