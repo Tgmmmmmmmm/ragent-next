@@ -7,6 +7,7 @@ import java.time.Duration;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
@@ -452,6 +453,24 @@ class WebClientChatModelClientTests {
 			assertThat(stub.requests().getFirst().bodyByteCount()).isEqualTo(prepared.body().length);
 			assertThat(stub.requests().getFirst().body()).contains("\\u0001", "\\\"", "\\\\", "汉字");
 		}
+	}
+
+	@Test
+	void ragPreparationDoesNotIncludePriorChatTurns() {
+		WebClientChatModelClient client = new WebClientChatModelClient("http://127.0.0.1:1",
+				"deepseek-flash", "Synthetic system prompt.", "test-only",
+				Duration.ofSeconds(3), Duration.ofSeconds(3), 4096);
+		RagEvidence evidence = new RagEvidence(UUID.randomUUID(), UUID.randomUUID(),
+				UUID.randomUUID(), "synthetic.md", "Synthetic evidence.", 0, 19, 0.9);
+
+		PreparedRequest prepared = client.prepare(new ChatModelRequest("Current question",
+				List.of(new ChatStore.TurnRecord("Prior question", "Prior answer")),
+				List.of(evidence)), 32768);
+
+		assertThat(prepared.request().history()).isEmpty();
+		assertThat(new String(prepared.body(), StandardCharsets.UTF_8))
+			.contains("Synthetic evidence.")
+			.doesNotContain("Prior question", "Prior answer");
 	}
 
 	@Test

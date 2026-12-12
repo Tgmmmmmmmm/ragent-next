@@ -85,9 +85,11 @@ final class WebClientChatModelClient implements ChatModelClient {
 				modelMessage, selected);
 		byte[] body = serialize(requestBody(modelMessage, selected));
 		requireContextFits(estimatedTokens, body.length, maxInputTokens);
-		for (int index = request.history().size() - 1; index >= 0; index--) {
+		List<ChatStore.TurnRecord> eligibleHistory = request.evidence().isEmpty()
+				? request.history() : List.of();
+		for (int index = eligibleHistory.size() - 1; index >= 0; index--) {
 			List<ChatStore.TurnRecord> candidate = new ArrayList<>(selected.size() + 1);
-			candidate.add(request.history().get(index));
+			candidate.add(eligibleHistory.get(index));
 			candidate.addAll(selected);
 			long candidateTokens = ModelContextSelector.estimateInputTokens(systemPrompt,
 					modelMessage, candidate);

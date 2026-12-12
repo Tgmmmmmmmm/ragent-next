@@ -47,6 +47,17 @@ class GroundedRagIntegrationTests extends KnowledgeIntegrationTest {
 		assertThat(citations.get(0).path("deleted").asBoolean()).isFalse();
 		assertThat(citations.get(0).path("historicalVersion").asBoolean()).isFalse();
 
+		JsonNode second = stream(login, csrf, conversationId, UUID.randomUUID(),
+				"Where is a synthetic refund returned again?");
+		assertThat(second.path("citations")).hasSize(1);
+		assertThat(jdbc.sql("""
+				select assistant_message from chat_turn
+				where conversation_id = :conversationId and sequence = 2
+				""")
+			.param("conversationId", conversationId)
+			.query(String.class)
+			.single()).doesNotContain("history=");
+
 		knowledge.deleteDocument(accountId, knowledgeBaseId, uploaded.id());
 		JsonNode deleted = historyCitations(login, conversationId);
 		assertThat(deleted.get(0).path("deleted").asBoolean()).isTrue();

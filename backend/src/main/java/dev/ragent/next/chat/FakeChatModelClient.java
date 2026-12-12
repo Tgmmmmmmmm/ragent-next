@@ -45,7 +45,7 @@ final class FakeChatModelClient implements ChatModelClient {
 				try {
 					chunks = (request.evidence().isEmpty()
 							? responder.chunks(request.message(), request.history())
-							: responder.chunks(request.message(), request.history(),
+							: responder.chunks(request.message(), List.of(),
 									request.evidence()))
 						.iterator();
 				}
