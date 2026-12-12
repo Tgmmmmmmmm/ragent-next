@@ -45,6 +45,46 @@ jobs:
             --redact \
             --no-banner
 
+  real-ollama-admission:
+    name: Real Ollama Admission
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Build isolated backend test image
+        run: docker compose --profile verify --profile ollama build backend-test
+
+      - name: Provision pinned model and start internal Ollama
+        shell: pwsh
+        run: ./scripts/provision-ollama-embedding.ps1
+
+      - name: Run real embedding admission
+        run: >-
+          docker compose --profile verify --profile ollama run --rm --no-deps
+          -e RAGENT_OLLAMA_ADMISSION_URL=http://ollama:11434
+          backend-test ./mvnw --offline --batch-mode --no-transfer-progress
+          -Dtest=RealOllamaAdmissionTests test
+
+      - name: Verify CPU-only process and network isolation
+        run: |
+          set -euo pipefail
+          test "$(docker inspect ragent-next-ollama-1 --format '{{.State.OOMKilled}}')" = "false"
+          test "$(docker inspect ragent-next-ollama-1 --format '{{json .HostConfig.PortBindings}}')" = "{}"
+          test "$(docker inspect ragent-next-ollama-1 --format '{{json .HostConfig.DeviceRequests}}')" = "null"
+          docker run --rm --network ragent-next_fake-only \
+            --user 65534:65534 --read-only --cap-drop ALL \
+            --security-opt no-new-privileges \
+            busybox:1.37.0@sha256:a7dbc319b1438115a207e11930dc4bb3e643dcb3ec0bdd694bb36cd8fad289ec \
+            sh -c 'if wget -q -T 3 -O /dev/null http://1.1.1.1; then exit 1; fi; wget -q -T 5 -O - http://ollama:11434/api/tags | grep -q qwen3-embedding'
+
+      - name: Cleanup Ollama admission
+        if: always()
+        run: docker compose --profile ollama down --volumes --remove-orphans
+
   build-and-test:
     name: Build & Test
     runs-on: ubuntu-latest

@@ -15,7 +15,9 @@ head 的实际测试、CI 和增量独立审查为准。
 | 平台 | CPU-only；不声明 GPU/CUDA 设备，Compose 固定 internal 网络 |
 
 模型不由应用自动下载或切换。`scripts/provision-ollama-embedding.ps1` 是显式制备入口，校验
-固定模型名和 digest 前缀；应用只接受配置中的固定 `/api/embed` 目标和模型身份。
+固定模型名和 digest 前缀；应用启动时通过 `/api/tags` 校验运行中模型的完整 digest，只接受
+配置中的固定 `/api/embed` 目标和模型身份。摄取与查询共享单槽公平推理许可，容量不足返回
+`inference_busy`。
 
 ## 实现与验证矩阵
 
@@ -26,21 +28,28 @@ head 的实际测试、CI 和增量独立审查为准。
 | Fake Embedding 确定性检索 | PASS；`HashKnowledgeEmbeddingClientTests`、Knowledge 集成测试 |
 | 自动摄取、失败清理、替换/重试、单候选与重启恢复 | PASS；`KnowledgeIngestionIntegrationTests`、`InstanceOwnershipLifecycleTests` |
 | 账户/知识库/effective version 授权 Top-K | PASS；Fake 确定性测试与真实 PG；跨账户返回不存在 |
+| 推理容量、撤权与删除竞态 | PASS；共享单槽门、禁用账户在途搜索、迟到激活不复活删除文档 |
+| 运行时 ownership/drain | PASS；Knowledge API 全请求持 permit，摄取 worker 同受 guard 控制 |
 | Ollama 模型固定身份与 1024 维 | PASS；`RealOllamaAdmissionTests`，模型 `qwen3-embedding:0.6b`，1024 维 |
 | 真实中英文检索质量 | PASS；英文 warranty 与中文售后工单均 Top-1 |
-| 热查询/冷启动/20 Chunk 延迟 | PASS；306ms / 15,959ms / 20,834ms（目标 3s / 30s / 120s） |
-| CPU-only、动态内存与非 OOM | PASS；100% CPU，观测峰值 1.213 GiB；`OOMKilled=false`，无 GPU 设备 |
+| 热查询/冷启动/20 Chunk 延迟 | PASS；676ms / 10,275ms / 14,974ms（目标 3s / 30s / 120s） |
+| CPU-only、动态内存与非 OOM | PASS；观测峰值 1.24 GiB；`OOMKilled=false`，无 GPU 设备 |
 | Compose internal 网络与外网隔离 | PASS；external egress 不可达，internal Ollama 可达，无宿主端口映射 |
 | 取消/超时/实际退出 | PASS；批次 deadline fail-closed；不确定中断保持 `PROCESSING` 并保留实例占用；容器停止实测 |
-| V7 实际备份恢复、恢复结构校验 | PASS；恢复结构 `13/13`；Compose 内真实 `pg_dump/pg_restore` 通过 |
+| V7 实际备份恢复、恢复结构校验 | PASS；恢复结构 `13/13`；行为探针拒绝 no-op/错误列不可变守卫；真实 `pg_dump/pg_restore` 通过 |
 | 前端状态/失败重试/基础检索体验 | PASS；lint、Vitest `36/36`、生产构建 |
 
 ## 本地门禁
 
-- 干净后端套件：`Tests run: 221, Failures: 0, Errors: 0, Skipped: 3`；跳过项为 2 项未注入隔离 canary
-  和 1 项需显式环境变量的真实 Ollama 专项。
+- 首次全量后端：`Tests run: 234, Failures: 0, Errors: 3, Skipped: 3`；其中 2 项为宿主未安装
+  `pg_dump`，1 项为新增容量拒绝暴露的旧并发测试排队假设。前者在隔离 test image 中
+  `PostgresBackupRestoreTests` PASS，后者已改为逐次等待 Fake 摄取完成，保留 1 MiB 硬断言并
+  PASS；最终干净全量以推送后精确 head CI 为准。
+- 受影响后端回归：`46/46 PASS, 0 skipped`；覆盖共享推理门、运行时 digest、恢复行为探针、
+  V6→V7 数据迁移、Eval 组成、ownership filter、容量拒绝及竞态。
+- 真实 Ollama：`1/1 PASS, 0 skipped`；cold/hot/20-Chunk 见上表。
 - PostgreSQL 备份安全：8/8 PASS。
-- PostgreSQL 恢复故障注入：28/28 PASS；合计 36/36。
+- PostgreSQL 恢复故障注入：待最终精确 head 复跑；现有本地证据为 28/28 PASS，合计 36/36。
 - Playwright 经实际 Nginx：8/8 PASS。
 - 前端：lint PASS、Vitest 36/36、类型检查和生产构建 PASS。
 
