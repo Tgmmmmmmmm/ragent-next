@@ -27,6 +27,18 @@ export type ChatRequest = {
   fixtureId?: string
   confirmedMode: ChatNonce['mode']
   externalProviderConfirmed: boolean
+  purpose: 'CHAT' | 'RAG'
+  knowledgeBaseId?: string
+}
+
+export type ChatCitation = {
+  index: number
+  documentId: string
+  versionId: string
+  chunkId: string
+  filename: string
+  startOffset: number
+  endOffset: number
 }
 
 export type ChatCancelRequest = {
@@ -44,7 +56,7 @@ export type ChatStreamCallbacks = {
   onPostStarted?: () => void
   onAccepted?: () => void
   onChunk: (text: string) => void
-  onDone: (usage: ChatUsage) => void
+  onDone: (usage: ChatUsage, citations: ChatCitation[]) => void
   onCancelled?: () => void
 }
 
@@ -345,6 +357,7 @@ export async function consumeChatStream(
             sequence?: unknown
             chunks?: unknown
             usage?: unknown
+            citations?: unknown
           }>(frame, true)
           validateEnvelope(
             frame.event,
@@ -359,7 +372,10 @@ export async function consumeChatStream(
               true,
             )
           }
-          callbacks.onDone(parseUsage(done.usage, true))
+          callbacks.onDone(
+            parseUsage(done.usage, true),
+            parseCitations(done.citations),
+          )
           return
         } else if (frame.event === 'cancelled') {
           if (!started) {
@@ -442,6 +458,37 @@ export async function consumeChatStream(
     'unknown',
     receivedChunks > 0,
   )
+}
+
+function parseCitations(value: unknown): ChatCitation[] {
+  if (!Array.isArray(value)) {
+    throw protocolError('The Chat response contained invalid citations.', true)
+  }
+  return value.map((item) => {
+    if (
+      typeof item !== 'object' ||
+      item === null ||
+      !Number.isInteger((item as { index?: unknown }).index) ||
+      typeof (item as { documentId?: unknown }).documentId !== 'string' ||
+      typeof (item as { versionId?: unknown }).versionId !== 'string' ||
+      typeof (item as { chunkId?: unknown }).chunkId !== 'string' ||
+      typeof (item as { filename?: unknown }).filename !== 'string' ||
+      !Number.isInteger((item as { startOffset?: unknown }).startOffset) ||
+      !Number.isInteger((item as { endOffset?: unknown }).endOffset)
+    ) {
+      throw protocolError('The Chat response contained invalid citations.', true)
+    }
+    const citation = item as ChatCitation
+    return {
+      index: citation.index,
+      documentId: citation.documentId,
+      versionId: citation.versionId,
+      chunkId: citation.chunkId,
+      filename: citation.filename,
+      startOffset: citation.startOffset,
+      endOffset: citation.endOffset,
+    }
+  })
 }
 
 function rejectedMessage(status: number, code: string | null): string {

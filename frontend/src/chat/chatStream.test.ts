@@ -22,7 +22,7 @@ function chunk(sequence: number, text: string) {
 }
 
 function done(sequence: number, chunks: number) {
-  return `event: done\ndata: ${JSON.stringify({ runId, sequence, chunks })}\n\n`
+  return `event: done\ndata: ${JSON.stringify({ runId, sequence, chunks, citations: [] })}\n\n`
 }
 
 function streamOf(...parts: string[]): ReadableStream<Uint8Array> {
@@ -225,6 +225,7 @@ describe('consumeChatStream', () => {
           message: 'Synthetic request',
           confirmedMode: 'FAKE',
           externalProviderConfirmed: false,
+          purpose: 'CHAT',
         },
         new AbortController().signal,
         {
@@ -276,6 +277,7 @@ describe('consumeChatStream', () => {
           message: 'Synthetic request',
           confirmedMode: 'FAKE',
           externalProviderConfirmed: false,
+          purpose: 'CHAT',
         },
         new AbortController().signal,
         { onChunk: vi.fn(), onDone: vi.fn() },
@@ -321,6 +323,7 @@ describe('consumeChatStream', () => {
           message: 'Synthetic request',
           confirmedMode: 'LIVE',
           externalProviderConfirmed: false,
+          purpose: 'CHAT',
         },
         new AbortController().signal,
         { onChunk: vi.fn(), onDone: vi.fn() },

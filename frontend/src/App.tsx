@@ -13,6 +13,7 @@ import {
   requestChat,
   requestCancel,
   type ChatNonce,
+  type ChatCitation,
   type ChatCancelStatus,
   type ChatUsage,
 } from './chat/chatStream'
@@ -27,10 +28,13 @@ import {
   requestLogin,
   requestLogout,
   requestMe,
+  requestKnowledgeBases,
   requestRenameConversation,
   requestTurns,
   type ConversationSummary,
+  type KnowledgeBase,
   type RuntimeStatus,
+  type TurnCitation,
   type TurnRecord,
 } from './api'
 
@@ -65,6 +69,7 @@ type DisplayMessage = {
   text: string
   state?: MessageState
   usage?: ChatUsage
+  citations?: Array<ChatCitation | TurnCitation>
 }
 
 type AuthState = 'checking' | 'anonymous' | 'authenticated'
@@ -139,6 +144,7 @@ function messagesFromTurns(turns: TurnRecord[]): DisplayMessage[] {
       role: 'assistant' as const,
       text: turn.assistantMessage,
       state: 'complete' as const,
+      citations: turn.citations,
     },
   ])
 }
@@ -162,6 +168,9 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
   const [renaming, setRenaming] = useState(false)
   const [renameValue, setRenameValue] = useState('')
   const [conversations, setConversations] = useState<ConversationSummary[]>([])
+  const [knowledgeBases, setKnowledgeBases] = useState<KnowledgeBase[]>([])
+  const [newPurpose, setNewPurpose] = useState<'CHAT' | 'RAG'>('CHAT')
+  const [newKnowledgeBaseId, setNewKnowledgeBaseId] = useState('')
   const [activeConversationId, setActiveConversationId] = useState<string | null>(null)
   const [loadingHistory, setLoadingHistory] = useState(false)
   const [message, setMessage] = useState('')
@@ -196,6 +205,16 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
           : 'Mode unavailable'
   const activeConversation =
     conversations.find((item) => item.id === activeConversationId) ?? null
+  const selectedPurpose = activeConversation
+    ? activeConversation.purpose === 'RAG'
+      ? 'RAG'
+      : 'CHAT'
+    : newPurpose
+  const selectedKnowledgeBaseId = activeConversation
+    ? activeConversation.purpose === 'RAG'
+      ? (activeConversation.knowledgeBaseId ?? '')
+      : ''
+    : newKnowledgeBaseId
   const liveReady =
     runtimeState === 'ready' &&
     mode !== null &&
@@ -290,6 +309,7 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
     const refresh = () => {
       void loadRuntime()
       void refreshModelStatus()
+      void refreshKnowledgeBases()
     }
     window.addEventListener('focus', refresh)
     return () => window.removeEventListener('focus', refresh)
@@ -299,6 +319,7 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
   async function bootstrap(name: string, signal: AbortSignal) {
     const list = await requestConversations(signal)
     setConversations(list)
+    void refreshKnowledgeBases()
     await refreshModelStatus(signal)
     if (list.length > 0) {
       await selectConversation(list[0].id, signal)
@@ -309,6 +330,20 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
       setStatus('idle')
     }
     setUsername(name)
+  }
+
+  async function refreshKnowledgeBases() {
+    try {
+      const bases = await requestKnowledgeBases(new AbortController().signal)
+      setKnowledgeBases(bases)
+      setNewKnowledgeBaseId((current) =>
+        current !== '' && bases.some((base) => base.id === current)
+          ? current
+          : (bases[0]?.id ?? ''),
+      )
+    } catch (caught) {
+      handleAuthFailure(caught)
+    }
   }
 
   async function refreshConversations() {
@@ -488,7 +523,11 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
         const createController = new AbortController()
         createConversationControllerRef.current = createController
         try {
-          const created = await requestCreateConversation(createController.signal)
+          const created = await requestCreateConversation(
+            createController.signal,
+            newPurpose,
+            newPurpose === 'RAG' ? newKnowledgeBaseId : null,
+          )
           conversationId = created.id
           activeConversationRef.current = created.id
           setActiveConversationId(created.id)
@@ -545,6 +584,10 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
           message: submittedMessage,
           confirmedMode,
           externalProviderConfirmed: confirmedMode === 'LIVE',
+          purpose: selectedPurpose,
+          ...(selectedPurpose === 'RAG' && selectedKnowledgeBaseId
+            ? { knowledgeBaseId: selectedKnowledgeBaseId }
+            : {}),
         },
         controller.signal,
         {
@@ -573,7 +616,7 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
               ),
             )
           },
-          onDone: (usage) => {
+          onDone: (usage, citations) => {
             const cancelOutcome = cancelOutcomeRef.current
             if (
               cancelOutcome?.runId === runId &&
@@ -581,7 +624,7 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
             ) {
               return
             }
-            updateAssistant(runId, { state: 'complete', usage })
+            updateAssistant(runId, { state: 'complete', usage, citations })
             if (activeRunRef.current === runId) {
               setStatus('complete')
             }
@@ -782,7 +825,11 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
     autoScrollRef.current = true
     setStatus('idle')
     try {
-      const created = await requestCreateConversation(new AbortController().signal)
+      const created = await requestCreateConversation(
+        new AbortController().signal,
+        newPurpose,
+        newPurpose === 'RAG' ? newKnowledgeBaseId : null,
+      )
       setConversations((current) => [created, ...current])
       setActiveConversationId(created.id)
       activeConversationRef.current = created.id
@@ -926,7 +973,10 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
             type="button"
             className={view === 'chat' ? 'workspace-tab active' : 'workspace-tab'}
             aria-pressed={view === 'chat'}
-            onClick={() => setView('chat')}
+            onClick={() => {
+              setView('chat')
+              void refreshKnowledgeBases()
+            }}
           >
             Chat
           </button>
@@ -941,11 +991,45 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
         </nav>
         {view === 'chat' ? (
           <>
+        <div className="new-chat-options">
+          <label htmlFor="new-purpose">New conversation type</label>
+          <select
+            id="new-purpose"
+            value={newPurpose}
+            onChange={(event) => setNewPurpose(event.target.value as 'CHAT' | 'RAG')}
+            disabled={isBusy}
+          >
+            <option value="CHAT">Chat</option>
+            <option value="RAG">Knowledge Q&amp;A</option>
+          </select>
+          {newPurpose === 'RAG' && (
+            <>
+              <label htmlFor="new-knowledge-base">Knowledge base</label>
+              <select
+                id="new-knowledge-base"
+                value={newKnowledgeBaseId}
+                onChange={(event) => setNewKnowledgeBaseId(event.target.value)}
+                disabled={isBusy || knowledgeBases.length === 0}
+                required
+              >
+                {knowledgeBases.length === 0 ? (
+                  <option value="">Create a knowledge base first</option>
+                ) : (
+                  knowledgeBases.map((base) => (
+                    <option key={base.id} value={base.id}>
+                      {base.name}
+                    </option>
+                  ))
+                )}
+              </select>
+            </>
+          )}
+        </div>
         <button
           type="button"
           className="new-chat-button"
           onClick={() => void newChat()}
-          disabled={isBusy}
+          disabled={isBusy || (newPurpose === 'RAG' && newKnowledgeBaseId === '')}
         >
           New chat
         </button>
@@ -963,6 +1047,7 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
                 disabled={isBusy}
               >
                 <span>{conversation.title}</span>
+                <small>{conversation.purpose === 'RAG' ? 'Knowledge Q&A' : 'Chat'}</small>
               </button>
               <button
                 type="button"
@@ -1170,6 +1255,26 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
                         ? `Usage: ${item.usage.inputTokens ?? '?'} in / ${item.usage.outputTokens ?? '?'} out`
                         : 'Usage: N/A (unknown)'}
                     </span>
+                  )}
+                {item.role === 'assistant' &&
+                  item.state === 'complete' &&
+                  item.citations &&
+                  item.citations.length > 0 && (
+                    <ol className="citation-list" aria-label="Answer sources">
+                      {item.citations.map((citation) => (
+                        <li key={`${citation.index}-${citation.chunkId}`}>
+                          [{citation.index}] {citation.filename} at characters{' '}
+                          {citation.startOffset}–{citation.endOffset}
+                          {'deleted' in citation && citation.deleted
+                            ? ' · source deleted'
+                            : ''}
+                          {'historicalVersion' in citation &&
+                          citation.historicalVersion
+                            ? ' · historical version'
+                            : ''}
+                        </li>
+                      ))}
+                    </ol>
                   )}
               </article>
             ))}

@@ -17,7 +17,7 @@ test('manages a private knowledge base and plain-text source through Nginx', asy
   const pageResponse = await page.goto('/')
   expect(pageResponse?.headers()['server']).toBe('nginx')
   await login(page)
-  await page.getByRole('button', { name: 'Knowledge' }).click()
+  await page.getByRole('button', { name: 'Knowledge', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Knowledge' })).toBeVisible()
 
   await page.getByLabel('New knowledge base').fill(baseName)
@@ -47,7 +47,7 @@ test('manages a private knowledge base and plain-text source through Nginx', asy
   await expect(sourcePanel.locator('img')).toHaveCount(0)
 
   await page.reload()
-  await page.getByRole('button', { name: 'Knowledge' }).click()
+  await page.getByRole('button', { name: 'Knowledge', exact: true }).click()
   await expect(
     page.locator('.knowledge-list button.conversation-item', { hasText: baseName }),
   ).toBeVisible()
@@ -56,6 +56,60 @@ test('manages a private knowledge base and plain-text source through Nginx', asy
   await page.getByRole('button', { name: 'Delete document manual.md' }).click()
   await expect(page.getByTestId('knowledge-document')).toHaveCount(0)
 
+  page.once('dialog', (dialog) => dialog.accept())
+  await page
+    .getByRole('button', { name: `Delete knowledge base ${baseName}` })
+    .click()
+  await expect(page.getByRole('heading', { name: baseName })).toHaveCount(0)
+})
+
+test('grounds a RAG answer with a persisted source citation', async ({
+  page,
+}) => {
+  const baseName = `Synthetic RAG library ${Date.now()}`
+  const source =
+    'Synthetic support handbook\n\nFact: the support desk opens at nine.\nOnly synthetic data is used.'
+
+  await page.goto('/')
+  await login(page)
+  await page.getByRole('button', { name: 'Knowledge', exact: true }).click()
+  await page.getByLabel('New knowledge base').fill(baseName)
+  await page.getByRole('button', { name: 'Create' }).click()
+  await expect(page.getByRole('heading', { name: baseName })).toBeVisible()
+  await page.getByLabel('Upload TXT or Markdown (max 64 KiB)').setInputFiles({
+    name: 'support.md',
+    mimeType: 'text/markdown',
+    buffer: Buffer.from(source, 'utf8'),
+  })
+  const documentRow = page.getByTestId('knowledge-document')
+  await expect(documentRow).toContainText('READY', { timeout: 10_000 })
+
+  await page.getByRole('button', { name: 'Chat', exact: true }).click()
+  await page.getByLabel('New conversation type').selectOption('RAG')
+  await page.getByLabel('Knowledge base').selectOption({ label: baseName })
+  await page.getByRole('button', { name: 'New chat', exact: true }).click()
+  await page
+    .getByRole('textbox', { name: 'Message' })
+    .fill('When does the synthetic support desk open?')
+  await page.getByRole('button', { name: 'Send' }).click()
+
+  await expect(page.getByTestId('chat-status')).toHaveText('Complete')
+  await expect(page.getByTestId('assistant-message')).toContainText(
+    'Synthetic grounded answer [1]',
+  )
+  const citations = page.getByLabel('Answer sources')
+  await expect(citations).toContainText('[1] support.md')
+
+  await page.getByRole('button', { name: 'Knowledge', exact: true }).click()
+  page.once('dialog', (dialog) => dialog.accept())
+  await page.getByRole('button', { name: 'Delete document support.md' }).click()
+  await expect(page.getByTestId('knowledge-document')).toHaveCount(0)
+
+  await page.reload()
+  await expect(page.getByTestId('chat-status')).toHaveText('Ready')
+  await expect(page.getByLabel('Answer sources')).toContainText('source deleted')
+
+  await page.getByRole('button', { name: 'Knowledge', exact: true }).click()
   page.once('dialog', (dialog) => dialog.accept())
   await page
     .getByRole('button', { name: `Delete knowledge base ${baseName}` })

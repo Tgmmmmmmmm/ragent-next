@@ -79,14 +79,24 @@ function event(name: string, data: unknown) {
   return encoder.encode(`event: ${name}\ndata: ${JSON.stringify(data)}\n\n`)
 }
 
-function completedStream(runId: string, text = 'Fake answer') {
+function completedStream(
+  runId: string,
+  text = 'Fake answer',
+  citations: unknown[] = [],
+) {
   return streamResponse(
     new ReadableStream<Uint8Array>({
       start(controller) {
         controller.enqueue(event('started', { runId, sequence: 1 }))
         controller.enqueue(event('chunk', { runId, sequence: 2, text }))
         controller.enqueue(
-          event('done', { runId, sequence: 3, chunks: 1, usage: { known: false } }),
+          event('done', {
+            runId,
+            sequence: 3,
+            chunks: 1,
+            usage: { known: false },
+            citations,
+          }),
         )
         controller.close()
       },
@@ -100,6 +110,8 @@ function conversations(...items: { id: string; title: string }[]) {
     items: items.map((item) => ({
       ...item,
       mode: 'FAKE',
+      purpose: 'CHAT',
+      knowledgeBaseId: null,
       createdAt: now,
       updatedAt: now,
     })),
@@ -114,7 +126,26 @@ function turns(
 ) {
   const now = '2026-12-10T00:00:00Z'
   return json({
-    items: items.map((item) => ({ ...item, createdAt: now })),
+    items: items.map((item) => ({
+      ...item,
+      createdAt: now,
+      citations: [],
+    })),
+    total: items.length,
+    page: 0,
+    size: 50,
+  })
+}
+
+function knowledgeBases(...items: { id: string; name: string }[]) {
+  const now = '2026-12-10T00:00:00Z'
+  return json({
+    items: items.map((item) => ({
+      ...item,
+      documentCount: 1,
+      createdAt: now,
+      updatedAt: now,
+    })),
     total: items.length,
     page: 0,
     size: 50,
@@ -138,6 +169,8 @@ function requestJson(init: RequestInit | undefined): {
   message: string
   confirmedMode: string
   externalProviderConfirmed: boolean
+  purpose: 'CHAT' | 'RAG'
+  knowledgeBaseId?: string
 } {
   return JSON.parse(String(init?.body)) as {
     conversationId: string
@@ -146,6 +179,8 @@ function requestJson(init: RequestInit | undefined): {
     message: string
     confirmedMode: string
     externalProviderConfirmed: boolean
+    purpose: 'CHAT' | 'RAG'
+    knowledgeBaseId?: string
   }
 }
 
@@ -1108,6 +1143,92 @@ describe('App', () => {
       expect(screen.getByLabelText('Model status')).toHaveTextContent(
         'Authorization: unknown (stale)',
       ),
+    )
+  })
+
+  it('creates RAG conversations with their knowledge base and renders server citations', async () => {
+    let createBody: { purpose: string; knowledgeBaseId: string } | undefined
+    let chatBody: ReturnType<typeof requestJson> | undefined
+    const citation = {
+      index: 1,
+      documentId: 'document-1',
+      versionId: 'version-1',
+      chunkId: 'chunk-1',
+      filename: 'refund.md',
+      startOffset: 0,
+      endOffset: 42,
+    }
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input)
+      if (url === '/api/auth/me') {
+        return json({ username: 'alice' })
+      }
+      if (url === '/api/chat/nonce') {
+        return nonceResponse()
+      }
+      if (url === '/api/conversations?page=0&size=50') {
+        return conversations()
+      }
+      if (url === '/api/knowledge-bases?page=0&size=50') {
+        return knowledgeBases({ id: 'knowledge-1', name: 'Policies' })
+      }
+      if (url === '/api/chat/status') {
+        return chatStatusResponse()
+      }
+      if (url === '/api/conversations' && init?.method === 'POST') {
+        createBody = JSON.parse(String(init.body)) as typeof createBody
+        return json(
+          {
+            id: 'rag-conversation',
+            title: 'New chat',
+            mode: 'FAKE',
+            purpose: 'RAG',
+            knowledgeBaseId: 'knowledge-1',
+            createdAt: '2026-12-10T00:00:00Z',
+            updatedAt: '2026-12-10T00:00:00Z',
+          },
+          201,
+        )
+      }
+      if (url === '/api/chat' && init?.method === 'POST') {
+        chatBody = requestJson(init)
+        return completedStream(
+          chatBody.runId,
+          'Refund answer [1].',
+          [citation],
+        )
+      }
+      throw new Error(`Unexpected request: ${url}`)
+    })
+
+    render(<App />)
+    fireEvent.change(await screen.findByLabelText('New conversation type'), {
+      target: { value: 'RAG' },
+    })
+    await screen.findByRole('option', { name: 'Policies' })
+    fireEvent.change(screen.getByLabelText('Knowledge base'), {
+      target: { value: 'knowledge-1' },
+    })
+    fireEvent.change(screen.getByLabelText('Message'), {
+      target: { value: 'When do synthetic refunds arrive?' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }))
+
+    await waitFor(() =>
+      expect(screen.getByTestId('chat-status')).toHaveTextContent('Complete'),
+    )
+    expect(createBody).toEqual({
+      purpose: 'RAG',
+      knowledgeBaseId: 'knowledge-1',
+    })
+    expect(chatBody).toEqual(
+      expect.objectContaining({
+        purpose: 'RAG',
+        knowledgeBaseId: 'knowledge-1',
+      }),
+    )
+    expect(screen.getByLabelText('Answer sources')).toHaveTextContent(
+      '[1] refund.md at characters 0–42',
     )
   })
 })

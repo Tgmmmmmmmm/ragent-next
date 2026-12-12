@@ -325,10 +325,10 @@ test('renders safe markdown, copies code, and renames a conversation', async ({
     page.getByRole('heading', { name: 'Renamed synthetic conversation' }),
   ).toBeVisible()
   await expect(
-    page.getByRole('button', {
-      name: 'Renamed synthetic conversation',
-      exact: true,
-    }).first(),
+    page
+      .locator('.conversation-item')
+      .filter({ hasText: 'Renamed synthetic conversation' })
+      .first(),
   ).toBeVisible()
 })
 
