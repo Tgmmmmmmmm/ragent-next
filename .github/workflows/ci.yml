@@ -51,7 +51,7 @@ jobs:
     timeout-minutes: 20
     services:
       postgres:
-        image: postgres:17-alpine@sha256:cc4e2396139bef278ab10859a6c70354cdf388d845381a01ca0aadce12f104c0
+        image: pgvector/pgvector:pg17@sha256:5b07d56d9dff59b4dcfa6bb385f1870c9c4a2f30389bab4444e8d361e0739061
         env:
           POSTGRES_USER: ragent
           POSTGRES_PASSWORD: ragent
@@ -228,13 +228,13 @@ jobs:
             echo "EVENT_NAME=${GITHUB_EVENT_NAME}"
           } >> "${GITHUB_STEP_SUMMARY}"
 
-      - name: Start PostgreSQL 17 and initialize V5 schema
+      - name: Start PostgreSQL 17 + pgvector and initialize V6 schema
         shell: bash
         run: |
           set -euo pipefail
           docker compose up --detach --wait --wait-timeout 120 --build postgres app
           docker compose exec -T postgres psql -U ragent -d ragent \
-            -v ON_ERROR_STOP=1 -Atc "select version from flyway_schema_history where version = '5' and success"
+            -v ON_ERROR_STOP=1 -Atc "select version from flyway_schema_history where version = '6' and success"
           docker compose stop app
           docker compose rm --force app
           occupancy="$(docker compose exec -T postgres psql -U ragent -d ragent \
@@ -325,7 +325,7 @@ jobs:
               [pscustomobject]@{
                   Name = 'RestoreVerify'
                   Path = $restoreLog
-                  ExpectedTotal = 27
+                  ExpectedTotal = 28
                   ExitCode = $restoreExitCode
               }
           )
@@ -362,7 +362,7 @@ jobs:
 
           $restoreOutput = Get-Content -LiteralPath $restoreLog -Raw
           $requiredRestoreCases = @(
-              'PASS normal V5 backup verifies with case-insensitive SHA',
+              'PASS normal V6 backup verifies with case-insensitive SHA',
               'PASS attack fixture harness rejects failed mutations and unchanged databases',
               'PASS restore failure assertion rejects a successful restore',
               'PASS missing malformed and wrong SHA never invoke pg_restore',
@@ -371,9 +371,10 @@ jobs:
               'PASS verified private snapshot survives post-hash source and snapshot replacement attempts',
               'PASS concurrent source writes during private snapshot are blocked',
               'PASS matching SHA of a corrupt archive reports pg_restore failure',
-              'PASS V4 backup is rejected instead of reported as V5',
+              'PASS V4 backup is rejected instead of reported as V6',
               'PASS V3 history is rejected instead of applying undeclared migrations',
               'PASS corrupt structure is rejected: noguard',
+              'PASS corrupt structure is rejected: noknowledge',
               'PASS corrupt structure is rejected: nograntfield',
               'PASS corrupt structure is rejected: norevokedat',
               'PASS corrupt structure is rejected: notrigger',
@@ -395,8 +396,8 @@ jobs:
                   $failures.Add("Required attack regression did not pass: $requiredCase")
               }
           }
-          if ($totalPass -ne 35 -or $totalFail -ne 0 -or $totalSkipped -ne 0) {
-              $failures.Add('The complete 35-test security suite did not fully pass')
+          if ($totalPass -ne 36 -or $totalFail -ne 0 -or $totalSkipped -ne 0) {
+              $failures.Add('The complete 36-test security suite did not fully pass')
           }
           if ($failures.Count -gt 0) {
               $failures | ForEach-Object { Write-Output "ERROR $_" }

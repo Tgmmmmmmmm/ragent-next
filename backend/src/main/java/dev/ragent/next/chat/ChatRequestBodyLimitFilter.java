@@ -147,13 +147,6 @@ public class ChatRequestBodyLimitFilter extends OncePerRequestFilter {
 			if (parameters != null) {
 				return parameters;
 			}
-			String contentType = getContentType();
-			if (contentType == null
-					|| !contentType.toLowerCase(java.util.Locale.ROOT)
-						.startsWith(MediaType.APPLICATION_FORM_URLENCODED_VALUE)) {
-				parameters = Collections.emptyMap();
-				return parameters;
-			}
 			Map<String, java.util.List<String>> collected = new LinkedHashMap<>();
 			ServletRequest original = getRequest();
 			if (original.getParameterMap() != null) {
@@ -162,6 +155,13 @@ public class ChatRequestBodyLimitFilter extends OncePerRequestFilter {
 						collected.computeIfAbsent(key, ignored -> new java.util.ArrayList<>()).add(value);
 					}
 				});
+			}
+			String contentType = getContentType();
+			if (contentType == null
+					|| !contentType.toLowerCase(java.util.Locale.ROOT)
+						.startsWith(MediaType.APPLICATION_FORM_URLENCODED_VALUE)) {
+				parameters = Collections.unmodifiableMap(simpleMap(collected));
+				return parameters;
 			}
 			Charset charset = getCharacterEncoding() == null ? StandardCharsets.UTF_8
 					: Charset.forName(getCharacterEncoding());
@@ -176,10 +176,15 @@ public class ChatRequestBodyLimitFilter extends OncePerRequestFilter {
 				collected.computeIfAbsent(URLDecoder.decode(key, charset), ignored -> new java.util.ArrayList<>())
 					.add(URLDecoder.decode(value, charset));
 			}
+			parameters = Collections.unmodifiableMap(simpleMap(collected));
+			return parameters;
+		}
+
+		private static Map<String, String[]> simpleMap(
+				Map<String, java.util.List<String>> collected) {
 			Map<String, String[]> result = new LinkedHashMap<>();
 			collected.forEach((key, values) -> result.put(key, values.toArray(String[]::new)));
-			parameters = Collections.unmodifiableMap(result);
-			return parameters;
+			return result;
 		}
 
 	}

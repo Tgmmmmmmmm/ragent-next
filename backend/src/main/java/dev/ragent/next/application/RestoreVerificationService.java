@@ -75,7 +75,7 @@ public class RestoreVerificationService {
 		this.jdbc = jdbc;
 	}
 
-	public String verifyV5() {
+	public String verifyCurrent() {
 		try {
 			Flyway.configure()
 				.dataSource(dataSource)
@@ -100,9 +100,9 @@ public class RestoreVerificationService {
 			.optional()
 			.orElseThrow(() -> new IllegalStateException(
 					"Restored database has no successful Flyway migration history"));
-		if (!"5".equals(version)) {
+		if (!"6".equals(version)) {
 			throw new IllegalStateException(
-					"Restored database Flyway version must be 5, but was " + version);
+					"Restored database Flyway version must be 6, but was " + version);
 		}
 		long failed = jdbc.sql("""
 				select count(*) from flyway_schema_history where success = false
@@ -114,8 +114,21 @@ public class RestoreVerificationService {
 		}
 		requireTable("product_budget_guard");
 		requireTable("live_grant");
+		requireTable("knowledge_base");
+		requireTable("knowledge_document");
+		requireTable("knowledge_document_version");
 		requireColumns("live_grant", LIVE_GRANT_COLUMNS);
 		requireColumns("product_budget_guard", PRODUCT_GUARD_COLUMNS);
+		requireColumns("knowledge_base",
+				Set.of("id", "account_id", "name", "created_at", "updated_at"));
+		requireColumns("knowledge_document",
+				Set.of("id", "knowledge_base_id", "account_id", "filename", "status",
+						"active_version_id", "created_at", "updated_at"));
+		requireColumns("knowledge_document_version",
+				Set.of("id", "document_id", "version_number", "content_type", "byte_size",
+						"content_sha256", "content_bytes", "content_text", "status",
+						"created_at"));
+		verifyVectorExtension();
 		verifyRevocationMetadata();
 
 		String guardState = jdbc.sql("""
@@ -141,10 +154,34 @@ public class RestoreVerificationService {
 					"Restored database still contains an ACTIVE PRODUCT grant");
 		}
 		verifyRevocationBehavior();
-		return "restoreValidation=PASS flywayVersion=5 checksum=PASS "
+		return "restoreValidation=PASS flywayVersion=6 checksum=PASS "
 				+ "productGuard=FROZEN activeProductGrants=0 "
+				+ "knowledgeFoundation=PASS vectorExtension=SEMANTIC_PASS "
 				+ "revokedAt=PRESENT revocationTrigger=SEMANTIC_PASS "
 				+ "revocationConstraint=SEMANTIC_PASS revocationProbe=ROLLED_BACK";
+	}
+
+	private void verifyVectorExtension() {
+		String version = jdbc.sql("""
+				select extversion from pg_extension where extname = 'vector'
+				""")
+			.query(String.class)
+			.optional()
+			.orElseThrow(() -> new IllegalStateException(
+					"Restored database is missing the pgvector extension"));
+		if (version.isBlank()) {
+			throw new IllegalStateException(
+					"Restored database has an invalid pgvector extension version");
+		}
+		Double distance = jdbc.sql("""
+				select '[1,2,3]'::vector <-> '[1,2,4]'::vector
+				""")
+			.query(Double.class)
+			.single();
+		if (distance == null || Math.abs(distance - 1.0d) > 0.000001d) {
+			throw new IllegalStateException(
+					"Restored database pgvector distance probe returned an unexpected result");
+		}
 	}
 
 	private void requireTable(String table) {

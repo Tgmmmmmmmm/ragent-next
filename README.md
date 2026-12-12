@@ -49,7 +49,7 @@ RAG-01–12 全部 NOT_RUN，pgvector/Ollama 技术候选尚未准入。
 | Playwright | 1.65.2 |
 | Playwright container Node | 26.14.0（官方镜像内置，仅测试 runner） |
 | Spring Security | 7.2.0 |
-| PostgreSQL | 17 |
+| PostgreSQL + pgvector | 17 + 1.0.0（镜像 digest 固定） |
 | Flyway | 12.11.0 |
 | Testcontainers | 1.21.3 |
 | ArchUnit | 1.4.1 |
@@ -88,6 +88,10 @@ PASS，发布后 CI `48923769004` 5/5 PASS，独立复审无阻断；发布制�
 v0.3.0 Basic RAG 第六轮设计 Rev.1 已获维护者批准：已同步产品范围、D1–D10、RAG-01–12
 验收、pgvector/Ollama 最小技术准入、候选参数与 F-14–F-17。技术候选尚未通过准入，全部
 新增验收为 NOT_RUN、任务为 NOT_STARTED；合同见 [RAG](docs/design/RAG.md)。
+
+本分支已实现 F-14 Knowledge Foundation（知识库/文档管理、V6 迁移与 pgvector 本地准入），
+等待独立审查；F-14 尚未合并，RAG-01–03 的版本级验收仍为 NOT_RUN。准入证据见
+[F-14 ADMISSION](docs/F-14-ADMISSION.md)。
 
 ## 本地 Fake Chat（默认）
 
@@ -358,6 +362,26 @@ Live key 只允许由维护者从宿主机变量 `RAGENT_NEXT_KEY` 在专用运�
   截取，不调用模型生成标题。
 - 浏览器不自动重试；缺少 `done`、超时、空输出和协议错误均显示为不完整或失败。
 
+## Knowledge 基础能力（F-14 分支实现，待审查）
+
+登录后切换到 `Knowledge` 工作区，可创建账户私有知识库、上传 TXT/Markdown、查看文档状态
+与原文、重命名和删除。文档原始字节、元数据与解码后的 UTF-8 文本保存在 PostgreSQL；文件名
+只作元数据，不参与文件系统路径。原文在 UI 中以纯文本展示，不执行 HTML、不加载外部资源。
+
+- `POST /api/knowledge-bases`、`GET /api/knowledge-bases`、
+  `PATCH /api/knowledge-bases/{id}`、`DELETE /api/knowledge-bases/{id}`：知识库创建、
+  列表、重命名和删除。
+- `POST /api/knowledge-bases/{id}/documents?filename=manual.md`：原始 UTF-8 请求体上传；
+  `Content-Type` 为 `text/plain` 或 `text/markdown`。
+- `GET /api/knowledge-bases/{id}/documents`、
+  `GET /api/knowledge-bases/{id}/documents/{documentId}`：文档列表、状态与版本元数据。
+- `GET /api/knowledge-bases/{id}/documents/{documentId}/source`：以 `text/plain` 返回原文。
+- `DELETE /api/knowledge-bases/{id}/documents/{documentId}`：删除文档、原文与版本。
+
+单文件上限 64 KiB，单账户原文总量（含历史版本）上限 1 MiB；空文件、非法 UTF-8、超限、
+非白名单格式与含路径分隔符的文件名均拒绝。所有读取、上传和删除均按服务端认证账户授权，
+跨账户访问统一返回不存在。当前文档状态为 `UPLOADED`，表示内容已保存、尚未进入 F-15 摄取。
+
 ## 测试命令
 
 后端构建（PowerShell，不执行需要隔离网络的 JUnit）：
@@ -538,5 +562,6 @@ commit/tree、app image ID 和 Nginx image ID。Tag/Release 必须由维护者�
 | [RAG](docs/design/RAG.md) | v0.3.0 Basic RAG 合同、验收与准入（设计已批准；RAG-01–12 NOT_RUN、F-14–F-17 NOT_STARTED） |
 | [F-07 ADMISSION](docs/F-07-ADMISSION.md) | 框架选型决定、依赖和回归证据 |
 | [F-09 RELEASE](docs/F-09-RELEASE.md) | v0.1.0 发布身份、Live 验收和账单限制 |
+| [F-14 ADMISSION](docs/F-14-ADMISSION.md) | pgvector 镜像身份、V5→V6 迁移与备份恢复准入证据 |
 | [DEVELOPMENT](docs/DEVELOPMENT.md) | 协作、授权、Git、测试及交付规则 |
 | [AGENTS](AGENTS.md) | Codex 常驻规则及文档导航 |

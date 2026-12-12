@@ -4,6 +4,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.nio.charset.StandardCharsets;
 
+import jakarta.servlet.http.HttpServletRequest;
+
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockFilterChain;
@@ -92,6 +94,23 @@ class ChatRequestBodyLimitFilterTests {
 		filter.doFilter(request, new MockHttpServletResponse(), chain);
 
 		assertThat(chain.getRequest()).isNotNull();
+	}
+
+	@Test
+	void preservesQueryMetadataForRawNonFormPosts() throws Exception {
+		byte[] body = "synthetic knowledge document".getBytes(StandardCharsets.UTF_8);
+		MockHttpServletRequest request = request(
+				"/api/knowledge-bases/00000000-0000-4000-8000-000000000001/documents", body);
+		request.setContentType("text/markdown");
+		request.addParameter("filename", "manual.md");
+		MockFilterChain chain = new MockFilterChain();
+
+		filter.doFilter(request, new MockHttpServletResponse(), chain);
+
+		HttpServletRequest wrapped = (HttpServletRequest) chain.getRequest();
+		assertThat(wrapped).isNotNull();
+		assertThat(wrapped.getParameter("filename")).isEqualTo("manual.md");
+		assertThat(wrapped.getInputStream().readAllBytes()).isEqualTo(body);
 	}
 
 	private MockHttpServletRequest request(String path, byte[] body) {

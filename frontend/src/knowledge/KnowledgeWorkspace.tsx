@@ -1,0 +1,487 @@
+import { useEffect, useRef, useState, type FormEvent } from 'react'
+import {
+  ApiError,
+  requestCreateKnowledgeBase,
+  requestDeleteKnowledgeBase,
+  requestDeleteKnowledgeDocument,
+  requestKnowledgeBases,
+  requestKnowledgeDocuments,
+  requestKnowledgeSource,
+  requestRenameKnowledgeBase,
+  requestUploadKnowledgeDocument,
+  type KnowledgeBase,
+  type KnowledgeDocument,
+} from '../api'
+
+type SourceView = {
+  documentId: string
+  filename: string
+  text: string
+}
+
+function friendlyError(caught: unknown): string {
+  if (!(caught instanceof ApiError)) {
+    return 'The knowledge request failed.'
+  }
+  switch (caught.code) {
+    case 'invalid_filename':
+      return 'Use a plain .txt, .md or .markdown filename without path separators.'
+    case 'unsupported_file_type':
+      return 'Only .txt, .md and .markdown documents are supported.'
+    case 'file_too_large':
+      return 'The document exceeds the 64 KiB file limit.'
+    case 'account_storage_limit':
+      return 'This account has reached its 1 MiB source-text limit.'
+    case 'invalid_utf8':
+      return 'The document must be strict UTF-8 text.'
+    case 'empty_file':
+      return 'The document must contain non-whitespace text.'
+    case 'invalid_name':
+      return 'Knowledge base names must contain 1 to 200 printable characters.'
+    case 'knowledge_not_found':
+      return 'The knowledge resource no longer exists.'
+    default:
+      return 'The knowledge request was rejected.'
+  }
+}
+
+export function KnowledgeWorkspace() {
+  const [bases, setBases] = useState<KnowledgeBase[]>([])
+  const [activeId, setActiveId] = useState<string | null>(null)
+  const [documents, setDocuments] = useState<KnowledgeDocument[]>([])
+  const [source, setSource] = useState<SourceView | null>(null)
+  const [newName, setNewName] = useState('')
+  const [renameValue, setRenameValue] = useState('')
+  const [renaming, setRenaming] = useState(false)
+  const [loading, setLoading] = useState(true)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const requestRef = useRef(0)
+  const documentsRequestRef = useRef(0)
+  const fileInputRef = useRef<HTMLInputElement | null>(null)
+
+  const activeBase = bases.find((item) => item.id === activeId) ?? null
+
+  useEffect(() => {
+    void loadBases()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  async function loadBases(selectId?: string) {
+    const requestId = requestRef.current + 1
+    requestRef.current = requestId
+    setLoading(true)
+    try {
+      const list = await requestKnowledgeBases(new AbortController().signal)
+      if (requestRef.current !== requestId) {
+        return
+      }
+      setBases(list)
+      const nextId =
+        selectId ??
+        (activeId && list.some((item) => item.id === activeId)
+          ? activeId
+          : (list[0]?.id ?? null))
+      setActiveId(nextId)
+      if (nextId) {
+        await loadDocuments(nextId)
+      } else {
+        setDocuments([])
+        setSource(null)
+      }
+      setError('')
+    } catch (caught) {
+      setError(friendlyError(caught))
+    } finally {
+      if (requestRef.current === requestId) {
+        setLoading(false)
+      }
+    }
+  }
+
+  async function loadDocuments(knowledgeBaseId: string) {
+    const requestId = documentsRequestRef.current + 1
+    documentsRequestRef.current = requestId
+    try {
+      const list = await requestKnowledgeDocuments(
+        knowledgeBaseId,
+        new AbortController().signal,
+      )
+      if (documentsRequestRef.current === requestId) {
+        setDocuments(list)
+        setSource((current) =>
+          current && list.some((item) => item.id === current.documentId)
+            ? current
+            : null,
+        )
+      }
+      setError('')
+    } catch (caught) {
+      setError(friendlyError(caught))
+    }
+  }
+
+  async function selectBase(knowledgeBaseId: string) {
+    setActiveId(knowledgeBaseId)
+    setRenaming(false)
+    setSource(null)
+    await loadDocuments(knowledgeBaseId)
+  }
+
+  async function createBase(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (busy || newName.trim() === '') {
+      return
+    }
+    setBusy(true)
+    try {
+      const created = await requestCreateKnowledgeBase(
+        newName.trim(),
+        new AbortController().signal,
+      )
+      setNewName('')
+      setBases((current) => [created, ...current])
+      setActiveId(created.id)
+      setDocuments([])
+      setSource(null)
+      setError('')
+    } catch (caught) {
+      setError(friendlyError(caught))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function renameBase(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (busy || activeBase === null || renameValue.trim() === '') {
+      return
+    }
+    setBusy(true)
+    try {
+      const updated = await requestRenameKnowledgeBase(
+        activeBase.id,
+        renameValue.trim(),
+        new AbortController().signal,
+      )
+      setBases((current) =>
+        current.map((item) => (item.id === updated.id ? updated : item)),
+      )
+      setRenaming(false)
+      setError('')
+    } catch (caught) {
+      setError(friendlyError(caught))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function deleteBase(knowledgeBaseId: string, name: string) {
+    if (busy || !window.confirm(`Delete knowledge base "${name}" and all of its documents?`)) {
+      return
+    }
+    setBusy(true)
+    try {
+      await requestDeleteKnowledgeBase(
+        knowledgeBaseId,
+        new AbortController().signal,
+      )
+      const remaining = bases.filter((item) => item.id !== knowledgeBaseId)
+      setBases(remaining)
+      const nextId = remaining[0]?.id ?? null
+      setActiveId(nextId)
+      setRenaming(false)
+      setSource(null)
+      if (nextId) {
+        await loadDocuments(nextId)
+      } else {
+        setDocuments([])
+      }
+      setError('')
+    } catch (caught) {
+      setError(friendlyError(caught))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function upload(file: File | undefined) {
+    if (activeBase === null || file === undefined || busy) {
+      return
+    }
+    setBusy(true)
+    try {
+      await requestUploadKnowledgeDocument(
+        activeBase.id,
+        file,
+        new AbortController().signal,
+      )
+      await loadDocuments(activeBase.id)
+      setBases((current) =>
+        current.map((item) =>
+          item.id === activeBase.id
+            ? { ...item, documentCount: item.documentCount + 1 }
+            : item,
+        ),
+      )
+      setError('')
+    } catch (caught) {
+      setError(friendlyError(caught))
+    } finally {
+      setBusy(false)
+      if (fileInputRef.current !== null) {
+        fileInputRef.current.value = ''
+      }
+    }
+  }
+
+  async function viewSource(document: KnowledgeDocument) {
+    if (activeBase === null) {
+      return
+    }
+    setBusy(true)
+    try {
+      const text = await requestKnowledgeSource(
+        activeBase.id,
+        document.id,
+        new AbortController().signal,
+      )
+      setSource({ documentId: document.id, filename: document.filename, text })
+      setError('')
+    } catch (caught) {
+      setError(friendlyError(caught))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function deleteDocument(document: KnowledgeDocument) {
+    if (
+      activeBase === null ||
+      busy ||
+      !window.confirm(`Delete document "${document.filename}" and its stored source?`)
+    ) {
+      return
+    }
+    setBusy(true)
+    try {
+      await requestDeleteKnowledgeDocument(
+        activeBase.id,
+        document.id,
+        new AbortController().signal,
+      )
+      setDocuments((current) => current.filter((item) => item.id !== document.id))
+      setBases((current) =>
+        current.map((item) =>
+          item.id === activeBase.id
+            ? { ...item, documentCount: Math.max(0, item.documentCount - 1) }
+            : item,
+        ),
+      )
+      setSource((current) =>
+        current?.documentId === document.id ? null : current,
+      )
+      setError('')
+    } catch (caught) {
+      setError(friendlyError(caught))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <section className="chat-panel knowledge-panel" aria-label="Knowledge workspace">
+      <header className="page-header">
+        <p className="eyebrow">Private knowledge</p>
+        <h1>Knowledge</h1>
+        <p>
+          Upload synthetic documents or explicitly authorized non-sensitive public
+          material. Private and sensitive documents are not supported in this release.
+          Files are stored in the local PostgreSQL database and remain account-private.
+        </p>
+      </header>
+
+      <div className="knowledge-layout">
+        <aside className="knowledge-sidebar" aria-label="Knowledge bases">
+          <form className="knowledge-form" onSubmit={createBase}>
+            <label htmlFor="knowledge-name">New knowledge base</label>
+            <input
+              id="knowledge-name"
+              value={newName}
+              onChange={(event) => setNewName(event.target.value)}
+              maxLength={200}
+              disabled={busy}
+              placeholder="Synthetic manuals"
+            />
+            <button type="submit" disabled={busy || newName.trim() === ''}>
+              Create
+            </button>
+          </form>
+
+          {loading ? (
+            <p className="history-status">Loading knowledge bases…</p>
+          ) : (
+            <ul className="knowledge-list">
+              {bases.map((base) => (
+                <li key={base.id}>
+                  <button
+                    type="button"
+                    className={
+                      base.id === activeId
+                        ? 'conversation-item active'
+                        : 'conversation-item'
+                    }
+                    onClick={() => void selectBase(base.id)}
+                    disabled={busy}
+                  >
+                    <span>{base.name}</span>
+                    <small>{base.documentCount} documents</small>
+                  </button>
+                  <button
+                    type="button"
+                    className="delete-conversation"
+                    aria-label={`Delete knowledge base ${base.name}`}
+                    onClick={() => void deleteBase(base.id, base.name)}
+                    disabled={busy}
+                  >
+                    Delete
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </aside>
+
+        <section className="knowledge-documents" aria-label="Documents">
+          {activeBase === null ? (
+            <p className="empty-state">Create a knowledge base to upload documents.</p>
+          ) : (
+            <>
+              <div className="knowledge-heading">
+                {renaming ? (
+                  <form className="rename-form" onSubmit={renameBase}>
+                    <input
+                      aria-label="Knowledge base name"
+                      value={renameValue}
+                      onChange={(event) => setRenameValue(event.target.value)}
+                      maxLength={200}
+                      disabled={busy}
+                      required
+                    />
+                    <button type="submit" disabled={busy || renameValue.trim() === ''}>
+                      Save
+                    </button>
+                    <button
+                      type="button"
+                      className="secondary-button"
+                      onClick={() => setRenaming(false)}
+                    >
+                      Cancel
+                    </button>
+                  </form>
+                ) : (
+                  <div className="title-row">
+                    <h2>{activeBase.name}</h2>
+                    <button
+                      type="button"
+                      className="secondary-button rename-button"
+                      onClick={() => {
+                        setRenameValue(activeBase.name)
+                        setRenaming(true)
+                      }}
+                      disabled={busy}
+                    >
+                      Rename
+                    </button>
+                  </div>
+                )}
+              </div>
+
+              <div className="knowledge-upload">
+                <label htmlFor="knowledge-file">Upload TXT or Markdown (max 64 KiB)</label>
+                <input
+                  ref={fileInputRef}
+                  id="knowledge-file"
+                  type="file"
+                  accept=".txt,.md,.markdown,text/plain,text/markdown"
+                  onChange={(event) => void upload(event.target.files?.[0])}
+                  disabled={busy}
+                />
+                <p className="knowledge-policy">
+                  Account source-text limit: 1 MiB. The filename is metadata only;
+                  Markdown HTML and external resources are never executed or loaded.
+                </p>
+              </div>
+
+              {documents.length === 0 ? (
+                <p className="empty-state">No documents yet.</p>
+              ) : (
+                <table className="knowledge-table">
+                  <thead>
+                    <tr>
+                      <th scope="col">Document</th>
+                      <th scope="col">Status</th>
+                      <th scope="col">Version</th>
+                      <th scope="col">Size</th>
+                      <th scope="col">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {documents.map((document) => (
+                      <tr key={document.id} data-testid="knowledge-document">
+                        <td>{document.filename}</td>
+                        <td>{document.status}</td>
+                        <td>v{document.versionNumber}</td>
+                        <td>{document.byteSize} B</td>
+                        <td className="knowledge-actions">
+                          <button
+                            type="button"
+                            className="secondary-button"
+                            onClick={() => void viewSource(document)}
+                            disabled={busy}
+                          >
+                            View source
+                          </button>
+                          <button
+                            type="button"
+                            className="delete-conversation"
+                            aria-label={`Delete document ${document.filename}`}
+                            onClick={() => void deleteDocument(document)}
+                            disabled={busy}
+                          >
+                            Delete
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
+
+              {source && (
+                <section className="knowledge-source" aria-label="Document source">
+                  <div className="knowledge-heading">
+                    <h3>{source.filename}</h3>
+                    <button
+                      type="button"
+                      className="secondary-button"
+                      onClick={() => setSource(null)}
+                    >
+                      Close source
+                    </button>
+                  </div>
+                  <pre data-testid="knowledge-source">{source.text}</pre>
+                </section>
+              )}
+            </>
+          )}
+          {error !== '' && (
+            <p className="error-message" role="alert" data-testid="knowledge-error">
+              {error}
+            </p>
+          )}
+        </section>
+      </div>
+    </section>
+  )
+}

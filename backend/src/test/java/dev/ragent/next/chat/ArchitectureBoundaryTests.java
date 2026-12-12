@@ -23,6 +23,15 @@ class ArchitectureBoundaryTests {
 		noClasses().that().resideInAPackage("..identity..").should().dependOnClassesThat()
 			.resideInAPackage("..chat..")
 			.check(classes);
+		noClasses().that().resideInAPackage("..identity..").should().dependOnClassesThat()
+			.resideInAPackage("..knowledge..")
+			.check(classes);
+		noClasses().that().resideInAPackage("..knowledge..").should().dependOnClassesThat()
+			.resideInAPackage("..chat..")
+			.check(classes);
+		noClasses().that().resideInAPackage("..chat..").should().dependOnClassesThat()
+			.resideInAPackage("..knowledge..")
+			.check(classes);
 		noClasses().should().dependOnClassesThat()
 			.resideInAnyPackage("jakarta.persistence..", "org.hibernate..", "org.springframework.data.jpa..")
 			.check(classes);

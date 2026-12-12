@@ -19,12 +19,15 @@ class RestoreVerificationServiceTests {
 	}
 
 	@Test
-	void verifiesV5SemanticsAndRollsBackItsBehaviorProbe() {
+	void verifiesCurrentSemanticsAndRollsBackItsBehaviorProbe() {
 		Fixture fixture = fixture("normal_semantics");
 
-		String result = fixture.service().verifyV5();
+		String result = fixture.service().verifyCurrent();
 
 		assertThat(result)
+			.contains("flywayVersion=6")
+			.contains("knowledgeFoundation=PASS")
+			.contains("vectorExtension=SEMANTIC_PASS")
 			.contains("revocationTrigger=SEMANTIC_PASS")
 			.contains("revocationConstraint=SEMANTIC_PASS")
 			.contains("revocationProbe=ROLLED_BACK");
@@ -52,7 +55,7 @@ class RestoreVerificationServiceTests {
 					add constraint live_grant_revocation_fact check (true)
 				""").update();
 
-		assertThatThrownBy(fixture.service()::verifyV5)
+		assertThatThrownBy(fixture.service()::verifyCurrent)
 			.isInstanceOf(IllegalStateException.class)
 			.hasMessageContaining("trigger function definition is invalid");
 	}
@@ -64,7 +67,7 @@ class RestoreVerificationServiceTests {
 				alter table live_grant disable trigger live_grant_revocation_guard
 				""").update();
 
-		assertThatThrownBy(fixture.service()::verifyV5)
+		assertThatThrownBy(fixture.service()::verifyCurrent)
 			.isInstanceOf(IllegalStateException.class)
 			.hasMessageContaining("trigger metadata is invalid");
 	}
