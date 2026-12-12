@@ -83,6 +83,15 @@ const STATUS_LABELS: Record<ChatStatus, string> = {
   unknown: 'Unknown',
 }
 
+const AUTO_SCROLL_THRESHOLD = 48
+
+function isConversationNearBottom(viewport: HTMLDivElement): boolean {
+  return (
+    viewport.scrollHeight - viewport.scrollTop - viewport.clientHeight <
+    AUTO_SCROLL_THRESHOLD
+  )
+}
+
 function formatUsd(value: string | null | undefined): string {
   if (value === null || value === undefined) {
     return 'N/A'
@@ -259,19 +268,19 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
   }, [])
 
   useEffect(() => {
-    if (!autoScrollRef.current) {
+    const viewport = conversationViewportRef.current
+    if (viewport === null || !autoScrollRef.current) {
       return
     }
-    const viewport = conversationViewportRef.current
-    if (viewport !== null) {
-      viewport.scrollTop = viewport.scrollHeight
+    if (!isConversationNearBottom(viewport)) {
+      autoScrollRef.current = false
+      return
     }
+    viewport.scrollTop = viewport.scrollHeight
   }, [messages, loadingHistory])
 
   function handleConversationScroll(event: UIEvent<HTMLDivElement>) {
-    const viewport = event.currentTarget
-    autoScrollRef.current =
-      viewport.scrollHeight - viewport.scrollTop - viewport.clientHeight < 48
+    autoScrollRef.current = isConversationNearBottom(event.currentTarget)
   }
 
   useEffect(() => {
