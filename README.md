@@ -27,8 +27,8 @@ F-11 已通过 PR #29 合并到 main `b5ce4fdc79df6910a00c9e974a8140db858f1421`�
 `dd85adbd0adddb3f307f1bf4dc9dc3a60611f4f3` 正式发布：PR #33 已合并，REL-01–12 PASS，
 发布后 CI `48923769004` 5/5 PASS，独立复审无阻断；发布未部署。专项 Live Grant 已撤销、
 Key 已删除、Live 出站已关闭，供应商实际账单保持 `UNCONFIRMED`。v0.3.0 Basic RAG
-第六轮设计 Rev.1 已获维护者批准（`ROUND_6_DESIGN_APPROVED`）：F-14–F-17 NOT_STARTED，
-RAG-01–12 全部 NOT_RUN，pgvector/Ollama 技术候选尚未准入。
+第六轮设计 Rev.1 已获维护者批准（`ROUND_6_DESIGN_APPROVED`）：F-14 正在进行收口，
+pgvector 已完成本地准入，Ollama 尚未准入；RAG-01–12 尚未完成版本级验收。
 详见 [ROADMAP](docs/ROADMAP.md)、[CHAT](docs/design/CHAT.md) 与
 [RAG](docs/design/RAG.md)。
 
@@ -86,11 +86,13 @@ PASS，发布后 CI `48923769004` 5/5 PASS，独立复审无阻断；发布制�
 部署；专项 Live Grant 已撤销，默认模式恢复为 Fake。
 
 v0.3.0 Basic RAG 第六轮设计 Rev.1 已获维护者批准：已同步产品范围、D1–D10、RAG-01–12
-验收、pgvector/Ollama 最小技术准入、候选参数与 F-14–F-17。技术候选尚未通过准入，全部
-新增验收为 NOT_RUN、任务为 NOT_STARTED；合同见 [RAG](docs/design/RAG.md)。
+验收、最小技术准入、候选参数与 F-14–F-17。pgvector 已完成 F-14 本地准入，Ollama
+尚未准入；F-15–F-17 尚未启动，版本级验收以实际 Issue/PR 和候选证据为准。合同见
+[RAG](docs/design/RAG.md)。
 
 本分支已实现 F-14 Knowledge Foundation（知识库/文档管理、V6 迁移与 pgvector 本地准入），
-等待独立审查；F-14 尚未合并，RAG-01–03 的版本级验收仍为 NOT_RUN。准入证据见
+独立审查已完成，当前修复审查发现并等待增量复审；F-14 尚未合并，RAG-01–03 的版本级
+验收仍为 NOT_RUN。准入证据见
 [F-14 ADMISSION](docs/F-14-ADMISSION.md)。
 
 ## 本地 Fake Chat（默认）
@@ -362,7 +364,7 @@ Live key 只允许由维护者从宿主机变量 `RAGENT_NEXT_KEY` 在专用运�
   截取，不调用模型生成标题。
 - 浏览器不自动重试；缺少 `done`、超时、空输出和协议错误均显示为不完整或失败。
 
-## Knowledge 基础能力（F-14 分支实现，待审查）
+## Knowledge 基础能力（F-14 候选实现，待合并）
 
 登录后切换到 `Knowledge` 工作区，可创建账户私有知识库、上传 TXT/Markdown、查看文档状态
 与原文、重命名和删除。文档原始字节、元数据与解码后的 UTF-8 文本保存在 PostgreSQL；文件名
@@ -552,8 +554,8 @@ commit/tree、app image ID 和 Nginx image ID。Tag/Release 必须由维护者�
   `48923769004` 5/5 PASS）；Tag/Release `v0.2.0` 指向 main
   `dd85adbd0adddb3f307f1bf4dc9dc3a60611f4f3`，未部署。
 - v0.3.0 Basic RAG 第六轮设计 Rev.1 已批准：产品范围、D1–D10、RAG-01–12、最小技术
-  准入、候选参数与 F-14–F-17 已同步；技术候选未准入，全部新增验收 NOT_RUN、任务
-  NOT_STARTED。合同见 [RAG](docs/design/RAG.md)。
+  准入、候选参数与 F-14–F-17 已同步；pgvector 已完成 F-14 本地准入，Ollama 尚未
+  准入，F-15–F-17 尚未启动。合同见 [RAG](docs/design/RAG.md)。
 
 | 文档 | 权威职责 |
 | --- | --- |
@@ -561,7 +563,7 @@ commit/tree、app image ID 和 Nginx image ID。Tag/Release 必须由维护者�
 | [ROADMAP](docs/ROADMAP.md) | 版本交付、技术引入时机和验收 |
 | [ARCHITECTURE](docs/ARCHITECTURE.md) | 架构、技术取舍与已批准演进合同 |
 | [CHAT](docs/design/CHAT.md) | Chat 行为、安全与验收（v0.1.0 已发布；v0.2.0 已发布，REL-01–12 PASS） |
-| [RAG](docs/design/RAG.md) | v0.3.0 Basic RAG 合同、验收与准入（设计已批准；RAG-01–12 NOT_RUN、F-14–F-17 NOT_STARTED） |
+| [RAG](docs/design/RAG.md) | v0.3.0 Basic RAG 合同、验收与准入（设计已批准；F-14 收口中，F-15–F-17 未启动） |
 | [F-07 ADMISSION](docs/F-07-ADMISSION.md) | 框架选型决定、依赖和回归证据 |
 | [F-09 RELEASE](docs/F-09-RELEASE.md) | v0.1.0 发布身份、Live 验收和账单限制 |
 | [F-14 ADMISSION](docs/F-14-ADMISSION.md) | pgvector 镜像身份、V5→V6 迁移与备份恢复准入证据 |

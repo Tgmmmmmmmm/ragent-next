@@ -29,7 +29,7 @@ class RestoreVerificationServiceTests {
 			.contains("knowledgeFoundation=PASS")
 			.contains("knowledgeConstraints=SEMANTIC_PASS")
 			.contains("knowledgeIndexes=PASS")
-			.contains("vectorExtension=SEMANTIC_PASS")
+			.contains("vectorExtension=1.0.0 EXACT_PASS")
 			.contains("revocationTrigger=SEMANTIC_PASS")
 			.contains("revocationConstraint=SEMANTIC_PASS")
 			.contains("revocationProbe=ROLLED_BACK");
@@ -157,6 +157,32 @@ class RestoreVerificationServiceTests {
 		assertThatThrownBy(fixture.service()::verifyCurrent)
 			.isInstanceOf(IllegalStateException.class)
 			.hasMessageContaining("invalid Knowledge index: knowledge_document_account_idx");
+	}
+
+	@Test
+	void rejectsInvalidKnowledgeIndexState() {
+		Fixture fixture = fixture("invalid_index_state");
+		fixture.jdbc().sql("""
+				update pg_index
+				set indisvalid = false, indisready = false
+				where indexrelid = 'public.knowledge_document_account_idx'::regclass
+				""").update();
+
+		assertThatThrownBy(fixture.service()::verifyCurrent)
+			.isInstanceOf(IllegalStateException.class)
+			.hasMessageContaining("invalid Knowledge index: knowledge_document_account_idx");
+	}
+
+	@Test
+	void rejectsUnsupportedPgvectorVersion() {
+		Fixture fixture = fixture("unsupported_vector_version");
+		fixture.jdbc().sql("""
+				update pg_extension set extversion = '0.8.0' where extname = 'vector'
+				""").update();
+
+		assertThatThrownBy(fixture.service()::verifyCurrent)
+			.isInstanceOf(IllegalStateException.class)
+			.hasMessageContaining("pgvector extension version must be 1.0.0");
 	}
 
 	private static Fixture fixture(String purpose) {

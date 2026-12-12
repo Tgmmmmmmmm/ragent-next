@@ -27,6 +27,7 @@ public class RestoreVerificationService {
 	private static final String FUNCTION_NAME = "ragent_guard_live_grant_revocation";
 	private static final String CONSTRAINT_NAME = "live_grant_revocation_fact";
 	private static final int EXPECTED_TRIGGER_TYPE = 23;
+	private static final String EXPECTED_VECTOR_VERSION = "1.0.0";
 	private static final String EXPECTED_TRIGGER_DEFINITION =
 			"CREATE TRIGGER live_grant_revocation_guard BEFORE INSERT OR UPDATE ON live_grant "
 					+ "FOR EACH ROW EXECUTE FUNCTION ragent_guard_live_grant_revocation()";
@@ -146,7 +147,7 @@ public class RestoreVerificationService {
 		return "restoreValidation=PASS flywayVersion=6 checksum=PASS "
 				+ "productGuard=FROZEN activeProductGrants=0 "
 				+ "knowledgeFoundation=PASS knowledgeConstraints=SEMANTIC_PASS "
-				+ "knowledgeIndexes=PASS vectorExtension=SEMANTIC_PASS "
+				+ "knowledgeIndexes=PASS vectorExtension=1.0.0 EXACT_PASS "
 				+ "revokedAt=PRESENT revocationTrigger=SEMANTIC_PASS "
 				+ "revocationConstraint=SEMANTIC_PASS revocationProbe=ROLLED_BACK";
 	}
@@ -284,16 +285,22 @@ public class RestoreVerificationService {
 	}
 
 	private void requireIndex(String name, String expectedDefinition) {
-		String definition = jdbc.sql("""
-				select indexdef from pg_indexes
-				where schemaname = 'public' and indexname = :name
+		IndexRow index = jdbc.sql("""
+				select i.indisvalid, i.indisready, pg_get_indexdef(i.indexrelid) as definition
+				from pg_index i
+				join pg_class idx on idx.oid = i.indexrelid
+				join pg_namespace n on n.oid = idx.relnamespace
+				where n.nspname = 'public' and idx.relname = :name
 				""")
 			.param("name", name)
-			.query(String.class)
+			.query((rs, row) -> new IndexRow(rs.getBoolean("indisvalid"),
+					rs.getBoolean("indisready"), rs.getString("definition")))
 			.optional()
 			.orElseThrow(() -> new IllegalStateException(
 					"Restored database is missing Knowledge index: " + name));
-		if (!normalizeWhitespace(expectedDefinition).equals(normalizeWhitespace(definition))) {
+		if (!index.valid() || !index.ready()
+				|| !normalizeWhitespace(expectedDefinition)
+					.equals(normalizeWhitespace(index.definition()))) {
 			throw new IllegalStateException(
 					"Restored database has an invalid Knowledge index: " + name);
 		}
@@ -327,9 +334,10 @@ public class RestoreVerificationService {
 			.optional()
 			.orElseThrow(() -> new IllegalStateException(
 					"Restored database is missing the pgvector extension"));
-		if (version.isBlank()) {
+		if (!EXPECTED_VECTOR_VERSION.equals(version)) {
 			throw new IllegalStateException(
-					"Restored database has an invalid pgvector extension version");
+					"Restored database pgvector extension version must be "
+							+ EXPECTED_VECTOR_VERSION + ", but was " + version);
 		}
 		Double distance = jdbc.sql("""
 				select '[1,2,3]'::vector <-> '[1,2,4]'::vector
@@ -657,5 +665,8 @@ public class RestoreVerificationService {
 	}
 
 	private record ColumnRow(String dataType, String nullable) {
+	}
+
+	private record IndexRow(boolean valid, boolean ready, String definition) {
 	}
 }

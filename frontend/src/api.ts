@@ -62,7 +62,7 @@ export type KnowledgeDocument = {
   knowledgeBaseId: string
   filename: string
   status: string
-  activeVersionId: string
+  activeVersionId: string | null
   versionNumber: number
   contentType: string
   byteSize: number
