@@ -6,11 +6,15 @@ import {
   requestDeleteKnowledgeDocument,
   requestKnowledgeBases,
   requestKnowledgeDocuments,
+  requestKnowledgeSearch,
   requestKnowledgeSource,
   requestRenameKnowledgeBase,
+  requestReplaceKnowledgeDocument,
+  requestRetryKnowledgeIngestion,
   requestUploadKnowledgeDocument,
   type KnowledgeBase,
   type KnowledgeDocument,
+  type KnowledgeSearchHit,
 } from '../api'
 
 type SourceView = {
@@ -43,6 +47,17 @@ function friendlyError(caught: unknown): string {
     case 'version_limit':
     case 'global_version_limit':
       return 'The document version limit has been reached.'
+    case 'document_chunk_limit':
+    case 'account_chunk_limit':
+      return 'This knowledge base has reached its indexed chunk limit.'
+    case 'ingestion_busy':
+    case 'ingestion_in_progress':
+      return 'Knowledge ingestion is busy. Retry after the current document finishes.'
+    case 'ingestion_failed':
+    case 'ingestion_interrupted':
+      return 'Knowledge ingestion failed. Replace the file or retry ingestion.'
+    case 'invalid_query':
+      return 'Enter a search query of 1 to 2000 characters.'
     case 'invalid_utf8':
       return 'The document must be strict UTF-8 text.'
     case 'empty_file':
@@ -67,9 +82,14 @@ export function KnowledgeWorkspace() {
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const [searchQuery, setSearchQuery] = useState('')
+  const [searchHits, setSearchHits] = useState<KnowledgeSearchHit[]>([])
+  const [searching, setSearching] = useState(false)
+  const [replacingDocumentId, setReplacingDocumentId] = useState<string | null>(null)
   const requestRef = useRef(0)
   const documentsRequestRef = useRef(0)
   const fileInputRef = useRef<HTMLInputElement | null>(null)
+  const replaceInputRef = useRef<HTMLInputElement | null>(null)
 
   const activeBase = bases.find((item) => item.id === activeId) ?? null
 
@@ -77,6 +97,25 @@ export function KnowledgeWorkspace() {
     void loadBases()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
+
+  const shouldPoll = documents.some(
+    (document) =>
+      document.status === 'UPLOADED' ||
+      document.status === 'PROCESSING' ||
+      document.versionStatus === 'UPLOADED' ||
+      document.versionStatus === 'PROCESSING',
+  )
+
+  useEffect(() => {
+    if (activeId === null || !shouldPoll) {
+      return
+    }
+    const timer = window.setInterval(() => {
+      void loadDocuments(activeId)
+    }, 1_000)
+    return () => window.clearInterval(timer)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeId, shouldPoll])
 
   async function loadBases(selectId?: string) {
     const requestId = requestRef.current + 1
@@ -99,6 +138,7 @@ export function KnowledgeWorkspace() {
       } else {
         setDocuments([])
         setSource(null)
+        setSearchHits([])
       }
       setError('')
     } catch (caught) {
@@ -136,6 +176,7 @@ export function KnowledgeWorkspace() {
     setActiveId(knowledgeBaseId)
     setRenaming(false)
     setSource(null)
+    setSearchHits([])
     await loadDocuments(knowledgeBaseId)
   }
 
@@ -155,6 +196,7 @@ export function KnowledgeWorkspace() {
       setActiveId(created.id)
       setDocuments([])
       setSource(null)
+      setSearchHits([])
       setError('')
     } catch (caught) {
       setError(friendlyError(caught))
@@ -203,6 +245,7 @@ export function KnowledgeWorkspace() {
       setActiveId(nextId)
       setRenaming(false)
       setSource(null)
+      setSearchHits([])
       if (nextId) {
         await loadDocuments(nextId)
       } else {
@@ -243,6 +286,73 @@ export function KnowledgeWorkspace() {
       if (fileInputRef.current !== null) {
         fileInputRef.current.value = ''
       }
+    }
+  }
+
+  async function replaceDocument(file: File | undefined) {
+    if (activeBase === null || replacingDocumentId === null || file === undefined || busy) {
+      return
+    }
+    setBusy(true)
+    try {
+      await requestReplaceKnowledgeDocument(
+        activeBase.id,
+        replacingDocumentId,
+        file,
+        new AbortController().signal,
+      )
+      await loadDocuments(activeBase.id)
+      setError('')
+    } catch (caught) {
+      setError(friendlyError(caught))
+    } finally {
+      setBusy(false)
+      setReplacingDocumentId(null)
+      if (replaceInputRef.current !== null) {
+        replaceInputRef.current.value = ''
+      }
+    }
+  }
+
+  async function retryIngestion(document: KnowledgeDocument) {
+    if (activeBase === null || busy) {
+      return
+    }
+    setBusy(true)
+    try {
+      await requestRetryKnowledgeIngestion(
+        activeBase.id,
+        document.id,
+        new AbortController().signal,
+      )
+      await loadDocuments(activeBase.id)
+      setError('')
+    } catch (caught) {
+      setError(friendlyError(caught))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function searchDocuments(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (activeBase === null || searching || searchQuery.trim() === '') {
+      return
+    }
+    setSearching(true)
+    try {
+      setSearchHits(
+        await requestKnowledgeSearch(
+          activeBase.id,
+          searchQuery.trim(),
+          new AbortController().signal,
+        ),
+      )
+      setError('')
+    } catch (caught) {
+      setError(friendlyError(caught))
+    } finally {
+      setSearching(false)
     }
   }
 
@@ -424,6 +534,35 @@ export function KnowledgeWorkspace() {
                 </p>
               </div>
 
+              <form className="knowledge-search" onSubmit={searchDocuments}>
+                <label htmlFor="knowledge-search-query">Search this knowledge base</label>
+                <input
+                  id="knowledge-search-query"
+                  value={searchQuery}
+                  onChange={(event) => setSearchQuery(event.target.value)}
+                  maxLength={2000}
+                  disabled={searching}
+                  placeholder="Synthetic refund policy"
+                />
+                <button type="submit" disabled={searching || searchQuery.trim() === ''}>
+                  {searching ? 'Searching…' : 'Search'}
+                </button>
+              </form>
+
+              {searchHits.length > 0 && (
+                <section className="knowledge-search-results" aria-label="Search results">
+                  {searchHits.map((hit) => (
+                    <article key={hit.chunkId}>
+                      <strong>{hit.filename}</strong>
+                      <span>
+                        Chunk {hit.chunkIndex + 1} · {hit.score.toFixed(4)}
+                      </span>
+                      <p>{hit.text}</p>
+                    </article>
+                  ))}
+                </section>
+              )}
+
               {documents.length === 0 ? (
                 <p className="empty-state">No documents yet.</p>
               ) : (
@@ -441,10 +580,39 @@ export function KnowledgeWorkspace() {
                     {documents.map((document) => (
                       <tr key={document.id} data-testid="knowledge-document">
                         <td>{document.filename}</td>
-                        <td>{document.status}</td>
+                        <td>
+                          {document.status}
+                          {document.versionStatus !== document.status &&
+                            ` / ${document.versionStatus}`}
+                          {document.failureCode && (
+                            <small className="knowledge-failure">{document.failureCode}</small>
+                          )}
+                        </td>
                         <td>v{document.versionNumber}</td>
                         <td>{document.byteSize} B</td>
                         <td className="knowledge-actions">
+                          <button
+                            type="button"
+                            className="secondary-button"
+                            onClick={() => {
+                              setReplacingDocumentId(document.id)
+                              replaceInputRef.current?.click()
+                            }}
+                            disabled={busy}
+                          >
+                            Replace
+                          </button>
+                          {(document.versionStatus === 'FAILED' ||
+                            document.status === 'FAILED') && (
+                            <button
+                              type="button"
+                              className="secondary-button"
+                              onClick={() => void retryIngestion(document)}
+                              disabled={busy}
+                            >
+                              Retry
+                            </button>
+                          )}
                           <button
                             type="button"
                             className="secondary-button"
@@ -484,6 +652,14 @@ export function KnowledgeWorkspace() {
                   <pre data-testid="knowledge-source">{source.text}</pre>
                 </section>
               )}
+
+              <input
+                ref={replaceInputRef}
+                type="file"
+                accept=".txt,.md,.markdown,text/plain,text/markdown"
+                hidden
+                onChange={(event) => void replaceDocument(event.target.files?.[0])}
+              />
             </>
           )}
           {error !== '' && (

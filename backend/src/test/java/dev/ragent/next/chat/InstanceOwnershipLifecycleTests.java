@@ -254,6 +254,43 @@ class InstanceOwnershipLifecycleTests {
 	}
 
 	@Test
+	void processingKnowledgeCandidatePreservesRuntimeOwnershipUntilRecovered() {
+		String databaseUrl = PostgresTestSupport.createIsolatedDatabase(
+				"ragent_processing_knowledge_ownership");
+		activeContext = startWeb(databaseUrl, null);
+		JdbcClient jdbc = JdbcClient.create(dataSource(databaseUrl));
+		insertAccount(jdbc);
+		UUID knowledgeBaseId = UUID.randomUUID();
+		UUID documentId = UUID.randomUUID();
+		UUID versionId = UUID.randomUUID();
+		insertProcessingKnowledgeCandidate(jdbc, knowledgeBaseId, documentId, versionId);
+		UUID instanceId = activeContext.getBean(SingleInstanceGuard.class).instanceId();
+
+		activeContext.close();
+		activeContext = null;
+
+		assertThat(currentOccupancy(jdbc)).contains(instanceId);
+		runMaintenance(databaseUrl, "release-instance", instanceId.toString());
+		assertThat(currentOccupancy(jdbc)).isEmpty();
+
+		ConfigurableApplicationContext replacement = startWeb(databaseUrl, null);
+		try {
+			assertThat(jdbc.sql("""
+					select status, failure_code from knowledge_document_version where id = :id
+					""")
+				.param("id", versionId)
+				.query((rs, row) -> new KnowledgeVersionMarker(rs.getString("status"),
+						rs.getString("failure_code")))
+				.single())
+				.isEqualTo(new KnowledgeVersionMarker("FAILED", "ingestion_interrupted"));
+		}
+		finally {
+			replacement.close();
+		}
+		assertThat(currentOccupancy(jdbc)).isEmpty();
+	}
+
+	@Test
 	void losingTheActiveTransportLockBlocksTakeoverUntilExactManualRelease() throws Exception {
 		String databaseUrl = PostgresTestSupport.createIsolatedDatabase("ragent_active_guard");
 		blockingStub = BlockingOpenAiServer.start(List.of(
@@ -622,6 +659,46 @@ class InstanceOwnershipLifecycleTests {
 			.update();
 	}
 
+	private static void insertProcessingKnowledgeCandidate(JdbcClient jdbc, UUID knowledgeBaseId,
+			UUID documentId, UUID versionId) {
+		Timestamp now = Timestamp.from(Instant.now());
+		jdbc.sql("""
+				insert into knowledge_base (id, account_id, name, created_at, updated_at)
+				values (:id, :accountId, 'Synthetic interrupted candidate', :now, :now)
+				""")
+			.param("id", knowledgeBaseId)
+			.param("accountId", PostgresIntegrationTest.TEST_ACCOUNT_ID)
+			.param("now", now)
+			.update();
+		jdbc.sql("""
+				insert into knowledge_document
+					(id, knowledge_base_id, account_id, filename, status,
+						active_version_id, created_at, updated_at)
+				values (:id, :knowledgeBaseId, :accountId, 'interrupted.txt', 'PROCESSING',
+					null, :now, :now)
+				""")
+			.param("id", documentId)
+			.param("knowledgeBaseId", knowledgeBaseId)
+			.param("accountId", PostgresIntegrationTest.TEST_ACCOUNT_ID)
+			.param("now", now)
+			.update();
+		byte[] content = "Synthetic interrupted candidate".getBytes(java.nio.charset.StandardCharsets.UTF_8);
+		jdbc.sql("""
+				insert into knowledge_document_version
+					(id, document_id, version_number, content_type, byte_size,
+						content_sha256, content_bytes, content_text, status, created_at, updated_at)
+				values (:id, :documentId, 1, 'text/plain', :byteSize,
+					repeat('b', 64), :bytes, 'Synthetic interrupted candidate',
+					'PROCESSING', :now, :now)
+				""")
+			.param("id", versionId)
+			.param("documentId", documentId)
+			.param("byteSize", content.length)
+			.param("bytes", content)
+			.param("now", now)
+			.update();
+	}
+
 	private static AccountPrincipal account() {
 		return new AccountPrincipal(PostgresIntegrationTest.TEST_ACCOUNT_ID,
 				PostgresIntegrationTest.TEST_USERNAME, PostgresIntegrationTest.TEST_PASSWORD_HASH,
@@ -788,6 +865,9 @@ class InstanceOwnershipLifecycleTests {
 	}
 
 	private record AttemptMarker(String providerResult, java.math.BigDecimal reservedCost) {
+	}
+
+	private record KnowledgeVersionMarker(String status, String failureCode) {
 	}
 
 	static final class DelayedStartupLauncher {

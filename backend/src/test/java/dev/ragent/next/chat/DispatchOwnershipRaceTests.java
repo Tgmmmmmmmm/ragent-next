@@ -354,6 +354,8 @@ class DispatchOwnershipRaceTests {
 			.web(WebApplicationType.SERVLET)
 			.run("--spring.profiles.active=dispatch-race-test",
 					"--server.port=0",
+					"--app.security.allowed-hosts=127.0.0.1,localhost",
+					"--app.security.allowed-origins=http://127.0.0.1,http://localhost",
 					"--spring.datasource.url=" + databaseUrl,
 					"--spring.datasource.username=" + PostgresTestSupport.username(),
 					"--spring.datasource.password=" + PostgresTestSupport.password(),

@@ -45,6 +45,46 @@ jobs:
             --redact \
             --no-banner
 
+  real-ollama-admission:
+    name: Real Ollama Admission
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Build isolated backend test image
+        run: docker compose --profile verify --profile ollama build backend-test
+
+      - name: Provision pinned model and start internal Ollama
+        shell: pwsh
+        run: ./scripts/provision-ollama-embedding.ps1
+
+      - name: Run real embedding admission
+        run: >-
+          docker compose --profile verify --profile ollama run --rm --no-deps
+          -e RAGENT_OLLAMA_ADMISSION_URL=http://ollama:11434
+          backend-test ./mvnw --offline --batch-mode --no-transfer-progress
+          -Dtest=RealOllamaAdmissionTests test
+
+      - name: Verify CPU-only process and network isolation
+        run: |
+          set -euo pipefail
+          test "$(docker inspect ragent-next-ollama-1 --format '{{.State.OOMKilled}}')" = "false"
+          test "$(docker inspect ragent-next-ollama-1 --format '{{json .HostConfig.PortBindings}}')" = "{}"
+          test "$(docker inspect ragent-next-ollama-1 --format '{{json .HostConfig.DeviceRequests}}')" = "null"
+          docker run --rm --network ragent-next_fake-only \
+            --user 65534:65534 --read-only --cap-drop ALL \
+            --security-opt no-new-privileges \
+            busybox:1.37.0@sha256:a7dbc319b1438115a207e11930dc4bb3e643dcb3ec0bdd694bb36cd8fad289ec \
+            sh -c 'if wget -q -T 3 -O /dev/null http://1.1.1.1; then exit 1; fi; wget -q -T 5 -O - http://ollama:11434/api/tags | grep -q qwen3-embedding'
+
+      - name: Cleanup Ollama admission
+        if: always()
+        run: docker compose --profile ollama down --volumes --remove-orphans
+
   build-and-test:
     name: Build & Test
     runs-on: ubuntu-latest
@@ -228,13 +268,13 @@ jobs:
             echo "EVENT_NAME=${GITHUB_EVENT_NAME}"
           } >> "${GITHUB_STEP_SUMMARY}"
 
-      - name: Start PostgreSQL 17 + pgvector and initialize V6 schema
+      - name: Start PostgreSQL 17 + pgvector and initialize V7 schema
         shell: bash
         run: |
           set -euo pipefail
           docker compose up --detach --wait --wait-timeout 120 --build postgres app
           docker compose exec -T postgres psql -U ragent -d ragent \
-            -v ON_ERROR_STOP=1 -Atc "select version from flyway_schema_history where version = '6' and success"
+            -v ON_ERROR_STOP=1 -Atc "select version from flyway_schema_history where version = '7' and success"
           docker compose stop app
           docker compose rm --force app
           occupancy="$(docker compose exec -T postgres psql -U ragent -d ragent \
@@ -362,7 +402,7 @@ jobs:
 
           $restoreOutput = Get-Content -LiteralPath $restoreLog -Raw
           $requiredRestoreCases = @(
-              'PASS normal V6 backup verifies with case-insensitive SHA',
+              'PASS normal V7 backup verifies with case-insensitive SHA',
               'PASS attack fixture harness rejects failed mutations and unchanged databases',
               'PASS restore failure assertion rejects a successful restore',
               'PASS missing malformed and wrong SHA never invoke pg_restore',
@@ -371,7 +411,7 @@ jobs:
               'PASS verified private snapshot survives post-hash source and snapshot replacement attempts',
               'PASS concurrent source writes during private snapshot are blocked',
               'PASS matching SHA of a corrupt archive reports pg_restore failure',
-              'PASS V4 backup is rejected instead of reported as V6',
+              'PASS V4 backup is rejected instead of reported as V7',
               'PASS V3 history is rejected instead of applying undeclared migrations',
               'PASS corrupt structure is rejected: noguard',
               'PASS corrupt structure is rejected: noknowledge',

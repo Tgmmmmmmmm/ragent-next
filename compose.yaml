@@ -14,6 +14,10 @@ services:
       APP_SECURITY_ALLOWEDHOSTS: "127.0.0.1:8080,localhost:8080,app:8080,proxy:8080,172.28.0.2:8080"
       APP_SECURITY_ALLOWEDORIGINS: "http://127.0.0.1:8080,http://localhost:8080,http://proxy:8080,http://172.28.0.2:8080"
       APP_CHAT_CHUNKDELAY: 150ms
+      APP_KNOWLEDGE_EMBEDDING_MODE: ${RAGENT_KNOWLEDGE_EMBEDDING_MODE:-fake}
+      APP_KNOWLEDGE_EMBEDDING_BASEURL: http://ollama:11434
+      APP_KNOWLEDGE_EMBEDDING_MODEL: qwen3-embedding:0.6b
+      APP_KNOWLEDGE_EMBEDDING_MODELDIGEST: ac6da0dfba84a81fdbfbaf330198c33cd77c4cdfc53e8bc50eb581914a15621d
     depends_on:
       postgres:
         condition: service_healthy
@@ -54,6 +58,58 @@ services:
     networks:
       fake-only:
         ipv4_address: 172.28.0.4
+
+  ollama:
+    profiles:
+      - ollama
+    image: ollama/ollama:0.40.22@sha256:d7edb5650ebf7affccf385e66c64dd65c73bb4d49b8d56f9d1250f5873ffcc06
+    environment:
+      OLLAMA_HOST: 0.0.0.0:11434
+      OLLAMA_KEEP_ALIVE: 5m
+      CUDA_VISIBLE_DEVICES: ""
+      HIP_VISIBLE_DEVICES: ""
+    volumes:
+      - ollama-data:/root/.ollama
+    read_only: true
+    tmpfs:
+      - /tmp:size=256m,mode=1777
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    restart: "no"
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    networks:
+      fake-only:
+        ipv4_address: 172.28.0.5
+
+  ollama-provision:
+    profiles:
+      - ollama-provision
+    image: ollama/ollama:0.40.22@sha256:d7edb5650ebf7affccf385e66c64dd65c73bb4d49b8d56f9d1250f5873ffcc06
+    environment:
+      OLLAMA_HOST: 0.0.0.0:11434
+    volumes:
+      - ollama-data:/root/.ollama
+    read_only: true
+    tmpfs:
+      - /tmp:size=256m,mode=1777
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    restart: "no"
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    networks:
+      - provision-egress
 
   account-init:
     profiles:
@@ -260,6 +316,9 @@ networks:
     ipam:
       config:
         - subnet: 172.29.0.0/24
+  provision-egress:
+    driver: bridge
 
 volumes:
   postgres-data:
+  ollama-data:

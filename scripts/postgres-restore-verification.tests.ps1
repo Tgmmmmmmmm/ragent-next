@@ -284,9 +284,9 @@ function Assert-RestoreSuccess {
     $result = Invoke-RestoreVerify -BackupPath $BackupPath `
         -ExpectedSha256 $ExpectedSha256.ToUpperInvariant() -RestoreDatabase $Database
     if ($result.ExitCode -ne 0 -or $result.Output -notmatch 'restoredDatabase=' -or
-        $result.Output -notmatch 'flywayVersion=6' -or
+        $result.Output -notmatch 'flywayVersion=7' -or
         $result.Output -notmatch 'restoreValidation=PASS') {
-        throw "V6 restore verification did not pass: $($result.Output)"
+        throw "V7 restore verification did not pass: $($result.Output)"
     }
 }
 
@@ -363,7 +363,7 @@ try {
     Invoke-Backup -BackupPath $baselineBackup | Out-Null
     $baselineSha = (Get-FileHash -LiteralPath $baselineBackup -Algorithm SHA256).Hash
 
-    Test-Case -Name 'normal V6 backup verifies with case-insensitive SHA' -Body {
+    Test-Case -Name 'normal V7 backup verifies with case-insensitive SHA' -Body {
         Assert-RestoreSuccess -BackupPath $baselineBackup `
             -Database (New-RestoreDatabaseName -Purpose 'pass') `
             -ExpectedSha256 $baselineSha
@@ -678,11 +678,12 @@ try {
 drop trigger live_grant_revocation_guard on live_grant;
 alter table live_grant drop constraint live_grant_revocation_fact;
 alter table live_grant drop column revoked_at;
+drop table knowledge_chunk;
 alter table knowledge_document drop constraint knowledge_document_active_version_fk;
 drop table knowledge_document_version;
 drop table knowledge_document;
 drop table knowledge_base;
-delete from flyway_schema_history where version in ('5', '6');
+delete from flyway_schema_history where version in ('5', '6', '7');
 '@ `
         -DefectSql @'
 select (select max(version) from flyway_schema_history where success) = '4'
@@ -693,13 +694,13 @@ select (select max(version) from flyway_schema_history where success) = '4'
     )
     and to_regclass('public.knowledge_base') is null;
 '@
-    Test-Case -Name 'V4 backup is rejected instead of reported as V6' -Body {
+    Test-Case -Name 'V4 backup is rejected instead of reported as V7' -Body {
         Assert-RestoreFailure -BackupPath $v4Backup `
             -Database (New-RestoreDatabaseName -Purpose 'rejectv4') `
             -ExpectedSha256 (Get-FileHash $v4Backup -Algorithm SHA256).Hash `
             -ExpectedFailure @(
                 'failed Flyway validation or checksum verification',
-                'Restored database Flyway version must be 6'
+                'Restored database Flyway version must be 7'
             ) `
             -DefectSql @'
 select (select max(version) from flyway_schema_history where success) = '4'
@@ -714,7 +715,7 @@ select (select max(version) from flyway_schema_history where success) = '4'
 
     $v3Backup = New-CorruptBackup -BaselineBackup $baselineBackup -Purpose 'v3' `
         -Mutation @'
-delete from flyway_schema_history where version in ('4', '5', '6');
+delete from flyway_schema_history where version in ('4', '5', '6', '7');
 '@ `
         -DefectSql "select (select max(version) from flyway_schema_history where success) = '3';"
     Test-Case -Name 'V3 history is rejected instead of applying undeclared migrations' -Body {
@@ -723,7 +724,7 @@ delete from flyway_schema_history where version in ('4', '5', '6');
             -ExpectedSha256 (Get-FileHash $v3Backup -Algorithm SHA256).Hash `
             -ExpectedFailure @(
                 'failed Flyway validation or checksum verification',
-                'Restored database Flyway version must be 6'
+                'Restored database Flyway version must be 7'
             ) `
             -DefectSql "select (select max(version) from flyway_schema_history where success) = '3';"
     }

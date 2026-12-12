@@ -24,6 +24,7 @@ import dev.ragent.next.chat.ChatModelClient.PreparedRequest;
 import dev.ragent.next.chat.ChatModelClient.Text;
 import dev.ragent.next.chat.ChatModelClient.Usage;
 import dev.ragent.next.identity.AccountPrincipal;
+import dev.ragent.next.lifecycle.ExecutionDrain;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -35,7 +36,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 @Service
-public class ChatService {
+public class ChatService implements ExecutionDrain {
 
 	private static final Logger log = LoggerFactory.getLogger(ChatService.class);
 
@@ -240,7 +241,8 @@ public class ChatService {
 						instanceGuard.persistentOwnershipRequired());
 	}
 
-	boolean shutdownAndAwait(long deadlineNanos) {
+	@Override
+	public boolean shutdownAndAwait(long deadlineNanos) {
 		synchronized (admissionLock) {
 			accepting = false;
 		}

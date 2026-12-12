@@ -67,8 +67,9 @@ TXT/Markdown → 自动摄取/向量化 → 文档就绪 → 选择一个知识�
   Pipeline、独立 Eval 平台。不重构已交付的 Reliable Chat，不提前冻结 v0.4.0 及之后
   设计。
 - 技术候选：pgvector 与 CPU-only Ollama 固定 Embedding（Qwen3-Embedding-0.6B 第一
-  候选、BGE-M3 备选）；准入后锁定版本及 digest。pgvector 已随 F-14 完成本地准入并
-  固定 digest（未合并，见 [F-14-ADMISSION](F-14-ADMISSION.md)）；当前实际进度及验收
+  候选、BGE-M3 备选）；准入后锁定版本及 digest。pgvector 已随 F-14 合并到 main
+  `546a2b983936c0dcc1bb73f4a168412a5a605c21` 并固定 digest（见
+  [F-14-ADMISSION](F-14-ADMISSION.md)）；当前实际进度及验收
   以对应 Issue/PR、ROADMAP 和精确候选证据为准。
 
 本期研发核心是上传 TXT/Markdown → 解析 → Chunk → Embedding → 向量存储 → 检索 →

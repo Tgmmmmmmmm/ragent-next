@@ -28,7 +28,7 @@ public abstract class PostgresIntegrationTest {
 	@BeforeEach
 	void ensureTestAccount() {
 		jdbc.sql("""
-				truncate table knowledge_document_version, knowledge_document, knowledge_base,
+				truncate table knowledge_chunk, knowledge_document_version, knowledge_document, knowledge_base,
 					model_attempt, chat_turn, chat_run, conversation
 				""").update();
 		jdbc.sql("delete from account where id <> :id")

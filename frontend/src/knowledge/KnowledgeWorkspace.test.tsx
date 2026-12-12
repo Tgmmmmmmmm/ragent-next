@@ -14,12 +14,14 @@ const document = {
   id: 'document-1',
   knowledgeBaseId: 'base-1',
   filename: 'manual.md',
-  status: 'UPLOADED',
+  status: 'READY',
   activeVersionId: 'version-1',
   versionNumber: 1,
   contentType: 'text/markdown',
   byteSize: 42,
   contentSha256: 'a'.repeat(64),
+  versionStatus: 'READY',
+  failureCode: null,
   createdAt: '2026-12-12T00:00:00Z',
   updatedAt: '2026-12-12T00:00:00Z',
 }
@@ -183,5 +185,55 @@ describe('KnowledgeWorkspace', () => {
     await waitFor(() =>
       expect(screen.queryByTestId('knowledge-document')).not.toBeInTheDocument(),
     )
+  })
+
+  it('searches the active knowledge base and displays located chunks', async () => {
+    let requestedQuery = ''
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input)
+      if (url === '/api/knowledge-bases?page=0&size=50') {
+        return page([base])
+      }
+      if (url === '/api/knowledge-bases/base-1/documents?page=0&size=50') {
+        return page([document])
+      }
+      if (url === '/api/chat/nonce') {
+        return nonceResponse()
+      }
+      if (
+        url === '/api/knowledge-bases/base-1/search' &&
+        init?.method === 'POST'
+      ) {
+        const body = JSON.parse(String(init.body)) as { query: string }
+        requestedQuery = body.query
+        return json([
+          {
+            documentId: 'document-1',
+            filename: 'manual.md',
+            versionId: 'version-1',
+            chunkId: 'chunk-1',
+            chunkIndex: 0,
+            text: 'Synthetic refund policy',
+            startOffset: 0,
+            endOffset: 24,
+            score: 0.91,
+          },
+        ])
+      }
+      throw new Error(`Unexpected request: ${url}`)
+    })
+
+    render(<KnowledgeWorkspace />)
+    await screen.findByText('manual.md')
+    fireEvent.change(screen.getByLabelText('Search this knowledge base'), {
+      target: { value: 'refund policy' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Search' }))
+
+    await waitFor(() => expect(requestedQuery).toBe('refund policy'))
+    expect(await screen.findByLabelText('Search results')).toHaveTextContent(
+      'Synthetic refund policy',
+    )
+    expect(screen.getByLabelText('Search results')).toHaveTextContent('0.9100')
   })
 })

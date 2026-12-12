@@ -128,6 +128,11 @@ public final class InstanceOccupancyStore {
 						and worker_exited_at is null
 						and recovered_at is null
 				)
+				or exists (
+					select 1
+					from knowledge_document_version
+					where status = 'PROCESSING'
+				)
 				""")) {
 			statement.setObject(1, instanceId);
 			try (ResultSet result = statement.executeQuery()) {

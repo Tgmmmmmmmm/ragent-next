@@ -6,6 +6,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.nio.charset.StandardCharsets;
@@ -229,9 +230,11 @@ class KnowledgeApiIntegrationTests extends KnowledgeIntegrationTest {
 		for (int index = 0; index < 15; index++) {
 			knowledge.upload(accountId, knowledgeBaseId, "chunk-" + index + ".txt",
 					"a".repeat(64 * 1024).getBytes(StandardCharsets.UTF_8));
+			awaitIngestionIdle();
 		}
 		knowledge.upload(accountId, knowledgeBaseId, "chunk-15.txt",
 				"a".repeat(16 * 1024).getBytes(StandardCharsets.UTF_8));
+		awaitIngestionIdle();
 
 		ExecutorService executor = Executors.newFixedThreadPool(2);
 		try {
@@ -271,6 +274,79 @@ class KnowledgeApiIntegrationTests extends KnowledgeIntegrationTest {
 		assertThat(jdbc.sql("select count(*) from knowledge_document")
 			.query(Long.class)
 			.single()).isEqualTo(17);
+	}
+
+	private void awaitIngestionIdle() throws InterruptedException {
+		long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+		while (ingestion.hasRunningIngestion() && System.nanoTime() < deadline) {
+			Thread.sleep(25);
+		}
+		assertThat(ingestion.hasRunningIngestion()).isFalse();
+	}
+
+	@Test
+	void searchesAndReplacesThroughHttpWithAccountIsolation() throws Exception {
+		createAccount("knowledge-http-search");
+		createAccount("knowledge-http-other");
+		KnowledgeTestSupport.LoginResult alice = KnowledgeTestSupport.login(mockMvc,
+				objectMapper, "knowledge-http-search", PASSWORD);
+		KnowledgeTestSupport.LoginResult bob = KnowledgeTestSupport.login(mockMvc,
+				objectMapper, "knowledge-http-other", PASSWORD);
+		KnowledgeTestSupport.CsrfProof aliceCsrf = KnowledgeTestSupport.nonce(mockMvc,
+				objectMapper, alice.session());
+		KnowledgeTestSupport.CsrfProof bobCsrf = KnowledgeTestSupport.nonce(mockMvc,
+				objectMapper, bob.session());
+		UUID accountId = jdbc.sql("select id from account where username = :username")
+			.param("username", "knowledge-http-search")
+			.query(UUID.class)
+			.single();
+		UUID knowledgeBaseId = createBase(alice.session(), aliceCsrf, "HTTP search");
+		MvcResult uploaded = upload(alice.session(), aliceCsrf, knowledgeBaseId, "manual.txt",
+				"text/plain", "Synthetic refund policy within thirty days."
+					.getBytes(StandardCharsets.UTF_8))
+			.andExpect(status().isCreated())
+			.andReturn();
+		UUID documentId = UUID.fromString(json(uploaded).path("id").asText());
+		DocumentView ready = awaitReady(accountId, knowledgeBaseId, documentId);
+
+		mockMvc.perform(post("/api/knowledge-bases/{id}/search", knowledgeBaseId)
+				.header(HttpHeaders.HOST, KnowledgeTestSupport.HOST)
+				.header(HttpHeaders.ORIGIN, KnowledgeTestSupport.ORIGIN)
+				.header(KnowledgeTestSupport.CSRF_HEADER, aliceCsrf.token())
+				.cookie(aliceCsrf.cookie())
+				.session(alice.session())
+				.contentType(MediaType.APPLICATION_JSON)
+				.content("{\"query\":\"synthetic refund policy\",\"limit\":5}"))
+			.andExpect(status().isOk())
+			.andExpect(result -> assertThat(result.getResponse().getContentAsString(
+					StandardCharsets.UTF_8)).contains("manual.txt").contains("thirty days"));
+
+		mockMvc.perform(post("/api/knowledge-bases/{id}/search", knowledgeBaseId)
+				.header(HttpHeaders.HOST, KnowledgeTestSupport.HOST)
+				.header(HttpHeaders.ORIGIN, KnowledgeTestSupport.ORIGIN)
+				.header(KnowledgeTestSupport.CSRF_HEADER, bobCsrf.token())
+				.cookie(bobCsrf.cookie())
+				.session(bob.session())
+				.contentType(MediaType.APPLICATION_JSON)
+				.content("{\"query\":\"synthetic refund policy\",\"limit\":5}"))
+			.andExpect(status().isNotFound());
+
+		MvcResult replaced = mockMvc.perform(put(
+				"/api/knowledge-bases/{kb}/documents/{doc}/content", knowledgeBaseId, documentId)
+				.param("filename", "manual-v2.txt")
+				.header(HttpHeaders.HOST, KnowledgeTestSupport.HOST)
+				.header(HttpHeaders.ORIGIN, KnowledgeTestSupport.ORIGIN)
+				.header(KnowledgeTestSupport.CSRF_HEADER, aliceCsrf.token())
+				.cookie(aliceCsrf.cookie())
+				.session(alice.session())
+				.contentType(MediaType.TEXT_PLAIN)
+				.content("Synthetic shipping policy after dispatch."
+					.getBytes(StandardCharsets.UTF_8)))
+			.andExpect(status().isOk())
+			.andReturn();
+		assertThat(json(replaced).path("versionNumber").asInt()).isEqualTo(2);
+		DocumentView active = awaitReadyVersion(accountId, knowledgeBaseId, documentId, 2);
+		assertThat(active.activeVersionId()).isNotEqualTo(ready.activeVersionId());
 	}
 
 	@Test
@@ -333,6 +409,25 @@ class KnowledgeApiIntegrationTests extends KnowledgeIntegrationTest {
 		catch (KnowledgeApiException exception) {
 			return exception.code();
 		}
+	}
+
+	private DocumentView awaitReady(UUID accountId, UUID knowledgeBaseId, UUID documentId)
+			throws InterruptedException {
+		return awaitReadyVersion(accountId, knowledgeBaseId, documentId, 1);
+	}
+
+	private DocumentView awaitReadyVersion(UUID accountId, UUID knowledgeBaseId,
+			UUID documentId, int versionNumber) throws InterruptedException {
+		long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+		DocumentView latest = null;
+		while (System.nanoTime() < deadline) {
+			latest = knowledge.document(accountId, knowledgeBaseId, documentId);
+			if (latest.versionNumber() == versionNumber && "READY".equals(latest.versionStatus())) {
+				return latest;
+			}
+			Thread.sleep(25);
+		}
+		throw new AssertionError("Document version did not become READY: " + latest);
 	}
 
 	private UUID createBase(MockHttpSession session, KnowledgeTestSupport.CsrfProof csrf,
