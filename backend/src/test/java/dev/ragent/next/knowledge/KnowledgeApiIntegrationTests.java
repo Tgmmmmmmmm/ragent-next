@@ -190,6 +190,12 @@ class KnowledgeApiIntegrationTests extends KnowledgeIntegrationTest {
 				"Synthetic tab".getBytes(StandardCharsets.UTF_8), 400, "invalid_filename");
 		assertRejected(login.session(), csrf, knowledgeBaseId, "c1\u0085name.txt", "text/plain",
 				"Synthetic C1".getBytes(StandardCharsets.UTF_8), 400, "invalid_filename");
+		assertRejected(login.session(), csrf, knowledgeBaseId, "manual.txt\n", "text/plain",
+				"Synthetic trailing newline".getBytes(StandardCharsets.UTF_8), 400,
+				"invalid_filename");
+		assertRejected(login.session(), csrf, knowledgeBaseId, "manual.txt\t", "text/plain",
+				"Synthetic trailing tab".getBytes(StandardCharsets.UTF_8), 400,
+				"invalid_filename");
 		assertRejected(login.session(), csrf, knowledgeBaseId, "too-big.txt", "text/plain",
 				"a".repeat(129 * 1024).getBytes(StandardCharsets.UTF_8), 413,
 				"request_too_large");

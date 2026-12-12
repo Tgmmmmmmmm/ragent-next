@@ -27,7 +27,37 @@ class KnowledgeFilePolicyTests {
 				.isInstanceOf(KnowledgeApiException.class)
 				.extracting(exception -> ((KnowledgeApiException) exception).code())
 				.isEqualTo("invalid_filename");
+			assertThatThrownBy(() -> KnowledgeFilePolicy.validate(
+					"prefix" + control + "suffix.txt",
+					"synthetic".getBytes(StandardCharsets.UTF_8)))
+				.isInstanceOf(KnowledgeApiException.class)
+				.extracting(exception -> ((KnowledgeApiException) exception).code())
+				.isEqualTo("invalid_filename");
+			assertThatThrownBy(() -> KnowledgeFilePolicy.validate(
+					control + "manual.txt",
+					"synthetic".getBytes(StandardCharsets.UTF_8)))
+				.isInstanceOf(KnowledgeApiException.class)
+				.extracting(exception -> ((KnowledgeApiException) exception).code())
+				.isEqualTo("invalid_filename");
+			assertThatThrownBy(() -> KnowledgeFilePolicy.validate(
+					"manual.txt" + control,
+					"synthetic".getBytes(StandardCharsets.UTF_8)))
+				.isInstanceOf(KnowledgeApiException.class)
+				.extracting(exception -> ((KnowledgeApiException) exception).code())
+				.isEqualTo("invalid_filename");
 		}
+	}
+
+	@Test
+	void rejectsC1ControlCharactersInContentButAllowsTabNewlineAndCarriageReturn() {
+		assertThatThrownBy(() -> KnowledgeFilePolicy.validate("manual.txt",
+				"synthetic\u0085content".getBytes(StandardCharsets.UTF_8)))
+			.isInstanceOf(KnowledgeApiException.class)
+			.extracting(exception -> ((KnowledgeApiException) exception).code())
+			.isEqualTo("invalid_text");
+		assertThatCode(() -> KnowledgeFilePolicy.validate("manual.txt",
+				"synthetic\tcontent\nwith\rlines".getBytes(StandardCharsets.UTF_8)))
+			.doesNotThrowAnyException();
 	}
 
 	@Test

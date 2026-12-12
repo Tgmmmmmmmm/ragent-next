@@ -46,7 +46,8 @@ create table knowledge_document_version (
     content_text text not null,
     status varchar(16) not null,
     created_at timestamptz not null,
-    constraint knowledge_document_version_number_positive check (version_number >= 1),
+    constraint knowledge_document_version_number_bounded
+        check (version_number between 1 and 10),
     constraint knowledge_document_version_content_type_valid
         check (content_type in ('text/plain', 'text/markdown')),
     constraint knowledge_document_version_byte_size_bounded

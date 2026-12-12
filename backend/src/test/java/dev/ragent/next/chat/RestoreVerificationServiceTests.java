@@ -114,6 +114,51 @@ class RestoreVerificationServiceTests {
 			.hasMessageContaining("missing Knowledge index: knowledge_document_account_idx");
 	}
 
+	@Test
+	void rejectsStatusConstraintWeakenedWithOrTrue() {
+		Fixture fixture = fixture("or_true_knowledge_check");
+		fixture.jdbc().sql("""
+				alter table knowledge_document drop constraint knowledge_document_status_valid
+				""").update();
+		fixture.jdbc().sql("""
+				alter table knowledge_document
+					add constraint knowledge_document_status_valid
+					check (status in ('UPLOADED') or true)
+				""").update();
+
+		assertThatThrownBy(fixture.service()::verifyCurrent)
+			.isInstanceOf(IllegalStateException.class)
+			.hasMessageContaining(
+					"invalid Knowledge constraint: knowledge_document.knowledge_document_status_valid");
+	}
+
+	@Test
+	void rejectsDroppedNotNullKnowledgeColumn() {
+		Fixture fixture = fixture("dropped_not_null");
+		fixture.jdbc().sql("""
+				alter table knowledge_document alter column account_id drop not null
+				""").update();
+
+		assertThatThrownBy(fixture.service()::verifyCurrent)
+			.isInstanceOf(IllegalStateException.class)
+			.hasMessageContaining(
+					"invalid Knowledge column: knowledge_document.account_id");
+	}
+
+	@Test
+	void rejectsIndexWithSameNameOnWrongTable() {
+		Fixture fixture = fixture("wrong_index_table");
+		fixture.jdbc().sql("drop index knowledge_document_account_idx").update();
+		fixture.jdbc().sql("""
+				create index knowledge_document_account_idx
+				on knowledge_base (updated_at)
+				""").update();
+
+		assertThatThrownBy(fixture.service()::verifyCurrent)
+			.isInstanceOf(IllegalStateException.class)
+			.hasMessageContaining("invalid Knowledge index: knowledge_document_account_idx");
+	}
+
 	private static Fixture fixture(String purpose) {
 		String databaseUrl = PostgresTestSupport.createIsolatedDatabase(
 				"restore_verification_" + purpose);

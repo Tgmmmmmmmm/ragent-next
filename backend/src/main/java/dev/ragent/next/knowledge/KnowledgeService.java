@@ -171,20 +171,9 @@ public class KnowledgeService {
 				.param("text", file.text())
 				.param("now", Timestamp.from(now))
 				.update();
-			jdbc.sql("""
-					update knowledge_document
-					set active_version_id = :versionId, updated_at = :now
-					where id = :documentId and account_id = :accountId
-					""")
-				.param("versionId", versionId)
-				.param("now", Timestamp.from(now))
-				.param("documentId", documentId)
-				.param("accountId", accountId)
-				.update();
 			touchBase(accountId, knowledgeBaseId, now);
 			return new DocumentView(documentId, knowledgeBaseId, file.filename(), "UPLOADED",
-					versionId, 1, file.contentType(), file.bytes().length, file.sha256(), now,
-					now);
+					null, 1, file.contentType(), file.bytes().length, file.sha256(), now, now);
 		});
 	}
 
@@ -195,9 +184,11 @@ public class KnowledgeService {
 		long total = jdbc.sql("""
 				select count(*)
 				from knowledge_document d
-				join knowledge_document_version v
-					on v.id = d.active_version_id and v.document_id = d.id
 				where d.knowledge_base_id = :knowledgeBaseId and d.account_id = :accountId
+					and exists (
+						select 1 from knowledge_document_version v
+						where v.document_id = d.id
+					)
 				""")
 			.param("knowledgeBaseId", knowledgeBaseId)
 			.param("accountId", accountId)
@@ -208,8 +199,13 @@ public class KnowledgeService {
 					v.version_number, v.content_type, v.byte_size, v.content_sha256,
 					d.created_at, d.updated_at
 				from knowledge_document d
-				join knowledge_document_version v
-					on v.id = d.active_version_id and v.document_id = d.id
+				join lateral (
+					select v.version_number, v.content_type, v.byte_size, v.content_sha256
+					from knowledge_document_version v
+					where v.document_id = d.id
+					order by v.version_number desc
+					limit 1
+				) v on true
 				where d.knowledge_base_id = :knowledgeBaseId and d.account_id = :accountId
 				order by d.created_at desc, d.id
 				limit :limit offset :offset
@@ -234,8 +230,13 @@ public class KnowledgeService {
 		return jdbc.sql("""
 				select v.content_bytes, d.filename
 				from knowledge_document d
-				join knowledge_document_version v
-					on v.id = d.active_version_id and v.document_id = d.id
+				join lateral (
+					select v.content_bytes
+					from knowledge_document_version v
+					where v.document_id = d.id
+					order by v.version_number desc
+					limit 1
+				) v on true
 				where d.id = :documentId
 					and d.knowledge_base_id = :knowledgeBaseId
 					and d.account_id = :accountId
@@ -362,8 +363,13 @@ public class KnowledgeService {
 					v.version_number, v.content_type, v.byte_size, v.content_sha256,
 					d.created_at, d.updated_at
 				from knowledge_document d
-				join knowledge_document_version v
-					on v.id = d.active_version_id and v.document_id = d.id
+				join lateral (
+					select v.version_number, v.content_type, v.byte_size, v.content_sha256
+					from knowledge_document_version v
+					where v.document_id = d.id
+					order by v.version_number desc
+					limit 1
+				) v on true
 				where d.id = :documentId
 					and d.knowledge_base_id = :knowledgeBaseId
 					and d.account_id = :accountId

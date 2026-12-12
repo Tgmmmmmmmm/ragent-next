@@ -20,10 +20,14 @@ final class KnowledgeFilePolicy {
 	}
 
 	static String validateName(String rawName) {
-		String name = rawName == null ? "" : rawName.strip();
+		String candidate = rawName == null ? "" : rawName;
+		if (candidate.codePoints().anyMatch(KnowledgeFilePolicy::isIsoControl)) {
+			throw KnowledgeApiException.badRequest("invalid_name",
+					"Knowledge base name must contain 1 to 200 printable characters.");
+		}
+		String name = candidate.strip();
 		int codePoints = name.codePointCount(0, name.length());
-		if (codePoints < 1 || codePoints > MAX_NAME_CODE_POINTS
-				|| name.codePoints().anyMatch(KnowledgeFilePolicy::isIsoControl)) {
+		if (codePoints < 1 || codePoints > MAX_NAME_CODE_POINTS) {
 			throw KnowledgeApiException.badRequest("invalid_name",
 					"Knowledge base name must contain 1 to 200 printable characters.");
 		}
@@ -31,12 +35,16 @@ final class KnowledgeFilePolicy {
 	}
 
 	static ValidatedFile validate(String rawFilename, byte[] content) {
-		String filename = rawFilename == null ? "" : rawFilename.strip();
+		String candidate = rawFilename == null ? "" : rawFilename;
+		if (candidate.codePoints().anyMatch(KnowledgeFilePolicy::isIsoControl)) {
+			throw KnowledgeApiException.badRequest("invalid_filename",
+					"Filename must be a bounded basename without path separators.");
+		}
+		String filename = candidate.strip();
 		int nameCodePoints = filename.codePointCount(0, filename.length());
 		if (nameCodePoints < 1 || nameCodePoints > MAX_FILENAME_CODE_POINTS
 				|| filename.indexOf('/') >= 0 || filename.indexOf('\\') >= 0
-				|| filename.equals(".") || filename.equals("..")
-				|| filename.codePoints().anyMatch(KnowledgeFilePolicy::isIsoControl)) {
+				|| filename.equals(".") || filename.equals("..")) {
 			throw KnowledgeApiException.badRequest("invalid_filename",
 					"Filename must be a bounded basename without path separators.");
 		}
@@ -100,7 +108,7 @@ final class KnowledgeFilePolicy {
 		if (codePoint == '\t' || codePoint == '\n' || codePoint == '\r') {
 			return false;
 		}
-		return codePoint == 0 || codePoint == 127 || codePoint < 32;
+		return Character.getType(codePoint) == Character.CONTROL;
 	}
 
 	private static String sha256(byte[] content) {
