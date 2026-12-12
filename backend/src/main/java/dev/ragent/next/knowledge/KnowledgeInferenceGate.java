@@ -13,6 +13,7 @@ final class KnowledgeInferenceGate implements KnowledgeEmbeddingClient {
 	private final Clock clock;
 	private final Duration waitTimeout;
 	private final ReentrantLock capacity = new ReentrantLock(true);
+	private volatile boolean poisoned;
 
 	KnowledgeInferenceGate(KnowledgeEmbeddingClient delegate, Clock clock, Duration waitTimeout) {
 		this.delegate = delegate;
@@ -27,6 +28,9 @@ final class KnowledgeInferenceGate implements KnowledgeEmbeddingClient {
 
 	@Override
 	public EmbeddingResult embed(List<String> inputs, Instant deadline) {
+		if (poisoned) {
+			throw KnowledgeApiException.inferenceUnavailable();
+		}
 		Instant effectiveDeadline = deadline == null ? clock.instant().plus(waitTimeout) : deadline;
 		Duration remaining = Duration.between(clock.instant(), effectiveDeadline);
 		boolean acquired;
@@ -41,11 +45,23 @@ final class KnowledgeInferenceGate implements KnowledgeEmbeddingClient {
 		if (!acquired) {
 			return failBusy();
 		}
+		if (poisoned) {
+			capacity.unlock();
+			throw KnowledgeApiException.inferenceUnavailable();
+		}
+		boolean uncertain = false;
 		try {
 			return delegate.embed(inputs, effectiveDeadline);
 		}
+		catch (OllamaInferenceUncertainException exception) {
+			uncertain = true;
+			poisoned = true;
+			throw KnowledgeApiException.inferenceUnavailable();
+		}
 		finally {
-			capacity.unlock();
+			if (!uncertain) {
+				capacity.unlock();
+			}
 		}
 	}
 

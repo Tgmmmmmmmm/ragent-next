@@ -46,6 +46,11 @@ public class KnowledgeApiException extends RuntimeException {
 		return new KnowledgeApiException(HttpStatus.CONFLICT, code, detail);
 	}
 
+	public static KnowledgeApiException inferenceUnavailable() {
+		return new KnowledgeApiException(HttpStatus.SERVICE_UNAVAILABLE, "inference_unavailable",
+				"Knowledge inference stopped after an uncertain transport result; restart is required.");
+	}
+
 	public static KnowledgeApiException invalidPagination() {
 		return badRequest("invalid_pagination",
 				"page must be between 0 and 100000 and size between 1 and 50.");

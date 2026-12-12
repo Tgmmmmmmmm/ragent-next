@@ -32,24 +32,24 @@ head 的实际测试、CI 和增量独立审查为准。
 | 运行时 ownership/drain | PASS；Knowledge API 全请求持 permit，摄取 worker 同受 guard 控制 |
 | Ollama 模型固定身份与 1024 维 | PASS；`RealOllamaAdmissionTests`，模型 `qwen3-embedding:0.6b`，1024 维 |
 | 真实中英文检索质量 | PASS；英文 warranty 与中文售后工单均 Top-1 |
-| 热查询/冷启动/20 Chunk 延迟 | PASS；676ms / 10,275ms / 14,974ms（目标 3s / 30s / 120s） |
+| 热查询/冷启动/20 Chunk 延迟 | PASS；最终 Head 待复跑；上一精确 CI Head `04b99e7` 为 77ms / 1,974ms / 2,850ms（目标 3s / 30s / 120s） |
 | CPU-only、动态内存与非 OOM | PASS；观测峰值 1.24 GiB；`OOMKilled=false`，无 GPU 设备 |
 | Compose internal 网络与外网隔离 | PASS；external egress 不可达，internal Ollama 可达，无宿主端口映射 |
-| 取消/超时/实际退出 | PASS；批次 deadline fail-closed；不确定中断保持 `PROCESSING` 并保留实例占用；容器停止实测 |
+| 取消/超时/实际退出 | FAIL-CLOSED；传输超时/中断封闭当前进程推理槽，候选保持 `PROCESSING`，需受控重启恢复；不宣称 Ollama 实际退出 |
 | V7 实际备份恢复、恢复结构校验 | PASS；恢复结构 `13/13`；行为探针拒绝 no-op/错误列不可变守卫；真实 `pg_dump/pg_restore` 通过 |
 | 前端状态/失败重试/基础检索体验 | PASS；lint、Vitest `36/36`、生产构建 |
 
 ## 本地门禁
 
 - 首次全量后端：`Tests run: 234, Failures: 0, Errors: 3, Skipped: 3`；其中 2 项为宿主未安装
-  `pg_dump`，1 项为新增容量拒绝暴露的旧并发测试排队假设。前者在隔离 test image 中
-  `PostgresBackupRestoreTests` PASS，后者已改为逐次等待 Fake 摄取完成，保留 1 MiB 硬断言并
-  PASS；最终干净全量以推送后精确 head CI 为准。
-- 受影响后端回归：`46/46 PASS, 0 skipped`；覆盖共享推理门、运行时 digest、恢复行为探针、
-  V6→V7 数据迁移、Eval 组成、ownership filter、容量拒绝及竞态。
-- 真实 Ollama：`1/1 PASS, 0 skipped`；cold/hot/20-Chunk 见上表。
+  `pg_dump`，1 项为新增容量拒绝暴露的旧并发测试排队假设。后续隔离镜像
+  `PostgresBackupRestoreTests` PASS，并发存储上限测试保留硬断言并 PASS。
+- 上一精确 Head CI `49015626057`：Build & Test `233/0/0/3`，PostgreSQL
+  Backup/Restore `8/8`、`28/28`，Fake/Stub E2E PASS，Real Ollama `1/1`。
+- 本轮新增阻断修复回归：`11/11 PASS`，覆盖不确定传输封闭推理槽、候选保持
+  `PROCESSING`、拒绝调度补偿清理与无配额泄漏；最终 exact-head CI pending。
 - PostgreSQL 备份安全：8/8 PASS。
-- PostgreSQL 恢复故障注入：待最终精确 head 复跑；现有本地证据为 28/28 PASS，合计 36/36。
+- PostgreSQL 恢复故障注入：上一精确 Head 28/28 PASS，合计 36/36；最终 Head 待复跑。
 - Playwright 经实际 Nginx：8/8 PASS。
 - 前端：lint PASS、Vitest 36/36、类型检查和生产构建 PASS。
 

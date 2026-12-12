@@ -37,6 +37,36 @@ class KnowledgeInferenceGateTests {
 		assertThat(delegate.maximumActive.get()).isEqualTo(1);
 	}
 
+	@Test
+	void keepsCapacityClosedWhenTransportExitIsUncertain() {
+		KnowledgeEmbeddingClient uncertain = new KnowledgeEmbeddingClient() {
+			private final Identity identity = new Identity("test", "uncertain", "v1", 1024,
+					"test");
+
+			@Override
+			public EmbeddingResult embed(List<String> inputs) {
+				throw new OllamaInferenceUncertainException("Synthetic timeout",
+						new java.net.SocketTimeoutException("synthetic"));
+			}
+
+			@Override
+			public Identity identity() {
+				return identity;
+			}
+		};
+		KnowledgeInferenceGate gate = new KnowledgeInferenceGate(uncertain, Clock.systemUTC(),
+				Duration.ofMillis(100));
+
+		assertThatThrownBy(() -> gate.embed(List.of("first")))
+			.isInstanceOf(KnowledgeApiException.class)
+			.extracting(exception -> ((KnowledgeApiException) exception).code())
+			.isEqualTo("inference_unavailable");
+		assertThatThrownBy(() -> gate.embed(List.of("second")))
+			.isInstanceOf(KnowledgeApiException.class)
+			.extracting(exception -> ((KnowledgeApiException) exception).code())
+			.isEqualTo("inference_unavailable");
+	}
+
 	private static final class BlockingEmbeddingClient implements KnowledgeEmbeddingClient {
 
 		private final CountDownLatch entered = new CountDownLatch(1);

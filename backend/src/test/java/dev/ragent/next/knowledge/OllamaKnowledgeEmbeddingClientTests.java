@@ -27,14 +27,24 @@ class OllamaKnowledgeEmbeddingClientTests {
 	private final AtomicReference<String> tagsResponse = new AtomicReference<>();
 	private volatile String responseBody;
 	private volatile int responseStatus;
+	private volatile long responseDelayMillis;
 
 	@BeforeEach
 	void startServer() throws Exception {
 		responseStatus = 200;
+		responseDelayMillis = 0;
 		server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
 		server.createContext("/api/embed", exchange -> {
 			requestBody.set(new String(exchange.getRequestBody().readAllBytes(),
 					StandardCharsets.UTF_8));
+			if (responseDelayMillis > 0) {
+				try {
+					Thread.sleep(responseDelayMillis);
+				}
+				catch (InterruptedException exception) {
+					Thread.currentThread().interrupt();
+				}
+			}
 			byte[] body = responseBody.getBytes(StandardCharsets.UTF_8);
 			exchange.getResponseHeaders().set("Content-Type", "application/json");
 			exchange.sendResponseHeaders(responseStatus, body.length);
@@ -140,11 +150,26 @@ class OllamaKnowledgeEmbeddingClientTests {
 			.hasMessageContaining("runtime model digest did not match");
 	}
 
+	@Test
+	void classifiesAnInFlightTimeoutAsUncertain() {
+		responseDelayMillis = 1_500;
+		responseBody = response("qwen3-embedding:0.6b", 1);
+		OllamaKnowledgeEmbeddingClient client = client(Duration.ofMillis(500));
+
+		assertThatThrownBy(() -> client.embed(List.of("Synthetic timeout")))
+			.isInstanceOf(OllamaInferenceUncertainException.class)
+			.hasMessageContaining("before exit was confirmed");
+	}
+
 	private OllamaKnowledgeEmbeddingClient client() {
+		return client(Duration.ofSeconds(5));
+	}
+
+	private OllamaKnowledgeEmbeddingClient client(Duration timeout) {
 		KnowledgeEmbeddingProperties properties = new KnowledgeEmbeddingProperties(
 				"ollama", "http://127.0.0.1:" + server.getAddress().getPort(),
 				MODEL, DIGEST,
-				1024, Duration.ofSeconds(5), 4);
+				1024, timeout, 4);
 		return new OllamaKnowledgeEmbeddingClient(properties, new ObjectMapper());
 	}
 

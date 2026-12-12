@@ -108,9 +108,14 @@ final class OllamaKnowledgeEmbeddingClient implements KnowledgeEmbeddingClient {
 		}
 		catch (InterruptedException exception) {
 			Thread.currentThread().interrupt();
-			throw new IllegalStateException("Ollama embedding request was interrupted", exception);
+			throw new OllamaInferenceUncertainException(
+					"Ollama embedding request was interrupted before exit was confirmed", exception);
 		}
-		catch (IOException | RuntimeException exception) {
+		catch (IOException exception) {
+			throw new OllamaInferenceUncertainException(
+					"Ollama embedding transport ended before exit was confirmed", exception);
+		}
+		catch (RuntimeException exception) {
 			if (exception instanceof IllegalStateException state) {
 				throw state;
 			}

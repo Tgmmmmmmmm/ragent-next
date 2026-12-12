@@ -212,6 +212,11 @@ public class KnowledgeIngestionService implements ExecutionDrain {
 			markFailed(documentId, versionId, "account_chunk_limit");
 		}
 		catch (KnowledgeApiException exception) {
+			if ("inference_unavailable".equals(exception.code())) {
+				log.warn("Keeping version {} as PROCESSING because Ollama exit was not confirmed",
+						versionId);
+				return;
+			}
 			markFailed(documentId, versionId,
 					"inference_busy".equals(exception.code()) ? "ingestion_busy" : "ingestion_failed");
 		}
