@@ -310,6 +310,12 @@ describe('App', () => {
     await waitFor(() =>
       expect(screen.getByTestId('chat-status')).toHaveTextContent('Streaming'),
     )
+    const viewport = screen.getByTestId('conversation-viewport')
+    const composer = screen.getByTestId('composer')
+    const stop = screen.getByTestId('stop-button')
+    expect(viewport.contains(composer)).toBe(false)
+    expect(composer).toContainElement(stop)
+    expect(stop).toBeVisible()
 
     fireEvent.click(screen.getByRole('button', { name: 'Stop' }))
     await waitFor(() =>
@@ -320,6 +326,145 @@ describe('App', () => {
       runId: chatBody!.runId,
     })
     streamController?.close()
+  })
+
+  it('auto-follows chunks only while the message viewport is at the bottom', async () => {
+    let streamController:
+      | ReadableStreamDefaultController<Uint8Array>
+      | undefined
+    let chatBody: ReturnType<typeof requestJson> | undefined
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input)
+      if (url === '/api/auth/me') {
+        return json({ username: 'alice' })
+      }
+      if (url === '/api/chat/nonce') {
+        return nonceResponse()
+      }
+      if (url === '/api/conversations?page=0&size=50') {
+        return conversations({ id: 'conversation-1', title: 'Existing' })
+      }
+      if (url === '/api/chat/status') {
+        return chatStatusResponse()
+      }
+      if (url === '/api/conversations/conversation-1/turns?page=0&size=50') {
+        return turns()
+      }
+      if (url === '/api/chat' && init?.method === 'POST') {
+        chatBody = requestJson(init)
+        return streamResponse(
+          new ReadableStream<Uint8Array>({
+            start(controller) {
+              streamController = controller
+            },
+          }),
+        )
+      }
+      throw new Error(`Unexpected request: ${url}`)
+    })
+
+    render(<App />)
+    const input = await screen.findByLabelText('Message')
+    await waitFor(() => expect(input).not.toBeDisabled())
+    fireEvent.change(input, { target: { value: 'Synthetic scroll test' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }))
+    await waitFor(() => expect(chatBody).toBeDefined())
+
+    const viewport = screen.getByTestId('conversation-viewport')
+    Object.defineProperty(viewport, 'scrollHeight', {
+      configurable: true,
+      value: 1000,
+    })
+    Object.defineProperty(viewport, 'clientHeight', {
+      configurable: true,
+      value: 400,
+    })
+
+    viewport.scrollTop = 100
+    fireEvent.scroll(viewport)
+    streamController?.enqueue(
+      event('started', { runId: chatBody!.runId, sequence: 1 }),
+    )
+    streamController?.enqueue(
+      event('chunk', { runId: chatBody!.runId, sequence: 2, text: 'Partial' }),
+    )
+    await waitFor(() =>
+      expect(screen.getByTestId('chat-status')).toHaveTextContent('Streaming'),
+    )
+    expect(viewport.scrollTop).toBe(100)
+
+    viewport.scrollTop = 1200
+    fireEvent.scroll(viewport)
+    Object.defineProperty(viewport, 'scrollHeight', {
+      configurable: true,
+      value: 2200,
+    })
+    streamController?.enqueue(
+      event('chunk', { runId: chatBody!.runId, sequence: 3, text: ' more' }),
+    )
+    await waitFor(() => expect(viewport.scrollTop).toBe(2200))
+
+    viewport.scrollTop = 100
+    fireEvent.scroll(viewport)
+    Object.defineProperty(viewport, 'scrollHeight', {
+      configurable: true,
+      value: 2800,
+    })
+    streamController?.enqueue(
+      event('chunk', { runId: chatBody!.runId, sequence: 4, text: ' kept' }),
+    )
+    await waitFor(() =>
+      expect(screen.getByTestId('assistant-message')).toHaveTextContent(
+        'Partial more kept',
+      ),
+    )
+    expect(viewport.scrollTop).toBe(100)
+    streamController?.close()
+  })
+
+  it('scrolls a newly loaded long history to its latest message', async () => {
+    const history = deferred<Response>()
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input)
+      if (url === '/api/auth/me') {
+        return json({ username: 'alice' })
+      }
+      if (url === '/api/chat/nonce') {
+        return nonceResponse()
+      }
+      if (url === '/api/conversations?page=0&size=50') {
+        return conversations({ id: 'conversation-1', title: 'Long history' })
+      }
+      if (url === '/api/chat/status') {
+        return chatStatusResponse()
+      }
+      if (url === '/api/conversations/conversation-1/turns?page=0&size=50') {
+        return history.promise
+      }
+      throw new Error(`Unexpected request: ${url}`)
+    })
+
+    render(<App />)
+    const viewport = await screen.findByTestId('conversation-viewport')
+    Object.defineProperty(viewport, 'scrollHeight', {
+      configurable: true,
+      value: 2400,
+    })
+    Object.defineProperty(viewport, 'clientHeight', {
+      configurable: true,
+      value: 600,
+    })
+    history.resolve(
+      turns(
+        ...Array.from({ length: 20 }, (_, index) => ({
+          sequence: index + 1,
+          userMessage: `Synthetic question ${index + 1}`,
+          assistantMessage: `Synthetic answer ${index + 1}`,
+        })),
+      ),
+    )
+
+    await waitFor(() => expect(viewport.scrollTop).toBe(2400))
   })
 
   it('shows a bounded rejected state for a ProblemDetail', async () => {
@@ -398,7 +543,7 @@ describe('App', () => {
     )
   })
 
-  it('requires explicit external-provider acknowledgement before Live send', async () => {
+  it('uses an explicit per-request Live send action without a persistent acknowledgement', async () => {
     const liveNonce = {
       headerName: 'X-XSRF-TOKEN',
       parameterName: '_csrf',
@@ -452,18 +597,17 @@ describe('App', () => {
     fireEvent.change(input, {
       target: { value: 'Ordinary non-sensitive text' },
     })
-    const send = screen.getByRole('button', { name: 'Send' })
-    expect(send).toBeDisabled()
+    const send = screen.getByRole('button', {
+      name: 'Confirm and send Live',
+    })
+    expect(send).toBeEnabled()
     expect(
       screen.getByText(/This message and the selected earlier successful turns/),
     ).toBeVisible()
-
-    fireEvent.click(
-      screen.getByLabelText(
-        'I understand that this message and selected history are sent externally.',
-      ),
-    )
-    expect(send).toBeEnabled()
+    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument()
+    expect(
+      screen.getByText(/Each send requires the explicit/),
+    ).toBeVisible()
     expect(screen.getByText(/supplier\s+bill: UNCONFIRMED/)).toBeVisible()
   })
 
@@ -501,7 +645,7 @@ describe('App', () => {
     resolveNonce?.(nonceResponse())
   })
 
-  it('requires a fresh confirmation for each Live send and submits the bound mode', async () => {
+  it('sends each Live request through the explicit action without retaining authorization', async () => {
     const liveNonce = {
       headerName: 'X-XSRF-TOKEN',
       parameterName: '_csrf',
@@ -517,8 +661,8 @@ describe('App', () => {
       maxOutputCodePoints: 16000,
       fixtures: [],
     }
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false)
-    let chatBody: ReturnType<typeof requestJson> | undefined
+    const confirm = vi.spyOn(window, 'confirm')
+    const chatBodies: ReturnType<typeof requestJson>[] = []
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
       const url = String(input)
       if (url === '/api/auth/me') {
@@ -562,32 +706,44 @@ describe('App', () => {
         )
       }
       if (url === '/api/chat' && init?.method === 'POST') {
-        chatBody = requestJson(init)
+        const chatBody = requestJson(init)
+        chatBodies.push(chatBody)
         return completedStream(chatBody.runId)
       }
       throw new Error(`Unexpected request: ${url}`)
     })
 
     render(<App />)
-    fireEvent.change(await screen.findByLabelText('Message'), {
+    const input = await screen.findByLabelText('Message')
+    fireEvent.change(input, {
       target: { value: 'Ordinary non-sensitive text' },
     })
     fireEvent.click(
-      screen.getByLabelText(
-        'I understand that this message and selected history are sent externally.',
-      ),
+      screen.getByRole('button', { name: 'Confirm and send Live' }),
     )
-    fireEvent.click(screen.getByRole('button', { name: 'Send' }))
-    expect(confirm).toHaveBeenCalledTimes(1)
-    expect(chatBody).toBeUndefined()
-
-    confirm.mockReturnValueOnce(true)
-    fireEvent.click(screen.getByRole('button', { name: 'Send' }))
-    await waitFor(() => expect(chatBody).toBeDefined())
-    expect(chatBody).toMatchObject({
-      confirmedMode: 'LIVE',
-      externalProviderConfirmed: true,
+    await waitFor(() => expect(chatBodies).toHaveLength(1))
+    await waitFor(() =>
+      expect(screen.getByTestId('chat-status')).toHaveTextContent('Complete'),
+    )
+    fireEvent.change(input, {
+      target: { value: 'Second ordinary non-sensitive text' },
     })
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Confirm and send Live' }),
+    )
+    await waitFor(() => expect(chatBodies).toHaveLength(2))
+    expect(chatBodies).toEqual([
+      expect.objectContaining({
+        confirmedMode: 'LIVE',
+        externalProviderConfirmed: true,
+      }),
+      expect.objectContaining({
+        confirmedMode: 'LIVE',
+        externalProviderConfirmed: true,
+      }),
+    ])
+    expect(confirm).not.toHaveBeenCalled()
+    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument()
   })
 
   it('keeps the latest model-status failure when an older success returns late', async () => {

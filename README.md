@@ -3,7 +3,7 @@
 本地优先的 Chat、知识工程（RAG）与 Agent 平台，同时作为 AI 辅助软件研发的研究项目。
 以 [nageoffer/ragent](https://github.com/nageoffer/ragent) 为主要业务与架构参考，在独立代码库中渐进重构与重新实现，不追求逐功能兼容。产品范围和取舍见 [PRODUCT](docs/PRODUCT.md)。
 
-**当前状态：v0.0.1、v0.0.2 与 v0.1.0 已发布；F-10、F-11 已合并 DONE；F-12 候选完成中。**
+**当前状态：v0.0.1、v0.0.2 与 v0.1.0 已发布；F-10、F-11、F-12 已合并 DONE；F-13 专项 Live 验收完成，PR #33 CI 5/5 PASS，等待合并/正式发布批准。**
 v0.0.1 以 `v0.0.1` Tag 和 GitHub Release 发布。F-04 增加服务端内存多轮会话、
 成功历史、最小 Run、幂等、TTL、有界执行和新会话 UI；仍仅允许本地合成数据，不调用
 真实模型或外部服务。F-05 增加独立 Cancel、Stop/Stopping、唯一终态竞争和实际
@@ -20,9 +20,10 @@ v0.2.0 Reliable Chat 第五轮最终设计审批稿 Rev.1 已获维护者批准�
 PR #27 合并到 main `1ce5d7729d0abb7f23411c9ac0f8a62fe14113e7`，提供 Spring
 Security Session 认证、PostgreSQL、账户隔离、持久会话/历史与刷新/重启恢复。
 F-11 已通过 PR #29 合并到 main `b5ce4fdc79df6910a00c9e974a8140db858f1421`，
-提供持久 Attempt、预算预留/结算、T1–T4、单实例保护和启动恢复。F-12 在 Issue #30 /
-`f-12/reliable-chat-product` 完成产品授权、自由文本、安全 Markdown、重命名、资源参数、
-模式隔离和备份恢复候选。默认模式仍为 Fake，真实 Live 出站、F-13 和正式发布保持关闭。
+提供持久 Attempt、预算预留/结算、T1–T4、单实例保护和启动恢复。F-12 已通过 PR #31
+合并到 main `311e00b85c3c5a26ffcf7c12dcea2efee15698ec`（squash merge），提供产品授权、
+自由文本、安全 Markdown、重命名、资源参数、模式隔离、V5 迁移和备份恢复；Issue #30 已关闭。
+默认模式仍为 Fake，F-13 专项 Live 验收已完成并附独立审查；Live 出站已关闭；PR #33 CI 5/5 PASS，合并与正式发布仍待授权。
 详见 [ROADMAP](docs/ROADMAP.md) 与
 [CHAT](docs/design/CHAT.md)。
 
@@ -496,21 +497,23 @@ commit/tree、app image ID 和 Nginx image ID。Tag/Release 必须由维护者�
   恢复；本地运行须先创建账户。
 - F-11 已合并，提供每 Run 唯一持久 Attempt、派发前事务预留、known/unknown 费用状态、
   幂等结算、PostgreSQL advisory lock + 持久实例占用及不重发的启动恢复。
-- F-12 候选增加持久 PRODUCT 授权和费率快照、单一真实 T2-T4 路径、模式隔离上下文、
-  8000/16000 字符与 32768/4096 Token 等资源上界、安全 Markdown、复制、重命名和实际
-  异库备份恢复。候选仍等待独立只读审查和合并批准。
-- 本轮未读取真实 Key、未创建生效真实费用授权、未启动真实模型出站，也未开始 F-13。
+- F-12 已合并 DONE（PR #31 → main `311e00b85c3c5a26ffcf7c12dcea2efee15698ec`），
+  增加持久 PRODUCT 授权和费率快照、单一真实 T2-T4 路径、模式隔离上下文、
+  8000/16000 字符与 32768/4096 Token 等资源上界、安全 Markdown、复制、重命名、
+  V4/V5 迁移和实际异库备份恢复。真实 Live 出站仍关闭。
+- F-13 专项 Live 验收已完成（2026-12-12，72 小时授权）；正常完成、多轮上下文、
+  Stop、usage/费用、历史与容量证据已归档，Key 已删除、Live 已关闭。
 - v0.0.1、v0.0.2、v0.1.0 Tag/Release 已完成，均未部署。发布不等于部署，
   也不构成生产运行或 SLA 承诺。
-- v0.2.0 Reliable Chat 设计已批准；F-10/F-11 已合并，F-12 产品化候选等待独立审查，
-  真实产品 Live 与 F-13 正式验收仍待后续授权。
+- v0.2.0 Reliable Chat 设计已批准；F-10/F-11/F-12 已合并，F-13 专项 Live 场景 PASS；
+  PR #33 CI 5/5 PASS，合并与正式发布仍待后续授权。
 
 | 文档 | 权威职责 |
 | --- | --- |
 | [PRODUCT](docs/PRODUCT.md) | 产品目标、边界与研究方向 |
 | [ROADMAP](docs/ROADMAP.md) | 版本交付、技术引入时机和验收 |
 | [ARCHITECTURE](docs/ARCHITECTURE.md) | 架构、技术取舍与已批准演进合同 |
-| [CHAT](docs/design/CHAT.md) | Chat 行为、安全与验收（v0.1.0 已发布；v0.2.0 F-10/F-11 DONE，F-12 候选） |
+| [CHAT](docs/design/CHAT.md) | Chat 行为、安全与验收（v0.1.0 已发布；v0.2.0 F-10–F-12 DONE，F-13 专项 Live PASS、PR #33 CI 5/5，待合并） |
 | [F-07 ADMISSION](docs/F-07-ADMISSION.md) | 框架选型决定、依赖和回归证据 |
 | [F-09 RELEASE](docs/F-09-RELEASE.md) | v0.1.0 发布身份、Live 验收和账单限制 |
 | [DEVELOPMENT](docs/DEVELOPMENT.md) | 协作、授权、Git、测试及交付规则 |

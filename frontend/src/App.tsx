@@ -1,4 +1,10 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import {
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+  type UIEvent,
+} from 'react'
 import './App.css'
 import {
   boundedErrorText,
@@ -77,6 +83,15 @@ const STATUS_LABELS: Record<ChatStatus, string> = {
   unknown: 'Unknown',
 }
 
+const AUTO_SCROLL_THRESHOLD = 48
+
+function isConversationNearBottom(viewport: HTMLDivElement): boolean {
+  return (
+    viewport.scrollHeight - viewport.scrollTop - viewport.clientHeight <
+    AUTO_SCROLL_THRESHOLD
+  )
+}
+
 function formatUsd(value: string | null | undefined): string {
   if (value === null || value === undefined) {
     return 'N/A'
@@ -142,7 +157,6 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
   const [modelStatusState, setModelStatusState] = useState<
     'checking' | 'current' | 'stale'
   >('checking')
-  const [providerAcknowledged, setProviderAcknowledged] = useState(false)
   const [renaming, setRenaming] = useState(false)
   const [renameValue, setRenameValue] = useState('')
   const [conversations, setConversations] = useState<ConversationSummary[]>([])
@@ -160,6 +174,8 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
   const createConversationControllerRef = useRef<AbortController | null>(null)
   const timeoutRef = useRef<number | null>(null)
   const activeConversationRef = useRef<string | null>(null)
+  const conversationViewportRef = useRef<HTMLDivElement | null>(null)
+  const autoScrollRef = useRef(true)
   const historyRequestRef = useRef(0)
   const runtimeRequestRef = useRef(0)
   const modelStatusRequestRef = useRef(0)
@@ -183,8 +199,7 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
     mode !== null &&
     (mode !== 'LIVE' ||
       (modelStatusState === 'current' &&
-        modelStatus?.authorizationState === 'ACTIVE' &&
-        providerAcknowledged))
+        modelStatus?.authorizationState === 'ACTIVE'))
 
   useEffect(() => {
     const controller = new AbortController()
@@ -204,9 +219,6 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
       }
       setRuntime(config)
       setRuntimeState('ready')
-      if (config.mode !== 'LIVE') {
-        setProviderAcknowledged(false)
-      }
     } catch (caught) {
       if (
         !mountedRef.current ||
@@ -254,6 +266,20 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
       }
     }
   }, [])
+
+  useEffect(() => {
+    if (!autoScrollRef.current) {
+      return
+    }
+    const viewport = conversationViewportRef.current
+    if (viewport !== null) {
+      viewport.scrollTop = viewport.scrollHeight
+    }
+  }, [messages, loadingHistory])
+
+  function handleConversationScroll(event: UIEvent<HTMLDivElement>) {
+    autoScrollRef.current = isConversationNearBottom(event.currentTarget)
+  }
 
   useEffect(() => {
     if (auth !== 'authenticated') {
@@ -337,9 +363,9 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
     historyRequestRef.current = requestId
     setActiveConversationId(id)
     activeConversationRef.current = id
+    autoScrollRef.current = true
     setLoadingHistory(true)
     setError('')
-    setProviderAcknowledged(false)
     setStatus('idle')
     try {
       const turns = await requestTurns(id, signal ?? new AbortController().signal)
@@ -407,7 +433,6 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
     setMessages([])
     setModelStatus(null)
     setModelStatusState('stale')
-    setProviderAcknowledged(false)
     setStatus('idle')
     setError('')
   }
@@ -456,17 +481,6 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
     submitInFlightRef.current = true
     try {
       const confirmedMode = mode
-      if (
-        confirmedMode === 'LIVE' &&
-        !window.confirm(
-          `Send this message and the selected successful history to ${
-            runtime?.provider ?? 'the configured Provider'
-          }?`,
-        )
-      ) {
-        return
-      }
-
       let conversationId = activeConversationRef.current
       if (conversationId === null) {
         const createController = new AbortController()
@@ -497,6 +511,7 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
     let accepted = false
     let postStarted = false
 
+    autoScrollRef.current = true
     setMessage('')
     setError('')
     setStatus('streaming')
@@ -762,7 +777,7 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
     activeRunRef.current = null
     setError('')
     setRenaming(false)
-    setProviderAcknowledged(false)
+    autoScrollRef.current = true
     setStatus('idle')
     try {
       const created = await requestCreateConversation(new AbortController().signal)
@@ -1062,23 +1077,25 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
                 {modelStatus.authorizationState}.
               </p>
             )}
-            <label className="acknowledgement">
-              <input
-                type="checkbox"
-                checked={providerAcknowledged}
-                onChange={(event) => setProviderAcknowledged(event.target.checked)}
-              />
-              I understand that this message and selected history are sent externally.
-            </label>
+            <p className="live-send-policy">
+              Each send requires the explicit “Confirm and send Live” action and
+              authorizes only that request.
+            </p>
           </section>
         )}
 
-        {loadingHistory ? (
-          <p className="history-status" aria-live="polite">
-            Loading conversation history…
-          </p>
-        ) : (
-          <div className="conversation" aria-live="polite">
+        <div
+          className="conversation-viewport"
+          data-testid="conversation-viewport"
+          ref={conversationViewportRef}
+          onScroll={handleConversationScroll}
+        >
+          {loadingHistory ? (
+            <p className="history-status" aria-live="polite">
+              Loading conversation history…
+            </p>
+          ) : (
+            <div className="conversation" aria-live="polite">
             {messages.length === 0 && (
               <p className="empty-state">
                 {runtime?.syntheticDataOnly
@@ -1124,10 +1141,11 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
                   )}
               </article>
             ))}
-          </div>
-        )}
+            </div>
+          )}
+        </div>
 
-        <form onSubmit={submit}>
+        <form className="composer" data-testid="composer" onSubmit={submit}>
           <label htmlFor="message">Message</label>
           <textarea
             id="message"
@@ -1145,7 +1163,8 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
               {isBusy && (
                 <button
                   type="button"
-                  className="secondary-button"
+                  className="secondary-button stop-button"
+                  data-testid="stop-button"
                   onClick={() => void stop()}
                   disabled={status === 'stopping'}
                 >
@@ -1154,6 +1173,7 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
               )}
               <button
                 type="submit"
+                data-testid="send-button"
                 disabled={
                   isBusy ||
                   loadingHistory ||
@@ -1165,7 +1185,9 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
                   ? 'Stopping…'
                   : status === 'streaming'
                     ? 'Waiting…'
-                    : 'Send'}
+                    : mode === 'LIVE'
+                      ? 'Confirm and send Live'
+                      : 'Send'}
               </button>
             </div>
           </div>

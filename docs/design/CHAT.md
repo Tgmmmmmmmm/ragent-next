@@ -1,4 +1,4 @@
-# Chat — 行为合同与验收基线（v0.1.0 已发布 / F-10、F-11 DONE / F-12 候选）
+# Chat — 行为合同与验收基线（v0.1.0 已发布 / F-10–F-12 DONE / F-13 专项 Live PASS / PR #33 CI 5/5）
 
 v0.0.1 First Chat、v0.0.2 Local Chat 和 v0.1.0 Minimal Chat 已发布，其合同分别由
 FIRST-01–07 和 LOCAL-01–12 保留并继续用于适用回归。v0.0.2 的 F-04/F-05/F-06 已完成，
@@ -13,9 +13,10 @@ DONE。v0.1.0 发布源码为 `06e00c2e7e1a95000f4495728e48ec1794f240a0`，Tag/R
 v0.2.0 Reliable Chat 第五轮最终设计审批稿 Rev.1 已获维护者批准
 （`ROUND_5_DESIGN_APPROVED`）：接受产品范围、D1–D11、F-10–F-13、REL-01–12 及参数验证
 机制。F-10 已通过 PR #27 合并，F-11 已通过 PR #29 合并，提供认证、持久聊天、持久
-Attempt/预算、可靠事务、单实例和恢复。F-12 正在 Issue #30 完成产品授权、自由文本、
-安全 Markdown、重命名、资源参数和备份恢复候选；独立审查前不能宣称 REL 最终 PASS。
-F-13 与产品 Live 出站未开始。
+Attempt/预算、可靠事务、单实例和恢复。F-12 已通过 PR #31 合并到 main
+`311e00b85c3c5a26ffcf7c12dcea2efee15698ec`，DONE，Issue #30 已关闭；V5 撤销终态迁移
+已随合并进入 main。F-13 专项 Live 验收已完成并通过独立复审；REL-01–11 非 Live PASS，
+REL-12 Live 场景 PASS；PR #33 CI 5/5 PASS，合并与发布仍未授权。
 
 ## v0.0.1 First Chat（RELEASED）
 
@@ -491,13 +492,13 @@ v0.1.0 Tag/Release 及同一已验制品。供应商账单金额不冒充已知�
 只读 secret 流程。实际 Live grant 每次仍须单独批准。若要求改变协议、资源、安全或费用合同，须提交实证、
 最小替代方案和影响，由维护者决定，不能降低门禁。
 
-## v0.2.0 Reliable Chat（第五轮设计已批准 / F-10、F-11 DONE / F-12 候选）
+## v0.2.0 Reliable Chat（第五轮设计已批准 / F-10–F-12 DONE / F-13 专项 Live PASS / PR #33 CI 5/5）
 
-以下合同来自已批准的第五轮最终设计 Rev.1。F-10/F-11 已实现并合并；F-12 是独立审查前
-候选。尚未执行的专项 Live、正式验收与发布仍不得标记 PASS。具体 URL 和 JSON 以当前
+以下合同来自已批准的第五轮最终设计 Rev.1。F-10/F-11/F-12 已实现并合并，F-13 专项
+Live 场景已执行。PR 完整回归已通过；合并与正式发布仍不得标记 PASS。具体 URL 和 JSON 以当前
 实现与后续 F-13 验收为准。
 
-### F-12 核定与实现候选
+### F-12 核定与实现（已合并）
 
 2026-12-11 根据 DeepSeek 官方
 [Models & Pricing](https://api-docs.deepseek.com/quick_start/pricing/) 与
@@ -513,7 +514,7 @@ v0.1.0 Tag/Release 及同一已验制品。供应商账单金额不冒充已知�
   未命中、total 及重复缓存字段的一致性；完全未收到 usage 才是普通 unknown。
 - 费率快照采用官方高峰非缓存保守值：缓存命中输入 USD 0.006/百万 Token、未命中输入
   USD 0.30/百万 Token、输出 USD 1.20/百万 Token。本地估算不声明等于供应商实际账单。
-- F-12 候选统一资源为输入 8,000 code points、输出 16,000 code points、输入 Token
+- F-12 统一资源为输入 8,000 code points、输出 16,000 code points、输入 Token
   32,768、输出 Token 4,096、请求体 128 KiB、Live deadline 120 秒、Session 空闲
   30 分钟；Live 并发保持 1、单会话并发 1、零等待队列。
 - 持久 `live_grant` 绑定 PRODUCT 环境、非敏感普通文本数据政策、目标/模型、生效/到期、
@@ -673,22 +674,22 @@ v0.1.0 Tag/Release 及同一已验制品。供应商账单金额不冒充已知�
 FIRST、LOCAL、MIN 历史 PASS 仍为原版本事实，不回溯修改。第五轮执行受影响的历史回归；
 已被替代的旧断言标明替代关系，不要求同时满足冲突合同。不得提前宣布新版 PASS。
 
-### REL 验收矩阵（全部 NOT_RUN）
+### REL 验收矩阵（最终版本仍 NOT_RUN；F-13 专项 Live 场景完成）
 
 | ID | 必须通过的合同 | 主要任务 | 状态 |
 |---|---|---|---|
 | REL-01 | 认证、退出、禁用、Session 失效、本地安全 | F-10 | F-10 实现已合并；最终版本 NOT_RUN |
 | REL-02 | 双账户资源隔离、全部私有操作越权负例 | F-10 | F-10 实现已合并；最终版本 NOT_RUN |
 | REL-03 | 真实 PG、会话与历史持久化、删除 | F-10 | F-10 实现已合并；最终版本 NOT_RUN |
-| REL-04 | 自由文本、多轮窗口、增量、Markdown、复制、重命名 | F-12 | F-12 候选单元/集成/Fake E2E 通过；最终版本仍 NOT_RUN |
+| REL-04 | 自由文本、多轮窗口、增量、Markdown、复制、重命名 | F-12 | F-12 已合并 main `311e00b`；候选单元/集成/Fake E2E 通过；最终版本仍 NOT_RUN |
 | REL-05 | Stop、断开、唯一终态、成功原子提交、物理退出 | F-11 | 候选证据中；最终 NOT_RUN |
 | REL-06 | 持久幂等、重复请求及禁止自动重新派发 | F-11 | 候选证据中；最终 NOT_RUN |
 | REL-07 | 派发前持久预留、幂等结算、预算拒绝 | F-11 | 候选证据中；最终 NOT_RUN |
-| REL-08 | 未知费用、异常冻结、持久授权、撤销及到期 | F-11/12 | F-11/F-12 持久授权、费率、撤销、续期、unknown 与冻结候选测试通过；真实产品 Live 仍 NOT_RUN |
+| REL-08 | 未知费用、异常冻结、持久授权、撤销及到期 | F-11/12 | F-11/F-12 持久授权、费率、撤销、续期、unknown 与冻结候选测试通过；F-12 已合并；真实产品 Live 仍 NOT_RUN |
 | REL-09 | 断线、崩溃、重启、持久结果恢复 | F-11 | 候选证据中；最终 NOT_RUN |
-| REL-10 | Fake/Stub 隔离、Live 出站限制与产品安全 | F-12 | Fake/Stub E2E、外网隔离和受限 TLS gateway 候选通过；真实 Live F13 |
-| REL-11 | Flyway、实际备份恢复及旧预算保护 | F-12 | V1–V5 迁移链及 V5 撤销终态防护；实际 PG17、pg_dump/pg_restore 异库恢复与旧授权冻结候选证据绑定原 checkout；最终版本仍 NOT_RUN |
-| REL-12 | 专项真实 Live、完整回归及正式发布制品 | F-13 | NOT_RUN |
+| REL-10 | Fake/Stub 隔离、Live 出站限制与产品安全 | F-12 | Fake/Stub E2E、外网隔离和受限 TLS gateway 候选通过；F-12 已合并；真实 Live F-13 NOT_RUN |
+| REL-11 | Flyway、实际备份恢复及旧预算保护 | F-12 | V1–V5 迁移链及 V5 撤销终态防护；实际 PG17、pg_dump/pg_restore 异库恢复与旧授权冻结候选证据绑定原 checkout；F-12 已合并；最终版本仍 NOT_RUN |
+| REL-12 | 专项真实 Live、完整回归及正式发布制品 | F-13 | Live 场景 PASS（8/50 调用、known usage 501/29、settled USD 0.0001851、UNKNOWN 预留 USD 0.0041382）；PR #33 CI 5/5 PASS；合并/发布门禁 pending |
 
 ### F-11 实例所有权实现边界
 

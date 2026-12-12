@@ -112,6 +112,49 @@ test('streams a synthetic answer through the real Fake Chat app', async ({
   )
 })
 
+test('keeps Composer anchored and the message viewport independently scrollable', async ({
+  page,
+}) => {
+  await page.goto('/')
+  await login(page)
+  await newChat(page)
+
+  const viewport = page.getByTestId('conversation-viewport')
+  const composer = page.getByTestId('composer')
+  await expect(viewport).toBeVisible()
+  await expect(composer).toBeVisible()
+  expect(
+    await viewport.evaluate((element) => getComputedStyle(element).overflowY),
+  ).toBe('auto')
+
+  const desktopBox = await composer.boundingBox()
+  expect(desktopBox).not.toBeNull()
+  await page
+    .getByRole('textbox', { name: 'Message' })
+    .fill('Synthetic long streaming layout ' + 'x'.repeat(700))
+  await page.getByRole('button', { name: 'Send' }).click()
+  await expect(page.getByTestId('stop-button')).toBeVisible()
+  const streamingBox = await composer.boundingBox()
+  expect(streamingBox).not.toBeNull()
+  expect(streamingBox!.y).toBeCloseTo(desktopBox!.y, 0)
+
+  await viewport.hover()
+  await page.mouse.wheel(0, -800)
+  await expect
+    .poll(() => viewport.evaluate((element) => element.scrollTop))
+    .toBeLessThan(100)
+  const manualScrollTop = await viewport.evaluate((element) => element.scrollTop)
+  await page.waitForTimeout(400)
+  expect(
+    await viewport.evaluate((element) => element.scrollTop),
+  ).toBeLessThanOrEqual(manualScrollTop + 1)
+
+  await page.getByTestId('stop-button').click()
+  await expect(page.getByTestId('chat-status')).toHaveText(
+    /Cancelled|Complete/,
+  )
+})
+
 test('rejects a state-changing request without a nonce', async ({
   page,
 }) => {

@@ -7,6 +7,7 @@ import java.time.LocalDate;
 final class ProductLiveContract {
 
 	static final String PROVIDER_HOST = "api.deepseek.com";
+	static final String API_BASE_URL = "https://api.deepseek.com";
 	static final URI CHAT_COMPLETIONS_URI = URI.create("https://api.deepseek.com/chat/completions");
 	static final String MODEL = "deepseek-flash";
 	static final String ENVIRONMENT = "PRODUCT";

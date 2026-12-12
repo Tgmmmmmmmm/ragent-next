@@ -78,7 +78,7 @@ class ChatModelConfiguration {
 		}
 		String apiKey = new LiveApiKeyLoader().load(properties.apiKeyFile());
 		WebClientChatModelClient delegate = new WebClientChatModelClient(
-				ProductLiveContract.CHAT_COMPLETIONS_URI.toString(), ProductLiveContract.MODEL,
+				ProductLiveContract.API_BASE_URL, ProductLiveContract.MODEL,
 				modeProperties.systemPrompt(), apiKey, properties.connectTimeout(),
 				properties.responseTimeout(), chatProperties.maxOutputTokens());
 		return new GrantedChatModelClient(delegate, ChatMode.LIVE, properties.grantKey(),
