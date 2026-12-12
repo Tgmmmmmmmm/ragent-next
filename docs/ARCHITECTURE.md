@@ -62,7 +62,7 @@ F-09 已完成，v0.1.0 Tag/Release 已发布；部署未获授权。Release 不
 
 开发可使用 IDE/前台 Maven 与 Vite 命令（模型相关运行须满足隔离）；受控集成和首版交付优先 Compose + 同源 UI/API（Spring Boot 提供 React 静态资源）。宿主端口只绑定 loopback；容器网络按实际隔离验证。Compose/框架负责生命周期，必要包装保持薄；不继承 Win32/C# 启动器，不自建 PID/锁/进程身份系统。使用独立 Compose 项目和资源名，不操作旧项目。
 
-## v0.2.0 已批准架构合同（第五轮 Rev.1 / F-10–F-12 DONE / F-13 专项 Live PASS / PR #33 CI 5/5）
+## v0.2.0 已批准架构合同（第五轮 Rev.1 / v0.2.0 已发布 / F-01–F-13 DONE / REL-01–12 PASS）
 
 保持模块化单体、单应用实例、单 Maven 后端工程及独立前端工程。React/TypeScript 经同源
 REST + POST SSE 访问 Spring MVC/Security。Identity 负责账户及认证，Chat 负责会话、
@@ -186,6 +186,44 @@ shutdown deadline。许可未在时限内静默时保持新准入关闭、尽力
 advisory lock（T1）→ 账户记录 → Conversation/Run → Grant → Attempt；T4 收尾不使用
 本地执行读取许可，也不依赖新准入。
 
+## v0.3.0 已批准架构合同（第六轮 Rev.1 / F-14–F-17 NOT_STARTED / RAG-01–12 NOT_RUN）
+
+保持模块化单体、单应用实例、单 Maven 后端与独立前端工程；Java 21 / Spring MVC /
+Security、同源 REST + POST SSE、Compose、本地 PostgreSQL 17 / JDBC / Flyway 全部延续。
+新增 `knowledge` 业务包；固定 RAG Workflow 暂在 Chat 内部，不新增 ChatMode。详细行为
+合同见 [RAG](design/RAG.md)。
+
+- 领域边界：Knowledge 拥有知识库、原文、文档版本、摄取、Embedding、授权检索与
+  Evidence；不反向依赖 Chat，不访问 Chat 内部 Repository。Chat 拥有会话、Run、Attempt、
+  预算、生成、成功历史与引用关系。Identity 保留身份/账户职责；application 层协调跨领域
+  账户撤权、停止和恢复。未来 Agent 可独立消费 Knowledge，不预建空模块。
+- 数据模型：KnowledgeBase（ownerAccountId/name）、Document（knowledgeBaseId/
+  activeVersionId）、DocumentVersion（原文/版本/摄取状态/模型身份）、Chunk（versionId/
+  原文范围/向量），层级 1:N；Document 持唯一有效版本指针，版本内容不可变。全部 Chunk/
+  向量校验后在同一个短事务切换有效版本；失败不产生部分可检索数据，模型调用不在数据库
+  锁内。原始字节、元数据与必要规范化文本同存 PostgreSQL，不引入对象存储。
+- 固定摄取管线：解析→分块→Embedding→原子激活；上传成功自动启动有界摄取，全局一个
+  摄取执行槽、同一文档最多一个进行中候选版本，无无界队列；失败可显式重新发起，重启把
+  未完成摄取标记失败、不自动重发。摄取/Embedding 纳入现有实例生命周期（启动恢复、停止
+  协调、占用收尾），不能凭 HTTP 取消或 Future 结束声称 Ollama 实际退出。
+- 向量检索：候选为 CPU-only Ollama 原生 `/api/embed` + PG17+pgvector + Spring JDBC，
+  cosine distance 精确 Top-K，不引入 ANN。绑定模型身份（provider/model identity 或
+  digest、维度、输入策略），不同模型向量不可混用；批量返回校验数量、维度、有限数值、
+  非零向量与响应边界。固定 internal 服务，禁止任意 endpoint、自动下载/截断/重试与云端
+  回退；模型制备与运行隔离并证明真实网络隔离。Fake Embedding 用于确定性测试。
+- RAG 执行复用 Chat T1–T4、唯一终态、SSE/Stop、持久预算与单实例保护：T1 准入后先本地
+  查询 Embedding、授权向量检索（授权范围进入数据库检索条件）与 Evidence Gate，再构造
+  实际 PreparedRequest 进入 T2 派发准入（实际 Prompt、知识权限、有效证据版本、Grant、
+  费用）。Gate 不通过直接拒答且无生成 Attempt；原始问题与实际 Prompt 区分；每轮独立
+  检索，不自动把历史回答或证据加入新 Prompt。成功 Turn、结构化引用关系与 Run 成功终态
+  原子提交；引用编号由服务端绑定文档/精确版本/Chunk/位置/正文并解析校验，模型不能自造
+  来源。
+- 候选部署拓扑：浏览器 → Spring 应用 → PG17+pgvector 与 internal CPU-only Ollama；
+  生成沿用现有受限 Gateway → DeepSeek，默认出站关闭。仅新增 pgvector 与 Ollama 两项
+  主要基础设施；不新增 Redis/MQ、MinIO/Milvus、通用 Job/Model/Workflow/Vector 平台或
+  评测服务。两项候选均未通过准入，准入项、候选参数与可用性目标见 [RAG](design/RAG.md)；
+  版本与 digest 准入后锁定。
+
 ## 演进约束
 
 - 模块化单体，未来按需建立 identity、conversation、execution、model、chat、files、knowledge、rag、tools、memory、agent、evaluation；此表不是目录清单。禁止循环依赖、跨域写表、访问内部 Repository。实际出现边界再自动验证。
@@ -194,12 +232,15 @@ advisory lock（T1）→ 账户记录 → Conversation/Run → Grant → Attempt
 - v0.1.0 唯一生产路径为 WebClient + Reactor Netty；Spring AI/落选依赖已清理。旧 Spring AI
   缺 DONE 的负结果、JDK HttpClient 重放及 Flow 并发缺陷只作历史线索；真实模型、网络和
   预算能力不得由依赖选型或设计批准继承。
-- v0.2.0 已批准 D1–D11（见上），按 F-10–F-13 与 REL-01–12 验收执行；F-10、F-11、F-12
-  已合并；F-13 专项 Live 场景完成，PR #33 CI 5/5，合并与发布未授权。优先 PostgreSQL、Spring JDBC、Flyway；
+- v0.2.0 已批准 D1–D11（见上）并按 F-10–F-13 与 REL-01–12 验收执行完毕；F-01–F-13
+  DONE、REL-01–12 PASS，v0.2.0 已正式发布（未部署）。优先 PostgreSQL、Spring JDBC、Flyway；
   数据库约束和短事务保护一致性，不在外部调用中持长事务。不修改已发布 migration；
   真实 PG 验证约束/并发。单实例、重启未知结果不盲重发；持久预算保守预留、
   usage/费用未知不当零。
-- v0.3.0 才引入 pgvector，先精确检索基线；文件名不作路径，限制资源，授权过滤前置于外部模型/精排；版本激活原子、撤权立即生效；来源可定位。v0.4.0 实验后选择混合/精排/ANN 等。
+- v0.3.0 Basic RAG 已批准设计（第六轮 Rev.1）：pgvector 与 CPU-only Ollama 为技术候选，Qwen3-Embedding-0.6B 优先准入，准入后锁定版本与 digest；先建立精确检索基线，不引入 ANN。文件名不作路径，资源有界，授权过滤必须进入数据库检索条件，并在证据发送至外部模型前完成；版本激活原子；撤权按 D8 定义的派发准入与成功提交事务竞争语义生效；迟到摄取不得复活删除文档；来源可定位。F-14–F-17 未启动，RAG-01–12 未运行。
+
+v0.4.0 根据实验结果评估混合检索、RRF、Rerank、ANN 等能力，不预先承诺全部纳入。详细合同见 [RAG](design/RAG.md)。
+
 - Agent 工具选择不等于授权；验证完整参数、作用域、次数、费用、时间。审批与完整参数和有效期绑定、一次性消费；未知副作用不重试；恢复重新授权。长期记忆支持隔离、删除和更正。
 
 详细设计随 ROADMAP 进入对应版本才完成。无须在当前版本实现未来约束的代码；任何阶段也不得启用未具备其必要安全边界的功能。

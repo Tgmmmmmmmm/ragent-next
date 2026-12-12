@@ -1,4 +1,4 @@
-# Chat — 行为合同与验收基线（v0.1.0 已发布 / F-10–F-12 DONE / F-13 专项 Live PASS / PR #33 CI 5/5）
+# Chat — 行为合同与验收基线（v0.2.0 已发布 / REL-01–12 PASS）
 
 v0.0.1 First Chat、v0.0.2 Local Chat 和 v0.1.0 Minimal Chat 已发布，其合同分别由
 FIRST-01–07 和 LOCAL-01–12 保留并继续用于适用回归。v0.0.2 的 F-04/F-05/F-06 已完成，
@@ -16,7 +16,10 @@ v0.2.0 Reliable Chat 第五轮最终设计审批稿 Rev.1 已获维护者批准
 Attempt/预算、可靠事务、单实例和恢复。F-12 已通过 PR #31 合并到 main
 `311e00b85c3c5a26ffcf7c12dcea2efee15698ec`，DONE，Issue #30 已关闭；V5 撤销终态迁移
 已随合并进入 main。F-13 专项 Live 验收已完成并通过独立复审；REL-01–11 非 Live PASS，
-REL-12 Live 场景 PASS；PR #33 CI 5/5 PASS，合并与发布仍未授权。
+REL-12 Live 场景 PASS；PR #33 已合并到 main
+`dd85adbd0adddb3f307f1bf4dc9dc3a60611f4f3`，发布后 CI `48923769004` 5/5 PASS，
+v0.2.0 已正式发布（未部署）。专项 Live Grant 已撤销、Key 已删除、默认模式恢复为 Fake，
+供应商实际账单保持 `UNCONFIRMED`。
 
 ## v0.0.1 First Chat（RELEASED）
 
@@ -492,11 +495,11 @@ v0.1.0 Tag/Release 及同一已验制品。供应商账单金额不冒充已知�
 只读 secret 流程。实际 Live grant 每次仍须单独批准。若要求改变协议、资源、安全或费用合同，须提交实证、
 最小替代方案和影响，由维护者决定，不能降低门禁。
 
-## v0.2.0 Reliable Chat（第五轮设计已批准 / F-10–F-12 DONE / F-13 专项 Live PASS / PR #33 CI 5/5）
+## v0.2.0 Reliable Chat（第五轮设计 / v0.2.0 已发布 / REL-01–12 PASS）
 
 以下合同来自已批准的第五轮最终设计 Rev.1。F-10/F-11/F-12 已实现并合并，F-13 专项
-Live 场景已执行。PR 完整回归已通过；合并与正式发布仍不得标记 PASS。具体 URL 和 JSON 以当前
-实现与后续 F-13 验收为准。
+Live 验收已完成并通过独立复审；PR #33 已合并，发布后 CI `48923769004` 5/5 PASS，
+v0.2.0 已正式发布（REL-01–12 PASS），未部署。具体 URL 和 JSON 以当前实现为准。
 
 ### F-12 核定与实现（已合并）
 
@@ -674,22 +677,22 @@ Live 场景已执行。PR 完整回归已通过；合并与正式发布仍不得
 FIRST、LOCAL、MIN 历史 PASS 仍为原版本事实，不回溯修改。第五轮执行受影响的历史回归；
 已被替代的旧断言标明替代关系，不要求同时满足冲突合同。不得提前宣布新版 PASS。
 
-### REL 验收矩阵（最终版本仍 NOT_RUN；F-13 专项 Live 场景完成）
+### REL 验收矩阵（v0.2.0 RELEASED；REL-01–12 PASS）
 
 | ID | 必须通过的合同 | 主要任务 | 状态 |
 |---|---|---|---|
-| REL-01 | 认证、退出、禁用、Session 失效、本地安全 | F-10 | F-10 实现已合并；最终版本 NOT_RUN |
-| REL-02 | 双账户资源隔离、全部私有操作越权负例 | F-10 | F-10 实现已合并；最终版本 NOT_RUN |
-| REL-03 | 真实 PG、会话与历史持久化、删除 | F-10 | F-10 实现已合并；最终版本 NOT_RUN |
-| REL-04 | 自由文本、多轮窗口、增量、Markdown、复制、重命名 | F-12 | F-12 已合并 main `311e00b`；候选单元/集成/Fake E2E 通过；最终版本仍 NOT_RUN |
-| REL-05 | Stop、断开、唯一终态、成功原子提交、物理退出 | F-11 | 候选证据中；最终 NOT_RUN |
-| REL-06 | 持久幂等、重复请求及禁止自动重新派发 | F-11 | 候选证据中；最终 NOT_RUN |
-| REL-07 | 派发前持久预留、幂等结算、预算拒绝 | F-11 | 候选证据中；最终 NOT_RUN |
-| REL-08 | 未知费用、异常冻结、持久授权、撤销及到期 | F-11/12 | F-11/F-12 持久授权、费率、撤销、续期、unknown 与冻结候选测试通过；F-12 已合并；真实产品 Live 仍 NOT_RUN |
-| REL-09 | 断线、崩溃、重启、持久结果恢复 | F-11 | 候选证据中；最终 NOT_RUN |
-| REL-10 | Fake/Stub 隔离、Live 出站限制与产品安全 | F-12 | Fake/Stub E2E、外网隔离和受限 TLS gateway 候选通过；F-12 已合并；真实 Live F-13 NOT_RUN |
-| REL-11 | Flyway、实际备份恢复及旧预算保护 | F-12 | V1–V5 迁移链及 V5 撤销终态防护；实际 PG17、pg_dump/pg_restore 异库恢复与旧授权冻结候选证据绑定原 checkout；F-12 已合并；最终版本仍 NOT_RUN |
-| REL-12 | 专项真实 Live、完整回归及正式发布制品 | F-13 | Live 场景 PASS（8/50 调用、known usage 501/29、settled USD 0.0001851、UNKNOWN 预留 USD 0.0041382）；PR #33 CI 5/5 PASS；合并/发布门禁 pending |
+| REL-01 | 认证、退出、禁用、Session 失效、本地安全 | F-10 | F-10 实现已合并；v0.2.0 发布验收 PASS |
+| REL-02 | 双账户资源隔离、全部私有操作越权负例 | F-10 | F-10 实现已合并；v0.2.0 发布验收 PASS |
+| REL-03 | 真实 PG、会话与历史持久化、删除 | F-10 | F-10 实现已合并；v0.2.0 发布验收 PASS |
+| REL-04 | 自由文本、多轮窗口、增量、Markdown、复制、重命名 | F-12 | F-12 已合并 main `311e00b`；候选单元/集成/Fake E2E 通过；v0.2.0 发布验收 PASS |
+| REL-05 | Stop、断开、唯一终态、成功原子提交、物理退出 | F-11 | 候选证据已收敛；v0.2.0 发布验收 PASS |
+| REL-06 | 持久幂等、重复请求及禁止自动重新派发 | F-11 | 候选证据已收敛；v0.2.0 发布验收 PASS |
+| REL-07 | 派发前持久预留、幂等结算、预算拒绝 | F-11 | 候选证据已收敛；v0.2.0 发布验收 PASS |
+| REL-08 | 未知费用、异常冻结、持久授权、撤销及到期 | F-11/12 | F-11/F-12 持久授权、费率、撤销、续期、unknown 与冻结候选测试通过；F-12 已合并；v0.2.0 发布验收 PASS；正式产品 Live 仍未开放 |
+| REL-09 | 断线、崩溃、重启、持久结果恢复 | F-11 | 候选证据已收敛；v0.2.0 发布验收 PASS |
+| REL-10 | Fake/Stub 隔离、Live 出站限制与产品安全 | F-12 | Fake/Stub E2E、外网隔离和受限 TLS gateway 候选通过；F-12 已合并；F-13 专项 Live 已完成；v0.2.0 发布验收 PASS |
+| REL-11 | Flyway、实际备份恢复及旧预算保护 | F-12 | V1–V5 迁移链及 V5 撤销终态防护；实际 PG17、pg_dump/pg_restore 异库恢复与旧授权冻结候选证据绑定原 checkout；F-12 已合并；v0.2.0 发布验收 PASS |
+| REL-12 | 专项真实 Live、完整回归及正式发布制品 | F-13 | Live 场景 PASS（8/50 调用、known usage 501/29、settled USD 0.0001851、UNKNOWN 预留 USD 0.0041382）；体验另增 14 次调用仅有聚合证据，最终 Grant REVOKED（累计 32/100、UNKNOWN 7、报告费用/预算 USD 0.030340224/1.40，未清算）；PR #33 已合并，发布后 CI `48923769004` 5/5 PASS；v0.2.0 RELEASED，未部署 |
 
 ### F-11 实例所有权实现边界
 
@@ -725,3 +728,24 @@ PG（事务、约束、权限、并发、迁移、恢复）；Fake/Stub 浏览�
 故障注入 API。增量必须在生成完成前可见。正式发布要求完整当期验收、适用历史回归、
 实际运行制品和真实有界 Live 证据；旧 SHA 不证明新候选；必需 FAIL/NOT_RUN 阻断发布；
 Live 未获验证不得宣称正式 Reliable Chat 已完成。
+
+## v0.3.0 Basic RAG（Chat 必要增量）
+
+第六轮设计 Rev.1 已获维护者批准；RAG 权威合同集中在 [RAG](RAG.md)，本节只记录 Chat 侧
+必要增量与边界。RAG-01–12 全部 NOT_RUN，F-14–F-17 全部 NOT_STARTED。
+
+- 用途 CHAT/RAG 与既有 FAKE/STUB/LIVE 运行模式正交，不新增 ChatMode；RAG 会话固定绑定
+  一个知识库，用户新建会话时显式选择用途。
+- RAG Run 复用 T1–T4、唯一终态、SSE 协议、Stop/取消、断开恢复、持久预算与单实例合同；
+  在 T1 与 T2 之间增加本地查询 Embedding、授权向量检索与 Evidence Gate。Gate 不通过
+  直接拒答，是合法成功结果且不创建生成 Attempt；检索异常、超时、撤权不能伪装为拒答。
+- 实际 Prompt（System Prompt、问题、证据、协议开销）计入保守预算；原始问题与实际
+  Prompt 区分，避免污染历史、标题及幂等。每轮独立检索，不自动把历史回答或证据加入新
+  Prompt；全流程共用总 deadline，不重置生成时限。
+- 结构化引用：服务端为每次检索建立有限证据编号，绑定文档 ID、精确版本 ID、Chunk ID、
+  原文位置与证据正文，编号一致贯穿 Prompt、SSE、历史和 UI；模型只能引用给定编号，
+  服务端解析校验，不接受模型自造来源。成功 Turn、引用关系与 Run 成功终态原子提交；
+  非法引用不能成为正式成功回答，临时 SSE 内容不等于已验证。
+- Live RAG 需要现有单一有效产品 Grant 增加明确 RAG 用途与数据政策，继续共用
+  `product-global` 费用范围；发起时明确提示问题及检索原文将发送外部 Provider。设计/
+  文档批准不等于开启 Live。

@@ -13,7 +13,7 @@
 
 第三轮重启：独立 Git 历史；不迁入旧 dev.ps1、dev.test.ps1、模型 Adapter、旧 migration、审批台账或历史通过结论。保留真正必要的行为和安全不变量。旧资产仅按需、经许可核查后引用。
 
-## v0.2.0 Reliable Chat（第五轮设计 Rev.1 已批准 / F-10–F-12 DONE / F-13 专项 Live PASS / PR #33 CI 5/5）
+## v0.2.0 Reliable Chat（第五轮设计 Rev.1 / 已发布 / F-01–F-13 DONE / REL-01–12 PASS）
 
 从受控实验级 Minimal Chat 演进为可日常使用、保存历史、隔离账户、控制费用并可靠恢复的本地真实聊天产品，为后续 Basic RAG 提供必要身份、数据和执行基础，但不提前建设 RAG 或 Agent。
 
@@ -29,6 +29,32 @@
 F-10 已合并并提供认证及持久聊天基础；F-11 已合并并提供持久预算、可靠执行、单实例
 和异常恢复。F-12 已通过 PR #31 合并到 main `311e00b85c3c5a26ffcf7c12dcea2efee15698ec`，
 DONE；提供产品 Live 授权、自由文本、安全 Markdown、模式隔离、上下文、资源边界、
-V5 迁移和数据库备份恢复。F-13 专项 Live 场景已完成并附独立审查；PR #33 CI 5/5 PASS，合并、
-正式发布和部署仍未授权。详细合同见
+V5 迁移和数据库备份恢复。F-13 专项 Live 场景已完成并附独立审查；PR #33 已合并到 main
+`dd85adbd0adddb3f307f1bf4dc9dc3a60611f4f3`，REL-01–12 PASS，发布后 CI `48923769004`
+5/5 PASS，v0.2.0 已正式发布（未部署）。详细合同见
 [ROADMAP](ROADMAP.md) 与 [CHAT](design/CHAT.md)。
+
+## v0.3.0 Basic RAG（第六轮设计 Rev.1 已批准 / F-14–F-17 NOT_STARTED / RAG-01–12 NOT_RUN）
+
+产品方向：**本地知识工程 + 受控云端生成**。登录 → 创建账户私有知识库 → 上传
+TXT/Markdown → 自动摄取/向量化 → 文档就绪 → 选择一个知识库问答 → 查看回答与原文引用。
+
+已批准范围与取舍：
+
+- 知识管理：知识库创建/查看/重命名/删除；文档上传、列表、状态、原文查看、替换、删除、
+  失败后显式重新发起；严格 UTF-8、固定分块、本地 Embedding、原子激活。
+- 检索与问答：授权及有效版本过滤、精确向量检索；显式知识库 RAG、SSE、Stop、历史、
+  拒答、结构化引用与原文定位；可靠执行、恢复、预算及授权。
+- 数据政策：研发、CI、Fake、Stub 与专项 Live 验收继续仅用合成数据；明确授权的非敏感
+  公开资料可本地真实检索，并仅在按新产品授权开启的 Live RAG 下出站，届时明确提示问题
+  及检索原文将发送外部 Provider；非公开私有文档、敏感资料和真实业务记录不纳入本期
+  产品范围。公开资料仍是账户私有资源。
+- 非目标：PDF、Word、OCR、网页采集、远程同步、知识共享、复杂 RBAC、混合检索、ANN、
+  问题重写、RRF、Rerank、知识图谱、Agent、MCP、本地生成模型、云端 Embedding、通用
+  Pipeline、独立 Eval 平台。不重构已交付的 Reliable Chat，不提前冻结 v0.4.0 及之后
+  设计。
+- 技术候选：pgvector 与 CPU-only Ollama 固定 Embedding（Qwen3-Embedding-0.6B 第一
+  候选、BGE-M3 备选）尚未通过准入；准入后锁定版本及 digest。全部新增验收 NOT_RUN。
+
+固定中英文合成数据集与最小 Eval 用于质量评估；D1–D10、RAG-01–12、最小技术准入、候选
+参数与 F-14–F-17 详见 [RAG](design/RAG.md)。
