@@ -246,6 +246,27 @@ deadline，但 `OllamaKnowledgeEmbeddingClient` 又将每个 batch 的 HTTP time
 扩张风险另由客户端边界 `9/9` 及 Spring/PG 搜索、摄取、Retriever 回归 `8/8` 覆盖：
 显式查询 deadline 仍封顶 30 秒，更短的 Run 剩余时间保持原值。
 
+### Run 2 本地摄取预检（2026-12-14）
+
+基于精确 HEAD `aa6331e`、生产修复候选 `905bd783`，原冻结 V2 的 12 份文档已在真实
+CPU-only Ollama + PostgreSQL 17.12/pgvector 上全部完成本地摄取。12/12 文档为 READY，
+每份 1 个 Chunk，版本 `chunk_count` 与数据库实际 Chunk 行数全部一致；首份冷文档
+17.21 秒，其余 3.27–6.90 秒。随后仅执行检索，不执行回答：
+
+- 32 个可回答问题 Any-Hit@5 `32/32`、全部预期文档 `32/32`、证据原文与完整证据
+  `32/32`，MRR@5 `1.000000`；
+- 8 个无答案问题各返回合法 Top-5 候选，未调用模型生成，也未改变 EXP-07；
+- 预检期间 Ollama 约 1.27–1.30 GiB、无 OOM；应用约 263 MiB、PG 约 63 MiB；
+- 未调用 DeepSeek，未创建 PRODUCT Grant，当前 ACTIVE Grant 为 0；历史账本仍为 91 次 /
+  `0.0076509 USD`，UNKNOWN 0。
+
+精确测试镜像 source identity 为 `aa6331e` / tree `6c13da15`，manifest-list
+`sha256:deabadf7573feffd79ed14700be158d86d4c4d1e11a0e83e6f67dfe2bbd5355a`。
+官方 `pg_dump`/`pg_restore` 校验 PASS，恢复结构为 Flyway V8、pgvector 1.0.0、
+PRODUCT guard FROZEN、零 active product grants。精确 HEAD 的无凭据 egress 正负例 PASS，
+模型 POST 为 0。宿主 `RAGENT_NEXT_KEY` 仅验证存在、未读取；预检后无运行容器或临时
+Key 挂载。逐题检索证据、耗时、资源和上述检查见 `evidence/f17-final-v2/run2-local-preflight.json`。
+
 ### LiveGrant 与费用准备
 
 原持久 PRODUCT grant `deepseek-flash-stub` 已在唯一一次最终 Eval 结束后不可逆撤销，
