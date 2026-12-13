@@ -297,11 +297,10 @@ class FinalRagEvaluationAcceptanceTests {
 		assertThat(status.maxInputTokensPerCall()).isEqualTo(32_768L);
 		assertThat(status.maxOutputTokensPerCall()).isEqualTo(4_096L);
 		assertThat(status.maxCalls()).isNotNull();
-		assertThat(status.maxCalls() - status.usedCalls()).isLessThanOrEqualTo(MAX_CALLS);
 		assertThat(status.maxCalls() - status.usedCalls()).isGreaterThanOrEqualTo(32);
 		assertThat(status.availableUsd()).isNotNull().isPositive();
-		assertThat(status.availableUsd()).isLessThanOrEqualTo(MAX_COST_USD);
 		assertThat(status.availableUsd()).isGreaterThanOrEqualTo(new BigDecimal("0.4718592"));
+		// MAX_CALLS and MAX_COST_USD cap this experiment, not the shared global grant.
 		assertThat(status.unknownReservations()).isZero();
 		assertThat(status.unreleasedReservationUsd()).isNotNull().isZero();
 		String grantKey = requiredEnvironment("RAGENT_FINAL_RAG_EVAL_GRANT_KEY");
