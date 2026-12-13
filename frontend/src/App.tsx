@@ -251,6 +251,25 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
     knowledgeBasesRequestRef.current++
     activeRunRef.current = null
     submitInFlightRef.current = false
+    clearKnowledgeBases()
+    setAuth('anonymous')
+    setUsername('')
+    setLoginUsername('')
+    setLoginPassword('')
+    setConversations([])
+    setActiveConversationId(null)
+    activeConversationRef.current = null
+    setMessages([])
+    setModelStatus(null)
+    setModelStatusState('stale')
+    setCreatingConversation(false)
+    setLoadingHistory(false)
+    setMessage('')
+    setRenaming(false)
+    setRenameValue('')
+    setNewPurpose('CHAT')
+    setStatus('idle')
+    setError('')
   }
 
   useEffect(() => {
@@ -290,18 +309,16 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
       .then((me) => {
         if (me === null) {
           invalidateAccountSession()
-          setAuth('anonymous')
           return
         }
         const signal = beginAccountSession()
         setUsername(me.username)
         setAuth('authenticated')
-        void bootstrap(me.username, signal).catch(handleAuthFailure)
+        void bootstrap(me.username, signal)
       })
       .catch((caught) => {
         if (!(caught instanceof DOMException && caught.name === 'AbortError')) {
           invalidateAccountSession()
-          setAuth('anonymous')
         }
       })
     return () => controller.abort()
@@ -354,26 +371,36 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
 
   async function bootstrap(name: string, signal: AbortSignal) {
     const generation = authGenerationRef.current
-    const list = await requestConversations(signal)
-    if (!isCurrentAccount(generation) || signal.aborted) {
-      return
-    }
-    setConversations(list)
-    void refreshKnowledgeBases(signal, generation)
-    await refreshModelStatus(signal, generation)
-    if (!isCurrentAccount(generation) || signal.aborted) {
-      return
-    }
-    if (list.length > 0) {
-      await selectConversation(list[0].id, signal, generation)
-    } else {
-      activeConversationRef.current = null
-      setActiveConversationId(null)
-      setMessages([])
-      setStatus('idle')
-    }
-    if (isCurrentAccount(generation) && !signal.aborted) {
-      setUsername(name)
+    try {
+      const list = await requestConversations(signal)
+      if (!isCurrentAccount(generation) || signal.aborted) {
+        return
+      }
+      setConversations(list)
+      void refreshKnowledgeBases(signal, generation)
+      await refreshModelStatus(signal, generation)
+      if (!isCurrentAccount(generation) || signal.aborted) {
+        return
+      }
+      if (list.length > 0) {
+        await selectConversation(list[0].id, signal, generation)
+      } else {
+        activeConversationRef.current = null
+        setActiveConversationId(null)
+        setMessages([])
+        setStatus('idle')
+      }
+      if (isCurrentAccount(generation) && !signal.aborted) {
+        setUsername(name)
+      }
+    } catch (caught) {
+      if (
+        isCurrentAccount(generation) &&
+        !signal.aborted &&
+        !(caught instanceof DOMException && caught.name === 'AbortError')
+      ) {
+        handleAuthFailure(caught)
+      }
     }
   }
 
@@ -467,16 +494,6 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
   function handleAuthFailure(caught: unknown) {
     if (caught instanceof ApiError && caught.status === 401) {
       invalidateAccountSession()
-      clearKnowledgeBases()
-      setAuth('anonymous')
-      setUsername('')
-      setCreatingConversation(false)
-      setConversations([])
-      setActiveConversationId(null)
-      activeConversationRef.current = null
-      setMessages([])
-      setModelStatus(null)
-      setModelStatusState('stale')
     }
   }
 
@@ -567,20 +584,6 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
       // The local session is treated as closed even if the response is lost.
     }
     invalidateAccountSession()
-    clearKnowledgeBases()
-    setAuth('anonymous')
-    setUsername('')
-    setCreatingConversation(false)
-    setLoginUsername('')
-    setLoginPassword('')
-    setConversations([])
-    setActiveConversationId(null)
-    activeConversationRef.current = null
-    setMessages([])
-    setModelStatus(null)
-    setModelStatusState('stale')
-    setStatus('idle')
-    setError('')
   }
 
   function updateMessage(value: string) {
@@ -626,12 +629,12 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
       return
     }
     submitInFlightRef.current = true
+    const authGeneration = authGenerationRef.current
     try {
       const confirmedMode = mode
       let conversationId = activeConversationRef.current
       if (conversationId === null) {
         const createController = new AbortController()
-        const authGeneration = authGenerationRef.current
         createConversationControllerRef.current = createController
         setCreatingConversation(true)
         try {
@@ -766,24 +769,18 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
         },
       )
     } catch (caught) {
+      if (
+        authGenerationRef.current !== authGeneration ||
+        activeRunRef.current !== runId
+      ) {
+        return
+      }
       if (caught instanceof ChatStreamError && caught.code === 'unauthorized') {
         invalidateAccountSession()
-        clearKnowledgeBases()
-        setAuth('anonymous')
-        setUsername('')
-        setCreatingConversation(false)
-        setConversations([])
-        setActiveConversationId(null)
-        activeConversationRef.current = null
-        setMessages([])
-        setStatus('idle')
         return
       }
       if (caught instanceof ApiError && caught.status === 401) {
         handleAuthFailure(caught)
-        return
-      }
-      if (activeRunRef.current !== runId) {
         return
       }
       const cancelOutcome =
@@ -892,6 +889,7 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
     ) {
       return
     }
+    const authGeneration = authGenerationRef.current
     cancelRequestedRunRef.current = runId
     setError('')
     setStatus('stopping')
@@ -916,22 +914,17 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
         setError('Completion won the Stop race; waiting for the final output.')
       }
     } catch (caught) {
+      if (
+        authGenerationRef.current !== authGeneration ||
+        activeRunRef.current !== runId
+      ) {
+        return
+      }
       if (caught instanceof ChatStreamError && caught.code === 'unauthorized') {
         invalidateAccountSession()
-        clearKnowledgeBases()
-        setAuth('anonymous')
-        setUsername('')
-        setConversations([])
-        setActiveConversationId(null)
-        activeConversationRef.current = null
-        setMessages([])
-        setStatus('idle')
         return
       }
       handleAuthFailure(caught)
-      if (activeRunRef.current !== runId) {
-        return
-      }
       cancelOutcomeRef.current = { runId, outcome: 'UNKNOWN' }
       setError(
         'The Stop result is unknown. The response was aborted; reload the conversation before continuing.',

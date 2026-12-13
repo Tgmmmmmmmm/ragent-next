@@ -1157,6 +1157,60 @@ describe('App', () => {
     expect(screen.queryByText('bob private history')).not.toBeInTheDocument()
   })
 
+  it('does not let a previous account 401 sign out the current account', async () => {
+    const staleList = deferred<Response>()
+    let listCalls = 0
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input)
+      if (url === '/api/auth/me') {
+        return json({ username: 'bob' })
+      }
+      if (url === '/api/auth/logout') {
+        return new Response(null, { status: 204 })
+      }
+      if (url === '/api/auth/login') {
+        return json({ username: 'alice' })
+      }
+      if (url === '/api/conversations?page=0&size=50') {
+        listCalls += 1
+        return listCalls === 1 ? staleList.promise : conversations()
+      }
+      if (url === '/api/chat/nonce') {
+        return nonceResponse()
+      }
+      if (url === '/api/knowledge-bases?page=0&size=50') {
+        return knowledgeBases()
+      }
+      if (url === '/api/chat/status') {
+        return chatStatusResponse()
+      }
+      throw new Error(`Unexpected request: ${url}`)
+    })
+
+    render(<App />)
+    await screen.findByText('Signed in as bob')
+    await waitFor(() => expect(listCalls).toBe(1))
+    fireEvent.click(screen.getByRole('button', { name: 'Sign out' }))
+    expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeVisible()
+    fireEvent.change(screen.getByLabelText('Username'), {
+      target: { value: 'alice' },
+    })
+    fireEvent.change(screen.getByLabelText('Password'), {
+      target: { value: 'synthetic-pass-234' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
+    await screen.findByText('Signed in as alice')
+
+    await act(async () => {
+      staleList.resolve(problem(401, 'unauthorized'))
+      await staleList.promise
+    })
+
+    expect(screen.getByText('Signed in as alice')).toBeVisible()
+    expect(screen.getByRole('button', { name: 'New chat' })).toBeVisible()
+    expect(screen.queryByRole('heading', { name: 'Sign in' })).not.toBeInTheDocument()
+  })
+
   it('does not apply previous account history after login switch', async () => {
     const staleHistory = deferred<Response>()
     let historyCalls = 0
@@ -1227,6 +1281,72 @@ describe('App', () => {
 
     expect(screen.getByText('Alice saved answer')).toBeVisible()
     expect(screen.queryByText('Bob private answer')).not.toBeInTheDocument()
+  })
+
+  it('clears account loading and draft state after login switch', async () => {
+    const firstList = deferred<Response>()
+    const staleHistory = deferred<Response>()
+    let listCalls = 0
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input)
+      if (url === '/api/auth/me') {
+        return json({ username: 'bob' })
+      }
+      if (url === '/api/auth/logout') {
+        return new Response(null, { status: 204 })
+      }
+      if (url === '/api/auth/login') {
+        return json({ username: 'alice' })
+      }
+      if (url === '/api/conversations?page=0&size=50') {
+        listCalls += 1
+        return listCalls === 1
+          ? firstList.promise
+          : conversations()
+      }
+      if (url === '/api/conversations/bob-conversation/turns?page=0&size=50') {
+        return staleHistory.promise
+      }
+      if (url === '/api/chat/nonce') {
+        return nonceResponse()
+      }
+      if (url === '/api/knowledge-bases?page=0&size=50') {
+        return knowledgeBases()
+      }
+      if (url === '/api/chat/status') {
+        return chatStatusResponse()
+      }
+      throw new Error(`Unexpected request: ${url}`)
+    })
+
+    render(<App />)
+    const message = await screen.findByLabelText('Message')
+    fireEvent.change(message, { target: { value: 'bob unsent draft' } })
+    await waitFor(() => expect(listCalls).toBe(1))
+    await act(async () => {
+      firstList.resolve(
+        conversations({ id: 'bob-conversation', title: 'Bob chat' }),
+      )
+      await firstList.promise
+    })
+    expect(
+      await screen.findByText('Loading conversation history…'),
+    ).toBeVisible()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Sign out' }))
+    expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeVisible()
+    fireEvent.change(screen.getByLabelText('Username'), {
+      target: { value: 'alice' },
+    })
+    fireEvent.change(screen.getByLabelText('Password'), {
+      target: { value: 'synthetic-pass-345' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
+    await screen.findByText('Signed in as alice')
+
+    expect(screen.queryByText('Loading conversation history…')).not.toBeInTheDocument()
+    expect(screen.getByLabelText('Message')).toHaveValue('')
+    expect(screen.getByLabelText('Message')).toBeEnabled()
   })
 
   it('releases the first-submit lock after creation failure and cancellation', async () => {
