@@ -79,18 +79,21 @@ final class WebClientChatModelClient implements ChatModelClient {
 
 	@Override
 	public PreparedRequest prepare(ChatModelRequest request, int maxInputTokens) {
+		String modelMessage = modelMessage(request);
 		List<ChatStore.TurnRecord> selected = new ArrayList<>();
 		long estimatedTokens = ModelContextSelector.estimateInputTokens(systemPrompt,
-				request.message(), selected);
-		byte[] body = serialize(requestBody(request.message(), selected));
+				modelMessage, selected);
+		byte[] body = serialize(requestBody(modelMessage, selected));
 		requireContextFits(estimatedTokens, body.length, maxInputTokens);
-		for (int index = request.history().size() - 1; index >= 0; index--) {
+		List<ChatStore.TurnRecord> eligibleHistory = request.evidence().isEmpty()
+				? request.history() : List.of();
+		for (int index = eligibleHistory.size() - 1; index >= 0; index--) {
 			List<ChatStore.TurnRecord> candidate = new ArrayList<>(selected.size() + 1);
-			candidate.add(request.history().get(index));
+			candidate.add(eligibleHistory.get(index));
 			candidate.addAll(selected);
 			long candidateTokens = ModelContextSelector.estimateInputTokens(systemPrompt,
-					request.message(), candidate);
-			byte[] candidateBody = serialize(requestBody(request.message(), candidate));
+					modelMessage, candidate);
+			byte[] candidateBody = serialize(requestBody(modelMessage, candidate));
 			if (candidateTokens > maxInputTokens
 					|| candidateBody.length > MAX_PROVIDER_REQUEST_BYTES) {
 				break;
@@ -99,8 +102,28 @@ final class WebClientChatModelClient implements ChatModelClient {
 			estimatedTokens = candidateTokens;
 			body = candidateBody;
 		}
-		return new PreparedRequest(new ChatModelRequest(request.message(), List.copyOf(selected)),
+		return new PreparedRequest(new ChatModelRequest(request.message(), List.copyOf(selected),
+				request.evidence()),
 				estimatedTokens, body);
+	}
+
+	private String modelMessage(ChatModelRequest request) {
+		if (request.evidence().isEmpty()) {
+			return request.message();
+		}
+		StringBuilder message = new StringBuilder("""
+				Answer using only the supplied evidence. Cite supporting items with [number].
+				If the evidence is insufficient, reply exactly: INSUFFICIENT_EVIDENCE
+
+				Question:
+				""").append(request.message()).append("\n\nEvidence:\n");
+		for (int index = 0; index < request.evidence().size(); index++) {
+			RagEvidence evidence = request.evidence().get(index);
+			message.append('[').append(index + 1).append("] ")
+				.append(evidence.filename()).append(": ")
+				.append(evidence.text()).append('\n');
+		}
+		return message.toString();
 	}
 
 	private final class Call implements ChatModelCall {

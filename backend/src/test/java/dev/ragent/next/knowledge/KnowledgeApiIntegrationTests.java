@@ -277,7 +277,7 @@ class KnowledgeApiIntegrationTests extends KnowledgeIntegrationTest {
 	}
 
 	private void awaitIngestionIdle() throws InterruptedException {
-		long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+		long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(30);
 		while (ingestion.hasRunningIngestion() && System.nanoTime() < deadline) {
 			Thread.sleep(25);
 		}

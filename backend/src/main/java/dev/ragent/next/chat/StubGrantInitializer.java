@@ -53,11 +53,11 @@ final class StubGrantInitializer implements ApplicationRunner {
 						max_output_tokens_per_call, max_cost_usd, input_usd_per_token,
 						output_usd_per_token, deadline_ms, budget_scope,
 						cache_hit_input_usd_per_token, cache_miss_input_usd_per_token,
-						created_at, updated_at)
+						rag_allowed, created_at, updated_at)
 				values (:id, :grantKey, 'STUB_SYNTHETIC', :provider, :model, 'SYNTHETIC_ONLY',
 					'ACTIVE', :now, :expiresAt, :maxCalls, :maxInputTokens, :maxOutputTokens,
 					:maxCost, :inputRate, :outputRate, :deadlineMs, :grantKey,
-					:inputRate, :inputRate, :now, :now)
+					:inputRate, :inputRate, true, :now, :now)
 				on conflict (grant_key) do update
 				set provider = excluded.provider,
 					model = excluded.model,
@@ -68,6 +68,7 @@ final class StubGrantInitializer implements ApplicationRunner {
 					cache_miss_input_usd_per_token = excluded.cache_miss_input_usd_per_token,
 					input_usd_per_token = excluded.input_usd_per_token,
 					output_usd_per_token = excluded.output_usd_per_token,
+					rag_allowed = true,
 					updated_at = excluded.updated_at
 				where live_grant.state <> 'REVOKED'
 				""")

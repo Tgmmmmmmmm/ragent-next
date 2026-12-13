@@ -6,4 +6,6 @@ description = "Synthetic Stub grant identifiers are test configuration, not cred
 regexes = [
     '''stub-synthetic-v1''',
     '''f11-stub-integration''',
+    '''legacy-before-v8''',
+    '''synthetic-legacy''',
 ]

@@ -1,4 +1,4 @@
-import { requestChatConfig } from './chat/chatStream'
+import { ChatStreamError, requestChatConfig } from './chat/chatStream'
 
 export type Me = {
   username: string
@@ -8,6 +8,8 @@ export type ConversationSummary = {
   id: string
   title: string
   mode: 'FAKE' | 'STUB' | 'LIVE'
+  purpose: 'CHAT' | 'RAG'
+  knowledgeBaseId: string | null
   createdAt: string
   updatedAt: string
 }
@@ -40,6 +42,19 @@ export type TurnRecord = {
   userMessage: string
   assistantMessage: string
   createdAt: string
+  citations: TurnCitation[]
+}
+
+export type TurnCitation = {
+  index: number
+  documentId: string
+  versionId: string
+  chunkId: string
+  filename: string
+  startOffset: number
+  endOffset: number
+  deleted: boolean
+  historicalVersion: boolean
 }
 
 export type PageResult<T> = {
@@ -111,7 +126,12 @@ async function problem(response: Response): Promise<ApiError> {
 }
 
 async function csrfHeaders(signal: AbortSignal): Promise<Record<string, string>> {
-  const nonce = await requestChatConfig(signal)
+  const nonce = await requestChatConfig(signal).catch((caught: unknown) => {
+    if (caught instanceof ChatStreamError && caught.code === 'unauthorized') {
+      throw new ApiError(401, 'unauthorized', caught.message)
+    }
+    throw caught
+  })
   return { [nonce.headerName]: nonce.token }
 }
 
@@ -224,13 +244,20 @@ export async function requestChatStatus(signal: AbortSignal): Promise<RuntimeSta
 
 export async function requestCreateConversation(
   signal: AbortSignal,
+  purpose: 'CHAT' | 'RAG' = 'CHAT',
+  knowledgeBaseId: string | null = null,
 ): Promise<ConversationSummary> {
   const headers = await csrfHeaders(signal)
   const response = await fetch('/api/conversations', {
     method: 'POST',
     cache: 'no-store',
     credentials: 'same-origin',
-    headers: { Accept: 'application/json', ...headers },
+    headers: {
+      Accept: 'application/json',
+      'Content-Type': 'application/json',
+      ...headers,
+    },
+    body: JSON.stringify({ purpose, knowledgeBaseId }),
     signal,
   })
   if (!response.ok) {

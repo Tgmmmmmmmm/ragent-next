@@ -34,7 +34,38 @@ public class ConversationService {
 	}
 
 	public ConversationView create(UUID accountId) {
+		return create(accountId, null);
+	}
+
+	public ConversationView create(UUID accountId, ConversationCreateRequest request) {
 		return transaction.execute(status -> {
+			ChatPurpose purpose = ChatPurpose.parse(request == null ? null : request.purpose());
+			UUID knowledgeBaseId = request == null ? null : request.knowledgeBaseId();
+			if (purpose == ChatPurpose.CHAT && knowledgeBaseId != null) {
+				throw ChatApiException.badRequest("invalid_knowledge_base",
+						"CHAT conversations cannot bind a knowledge base.");
+			}
+			if (purpose == ChatPurpose.RAG) {
+				if (knowledgeBaseId == null) {
+					throw ChatApiException.badRequest("knowledge_base_required",
+							"RAG conversations require a knowledge base.");
+				}
+				boolean owned = jdbc.sql("""
+						select exists (
+							select 1 from knowledge_base b
+							join account a on a.id = b.account_id
+							where b.id = :knowledgeBaseId and b.account_id = :accountId
+								and a.enabled
+						)
+						""")
+					.param("knowledgeBaseId", knowledgeBaseId)
+					.param("accountId", accountId)
+					.query(Boolean.class)
+					.single();
+				if (!owned) {
+					throw ChatApiException.notFound(null);
+				}
+			}
 			ChatDatabase.lockAdmission(jdbc);
 			Integer conversations = jdbc.sql(
 					"select count(*) from conversation where deleted_at is null")
@@ -47,15 +78,20 @@ public class ConversationService {
 			Instant now = clock.instant();
 			jdbc.sql("""
 					insert into conversation
-						(id, account_id, title, history_code_points, mode, created_at, updated_at)
-					values (:id, :accountId, 'New chat', 0, :mode, :now, :now)
+						(id, account_id, title, history_code_points, mode, purpose,
+							knowledge_base_id, created_at, updated_at)
+					values (:id, :accountId, 'New chat', 0, :mode, :purpose,
+						:knowledgeBaseId, :now, :now)
 					""")
 				.param("id", id)
 				.param("accountId", accountId)
 				.param("mode", mode.name())
+				.param("purpose", purpose.name())
+				.param("knowledgeBaseId", knowledgeBaseId)
 				.param("now", Timestamp.from(now))
 				.update();
-			return new ConversationView(id, "New chat", mode.name(), now, now);
+			return new ConversationView(id, "New chat", mode.name(), purpose.name(),
+					knowledgeBaseId, now, now);
 		});
 	}
 
@@ -70,7 +106,7 @@ public class ConversationService {
 			.query(Long.class)
 			.single();
 		List<ConversationView> items = jdbc.sql("""
-				select id, title, mode, created_at, updated_at
+				select id, title, mode, purpose, knowledge_base_id, created_at, updated_at
 				from conversation
 				where account_id = :accountId and mode = :mode and deleted_at is null
 				order by updated_at desc, id
@@ -81,7 +117,9 @@ public class ConversationService {
 			.param("limit", size)
 			.param("offset", (long) page * size)
 			.query((rs, row) -> new ConversationView(rs.getObject("id", UUID.class),
-					rs.getString("title"), rs.getString("mode"), rs.getTimestamp("created_at").toInstant(),
+					rs.getString("title"), rs.getString("mode"), rs.getString("purpose"),
+					rs.getObject("knowledge_base_id", UUID.class),
+					rs.getTimestamp("created_at").toInstant(),
 					rs.getTimestamp("updated_at").toInstant()))
 			.list();
 		return new PageResult<>(List.copyOf(items), total, page, size);
@@ -96,8 +134,8 @@ public class ConversationService {
 			.param("conversationId", conversationId)
 			.query(Long.class)
 			.single();
-		List<TurnView> items = jdbc.sql("""
-				select sequence, user_message, assistant_message, created_at
+		List<TurnRow> rows = jdbc.sql("""
+				select id, sequence, user_message, assistant_message, created_at
 				from chat_turn
 				where conversation_id = :conversationId
 				order by sequence asc
@@ -106,10 +144,40 @@ public class ConversationService {
 			.param("conversationId", conversationId)
 			.param("limit", size)
 			.param("offset", (long) page * size)
-			.query((rs, row) -> new TurnView(rs.getInt("sequence"), rs.getString("user_message"),
-					rs.getString("assistant_message"), rs.getTimestamp("created_at").toInstant()))
+			.query((rs, row) -> new TurnRow(rs.getLong("id"), rs.getInt("sequence"),
+					rs.getString("user_message"), rs.getString("assistant_message"),
+					rs.getTimestamp("created_at").toInstant()))
 			.list();
+		List<TurnView> items = rows.stream()
+			.map(row -> new TurnView(row.sequence(), row.userMessage(), row.assistantMessage(),
+					row.createdAt(), citations(row.id())))
+			.toList();
 		return new PageResult<>(List.copyOf(items), total, page, size);
+	}
+
+	private List<TurnCitationView> citations(long turnId) {
+		return jdbc.sql("""
+				select c.citation_index, c.document_id, c.version_id, c.chunk_id, c.filename,
+					c.start_offset, c.end_offset,
+					not exists (
+						select 1 from knowledge_document d where d.id = c.document_id
+					) as deleted,
+					exists (
+						select 1 from knowledge_document d
+						where d.id = c.document_id and d.active_version_id <> c.version_id
+					) as historical
+				from chat_turn_citation c
+				where c.turn_id = :turnId
+				order by c.citation_index
+				""")
+			.param("turnId", turnId)
+			.query((rs, row) -> new TurnCitationView(rs.getInt("citation_index"),
+					rs.getObject("document_id", UUID.class),
+					rs.getObject("version_id", UUID.class),
+					rs.getObject("chunk_id", UUID.class), rs.getString("filename"),
+					rs.getInt("start_offset"), rs.getInt("end_offset"), rs.getBoolean("deleted"),
+					rs.getBoolean("historical")))
+			.list();
 	}
 
 	public void delete(UUID accountId, UUID conversationId) {
@@ -193,8 +261,15 @@ public class ConversationService {
 				.param("accountId", accountId)
 				.param("mode", mode.name())
 				.update();
-			return new ConversationView(conversationId, title, mode.name(),
-					existing.get().createdAt(), now.toInstant());
+			ConversationPurposeRow purpose = jdbc.sql("""
+					select purpose, knowledge_base_id from conversation where id = :id
+					""")
+				.param("id", conversationId)
+				.query((rs, row) -> new ConversationPurposeRow(rs.getString("purpose"),
+						rs.getObject("knowledge_base_id", UUID.class)))
+				.single();
+			return new ConversationView(conversationId, title, mode.name(), purpose.purpose(),
+					purpose.knowledgeBaseId(), existing.get().createdAt(), now.toInstant());
 		});
 	}
 
@@ -265,7 +340,14 @@ public class ConversationService {
 	private record RunRow(String status, String failureCode) {
 	}
 
+	private record TurnRow(long id, int sequence, String userMessage, String assistantMessage,
+			Instant createdAt) {
+	}
+
 	private record ConversationRow(UUID id, Instant createdAt) {
+	}
+
+	private record ConversationPurposeRow(String purpose, UUID knowledgeBaseId) {
 	}
 
 }

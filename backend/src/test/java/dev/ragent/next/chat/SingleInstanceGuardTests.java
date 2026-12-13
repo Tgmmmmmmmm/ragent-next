@@ -63,7 +63,8 @@ class SingleInstanceGuardTests {
 
 	@BeforeEach
 	void resetDatabase() {
-		jdbc.sql("truncate table model_attempt, chat_turn, chat_run, conversation").update();
+		jdbc.sql("truncate table model_attempt, chat_turn_citation, chat_turn, chat_run, conversation")
+			.update();
 		jdbc.sql("delete from live_grant").update();
 		jdbc.sql("delete from account where id <> :id")
 			.param("id", PostgresIntegrationTest.TEST_ACCOUNT_ID)

@@ -49,8 +49,9 @@ v0.3.0 Basic RAG 第六轮最终设计审批稿 Rev.1 已获维护者整体批�
 最小技术准入与候选参数。设计批准时两项技术候选均未通过准入，全部新增验收为
 `NOT_RUN`，F-14–F-17 均为 `NOT_STARTED`。pgvector 已随 F-14 合并到 main
 `546a2b983936c0dcc1bb73f4a168412a5a605c21` 并完成本地准入
-（见 [F-14-ADMISSION](F-14-ADMISSION.md)）；
-Ollama 尚未准入。实际任务状态以 Issue/PR 为准。详细合同见
+（见 [F-14-ADMISSION](F-14-ADMISSION.md)）；Ollama 已随 F-15 合并到 main
+`4c96f62ca457fb776d5d95148808dc426ee8160b` 并完成实际准入
+（见 [F-15-ADMISSION](F-15-ADMISSION.md)）。实际任务状态以 Issue/PR 为准。详细合同见
 [RAG](design/RAG.md)。
 
 | ID | 状态 / 前置 | 任务与退出条件 |
@@ -69,8 +70,8 @@ Ollama 尚未准入。实际任务状态以 Issue/PR 为准。详细合同见
 | F-12 | DONE | Reliable Chat 产品化：持久产品授权、单一真实执行路径、自由文本、安全 Markdown、代码复制、重命名、预算展示、资源参数、上下文隔离、V4/V5 迁移和备份恢复；已通过 PR #31 合并到 main `311e00b85c3c5a26ffcf7c12dcea2efee15698ec`。 |
 | F-13 | DONE / v0.2.0 RELEASED | 正式验收与发布：完整 REL、适用历史回归、独立审查、专项 Live、精确 Main 与实际制品。REL-01–11 非 Live PASS；REL-12 Live 场景 PASS；PR #33 已合并到 main `dd85adbd0adddb3f307f1bf4dc9dc3a60611f4f3`，发布后 CI `48923769004` 5/5 PASS；v0.2.0 Tag/Release 已发布，未部署。 |
 | F-14 | DONE | Knowledge Foundation：pgvector 准入、Knowledge 数据模型、知识库、文件上传/原文查看及权限隔离；PR #35 已合并到 main `546a2b983936c0dcc1bb73f4a168412a5a605c21`，源分支保留供回退。 |
-| F-15 | IN_PROGRESS | Ingestion & Retrieval：Ollama 准入、分块、真实 Embedding、原子激活、更新删除、授权检索与恢复；交付真实语义检索，开始固定 Eval 数据集。 |
-| F-16 | NOT_STARTED | Grounded RAG Chat：RAG 会话、固定 Workflow、引用拒答、执行生命周期、产品授权、前端体验及回答质量验证；交付完整证据问答。 |
+| F-15 | DONE | Ingestion & Retrieval：PR #37 已合并到 main `4c96f62ca457fb776d5d95148808dc426ee8160b`；Ollama 准入、分块、Embedding、原子激活、更新删除、授权检索与恢复完成，源分支 `f-15/ingestion-retrieval` 保留。 |
+| F-16 | IN_PROGRESS | Grounded RAG Chat：Issue #38；RAG 会话、固定 Workflow、引用拒答、执行生命周期、产品授权、前端体验及回答质量验证；交付完整证据问答。 |
 | F-17 | NOT_STARTED | Basic RAG Release：完整 RAG-01–12、固定 Eval、适用历史回归、实际备份恢复、专项 Live、独立审查、精确候选及正式制品。 |
 
 F-14–F-17 与 RAG-01–12 的状态随 Issue/PR 与验收证据更新；上表为最近一次文档同步时的
@@ -151,7 +152,7 @@ F-01 是短准备工作，不是 Bootstrap 版本。初始仓库尚未存在时�
   撤权与历史（历史引用保留旧版本、删除不开放旧原文、撤权竞争语义、迟到摄取不得复活）；
   D9 Live 授权与费用（复用 T1–T4/UNKNOWN/冻结/不可逆撤销，单一 ACTIVE Grant 增加明确
   RAG 用途，继续共用 `product-global`）；D10 资源边界（资源必须有界；F-14 已实施限制
-  为当前运行硬上限、非长期容量承诺；F-15 参数为候选，待实测核定）。
+  为当前运行硬上限；F-15 参数已随准入核定为当前硬上限，均非长期容量承诺）。
   详细合同以 [RAG](design/RAG.md) 为准。
 - 最小技术准入：pgvector（PG17 兼容、V1–V5 前向迁移、JDBC 向量查询/事务、实际备份
   恢复、版本锁定）与 Ollama（CPU-only 加载、固定模型身份/digest、检索质量、OOM、

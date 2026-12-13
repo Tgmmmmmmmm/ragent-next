@@ -17,7 +17,8 @@ interface ChatModelClient {
 		ModelContextSelector.Selection selection = ModelContextSelector.select(
 				dispatchProfile().systemPrompt(), request.message(), request.history(),
 				maxInputTokens);
-		return new PreparedRequest(new ChatModelRequest(request.message(), selection.history()),
+		return new PreparedRequest(new ChatModelRequest(request.message(), selection.history(),
+				request.evidence()),
 				selection.estimatedInputTokens(), null);
 	}
 
@@ -38,7 +39,12 @@ interface ChatModelClient {
 		return List.of();
 	}
 
-	record ChatModelRequest(String message, List<ChatStore.TurnRecord> history) {
+	record ChatModelRequest(String message, List<ChatStore.TurnRecord> history,
+			List<RagEvidence> evidence) {
+
+		ChatModelRequest(String message, List<ChatStore.TurnRecord> history) {
+			this(message, history, List.of());
+		}
 	}
 
 	record PreparedRequest(ChatModelRequest request, long estimatedInputTokens, byte[] body) {

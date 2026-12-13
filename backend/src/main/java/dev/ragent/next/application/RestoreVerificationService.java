@@ -64,7 +64,8 @@ public class RestoreVerificationService {
 			"max_output_tokens_per_call", "max_cost_usd", "input_usd_per_token",
 			"output_usd_per_token", "deadline_ms", "budget_scope", "rate_source",
 			"rate_verified_on", "cache_hit_input_usd_per_token",
-			"cache_miss_input_usd_per_token", "state_reason", "revoked_at");
+			"cache_miss_input_usd_per_token", "state_reason", "revoked_at",
+			"rag_allowed");
 
 	private static final Set<String> PRODUCT_GUARD_COLUMNS = Set.of(
 			"id", "state", "state_reason", "review_note", "reviewed_at", "updated_at");
@@ -102,9 +103,9 @@ public class RestoreVerificationService {
 			.optional()
 			.orElseThrow(() -> new IllegalStateException(
 					"Restored database has no successful Flyway migration history"));
-		if (!"7".equals(version)) {
+		if (!"8".equals(version)) {
 			throw new IllegalStateException(
-					"Restored database Flyway version must be 7, but was " + version);
+					"Restored database Flyway version must be 8, but was " + version);
 		}
 		long failed = jdbc.sql("""
 				select count(*) from flyway_schema_history where success = false
@@ -119,6 +120,7 @@ public class RestoreVerificationService {
 		requireColumns("live_grant", LIVE_GRANT_COLUMNS);
 		requireColumns("product_budget_guard", PRODUCT_GUARD_COLUMNS);
 		verifyKnowledgeFoundation();
+		verifyRagChatStructure();
 		verifyVectorExtension();
 		verifyRevocationMetadata();
 
@@ -145,13 +147,54 @@ public class RestoreVerificationService {
 					"Restored database still contains an ACTIVE PRODUCT grant");
 		}
 		verifyRevocationBehavior();
-		return "restoreValidation=PASS flywayVersion=7 checksum=PASS "
+		return "restoreValidation=PASS flywayVersion=8 checksum=PASS "
 				+ "productGuard=FROZEN activeProductGrants=0 "
 				+ "knowledgeFoundation=PASS knowledgeConstraints=SEMANTIC_PASS "
 				+ "knowledgeIngestion=PASS chunkVectors=PASS "
 				+ "knowledgeIndexes=PASS vectorExtension=1.0.0 EXACT_PASS "
+				+ "ragChat=PASS "
 				+ "revokedAt=PRESENT revocationTrigger=SEMANTIC_PASS "
 				+ "revocationConstraint=SEMANTIC_PASS revocationProbe=ROLLED_BACK";
+	}
+
+	private void verifyRagChatStructure() {
+		requireColumns("conversation", Set.of("purpose", "knowledge_base_id"));
+		requireTable("chat_turn_citation");
+		requireColumns("chat_turn_citation",
+				Set.of("turn_id", "citation_index", "document_id", "version_id", "chunk_id",
+						"filename", "start_offset", "end_offset"));
+		requireRagColumn("conversation", "purpose", "character varying", false);
+		requireRagColumn("conversation", "knowledge_base_id", "uuid", true);
+		requireRagColumn("live_grant", "rag_allowed", "boolean", false);
+		requireRagDefault("live_grant", "rag_allowed", "false", "'false'::boolean");
+		requireRagColumn("chat_turn_citation", "turn_id", "bigint", false);
+		requireRagColumn("chat_turn_citation", "citation_index", "integer", false);
+		requireRagColumn("chat_turn_citation", "document_id", "uuid", false);
+		requireRagColumn("chat_turn_citation", "version_id", "uuid", false);
+		requireRagColumn("chat_turn_citation", "chunk_id", "uuid", false);
+		requireRagColumn("chat_turn_citation", "filename", "character varying", false);
+		requireRagColumn("chat_turn_citation", "start_offset", "integer", false);
+		requireRagColumn("chat_turn_citation", "end_offset", "integer", false);
+		requireRagColumnAbsent("chat_turn_citation", "evidence_text");
+		requireRagConstraint("conversation", "conversation_purpose_valid", "c",
+				"CHECK (purpose::text = ANY (ARRAY['CHAT'::character varying, 'RAG'::character varying]::text[]))",
+				"CHECK (purpose::text = ANY (ARRAY['CHAT'::character varying::text, 'RAG'::character varying::text]))");
+		requireRagConstraint("conversation", "conversation_purpose_binding", "c",
+				"CHECK (purpose::text = 'CHAT'::text AND knowledge_base_id IS NULL OR purpose::text = 'RAG'::text)");
+		requireRagConstraint("conversation", "conversation_knowledge_owner_fk", "f",
+				"FOREIGN KEY (knowledge_base_id, account_id) REFERENCES knowledge_base(id, account_id) ON DELETE SET NULL (knowledge_base_id)");
+		requireRagConstraint("chat_turn_citation", "chat_turn_citation_pkey", "p",
+				"PRIMARY KEY (turn_id, citation_index)");
+		requireRagConstraint("chat_turn_citation", "chat_turn_citation_turn_id_fkey", "f",
+				"FOREIGN KEY (turn_id) REFERENCES chat_turn(id) ON DELETE CASCADE");
+		requireRagConstraint("chat_turn_citation", "chat_turn_citation_index_bounded", "c",
+				"CHECK (citation_index >= 1 AND citation_index <= 5)");
+		requireRagConstraint("chat_turn_citation", "chat_turn_citation_offsets_valid", "c",
+				"CHECK (start_offset >= 0 AND end_offset > start_offset)");
+		requireRagIndex("conversation_knowledge_base_idx",
+				"CREATE INDEX conversation_knowledge_base_idx ON public.conversation USING btree (knowledge_base_id) WHERE (knowledge_base_id IS NOT NULL)");
+		requireRagIndex("chat_turn_citation_document_idx",
+				"CREATE INDEX chat_turn_citation_document_idx ON public.chat_turn_citation USING btree (document_id)");
 	}
 
 	private void verifyKnowledgeFoundation() {
@@ -467,6 +510,16 @@ public class RestoreVerificationService {
 
 	private void requireConstraint(String table, String name, String type,
 			String... expectedDefinitions) {
+		requireConstraintForArea("Knowledge", table, name, type, expectedDefinitions);
+	}
+
+	private void requireRagConstraint(String table, String name, String type,
+			String... expectedDefinitions) {
+		requireConstraintForArea("RAG", table, name, type, expectedDefinitions);
+	}
+
+	private void requireConstraintForArea(String area, String table, String name, String type,
+			String... expectedDefinitions) {
 		ConstraintRow constraint = jdbc.sql("""
 				select c.contype, c.convalidated,
 					pg_get_constraintdef(c.oid, true) as definition
@@ -481,7 +534,7 @@ public class RestoreVerificationService {
 					rs.getBoolean("convalidated"), rs.getString("definition")))
 			.optional()
 			.orElseThrow(() -> new IllegalStateException(
-					"Restored database is missing Knowledge constraint: " + table + "." + name));
+					"Restored database is missing " + area + " constraint: " + table + "." + name));
 		String definition = normalizeWhitespace(constraint.definition());
 		boolean definitionMatches = false;
 		for (String expectedDefinition : expectedDefinitions) {
@@ -492,11 +545,19 @@ public class RestoreVerificationService {
 		}
 		if (!type.equals(constraint.type()) || !constraint.validated() || !definitionMatches) {
 			throw new IllegalStateException(
-					"Restored database has an invalid Knowledge constraint: " + table + "." + name);
+					"Restored database has an invalid " + area + " constraint: " + table + "." + name);
 		}
 	}
 
 	private void requireIndex(String name, String expectedDefinition) {
+		requireIndexForArea("Knowledge", name, expectedDefinition);
+	}
+
+	private void requireRagIndex(String name, String expectedDefinition) {
+		requireIndexForArea("RAG", name, expectedDefinition);
+	}
+
+	private void requireIndexForArea(String area, String name, String expectedDefinition) {
 		IndexRow index = jdbc.sql("""
 				select i.indisvalid, i.indisready, pg_get_indexdef(i.indexrelid) as definition
 				from pg_index i
@@ -509,16 +570,61 @@ public class RestoreVerificationService {
 					rs.getBoolean("indisready"), rs.getString("definition")))
 			.optional()
 			.orElseThrow(() -> new IllegalStateException(
-					"Restored database is missing Knowledge index: " + name));
+					"Restored database is missing " + area + " index: " + name));
 		if (!index.valid() || !index.ready()
 				|| !normalizeWhitespace(expectedDefinition)
 					.equals(normalizeWhitespace(index.definition()))) {
 			throw new IllegalStateException(
-					"Restored database has an invalid Knowledge index: " + name);
+					"Restored database has an invalid " + area + " index: " + name);
 		}
 	}
 
 	private void requireColumn(String table, String column, String dataType, boolean nullable) {
+		requireColumnForArea("Knowledge", table, column, dataType, nullable);
+	}
+
+	private void requireRagDefault(String table, String column, String... expectedDefaults) {
+		String actual = jdbc.sql("""
+				select coalesce(column_default, '')
+				from information_schema.columns
+				where table_schema = 'public' and table_name = :table and column_name = :column
+				""")
+			.param("table", table)
+			.param("column", column)
+			.query(String.class)
+			.optional()
+			.orElseThrow(() -> new IllegalStateException(
+					"Restored database is missing RAG column: " + table + "." + column));
+		if (java.util.Arrays.stream(expectedDefaults)
+			.noneMatch(expected -> expected.equals(actual.strip()))) {
+			throw new IllegalStateException(
+					"Restored database has an invalid RAG default: " + table + "." + column);
+		}
+	}
+
+	private void requireRagColumnAbsent(String table, String column) {
+		boolean exists = jdbc.sql("""
+				select exists (
+					select 1 from information_schema.columns
+					where table_schema = 'public' and table_name = :table and column_name = :column
+				)
+				""")
+			.param("table", table)
+			.param("column", column)
+			.query(Boolean.class)
+			.single();
+		if (exists) {
+			throw new IllegalStateException(
+					"Restored database contains forbidden RAG column: " + table + "." + column);
+		}
+	}
+
+	private void requireRagColumn(String table, String column, String dataType, boolean nullable) {
+		requireColumnForArea("RAG", table, column, dataType, nullable);
+	}
+
+	private void requireColumnForArea(String area, String table, String column, String dataType,
+			boolean nullable) {
 		ColumnRow actual = jdbc.sql("""
 				select data_type, is_nullable
 				from information_schema.columns
@@ -530,11 +636,11 @@ public class RestoreVerificationService {
 					rs.getString("is_nullable")))
 			.optional()
 			.orElseThrow(() -> new IllegalStateException(
-					"Restored database is missing Knowledge column: " + table + "." + column));
+					"Restored database is missing " + area + " column: " + table + "." + column));
 		boolean actualNullable = "YES".equals(actual.nullable());
 		if (!dataType.equals(actual.dataType()) || actualNullable != nullable) {
 			throw new IllegalStateException(
-					"Restored database has an invalid Knowledge column: " + table + "." + column);
+					"Restored database has an invalid " + area + " column: " + table + "." + column);
 		}
 	}
 

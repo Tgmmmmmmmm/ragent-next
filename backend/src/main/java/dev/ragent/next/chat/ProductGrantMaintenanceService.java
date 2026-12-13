@@ -70,6 +70,7 @@ public class ProductGrantMaintenanceService {
 							cache_miss_input_usd_per_token = :cacheMissRate,
 							input_usd_per_token = :cacheMissRate,
 							output_usd_per_token = :outputRate,
+							rag_allowed = :ragAllowed,
 							state_reason = null,
 							updated_at = :now
 						where id = :id
@@ -86,6 +87,7 @@ public class ProductGrantMaintenanceService {
 					.param("cacheHitRate", ProductLiveContract.PEAK_CACHE_HIT_INPUT_USD_PER_TOKEN)
 					.param("cacheMissRate", ProductLiveContract.PEAK_CACHE_MISS_INPUT_USD_PER_TOKEN)
 					.param("outputRate", ProductLiveContract.PEAK_OUTPUT_USD_PER_TOKEN)
+					.param("ragAllowed", spec.ragAllowed())
 					.param("now", Timestamp.from(now))
 					.param("id", existing.get().id())
 					.update();
@@ -99,12 +101,12 @@ public class ProductGrantMaintenanceService {
 							output_usd_per_token, deadline_ms, budget_scope,
 							rate_source, rate_verified_on,
 							cache_hit_input_usd_per_token, cache_miss_input_usd_per_token,
-							created_at, updated_at)
+							rag_allowed, created_at, updated_at)
 					values (:id, :grantKey, 'PRODUCT', :provider, :model, :dataPolicy, 'ACTIVE',
 						:validFrom, :expiresAt, :maxCalls, :maxInputTokens, :maxOutputTokens,
 						:maxCostUsd, :cacheMissRate, :outputRate, :deadlineMs, :budgetScope,
 						:rateSource, :rateVerifiedOn, :cacheHitRate, :cacheMissRate,
-						:now, :now)
+						:ragAllowed, :now, :now)
 					""")
 				.param("id", UUID.randomUUID())
 				.param("grantKey", spec.grantKey())
@@ -124,6 +126,7 @@ public class ProductGrantMaintenanceService {
 				.param("cacheHitRate", ProductLiveContract.PEAK_CACHE_HIT_INPUT_USD_PER_TOKEN)
 				.param("cacheMissRate", ProductLiveContract.PEAK_CACHE_MISS_INPUT_USD_PER_TOKEN)
 				.param("outputRate", ProductLiveContract.PEAK_OUTPUT_USD_PER_TOKEN)
+				.param("ragAllowed", spec.ragAllowed())
 				.param("now", Timestamp.from(now))
 				.update();
 			return "created " + spec.grantKey() + " with the single global PRODUCT budget scope";
@@ -239,7 +242,7 @@ public class ProductGrantMaintenanceService {
 	public String status(String grantKey) {
 		GrantStatusRow grant = jdbc.sql("""
 				select state, valid_from, expires_at, max_calls, max_cost_usd, budget_scope,
-					state_reason
+					state_reason, rag_allowed
 				from live_grant
 				where grant_key = :grantKey and environment = 'PRODUCT'
 				""")
@@ -248,7 +251,7 @@ public class ProductGrantMaintenanceService {
 					rs.getTimestamp("valid_from").toInstant(),
 					rs.getTimestamp("expires_at").toInstant(), rs.getInt("max_calls"),
 					rs.getBigDecimal("max_cost_usd"), rs.getString("budget_scope"),
-					rs.getString("state_reason")))
+					rs.getString("state_reason"), rs.getBoolean("rag_allowed")))
 			.optional()
 			.orElseThrow(() -> new IllegalStateException("Product grant does not exist"));
 		ProductBudgetGuard guard = productBudgetGuard();
@@ -261,6 +264,7 @@ public class ProductGrantMaintenanceService {
 				+ "/" + grant.maxCostUsd().toPlainString()
 				+ " unknownReservations=" + usage.unknownReservations()
 				+ " budgetScope=" + grant.budgetScope()
+				+ " ragAllowed=" + grant.ragAllowed()
 				+ " budgetDomain=" + guard.state()
 				+ " unresolvedAnomalies=" + unresolvedAnomalies()
 				+ (grant.stateReason() == null ? "" : " reason=" + grant.stateReason());
@@ -601,7 +605,14 @@ public class ProductGrantMaintenanceService {
 
 	public record GrantSpec(String grantKey, String budgetScope, Instant validFrom, Instant expiresAt,
 			int maxCalls, int maxInputTokens, int maxOutputTokens, long deadlineMs,
-			BigDecimal maxCostUsd) {
+			BigDecimal maxCostUsd, boolean ragAllowed) {
+
+		public GrantSpec(String grantKey, String budgetScope, Instant validFrom, Instant expiresAt,
+				int maxCalls, int maxInputTokens, int maxOutputTokens, long deadlineMs,
+				BigDecimal maxCostUsd) {
+			this(grantKey, budgetScope, validFrom, expiresAt, maxCalls, maxInputTokens,
+					maxOutputTokens, deadlineMs, maxCostUsd, false);
+		}
 	}
 
 	public record UnknownResolution(UUID attemptId, boolean releasedWithoutCharge,
@@ -626,7 +637,8 @@ public class ProductGrantMaintenanceService {
 	}
 
 	private record GrantStatusRow(String state, Instant validFrom, Instant expiresAt,
-			int maxCalls, BigDecimal maxCostUsd, String budgetScope, String stateReason) {
+			int maxCalls, BigDecimal maxCostUsd, String budgetScope, String stateReason,
+			boolean ragAllowed) {
 	}
 
 	private record AttemptResolutionRow(UUID id, String usageState,

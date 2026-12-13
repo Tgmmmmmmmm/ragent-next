@@ -21,8 +21,18 @@ function chunk(sequence: number, text: string) {
   return `event: chunk\ndata: ${JSON.stringify({ runId, sequence, text })}\n\n`
 }
 
-function done(sequence: number, chunks: number) {
-  return `event: done\ndata: ${JSON.stringify({ runId, sequence, chunks })}\n\n`
+function done(sequence: number, chunks: number, citations: unknown[] = []) {
+  return `event: done\ndata: ${JSON.stringify({ runId, sequence, chunks, citations })}\n\n`
+}
+
+const citation = {
+  index: 1,
+  documentId: '11111111-1111-4111-8111-111111111111',
+  versionId: '22222222-2222-4222-8222-222222222222',
+  chunkId: '33333333-3333-4333-8333-333333333333',
+  filename: 'synthetic.md',
+  startOffset: 0,
+  endOffset: 12,
 }
 
 function streamOf(...parts: string[]): ReadableStream<Uint8Array> {
@@ -79,6 +89,29 @@ describe('consumeChatStream', () => {
       code: 'protocol_error',
       kind: 'unknown',
     })
+  })
+
+  it('validates citation identities, indexes and offsets fail-closed', async () => {
+    const invalidCitations = [
+      { ...citation, index: 0 },
+      { ...citation, index: 6 },
+      { ...citation, documentId: 'document-1' },
+      { ...citation, startOffset: -1 },
+      { ...citation, endOffset: 0 },
+      [citation, citation],
+    ]
+    for (const invalid of invalidCitations) {
+      await expect(
+        consumeChatStream(
+          streamOf(started(), chunk(2, 'Cited'), done(3, 1, invalid as unknown[])),
+          runId,
+          { onChunk: vi.fn(), onDone: vi.fn() },
+        ),
+      ).rejects.toMatchObject<Partial<ChatStreamError>>({
+        code: 'protocol_error',
+        kind: 'unknown',
+      })
+    }
   })
 
   it('rejects Run identity, sequence and chunk-count mismatches', async () => {
@@ -188,6 +221,34 @@ describe('consumeChatStream', () => {
     expect(bounded.endsWith('…')).toBe(true)
   })
 
+  it('preserves an unauthorized nonce response', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+      new Response(JSON.stringify({ code: 'unauthorized' }), {
+        status: 401,
+        headers: { 'Content-Type': 'application/problem+json' },
+      }),
+    )
+
+    await expect(
+      requestChat(
+        {
+          conversationId: '11111111-1111-4111-8111-111111111111',
+          runId,
+          newConversation: true,
+          message: 'Synthetic expired session',
+          confirmedMode: 'FAKE',
+          externalProviderConfirmed: false,
+          purpose: 'CHAT',
+        },
+        new AbortController().signal,
+        { onChunk: vi.fn(), onDone: vi.fn() },
+      ),
+    ).rejects.toMatchObject<Partial<ChatStreamError>>({
+      code: 'unauthorized',
+      kind: 'rejected',
+    })
+  })
+
   it('marks a POST network failure before Response as unknown', async () => {
     let postStarted = false
     vi.spyOn(globalThis, 'fetch')
@@ -225,6 +286,7 @@ describe('consumeChatStream', () => {
           message: 'Synthetic request',
           confirmedMode: 'FAKE',
           externalProviderConfirmed: false,
+          purpose: 'CHAT',
         },
         new AbortController().signal,
         {
@@ -276,6 +338,7 @@ describe('consumeChatStream', () => {
           message: 'Synthetic request',
           confirmedMode: 'FAKE',
           externalProviderConfirmed: false,
+          purpose: 'CHAT',
         },
         new AbortController().signal,
         { onChunk: vi.fn(), onDone: vi.fn() },
@@ -321,6 +384,7 @@ describe('consumeChatStream', () => {
           message: 'Synthetic request',
           confirmedMode: 'LIVE',
           externalProviderConfirmed: false,
+          purpose: 'CHAT',
         },
         new AbortController().signal,
         { onChunk: vi.fn(), onDone: vi.fn() },

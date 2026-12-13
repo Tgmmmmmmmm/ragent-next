@@ -23,6 +23,11 @@ type SourceView = {
   text: string
 }
 
+type KnowledgeWorkspaceProps = {
+  accountGeneration?: number
+  onUnauthorized?: (generation: number) => void
+}
+
 function friendlyError(caught: unknown): string {
   if (!(caught instanceof ApiError)) {
     return 'The knowledge request failed.'
@@ -71,7 +76,10 @@ function friendlyError(caught: unknown): string {
   }
 }
 
-export function KnowledgeWorkspace() {
+export function KnowledgeWorkspace({
+  accountGeneration = 0,
+  onUnauthorized,
+}: KnowledgeWorkspaceProps = {}) {
   const [bases, setBases] = useState<KnowledgeBase[]>([])
   const [activeId, setActiveId] = useState<string | null>(null)
   const [documents, setDocuments] = useState<KnowledgeDocument[]>([])
@@ -88,13 +96,29 @@ export function KnowledgeWorkspace() {
   const [replacingDocumentId, setReplacingDocumentId] = useState<string | null>(null)
   const requestRef = useRef(0)
   const documentsRequestRef = useRef(0)
+  const controllerRef = useRef<AbortController | null>(null)
   const fileInputRef = useRef<HTMLInputElement | null>(null)
   const replaceInputRef = useRef<HTMLInputElement | null>(null)
 
   const activeBase = bases.find((item) => item.id === activeId) ?? null
 
+  function handleRequestError(caught: unknown) {
+    if (caught instanceof ApiError && caught.status === 401 && onUnauthorized) {
+      onUnauthorized(accountGeneration)
+      return
+    }
+    setError(friendlyError(caught))
+  }
+
+  function requestSignal() {
+    return controllerRef.current?.signal ?? new AbortController().signal
+  }
+
   useEffect(() => {
+    const controller = new AbortController()
+    controllerRef.current = controller
     void loadBases()
+    return () => controller.abort()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
@@ -122,7 +146,7 @@ export function KnowledgeWorkspace() {
     requestRef.current = requestId
     setLoading(true)
     try {
-      const list = await requestKnowledgeBases(new AbortController().signal)
+      const list = await requestKnowledgeBases(requestSignal())
       if (requestRef.current !== requestId) {
         return
       }
@@ -142,7 +166,7 @@ export function KnowledgeWorkspace() {
       }
       setError('')
     } catch (caught) {
-      setError(friendlyError(caught))
+      handleRequestError(caught)
     } finally {
       if (requestRef.current === requestId) {
         setLoading(false)
@@ -156,7 +180,7 @@ export function KnowledgeWorkspace() {
     try {
       const list = await requestKnowledgeDocuments(
         knowledgeBaseId,
-        new AbortController().signal,
+        requestSignal(),
       )
       if (documentsRequestRef.current === requestId) {
         setDocuments(list)
@@ -168,7 +192,7 @@ export function KnowledgeWorkspace() {
       }
       setError('')
     } catch (caught) {
-      setError(friendlyError(caught))
+      handleRequestError(caught)
     }
   }
 
@@ -189,7 +213,7 @@ export function KnowledgeWorkspace() {
     try {
       const created = await requestCreateKnowledgeBase(
         newName.trim(),
-        new AbortController().signal,
+        requestSignal(),
       )
       setNewName('')
       setBases((current) => [created, ...current])
@@ -199,7 +223,7 @@ export function KnowledgeWorkspace() {
       setSearchHits([])
       setError('')
     } catch (caught) {
-      setError(friendlyError(caught))
+      handleRequestError(caught)
     } finally {
       setBusy(false)
     }
@@ -215,7 +239,7 @@ export function KnowledgeWorkspace() {
       const updated = await requestRenameKnowledgeBase(
         activeBase.id,
         renameValue.trim(),
-        new AbortController().signal,
+        requestSignal(),
       )
       setBases((current) =>
         current.map((item) => (item.id === updated.id ? updated : item)),
@@ -223,7 +247,7 @@ export function KnowledgeWorkspace() {
       setRenaming(false)
       setError('')
     } catch (caught) {
-      setError(friendlyError(caught))
+      handleRequestError(caught)
     } finally {
       setBusy(false)
     }
@@ -237,7 +261,7 @@ export function KnowledgeWorkspace() {
     try {
       await requestDeleteKnowledgeBase(
         knowledgeBaseId,
-        new AbortController().signal,
+        requestSignal(),
       )
       const remaining = bases.filter((item) => item.id !== knowledgeBaseId)
       setBases(remaining)
@@ -253,7 +277,7 @@ export function KnowledgeWorkspace() {
       }
       setError('')
     } catch (caught) {
-      setError(friendlyError(caught))
+      handleRequestError(caught)
     } finally {
       setBusy(false)
     }
@@ -268,7 +292,7 @@ export function KnowledgeWorkspace() {
       await requestUploadKnowledgeDocument(
         activeBase.id,
         file,
-        new AbortController().signal,
+        requestSignal(),
       )
       await loadDocuments(activeBase.id)
       setBases((current) =>
@@ -280,7 +304,7 @@ export function KnowledgeWorkspace() {
       )
       setError('')
     } catch (caught) {
-      setError(friendlyError(caught))
+      handleRequestError(caught)
     } finally {
       setBusy(false)
       if (fileInputRef.current !== null) {
@@ -299,12 +323,12 @@ export function KnowledgeWorkspace() {
         activeBase.id,
         replacingDocumentId,
         file,
-        new AbortController().signal,
+        requestSignal(),
       )
       await loadDocuments(activeBase.id)
       setError('')
     } catch (caught) {
-      setError(friendlyError(caught))
+      handleRequestError(caught)
     } finally {
       setBusy(false)
       setReplacingDocumentId(null)
@@ -323,12 +347,12 @@ export function KnowledgeWorkspace() {
       await requestRetryKnowledgeIngestion(
         activeBase.id,
         document.id,
-        new AbortController().signal,
+        requestSignal(),
       )
       await loadDocuments(activeBase.id)
       setError('')
     } catch (caught) {
-      setError(friendlyError(caught))
+      handleRequestError(caught)
     } finally {
       setBusy(false)
     }
@@ -345,12 +369,12 @@ export function KnowledgeWorkspace() {
         await requestKnowledgeSearch(
           activeBase.id,
           searchQuery.trim(),
-          new AbortController().signal,
+          requestSignal(),
         ),
       )
       setError('')
     } catch (caught) {
-      setError(friendlyError(caught))
+      handleRequestError(caught)
     } finally {
       setSearching(false)
     }
@@ -365,12 +389,12 @@ export function KnowledgeWorkspace() {
       const text = await requestKnowledgeSource(
         activeBase.id,
         document.id,
-        new AbortController().signal,
+        requestSignal(),
       )
       setSource({ documentId: document.id, filename: document.filename, text })
       setError('')
     } catch (caught) {
-      setError(friendlyError(caught))
+      handleRequestError(caught)
     } finally {
       setBusy(false)
     }
@@ -389,7 +413,7 @@ export function KnowledgeWorkspace() {
       await requestDeleteKnowledgeDocument(
         activeBase.id,
         document.id,
-        new AbortController().signal,
+        requestSignal(),
       )
       setDocuments((current) => current.filter((item) => item.id !== document.id))
       setBases((current) =>
@@ -404,7 +428,7 @@ export function KnowledgeWorkspace() {
       )
       setError('')
     } catch (caught) {
-      setError(friendlyError(caught))
+      handleRequestError(caught)
     } finally {
       setBusy(false)
     }

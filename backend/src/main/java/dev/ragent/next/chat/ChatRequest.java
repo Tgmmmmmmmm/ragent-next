@@ -15,15 +15,23 @@ public record ChatRequest(
 		@NotBlank String confirmedMode,
 		@NotNull
 		@JsonDeserialize(using = StrictBooleanDeserializer.class)
-		Boolean externalProviderConfirmed) {
+		Boolean externalProviderConfirmed,
+		String purpose,
+		UUID knowledgeBaseId) {
 
 	public ChatRequest(UUID conversationId, UUID runId, Boolean newConversation, String message) {
-		this(conversationId, runId, newConversation, message, null, "FAKE", false);
+		this(conversationId, runId, newConversation, message, null, "FAKE", false, null, null);
 	}
 
 	public ChatRequest(UUID conversationId, UUID runId, Boolean newConversation, String message,
 			String fixtureId) {
-		this(conversationId, runId, newConversation, message, fixtureId, "FAKE", false);
+		this(conversationId, runId, newConversation, message, fixtureId, "FAKE", false, null, null);
+	}
+
+	public ChatRequest(UUID conversationId, UUID runId, Boolean newConversation, String message,
+			String fixtureId, String confirmedMode, Boolean externalProviderConfirmed) {
+		this(conversationId, runId, newConversation, message, fixtureId, confirmedMode,
+				externalProviderConfirmed, null, null);
 	}
 
 	public boolean startsConversation() {

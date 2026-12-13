@@ -79,14 +79,24 @@ function event(name: string, data: unknown) {
   return encoder.encode(`event: ${name}\ndata: ${JSON.stringify(data)}\n\n`)
 }
 
-function completedStream(runId: string, text = 'Fake answer') {
+function completedStream(
+  runId: string,
+  text = 'Fake answer',
+  citations: unknown[] = [],
+) {
   return streamResponse(
     new ReadableStream<Uint8Array>({
       start(controller) {
         controller.enqueue(event('started', { runId, sequence: 1 }))
         controller.enqueue(event('chunk', { runId, sequence: 2, text }))
         controller.enqueue(
-          event('done', { runId, sequence: 3, chunks: 1, usage: { known: false } }),
+          event('done', {
+            runId,
+            sequence: 3,
+            chunks: 1,
+            usage: { known: false },
+            citations,
+          }),
         )
         controller.close()
       },
@@ -100,6 +110,8 @@ function conversations(...items: { id: string; title: string }[]) {
     items: items.map((item) => ({
       ...item,
       mode: 'FAKE',
+      purpose: 'CHAT',
+      knowledgeBaseId: null,
       createdAt: now,
       updatedAt: now,
     })),
@@ -114,7 +126,26 @@ function turns(
 ) {
   const now = '2026-12-10T00:00:00Z'
   return json({
-    items: items.map((item) => ({ ...item, createdAt: now })),
+    items: items.map((item) => ({
+      ...item,
+      createdAt: now,
+      citations: [],
+    })),
+    total: items.length,
+    page: 0,
+    size: 50,
+  })
+}
+
+function knowledgeBases(...items: { id: string; name: string }[]) {
+  const now = '2026-12-10T00:00:00Z'
+  return json({
+    items: items.map((item) => ({
+      ...item,
+      documentCount: 1,
+      createdAt: now,
+      updatedAt: now,
+    })),
     total: items.length,
     page: 0,
     size: 50,
@@ -138,6 +169,8 @@ function requestJson(init: RequestInit | undefined): {
   message: string
   confirmedMode: string
   externalProviderConfirmed: boolean
+  purpose: 'CHAT' | 'RAG'
+  knowledgeBaseId?: string
 } {
   return JSON.parse(String(init?.body)) as {
     conversationId: string
@@ -146,6 +179,8 @@ function requestJson(init: RequestInit | undefined): {
     message: string
     confirmedMode: string
     externalProviderConfirmed: boolean
+    purpose: 'CHAT' | 'RAG'
+    knowledgeBaseId?: string
   }
 }
 
@@ -604,6 +639,13 @@ describe('App', () => {
     expect(
       screen.getByText(/This message and the selected earlier successful turns/),
     ).toBeVisible()
+    expect(screen.queryByText(/retrieved original text/)).not.toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText('New conversation type'), {
+      target: { value: 'RAG' },
+    })
+    expect(
+      screen.getByText(/retrieved original text from the selected knowledge base/),
+    ).toBeVisible()
     expect(screen.queryByRole('checkbox')).not.toBeInTheDocument()
     expect(
       screen.getByText(/Each send requires the explicit/),
@@ -988,6 +1030,560 @@ describe('App', () => {
     expect(conversationPosts).toBe(1)
   })
 
+  it('does not apply a previous account conversation creation after login switch', async () => {
+    const created = deferred<Response>()
+    let conversationPosts = 0
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input)
+      if (url === '/api/auth/me') {
+        return json({ username: 'alice' })
+      }
+      if (url === '/api/auth/logout') {
+        return new Response(null, { status: 204 })
+      }
+      if (url === '/api/auth/login') {
+        return json({ username: 'bob' })
+      }
+      if (url === '/api/chat/nonce') {
+        return nonceResponse()
+      }
+      if (url === '/api/conversations?page=0&size=50') {
+        return conversations()
+      }
+      if (url === '/api/knowledge-bases?page=0&size=50') {
+        return knowledgeBases()
+      }
+      if (url === '/api/chat/status') {
+        return chatStatusResponse()
+      }
+      if (url === '/api/conversations' && init?.method === 'POST') {
+        conversationPosts += 1
+        return created.promise
+      }
+      throw new Error(`Unexpected request: ${url}`)
+    })
+
+    render(<App />)
+    await screen.findByText('Signed in as alice')
+    fireEvent.click(screen.getByRole('button', { name: 'New chat' }))
+    await waitFor(() => expect(conversationPosts).toBe(1))
+
+    fireEvent.click(screen.getByRole('button', { name: 'Sign out' }))
+    expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeVisible()
+    fireEvent.change(screen.getByLabelText('Username'), {
+      target: { value: 'bob' },
+    })
+    fireEvent.change(screen.getByLabelText('Password'), {
+      target: { value: 'synthetic-pass-456' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
+    await screen.findByText('Signed in as bob')
+
+    await act(async () => {
+      created.resolve(
+        json(
+          {
+            id: 'alice-private-draft',
+            title: 'alice private draft',
+            mode: 'FAKE',
+            purpose: 'CHAT',
+            knowledgeBaseId: null,
+            createdAt: '2026-12-10T00:00:00Z',
+            updatedAt: '2026-12-10T00:00:00Z',
+          },
+          201,
+        ),
+      )
+      await created.promise
+    })
+
+    expect(screen.queryByText('alice private draft')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'New chat' })).toBeEnabled()
+  })
+
+  it('does not apply a previous account conversation list after login switch', async () => {
+    const staleList = deferred<Response>()
+    let listCalls = 0
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input)
+      if (url === '/api/auth/me') {
+        return json({ username: 'bob' })
+      }
+      if (url === '/api/auth/logout') {
+        return new Response(null, { status: 204 })
+      }
+      if (url === '/api/auth/login') {
+        return json({ username: 'alice' })
+      }
+      if (url === '/api/conversations?page=0&size=50') {
+        listCalls += 1
+        return listCalls === 1
+          ? staleList.promise
+          : conversations()
+      }
+      if (url === '/api/chat/nonce') {
+        return nonceResponse()
+      }
+      if (url === '/api/knowledge-bases?page=0&size=50') {
+        return knowledgeBases()
+      }
+      if (url === '/api/chat/status') {
+        return chatStatusResponse()
+      }
+      throw new Error(`Unexpected request: ${url}`)
+    })
+
+    render(<App />)
+    await screen.findByText('Signed in as bob')
+    await waitFor(() => expect(listCalls).toBe(1))
+    fireEvent.click(screen.getByRole('button', { name: 'Sign out' }))
+    expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeVisible()
+    fireEvent.change(screen.getByLabelText('Username'), {
+      target: { value: 'alice' },
+    })
+    fireEvent.change(screen.getByLabelText('Password'), {
+      target: { value: 'synthetic-pass-678' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
+    await screen.findByText('Signed in as alice')
+
+    await act(async () => {
+      staleList.resolve(
+        conversations({ id: 'bob-private', title: 'bob private history' }),
+      )
+      await staleList.promise
+    })
+
+    expect(screen.queryByText('bob private history')).not.toBeInTheDocument()
+  })
+
+  it('does not let a previous account 401 sign out the current account', async () => {
+    const staleList = deferred<Response>()
+    let listCalls = 0
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input)
+      if (url === '/api/auth/me') {
+        return json({ username: 'bob' })
+      }
+      if (url === '/api/auth/logout') {
+        return new Response(null, { status: 204 })
+      }
+      if (url === '/api/auth/login') {
+        return json({ username: 'alice' })
+      }
+      if (url === '/api/conversations?page=0&size=50') {
+        listCalls += 1
+        return listCalls === 1 ? staleList.promise : conversations()
+      }
+      if (url === '/api/chat/nonce') {
+        return nonceResponse()
+      }
+      if (url === '/api/knowledge-bases?page=0&size=50') {
+        return knowledgeBases()
+      }
+      if (url === '/api/chat/status') {
+        return chatStatusResponse()
+      }
+      throw new Error(`Unexpected request: ${url}`)
+    })
+
+    render(<App />)
+    await screen.findByText('Signed in as bob')
+    await waitFor(() => expect(listCalls).toBe(1))
+    fireEvent.click(screen.getByRole('button', { name: 'Sign out' }))
+    expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeVisible()
+    fireEvent.change(screen.getByLabelText('Username'), {
+      target: { value: 'alice' },
+    })
+    fireEvent.change(screen.getByLabelText('Password'), {
+      target: { value: 'synthetic-pass-234' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
+    await screen.findByText('Signed in as alice')
+
+    await act(async () => {
+      staleList.resolve(problem(401, 'unauthorized'))
+      await staleList.promise
+    })
+
+    expect(screen.getByText('Signed in as alice')).toBeVisible()
+    expect(screen.getByRole('button', { name: 'New chat' })).toBeVisible()
+    expect(screen.queryByRole('heading', { name: 'Sign in' })).not.toBeInTheDocument()
+  })
+
+  it('allows only one logout request across rapid clicks', async () => {
+    const logoutResponse = deferred<Response>()
+    let logoutCalls = 0
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input)
+      if (url === '/api/auth/me') {
+        return json({ username: 'bob' })
+      }
+      if (url === '/api/auth/logout') {
+        logoutCalls += 1
+        return logoutResponse.promise
+      }
+      if (url === '/api/auth/login') {
+        return json({ username: 'alice' })
+      }
+      if (url === '/api/conversations?page=0&size=50') {
+        return conversations()
+      }
+      if (url === '/api/chat/nonce') {
+        return nonceResponse()
+      }
+      if (url === '/api/knowledge-bases?page=0&size=50') {
+        return knowledgeBases()
+      }
+      if (url === '/api/chat/status') {
+        return chatStatusResponse()
+      }
+      throw new Error(`Unexpected request: ${url}`)
+    })
+
+    render(<App />)
+    await screen.findByText('Signed in as bob')
+    const logout = screen.getByRole('button', { name: 'Sign out' })
+    fireEvent.click(logout)
+    fireEvent.click(logout)
+    await waitFor(() => expect(logoutCalls).toBe(1))
+    expect(screen.getByRole('button', { name: 'Signing out…' })).toBeDisabled()
+
+    await act(async () => {
+      logoutResponse.resolve(new Response(null, { status: 204 }))
+      await logoutResponse.promise
+    })
+    expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeVisible()
+    fireEvent.change(screen.getByLabelText('Username'), {
+      target: { value: 'alice' },
+    })
+    fireEvent.change(screen.getByLabelText('Password'), {
+      target: { value: 'synthetic-pass-456' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
+
+    expect(await screen.findByText('Signed in as alice')).toBeVisible()
+    expect(logoutCalls).toBe(1)
+  })
+
+  it('does not restore an old history error after a current-session 401', async () => {
+    let listCalls = 0
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input)
+      if (url === '/api/auth/me') {
+        return json({ username: 'bob' })
+      }
+      if (url === '/api/auth/login') {
+        return json({ username: 'alice' })
+      }
+      if (url === '/api/conversations?page=0&size=50') {
+        listCalls += 1
+        return listCalls === 1
+          ? conversations({ id: 'bob-conversation', title: 'Bob chat' })
+          : conversations()
+      }
+      if (url === '/api/conversations/bob-conversation/turns?page=0&size=50') {
+        return problem(401, 'unauthorized')
+      }
+      if (url === '/api/chat/nonce') {
+        return nonceResponse()
+      }
+      if (url === '/api/knowledge-bases?page=0&size=50') {
+        return knowledgeBases()
+      }
+      if (url === '/api/chat/status') {
+        return chatStatusResponse()
+      }
+      throw new Error(`Unexpected request: ${url}`)
+    })
+
+    render(<App />)
+    expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeVisible()
+    fireEvent.change(screen.getByLabelText('Username'), {
+      target: { value: 'alice' },
+    })
+    fireEvent.change(screen.getByLabelText('Password'), {
+      target: { value: 'synthetic-pass-567' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
+    await screen.findByText('Signed in as alice')
+
+    expect(
+      screen.queryByText('The conversation history could not be loaded.'),
+    ).not.toBeInTheDocument()
+    expect(screen.getByLabelText('Message')).toBeEnabled()
+  })
+
+  it('returns to sign in when the knowledge workspace receives a 401', async () => {
+    let knowledgeCalls = 0
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input)
+      if (url === '/api/auth/me') {
+        return json({ username: 'bob' })
+      }
+      if (url === '/api/conversations?page=0&size=50') {
+        return conversations()
+      }
+      if (url === '/api/knowledge-bases?page=0&size=50') {
+        knowledgeCalls += 1
+        return knowledgeCalls === 1
+          ? knowledgeBases()
+          : problem(401, 'unauthorized')
+      }
+      if (url === '/api/chat/nonce') {
+        return nonceResponse()
+      }
+      if (url === '/api/chat/status') {
+        return chatStatusResponse()
+      }
+      throw new Error(`Unexpected request: ${url}`)
+    })
+
+    render(<App />)
+    await screen.findByText('Signed in as bob')
+    await waitFor(() => expect(knowledgeCalls).toBe(1))
+    fireEvent.click(screen.getByRole('button', { name: 'Knowledge' }))
+
+    expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeVisible()
+  })
+
+  it('returns to sign in when a knowledge write nonce is unauthorized', async () => {
+    let nonceCalls = 0
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input)
+      if (url === '/api/auth/me') {
+        return json({ username: 'bob' })
+      }
+      if (url === '/api/conversations?page=0&size=50') {
+        return conversations()
+      }
+      if (url === '/api/knowledge-bases?page=0&size=50') {
+        return knowledgeBases()
+      }
+      if (url === '/api/chat/nonce') {
+        nonceCalls += 1
+        return nonceCalls === 1
+          ? nonceResponse()
+          : problem(401, 'unauthorized')
+      }
+      if (url === '/api/chat/status') {
+        return chatStatusResponse()
+      }
+      if (url === '/api/knowledge-bases' && init?.method === 'POST') {
+        throw new Error('The unauthorized nonce must stop the knowledge write')
+      }
+      throw new Error(`Unexpected request: ${url}`)
+    })
+
+    render(<App />)
+    await screen.findByText('Signed in as bob')
+    fireEvent.click(screen.getByRole('button', { name: 'Knowledge' }))
+    fireEvent.change(await screen.findByLabelText('New knowledge base'), {
+      target: { value: 'Expired session manual' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Create' }))
+
+    expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeVisible()
+  })
+
+  it('does not let a previous account knowledge 401 sign out the current account', async () => {
+    const staleKnowledge = deferred<Response>()
+    let knowledgeCalls = 0
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input)
+      if (url === '/api/auth/me') {
+        return json({ username: 'bob' })
+      }
+      if (url === '/api/auth/logout') {
+        return new Response(null, { status: 204 })
+      }
+      if (url === '/api/auth/login') {
+        return json({ username: 'alice' })
+      }
+      if (url === '/api/conversations?page=0&size=50') {
+        return conversations()
+      }
+      if (url === '/api/knowledge-bases?page=0&size=50') {
+        knowledgeCalls += 1
+        if (knowledgeCalls === 1) {
+          return knowledgeBases()
+        }
+        if (knowledgeCalls === 2) {
+          return staleKnowledge.promise
+        }
+        return knowledgeBases()
+      }
+      if (url === '/api/chat/nonce') {
+        return nonceResponse()
+      }
+      if (url === '/api/chat/status') {
+        return chatStatusResponse()
+      }
+      throw new Error(`Unexpected request: ${url}`)
+    })
+
+    render(<App />)
+    await screen.findByText('Signed in as bob')
+    fireEvent.click(screen.getByRole('button', { name: 'Knowledge' }))
+    await waitFor(() => expect(knowledgeCalls).toBe(2))
+    fireEvent.click(screen.getByRole('button', { name: 'Sign out' }))
+    expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeVisible()
+    fireEvent.change(screen.getByLabelText('Username'), {
+      target: { value: 'alice' },
+    })
+    fireEvent.change(screen.getByLabelText('Password'), {
+      target: { value: 'synthetic-pass-678' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
+    await screen.findByText('Signed in as alice')
+
+    await act(async () => {
+      staleKnowledge.resolve(problem(401, 'unauthorized'))
+      await staleKnowledge.promise
+    })
+
+    expect(screen.getByText('Signed in as alice')).toBeVisible()
+    expect(screen.queryByRole('heading', { name: 'Sign in' })).not.toBeInTheDocument()
+  })
+
+  it('does not apply previous account history after login switch', async () => {
+    const staleHistory = deferred<Response>()
+    let historyCalls = 0
+    let listCalls = 0
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input)
+      if (url === '/api/auth/me') {
+        return json({ username: 'bob' })
+      }
+      if (url === '/api/auth/logout') {
+        return new Response(null, { status: 204 })
+      }
+      if (url === '/api/auth/login') {
+        return json({ username: 'alice' })
+      }
+      if (url === '/api/conversations?page=0&size=50') {
+        listCalls += 1
+        return listCalls === 1
+          ? conversations({ id: 'bob-conversation', title: 'Bob chat' })
+          : conversations({ id: 'alice-conversation', title: 'Alice chat' })
+      }
+      if (url === '/api/conversations/bob-conversation/turns?page=0&size=50') {
+        historyCalls += 1
+        return staleHistory.promise
+      }
+      if (url === '/api/conversations/alice-conversation/turns?page=0&size=50') {
+        return turns({
+          sequence: 1,
+          userMessage: 'Synthetic Alice question',
+          assistantMessage: 'Alice saved answer',
+        })
+      }
+      if (url === '/api/chat/nonce') {
+        return nonceResponse()
+      }
+      if (url === '/api/knowledge-bases?page=0&size=50') {
+        return knowledgeBases()
+      }
+      if (url === '/api/chat/status') {
+        return chatStatusResponse()
+      }
+      throw new Error(`Unexpected request: ${url}`)
+    })
+
+    render(<App />)
+    await waitFor(() => expect(historyCalls).toBe(1))
+    fireEvent.click(screen.getByRole('button', { name: 'Sign out' }))
+    expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeVisible()
+    fireEvent.change(screen.getByLabelText('Username'), {
+      target: { value: 'alice' },
+    })
+    fireEvent.change(screen.getByLabelText('Password'), {
+      target: { value: 'synthetic-pass-901' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
+    expect(await screen.findByText('Alice saved answer')).toBeVisible()
+
+    await act(async () => {
+      staleHistory.resolve(
+        turns({
+          sequence: 1,
+          userMessage: 'Synthetic Bob question',
+          assistantMessage: 'Bob private answer',
+        }),
+      )
+      await staleHistory.promise
+    })
+
+    expect(screen.getByText('Alice saved answer')).toBeVisible()
+    expect(screen.queryByText('Bob private answer')).not.toBeInTheDocument()
+  })
+
+  it('clears account loading and draft state after login switch', async () => {
+    const firstList = deferred<Response>()
+    const staleHistory = deferred<Response>()
+    let listCalls = 0
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input)
+      if (url === '/api/auth/me') {
+        return json({ username: 'bob' })
+      }
+      if (url === '/api/auth/logout') {
+        return new Response(null, { status: 204 })
+      }
+      if (url === '/api/auth/login') {
+        return json({ username: 'alice' })
+      }
+      if (url === '/api/conversations?page=0&size=50') {
+        listCalls += 1
+        return listCalls === 1
+          ? firstList.promise
+          : conversations()
+      }
+      if (url === '/api/conversations/bob-conversation/turns?page=0&size=50') {
+        return staleHistory.promise
+      }
+      if (url === '/api/chat/nonce') {
+        return nonceResponse()
+      }
+      if (url === '/api/knowledge-bases?page=0&size=50') {
+        return knowledgeBases()
+      }
+      if (url === '/api/chat/status') {
+        return chatStatusResponse()
+      }
+      throw new Error(`Unexpected request: ${url}`)
+    })
+
+    render(<App />)
+    const message = await screen.findByLabelText('Message')
+    fireEvent.change(message, { target: { value: 'bob unsent draft' } })
+    await waitFor(() => expect(listCalls).toBe(1))
+    await act(async () => {
+      firstList.resolve(
+        conversations({ id: 'bob-conversation', title: 'Bob chat' }),
+      )
+      await firstList.promise
+    })
+    expect(
+      await screen.findByText('Loading conversation history…'),
+    ).toBeVisible()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Sign out' }))
+    expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeVisible()
+    fireEvent.change(screen.getByLabelText('Username'), {
+      target: { value: 'alice' },
+    })
+    fireEvent.change(screen.getByLabelText('Password'), {
+      target: { value: 'synthetic-pass-345' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
+    await screen.findByText('Signed in as alice')
+
+    expect(screen.queryByText('Loading conversation history…')).not.toBeInTheDocument()
+    expect(screen.getByLabelText('Message')).toHaveValue('')
+    expect(screen.getByLabelText('Message')).toBeEnabled()
+  })
+
   it('releases the first-submit lock after creation failure and cancellation', async () => {
     let conversationPosts = 0
     let chatPosts = 0
@@ -1108,6 +1704,95 @@ describe('App', () => {
       expect(screen.getByLabelText('Model status')).toHaveTextContent(
         'Authorization: unknown (stale)',
       ),
+    )
+  })
+
+  it('creates RAG conversations with their knowledge base and renders server citations', async () => {
+    let createBody: { purpose: string; knowledgeBaseId: string } | undefined
+    let chatBody: ReturnType<typeof requestJson> | undefined
+    const citation = {
+      index: 2,
+      documentId: '44444444-4444-4444-8444-444444444444',
+      versionId: '55555555-5555-4555-8555-555555555555',
+      chunkId: '66666666-6666-4666-8666-666666666666',
+      filename: 'refund.md',
+      startOffset: 0,
+      endOffset: 42,
+    }
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input)
+      if (url === '/api/auth/me') {
+        return json({ username: 'alice' })
+      }
+      if (url === '/api/chat/nonce') {
+        return nonceResponse()
+      }
+      if (url === '/api/conversations?page=0&size=50') {
+        return conversations()
+      }
+      if (url === '/api/knowledge-bases?page=0&size=50') {
+        return knowledgeBases({ id: 'knowledge-1', name: 'Policies' })
+      }
+      if (url === '/api/chat/status') {
+        return chatStatusResponse()
+      }
+      if (url === '/api/conversations' && init?.method === 'POST') {
+        createBody = JSON.parse(String(init.body)) as typeof createBody
+        return json(
+          {
+            id: 'rag-conversation',
+            title: 'New chat',
+            mode: 'FAKE',
+            purpose: 'RAG',
+            knowledgeBaseId: 'knowledge-1',
+            createdAt: '2026-12-10T00:00:00Z',
+            updatedAt: '2026-12-10T00:00:00Z',
+          },
+          201,
+        )
+      }
+      if (url === '/api/chat' && init?.method === 'POST') {
+        chatBody = requestJson(init)
+        return completedStream(
+          chatBody.runId,
+          'Refund answer [2].',
+          [citation],
+        )
+      }
+      throw new Error(`Unexpected request: ${url}`)
+    })
+
+    render(<App />)
+    fireEvent.change(await screen.findByLabelText('New conversation type'), {
+      target: { value: 'RAG' },
+    })
+    await screen.findByRole('option', { name: 'Policies' })
+    fireEvent.change(screen.getByLabelText('Knowledge base'), {
+      target: { value: 'knowledge-1' },
+    })
+    fireEvent.change(screen.getByLabelText('Message'), {
+      target: { value: 'When do synthetic refunds arrive?' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }))
+
+    await waitFor(() =>
+      expect(screen.getByTestId('chat-status')).toHaveTextContent('Complete'),
+    )
+    expect(createBody).toEqual({
+      purpose: 'RAG',
+      knowledgeBaseId: 'knowledge-1',
+    })
+    expect(chatBody).toEqual(
+      expect.objectContaining({
+        purpose: 'RAG',
+        knowledgeBaseId: 'knowledge-1',
+      }),
+    )
+    expect(screen.getByLabelText('Answer sources')).toHaveTextContent(
+      '[2] refund.md at characters 0–42',
+    )
+    expect(screen.getByLabelText('Answer sources')).not.toHaveTextContent(
+      '1. [2]',
     )
   })
 })

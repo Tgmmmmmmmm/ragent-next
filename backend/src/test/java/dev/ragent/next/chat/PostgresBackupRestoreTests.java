@@ -86,7 +86,7 @@ class PostgresBackupRestoreTests {
 			.validate();
 		assertThat(jdbc.sql("select version from flyway_schema_history where success order by installed_rank desc limit 1")
 			.query(String.class)
-			.single()).isEqualTo("7");
+			.single()).isEqualTo("8");
 		assertThat(jdbc.sql("""
 				select count(*) from pg_extension where extname = 'vector'
 				""").query(Integer.class).single()).isEqualTo(1);

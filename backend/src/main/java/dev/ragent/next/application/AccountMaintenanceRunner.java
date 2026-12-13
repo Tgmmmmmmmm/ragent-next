@@ -137,7 +137,8 @@ public class AccountMaintenanceRunner implements ApplicationRunner {
 						requiredInt(properties.maxInputTokens(), "max-input-tokens"),
 						requiredInt(properties.maxOutputTokens(), "max-output-tokens"),
 						requiredInt(properties.deadlineMs(), "deadline-ms"),
-						requiredDecimal(properties.maxCostUsd(), "max-cost-usd")));
+						requiredDecimal(properties.maxCostUsd(), "max-cost-usd"),
+						requiredBoolean(properties.ragAllowed(), "rag-allowed")));
 			}
 			case "product-grant-status" -> {
 				return productGrants.status(required(properties.grantKey(), "grant-key"));
@@ -219,6 +220,13 @@ public class AccountMaintenanceRunner implements ApplicationRunner {
 	}
 
 	private BigDecimal requiredDecimal(BigDecimal value, String name) {
+		if (value == null) {
+			throw new IllegalArgumentException(name + " is required");
+		}
+		return value;
+	}
+
+	private boolean requiredBoolean(Boolean value, String name) {
 		if (value == null) {
 			throw new IllegalArgumentException(name + " is required");
 		}

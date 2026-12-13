@@ -1,7 +1,9 @@
 # F-15 Ollama Embedding 技术准入记录
 
-状态：`IN_PROGRESS / NOT_MERGED / NOT_DEPLOYED`。本记录绑定 F-15 候选分支，最终结果以精确
-head 的实际测试、CI 和增量独立审查为准。
+状态：`DONE / MERGED / NOT_DEPLOYED`。PR #37 已以 squash merge 合并到 main
+`4c96f62ca457fb776d5d95148808dc426ee8160b`；最终 Head `1d4ce938660b9538744cddc3974a1e7df46ffdaf`
+的 CI `49020371835` 为 6/6 PASS，独立增量复审无阻断。源分支
+`f-15/ingestion-retrieval` 保留用于回退。
 
 ## 候选身份
 

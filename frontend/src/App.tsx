@@ -13,6 +13,7 @@ import {
   requestChat,
   requestCancel,
   type ChatNonce,
+  type ChatCitation,
   type ChatCancelStatus,
   type ChatUsage,
 } from './chat/chatStream'
@@ -27,10 +28,13 @@ import {
   requestLogin,
   requestLogout,
   requestMe,
+  requestKnowledgeBases,
   requestRenameConversation,
   requestTurns,
   type ConversationSummary,
+  type KnowledgeBase,
   type RuntimeStatus,
+  type TurnCitation,
   type TurnRecord,
 } from './api'
 
@@ -65,6 +69,7 @@ type DisplayMessage = {
   text: string
   state?: MessageState
   usage?: ChatUsage
+  citations?: Array<ChatCitation | TurnCitation>
 }
 
 type AuthState = 'checking' | 'anonymous' | 'authenticated'
@@ -139,18 +144,21 @@ function messagesFromTurns(turns: TurnRecord[]): DisplayMessage[] {
       role: 'assistant' as const,
       text: turn.assistantMessage,
       state: 'complete' as const,
+      citations: turn.citations,
     },
   ])
 }
 
 function App({ streamTimeoutMs = 15_000 }: AppProps) {
   const [auth, setAuth] = useState<AuthState>('checking')
+  const [accountGeneration, setAccountGeneration] = useState(0)
   const [view, setView] = useState<'chat' | 'knowledge'>('chat')
   const [username, setUsername] = useState('')
   const [loginUsername, setLoginUsername] = useState('')
   const [loginPassword, setLoginPassword] = useState('')
   const [loginError, setLoginError] = useState('')
   const [loggingIn, setLoggingIn] = useState(false)
+  const [loggingOut, setLoggingOut] = useState(false)
   const [runtime, setRuntime] = useState<ChatNonce | null>(null)
   const [runtimeState, setRuntimeState] = useState<
     'loading' | 'ready' | 'error'
@@ -162,6 +170,10 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
   const [renaming, setRenaming] = useState(false)
   const [renameValue, setRenameValue] = useState('')
   const [conversations, setConversations] = useState<ConversationSummary[]>([])
+  const [creatingConversation, setCreatingConversation] = useState(false)
+  const [knowledgeBases, setKnowledgeBases] = useState<KnowledgeBase[]>([])
+  const [newPurpose, setNewPurpose] = useState<'CHAT' | 'RAG'>('CHAT')
+  const [newKnowledgeBaseId, setNewKnowledgeBaseId] = useState('')
   const [activeConversationId, setActiveConversationId] = useState<string | null>(null)
   const [loadingHistory, setLoadingHistory] = useState(false)
   const [message, setMessage] = useState('')
@@ -170,9 +182,11 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
   const [error, setError] = useState('')
   const activeRunRef = useRef<string | null>(null)
   const submitInFlightRef = useRef(false)
+  const logoutControllerRef = useRef<AbortController | null>(null)
   const cancelRequestedRunRef = useRef<string | null>(null)
   const cancelOutcomeRef = useRef<CancelOutcomeState | null>(null)
   const controllerRef = useRef<AbortController | null>(null)
+  const accountControllerRef = useRef<AbortController | null>(null)
   const createConversationControllerRef = useRef<AbortController | null>(null)
   const timeoutRef = useRef<number | null>(null)
   const activeConversationRef = useRef<string | null>(null)
@@ -181,6 +195,8 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
   const historyRequestRef = useRef(0)
   const runtimeRequestRef = useRef(0)
   const modelStatusRequestRef = useRef(0)
+  const knowledgeBasesRequestRef = useRef(0)
+  const authGenerationRef = useRef(0)
   const mountedRef = useRef(true)
   const isBusy = status === 'streaming' || status === 'stopping'
   const messageLength = Array.from(message).length
@@ -196,12 +212,73 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
           : 'Mode unavailable'
   const activeConversation =
     conversations.find((item) => item.id === activeConversationId) ?? null
+  const selectedPurpose = activeConversation
+    ? activeConversation.purpose === 'RAG'
+      ? 'RAG'
+      : 'CHAT'
+    : newPurpose
+  const selectedKnowledgeBaseId = activeConversation
+    ? activeConversation.purpose === 'RAG'
+      ? (activeConversation.knowledgeBaseId ?? '')
+      : ''
+    : newKnowledgeBaseId
   const liveReady =
     runtimeState === 'ready' &&
     mode !== null &&
     (mode !== 'LIVE' ||
       (modelStatusState === 'current' &&
         modelStatus?.authorizationState === 'ACTIVE'))
+
+  function isCurrentAccount(generation: number) {
+    return mountedRef.current && authGenerationRef.current === generation
+  }
+
+  function beginAccountSession() {
+    authGenerationRef.current++
+    setAccountGeneration(authGenerationRef.current)
+    accountControllerRef.current?.abort()
+    const controller = new AbortController()
+    accountControllerRef.current = controller
+    return controller.signal
+  }
+
+  function invalidateAccountSession() {
+    authGenerationRef.current++
+    setAccountGeneration(authGenerationRef.current)
+    accountControllerRef.current?.abort()
+    accountControllerRef.current = null
+    controllerRef.current?.abort()
+    controllerRef.current = null
+    logoutControllerRef.current?.abort()
+    logoutControllerRef.current = null
+    createConversationControllerRef.current?.abort()
+    createConversationControllerRef.current = null
+    historyRequestRef.current++
+    modelStatusRequestRef.current++
+    knowledgeBasesRequestRef.current++
+    activeRunRef.current = null
+    submitInFlightRef.current = false
+    clearKnowledgeBases()
+    setAuth('anonymous')
+    setUsername('')
+    setLoginUsername('')
+    setLoginPassword('')
+    setConversations([])
+    setActiveConversationId(null)
+    activeConversationRef.current = null
+    setMessages([])
+    setModelStatus(null)
+    setModelStatusState('stale')
+    setCreatingConversation(false)
+    setLoggingOut(false)
+    setLoadingHistory(false)
+    setMessage('')
+    setRenaming(false)
+    setRenameValue('')
+    setNewPurpose('CHAT')
+    setStatus('idle')
+    setError('')
+  }
 
   useEffect(() => {
     const controller = new AbortController()
@@ -239,16 +316,17 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
     requestMe(controller.signal)
       .then((me) => {
         if (me === null) {
-          setAuth('anonymous')
+          invalidateAccountSession()
           return
         }
+        const signal = beginAccountSession()
         setUsername(me.username)
         setAuth('authenticated')
-        void bootstrap(me.username, controller.signal).catch(handleAuthFailure)
+        void bootstrap(me.username, signal)
       })
       .catch((caught) => {
         if (!(caught instanceof DOMException && caught.name === 'AbortError')) {
-          setAuth('anonymous')
+          invalidateAccountSession()
         }
       })
     return () => controller.abort()
@@ -261,7 +339,10 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
       mountedRef.current = false
       runtimeRequestRef.current++
       modelStatusRequestRef.current++
+      knowledgeBasesRequestRef.current++
       controllerRef.current?.abort()
+      accountControllerRef.current?.abort()
+      logoutControllerRef.current?.abort()
       createConversationControllerRef.current?.abort()
       if (timeoutRef.current !== null) {
         window.clearTimeout(timeoutRef.current)
@@ -290,6 +371,7 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
     const refresh = () => {
       void loadRuntime()
       void refreshModelStatus()
+      void refreshKnowledgeBases()
     }
     window.addEventListener('focus', refresh)
     return () => window.removeEventListener('focus', refresh)
@@ -297,48 +379,124 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
   }, [auth])
 
   async function bootstrap(name: string, signal: AbortSignal) {
-    const list = await requestConversations(signal)
-    setConversations(list)
-    await refreshModelStatus(signal)
-    if (list.length > 0) {
-      await selectConversation(list[0].id, signal)
-    } else {
-      activeConversationRef.current = null
-      setActiveConversationId(null)
-      setMessages([])
-      setStatus('idle')
+    const generation = authGenerationRef.current
+    try {
+      const list = await requestConversations(signal)
+      if (!isCurrentAccount(generation) || signal.aborted) {
+        return
+      }
+      setConversations(list)
+      void refreshKnowledgeBases(signal, generation)
+      await refreshModelStatus(signal, generation)
+      if (!isCurrentAccount(generation) || signal.aborted) {
+        return
+      }
+      if (list.length > 0) {
+        await selectConversation(list[0].id, signal, generation)
+      } else {
+        activeConversationRef.current = null
+        setActiveConversationId(null)
+        setMessages([])
+        setStatus('idle')
+      }
+      if (isCurrentAccount(generation) && !signal.aborted) {
+        setUsername(name)
+      }
+    } catch (caught) {
+      if (
+        isCurrentAccount(generation) &&
+        !signal.aborted &&
+        !(caught instanceof DOMException && caught.name === 'AbortError')
+      ) {
+        handleAuthFailure(caught)
+      }
     }
-    setUsername(name)
+  }
+
+  async function refreshKnowledgeBases(
+    signal = accountControllerRef.current?.signal ?? new AbortController().signal,
+    generation = authGenerationRef.current,
+  ) {
+    const requestId = knowledgeBasesRequestRef.current + 1
+    knowledgeBasesRequestRef.current = requestId
+    try {
+      const bases = await requestKnowledgeBases(signal)
+      if (
+        !isCurrentAccount(generation) ||
+        knowledgeBasesRequestRef.current !== requestId
+      ) {
+        return
+      }
+      setKnowledgeBases(bases)
+      setNewKnowledgeBaseId((current) =>
+        current !== '' && bases.some((base) => base.id === current)
+          ? current
+          : (bases[0]?.id ?? ''),
+      )
+    } catch (caught) {
+      if (
+        isCurrentAccount(generation) &&
+        knowledgeBasesRequestRef.current === requestId &&
+        !(caught instanceof DOMException && caught.name === 'AbortError')
+      ) {
+        handleAuthFailure(caught)
+      }
+    }
+  }
+
+  function clearKnowledgeBases() {
+    knowledgeBasesRequestRef.current++
+    setKnowledgeBases([])
+    setNewKnowledgeBaseId('')
   }
 
   async function refreshConversations() {
+    const generation = authGenerationRef.current
+    const signal =
+      accountControllerRef.current?.signal ?? new AbortController().signal
     try {
-      setConversations(await requestConversations(new AbortController().signal))
+      const list = await requestConversations(signal)
+      if (isCurrentAccount(generation) && !signal.aborted) {
+        setConversations(list)
+      }
     } catch (caught) {
-      handleAuthFailure(caught)
+      if (
+        isCurrentAccount(generation) &&
+        !(caught instanceof DOMException && caught.name === 'AbortError')
+      ) {
+        handleAuthFailure(caught)
+      }
     }
   }
 
-  async function refreshModelStatus(signal = new AbortController().signal) {
+  async function refreshModelStatus(
+    signal = accountControllerRef.current?.signal ?? new AbortController().signal,
+    generation = authGenerationRef.current,
+  ) {
     const requestId = modelStatusRequestRef.current + 1
     modelStatusRequestRef.current = requestId
     setModelStatusState('checking')
     try {
       const next = await requestChatStatus(signal)
-      if (!mountedRef.current || modelStatusRequestRef.current !== requestId) {
+      if (
+        !isCurrentAccount(generation) ||
+        modelStatusRequestRef.current !== requestId
+      ) {
         return
       }
       setModelStatus(next)
       setModelStatusState('current')
     } catch (caught) {
       if (
-        !mountedRef.current ||
+        !isCurrentAccount(generation) ||
         modelStatusRequestRef.current !== requestId ||
         (caught instanceof DOMException && caught.name === 'AbortError')
       ) {
         return
       }
-      handleAuthFailure(caught)
+      if (handleAuthFailure(caught)) {
+        return
+      }
       setModelStatus(null)
       setModelStatusState('stale')
     }
@@ -346,19 +504,28 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
 
   function handleAuthFailure(caught: unknown) {
     if (caught instanceof ApiError && caught.status === 401) {
-      setAuth('anonymous')
-      setUsername('')
-      setConversations([])
-      setActiveConversationId(null)
-      activeConversationRef.current = null
-      setMessages([])
-      setModelStatus(null)
-      setModelStatusState('stale')
+      invalidateAccountSession()
+      return true
+    }
+    return false
+  }
+
+  function handleKnowledgeUnauthorized(generation: number) {
+    if (authGenerationRef.current === generation) {
+      invalidateAccountSession()
     }
   }
 
-  async function selectConversation(id: string, signal?: AbortSignal) {
+  async function selectConversation(
+    id: string,
+    signal = accountControllerRef.current?.signal ??
+      new AbortController().signal,
+    generation = authGenerationRef.current,
+  ) {
     if (isBusy) {
+      return
+    }
+    if (!isCurrentAccount(generation)) {
       return
     }
     const requestId = historyRequestRef.current + 1
@@ -370,12 +537,20 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
     setError('')
     setStatus('idle')
     try {
-      const turns = await requestTurns(id, signal ?? new AbortController().signal)
-      if (historyRequestRef.current === requestId) {
+      const turns = await requestTurns(id, signal)
+      if (
+        isCurrentAccount(generation) &&
+        historyRequestRef.current === requestId
+      ) {
         setMessages(messagesFromTurns(turns))
       }
     } catch (caught) {
-      handleAuthFailure(caught)
+      if (!isCurrentAccount(generation)) {
+        return
+      }
+      if (handleAuthFailure(caught)) {
+        return
+      }
       if (caught instanceof ApiError && caught.status === 404) {
         setMessages([])
         await refreshConversations()
@@ -383,7 +558,10 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
         setError('The conversation history could not be loaded.')
       }
     } finally {
-      if (historyRequestRef.current === requestId) {
+      if (
+        isCurrentAccount(generation) &&
+        historyRequestRef.current === requestId
+      ) {
         setLoadingHistory(false)
       }
     }
@@ -399,10 +577,12 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
     const controller = new AbortController()
     try {
       const me = await requestLogin(loginUsername.trim(), loginPassword, controller.signal)
+      const signal = beginAccountSession()
+      clearKnowledgeBases()
       setLoginPassword('')
       setAuth('authenticated')
       setUsername(me.username)
-      await bootstrap(me.username, new AbortController().signal)
+      await bootstrap(me.username, signal)
     } catch (caught) {
       if (caught instanceof ApiError) {
         setLoginError(
@@ -419,24 +599,25 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
   }
 
   async function logout() {
+    if (logoutControllerRef.current !== null) {
+      return
+    }
+    const controller = new AbortController()
+    logoutControllerRef.current = controller
+    setLoggingOut(true)
+    const generation = authGenerationRef.current
     try {
-      await requestLogout(new AbortController().signal)
+      await requestLogout(controller.signal)
     } catch {
       // The local session is treated as closed even if the response is lost.
     }
-    controllerRef.current?.abort()
-    setAuth('anonymous')
-    setUsername('')
-    setLoginUsername('')
-    setLoginPassword('')
-    setConversations([])
-    setActiveConversationId(null)
-    activeConversationRef.current = null
-    setMessages([])
-    setModelStatus(null)
-    setModelStatusState('stale')
-    setStatus('idle')
-    setError('')
+    if (authGenerationRef.current === generation) {
+      invalidateAccountSession()
+    }
+    if (logoutControllerRef.current === controller) {
+      logoutControllerRef.current = null
+      setLoggingOut(false)
+    }
   }
 
   function updateMessage(value: string) {
@@ -472,6 +653,7 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
     if (
       submittedMessage.length === 0 ||
       submitInFlightRef.current ||
+      creatingConversation ||
       isBusy ||
       activeRunRef.current !== null ||
       runtimeState !== 'ready' ||
@@ -481,25 +663,45 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
       return
     }
     submitInFlightRef.current = true
+    const authGeneration = authGenerationRef.current
     try {
       const confirmedMode = mode
       let conversationId = activeConversationRef.current
       if (conversationId === null) {
         const createController = new AbortController()
         createConversationControllerRef.current = createController
+        setCreatingConversation(true)
         try {
-          const created = await requestCreateConversation(createController.signal)
+          const created = await requestCreateConversation(
+            createController.signal,
+            newPurpose,
+            newPurpose === 'RAG' ? newKnowledgeBaseId : null,
+          )
+          if (
+            !mountedRef.current ||
+            authGenerationRef.current !== authGeneration
+          ) {
+            return
+          }
           conversationId = created.id
           activeConversationRef.current = created.id
           setActiveConversationId(created.id)
           setConversations((current) => [created, ...current])
         } catch (caught) {
-          handleAuthFailure(caught)
-          setError('A new conversation could not be created.')
+          if (
+            authGenerationRef.current === authGeneration &&
+            !(caught instanceof DOMException && caught.name === 'AbortError')
+          ) {
+            if (handleAuthFailure(caught)) {
+              return
+            }
+            setError('A new conversation could not be created.')
+          }
           return
         } finally {
           if (createConversationControllerRef.current === createController) {
             createConversationControllerRef.current = null
+            setCreatingConversation(false)
           }
         }
       }
@@ -545,6 +747,10 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
           message: submittedMessage,
           confirmedMode,
           externalProviderConfirmed: confirmedMode === 'LIVE',
+          purpose: selectedPurpose,
+          ...(selectedPurpose === 'RAG' && selectedKnowledgeBaseId
+            ? { knowledgeBaseId: selectedKnowledgeBaseId }
+            : {}),
         },
         controller.signal,
         {
@@ -573,7 +779,7 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
               ),
             )
           },
-          onDone: (usage) => {
+          onDone: (usage, citations) => {
             const cancelOutcome = cancelOutcomeRef.current
             if (
               cancelOutcome?.runId === runId &&
@@ -581,7 +787,7 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
             ) {
               return
             }
-            updateAssistant(runId, { state: 'complete', usage })
+            updateAssistant(runId, { state: 'complete', usage, citations })
             if (activeRunRef.current === runId) {
               setStatus('complete')
             }
@@ -599,21 +805,18 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
         },
       )
     } catch (caught) {
+      if (
+        authGenerationRef.current !== authGeneration ||
+        activeRunRef.current !== runId
+      ) {
+        return
+      }
       if (caught instanceof ChatStreamError && caught.code === 'unauthorized') {
-        setAuth('anonymous')
-        setUsername('')
-        setConversations([])
-        setActiveConversationId(null)
-        activeConversationRef.current = null
-        setMessages([])
-        setStatus('idle')
+        invalidateAccountSession()
         return
       }
       if (caught instanceof ApiError && caught.status === 401) {
         handleAuthFailure(caught)
-        return
-      }
-      if (activeRunRef.current !== runId) {
         return
       }
       const cancelOutcome =
@@ -722,6 +925,7 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
     ) {
       return
     }
+    const authGeneration = authGenerationRef.current
     cancelRequestedRunRef.current = runId
     setError('')
     setStatus('stopping')
@@ -746,18 +950,17 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
         setError('Completion won the Stop race; waiting for the final output.')
       }
     } catch (caught) {
-      if (caught instanceof ChatStreamError && caught.code === 'unauthorized') {
-        setAuth('anonymous')
-        setUsername('')
-        setConversations([])
-        setActiveConversationId(null)
-        activeConversationRef.current = null
-        setMessages([])
-        setStatus('idle')
+      if (
+        authGenerationRef.current !== authGeneration ||
+        activeRunRef.current !== runId
+      ) {
         return
       }
-      handleAuthFailure(caught)
-      if (activeRunRef.current !== runId) {
+      if (caught instanceof ChatStreamError && caught.code === 'unauthorized') {
+        invalidateAccountSession()
+        return
+      }
+      if (handleAuthFailure(caught)) {
         return
       }
       cancelOutcomeRef.current = { runId, outcome: 'UNKNOWN' }
@@ -771,9 +974,10 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
   }
 
   async function newChat() {
-    if (isBusy || submitInFlightRef.current) {
+    if (isBusy || creatingConversation || submitInFlightRef.current) {
       return
     }
+    setCreatingConversation(true)
     controllerRef.current?.abort()
     controllerRef.current = null
     activeRunRef.current = null
@@ -781,8 +985,18 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
     setRenaming(false)
     autoScrollRef.current = true
     setStatus('idle')
+    const createController = new AbortController()
+    const authGeneration = authGenerationRef.current
+    createConversationControllerRef.current = createController
     try {
-      const created = await requestCreateConversation(new AbortController().signal)
+      const created = await requestCreateConversation(
+        createController.signal,
+        newPurpose,
+        newPurpose === 'RAG' ? newKnowledgeBaseId : null,
+      )
+      if (!mountedRef.current || authGenerationRef.current !== authGeneration) {
+        return
+      }
       setConversations((current) => [created, ...current])
       setActiveConversationId(created.id)
       activeConversationRef.current = created.id
@@ -791,8 +1005,20 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
       setMessage('')
       setLoadingHistory(false)
     } catch (caught) {
-      handleAuthFailure(caught)
-      setError('A new conversation could not be created.')
+      if (
+        authGenerationRef.current === authGeneration &&
+        !(caught instanceof DOMException && caught.name === 'AbortError')
+      ) {
+        if (handleAuthFailure(caught)) {
+          return
+        }
+        setError('A new conversation could not be created.')
+      }
+    } finally {
+      if (createConversationControllerRef.current === createController) {
+        createConversationControllerRef.current = null
+        setCreatingConversation(false)
+      }
     }
   }
 
@@ -800,16 +1026,19 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
     if (isBusy) {
       return
     }
+    const generation = authGenerationRef.current
+    const signal =
+      accountControllerRef.current?.signal ?? new AbortController().signal
     try {
-      await requestDeleteConversation(
-        conversationId,
-        new AbortController().signal,
-      )
+      await requestDeleteConversation(conversationId, signal)
+      if (!isCurrentAccount(generation)) {
+        return
+      }
       const remaining = conversations.filter((item) => item.id !== conversationId)
       setConversations(remaining)
       if (activeConversationRef.current === conversationId) {
         if (remaining.length > 0) {
-          await selectConversation(remaining[0].id)
+          await selectConversation(remaining[0].id, signal, generation)
         } else {
           setActiveConversationId(null)
           activeConversationRef.current = null
@@ -818,8 +1047,15 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
         }
       }
     } catch (caught) {
-      handleAuthFailure(caught)
-      setError('The conversation could not be deleted.')
+      if (
+        isCurrentAccount(generation) &&
+        !(caught instanceof DOMException && caught.name === 'AbortError')
+      ) {
+        if (handleAuthFailure(caught)) {
+          return
+        }
+        setError('The conversation could not be deleted.')
+      }
     }
   }
 
@@ -836,20 +1072,33 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
     if (activeConversation === null || renameValue.trim() === '') {
       return
     }
+    const generation = authGenerationRef.current
+    const signal =
+      accountControllerRef.current?.signal ?? new AbortController().signal
     try {
       const updated = await requestRenameConversation(
         activeConversation.id,
         renameValue.trim(),
-        new AbortController().signal,
+        signal,
       )
+      if (!isCurrentAccount(generation)) {
+        return
+      }
       setConversations((current) =>
         current.map((item) => (item.id === updated.id ? updated : item)),
       )
       setRenaming(false)
       setError('')
     } catch (caught) {
-      handleAuthFailure(caught)
-      setError('The conversation title could not be updated.')
+      if (
+        isCurrentAccount(generation) &&
+        !(caught instanceof DOMException && caught.name === 'AbortError')
+      ) {
+        if (handleAuthFailure(caught)) {
+          return
+        }
+        setError('The conversation title could not be updated.')
+      }
     }
   }
 
@@ -926,7 +1175,10 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
             type="button"
             className={view === 'chat' ? 'workspace-tab active' : 'workspace-tab'}
             aria-pressed={view === 'chat'}
-            onClick={() => setView('chat')}
+            onClick={() => {
+              setView('chat')
+              void refreshKnowledgeBases()
+            }}
           >
             Chat
           </button>
@@ -941,11 +1193,49 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
         </nav>
         {view === 'chat' ? (
           <>
+        <div className="new-chat-options">
+          <label htmlFor="new-purpose">New conversation type</label>
+          <select
+            id="new-purpose"
+            value={newPurpose}
+            onChange={(event) => setNewPurpose(event.target.value as 'CHAT' | 'RAG')}
+            disabled={isBusy || creatingConversation}
+          >
+            <option value="CHAT">Chat</option>
+            <option value="RAG">Knowledge Q&amp;A</option>
+          </select>
+          {newPurpose === 'RAG' && (
+            <>
+              <label htmlFor="new-knowledge-base">Knowledge base</label>
+              <select
+                id="new-knowledge-base"
+                value={newKnowledgeBaseId}
+                onChange={(event) => setNewKnowledgeBaseId(event.target.value)}
+                disabled={isBusy || creatingConversation || knowledgeBases.length === 0}
+                required
+              >
+                {knowledgeBases.length === 0 ? (
+                  <option value="">Create a knowledge base first</option>
+                ) : (
+                  knowledgeBases.map((base) => (
+                    <option key={base.id} value={base.id}>
+                      {base.name}
+                    </option>
+                  ))
+                )}
+              </select>
+            </>
+          )}
+        </div>
         <button
           type="button"
           className="new-chat-button"
           onClick={() => void newChat()}
-          disabled={isBusy}
+          disabled={
+            isBusy ||
+            creatingConversation ||
+            (newPurpose === 'RAG' && newKnowledgeBaseId === '')
+          }
         >
           New chat
         </button>
@@ -963,6 +1253,7 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
                 disabled={isBusy}
               >
                 <span>{conversation.title}</span>
+                <small>{conversation.purpose === 'RAG' ? 'Knowledge Q&A' : 'Chat'}</small>
               </button>
               <button
                 type="button"
@@ -990,14 +1281,22 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
               ? ' Synthetic data only.'
               : ' Non-sensitive text only; messages and selected history are sent externally.'}
           </p>
-          <button type="button" className="secondary-button" onClick={() => void logout()}>
-            Sign out
+          <button
+            type="button"
+            className="secondary-button"
+            onClick={() => void logout()}
+            disabled={loggingOut}
+          >
+            {loggingOut ? 'Signing out…' : 'Sign out'}
           </button>
         </div>
       </aside>
 
       {view === 'knowledge' ? (
-        <KnowledgeWorkspace />
+        <KnowledgeWorkspace
+          accountGeneration={accountGeneration}
+          onUnauthorized={handleKnowledgeUnauthorized}
+        />
       ) : (
       <section className="chat-panel" aria-label={`${modeLabel} Chat`}>
         <header className="page-header">
@@ -1102,6 +1401,12 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
               to {runtime?.provider ?? 'the configured Provider'}. Do not submit
               sensitive information, private documents, or real business records.
               Keyword filtering cannot reliably identify every sensitive input.
+              {selectedPurpose === 'RAG' && (
+                <>
+                  {' '}The retrieved original text from the selected knowledge base
+                  will also be sent to the Provider.
+                </>
+              )}
             </p>
             {modelStatus && modelStatus.authorizationState !== 'ACTIVE' && (
               <p className="error-message" role="alert">
@@ -1171,6 +1476,26 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
                         : 'Usage: N/A (unknown)'}
                     </span>
                   )}
+                {item.role === 'assistant' &&
+                  item.state === 'complete' &&
+                  item.citations &&
+                  item.citations.length > 0 && (
+                    <ul className="citation-list" aria-label="Answer sources">
+                      {item.citations.map((citation) => (
+                        <li key={`${citation.index}-${citation.chunkId}`}>
+                          [{citation.index}] {citation.filename} at characters{' '}
+                          {citation.startOffset}–{citation.endOffset}
+                          {'deleted' in citation && citation.deleted
+                            ? ' · source deleted'
+                            : ''}
+                          {'historicalVersion' in citation &&
+                          citation.historicalVersion
+                            ? ' · historical version'
+                            : ''}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
               </article>
             ))}
             </div>
@@ -1185,7 +1510,7 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
             onChange={(event) => updateMessage(event.target.value)}
             placeholder="Try: Summarize the purpose of this project"
             rows={4}
-            disabled={isBusy || loadingHistory}
+            disabled={isBusy || creatingConversation || loadingHistory}
           />
           <div className="form-footer">
             <span className="character-count">
@@ -1208,6 +1533,7 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
                 data-testid="send-button"
                 disabled={
                   isBusy ||
+                  creatingConversation ||
                   loadingHistory ||
                   message.trim() === '' ||
                   !liveReady

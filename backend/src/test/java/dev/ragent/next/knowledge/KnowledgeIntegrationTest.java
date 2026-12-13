@@ -45,7 +45,7 @@ abstract class KnowledgeIntegrationTest extends PostgresIntegrationTest {
 		}
 		jdbc.sql("""
 				truncate table knowledge_chunk, knowledge_document_version, knowledge_document, knowledge_base,
-					model_attempt, chat_turn, chat_run, conversation
+					model_attempt, chat_turn_citation, chat_turn, chat_run, conversation
 				""").update();
 		jdbc.sql("delete from account where username like 'knowledge-%'").update();
 	}

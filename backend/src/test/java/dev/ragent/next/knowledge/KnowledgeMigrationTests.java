@@ -23,7 +23,7 @@ class KnowledgeMigrationTests {
 	}
 
 	@Test
-	void migratesV1ThroughV6ForwardToV7WithPgvectorAndChunks() {
+	void migratesV1ThroughV6ForwardToV8WithPgvectorAndRagChat() {
 		String url = PostgresTestSupport.createIsolatedDatabase("knowledge_migration");
 		DriverManagerDataSource dataSource = new DriverManagerDataSource(url,
 				PostgresTestSupport.username(), PostgresTestSupport.password());
@@ -97,16 +97,44 @@ class KnowledgeMigrationTests {
 			.param("content", content)
 			.param("now", now)
 			.update();
+		UUID legacyGrantId = UUID.randomUUID();
+		String legacyGrantLabel = "synthetic-legacy";
+		jdbc.sql("""
+				insert into live_grant
+					(id, grant_key, environment, provider, model, data_policy, state,
+						valid_from, expires_at, max_calls, max_input_tokens_per_call,
+						max_output_tokens_per_call, max_cost_usd, input_usd_per_token,
+						output_usd_per_token, deadline_ms, budget_scope, rate_source,
+						rate_verified_on, cache_hit_input_usd_per_token,
+						cache_miss_input_usd_per_token, created_at, updated_at)
+				values (:id, :grantKey, 'PRODUCT', 'api.deepseek.com', 'deepseek-flash',
+					'PRODUCT_NON_SENSITIVE', 'ACTIVE', :now, :expiresAt, 2, 32768, 4096,
+					1.00, 0.0000003, 0.0000012, 120000, 'product-global',
+					'synthetic-migration-rate', CURRENT_DATE, 0.000000006, 0.0000003,
+					:now, :now)
+				""")
+			.param("id", legacyGrantId)
+			.param("grantKey", legacyGrantLabel)
+			.param("now", now)
+			.param("expiresAt", Timestamp.from(Instant.now().plusSeconds(3600)))
+			.update();
 
 		Flyway.configure()
 			.dataSource(dataSource)
 			.locations("classpath:db/migration")
 			.load()
 			.migrate();
-		assertThat(latestVersion(jdbc)).isEqualTo("7");
+		assertThat(latestVersion(jdbc)).isEqualTo("8");
 		assertThat(jdbc.sql("select to_regclass('public.knowledge_chunk') is not null")
 			.query(Boolean.class)
 			.single()).isTrue();
+		assertThat(jdbc.sql("""
+				select count(*) from information_schema.columns
+				where table_schema = 'public' and table_name = 'chat_turn_citation'
+					and column_name = 'evidence_text'
+				""")
+			.query(Long.class)
+			.single()).isZero();
 		assertThat(jdbc.sql("select to_regclass('public.knowledge_base') is not null")
 			.query(Boolean.class)
 			.single()).isTrue();
@@ -128,6 +156,12 @@ class KnowledgeMigrationTests {
 		assertThat(jdbc.sql("select count(*) from knowledge_chunk")
 			.query(Long.class)
 			.single()).isZero();
+		assertThat(jdbc.sql("""
+				select rag_allowed from live_grant where id = :id
+				""")
+			.param("id", legacyGrantId)
+			.query(Boolean.class)
+			.single()).isFalse();
 	}
 
 	private static String latestVersion(JdbcClient jdbc) {
