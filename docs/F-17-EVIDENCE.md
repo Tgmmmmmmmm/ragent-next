@@ -1,13 +1,13 @@
 # F-17 Basic RAG Release — 本地链路与检索质量证据
 
-状态：`LOCAL_CANDIDATE_EVIDENCE / FINAL_EVAL_AUTOMATED_FAIL / FOLLOW_UP_CONFIG_ONLY /
-NOT_RELEASED`。本记录绑定 F-17 代码
-候选 `e7ec31dd2b4d1fad632e156b76f11e7c2fce4945`，不构成合并、版本验收、发布或部署
-结论。最终测试镜像已以 SHA `e7ec31dd...`、tree `8cfe24d3...` 构建并从镜像内读回
-身份，镜像 manifest-list ID 为
+状态：`LOCAL_CANDIDATE_EVIDENCE / FINAL_EVAL_AUTOMATED_FAIL / FORMAL_RAG_CANDIDATE /
+NOT_RELEASED`。本记录绑定 F-17 正式算法候选
+`66bb82f70a8e5a6dd7e13a105ec5b27450c046ac`、tree
+`8ea3e7720ba9a711d3742e13d4479bbf2f8a931f`，不构成合并、版本验收、发布或部署结论。
+旧测试镜像 `e7ec31dd...` / tree `8cfe24d3...` 及其 manifest-list ID
 `sha256:2716c48bbd479c8b5671418cf0f08c4bc32747164b95738bdcb1013949cf5b84`，config
-digest 为
-`sha256:848e5fabafbfb27ec7989ffefca8cc54a3e3156432760a44cc8f4f5df212e46b`。
+digest `sha256:848e5fabafbfb27ec7989ffefca8cc54a3e3156432760a44cc8f4f5df212e46b`
+只作为历史证据保留，不覆盖本次正式算法变更。
 分支为 `f-17/basic-rag-release`，基线为 `origin/main`
 `0c241b439281da7baebd38a2d05d4477733e2fd7`。
 
@@ -69,6 +69,52 @@ Gate 对 8 个样本均返回空证据。
 typecheck 与生产构建 PASS。RAG 查询在创建 Run 前限制为 2,000 Unicode code points，
 nonce 向前端公开同一上限，UI 按会话用途切换计数和提交保护；普通 Chat 仍沿用 8,000
 上限。
+
+## EXP-07/08/09 与正式算法选择（2026-12-14）
+
+三组实验使用同一 24 个本地合成开发问题；不包含已封存最终 40 问，且未产生新的最终集结果。
+
+| 方案 | Any-Hit@5 | All-Evidence@5 | 跨文档全部证据 | 引用集合匹配 | 实际调用 |
+|---|---:|---:|---:|---:|---:|
+| EXP-07 全部 Top-5 | 17/17 | 17/17 | 8/8 | 22/24 | 24 |
+| EXP-08 score≥0.5 | 17/17 | 16/17 | 7/8 | 20/24 | 22 |
+| EXP-09 新 Prompt + 全部 Top-5 | 17/17 | 17/17 | 8/8 | 21/24 | 24 |
+
+EXP-08 的 `0.5` 阈值会过滤掉互补的 `d06` tomato 证据，并使两个无答案问题在调用前直接
+拒绝；它没有优于 EXP-07。EXP-09 虽保持全部检索证据，但引用集合匹配从 `22/24` 降至
+`21/24`，并新增证据冲突，未解决 `d07` 的错误事实与 `x03` 的冲突；因此不采用 EXP-09。
+
+正式候选采用 EXP-07：
+
+- `KnowledgeRagRetriever` 仅将授权范围内精确 Top-5 映射为 `RagEvidence`，不执行词汇
+  覆盖率、固定相似度或二次相关性过滤；仅无检索结果时返回空证据。
+- Embedding、Chunk、pgvector、Top-K、ACL、有效版本重检、引用校验、空证据程序拒答及
+  Live 可靠性合同不变。
+- 无答案问题只要存在合法 Top-5 就会进入模型；模型可能拒答，即使程序拒答统计为 0，
+  不应把模型拒答误记为 Gate 拒答。
+- 合成 Eval 后续报告必须记录候选和 Gate 后证据的文档/版本/Chunk 身份、rank、score、
+  Any-Hit、All-Evidence 与 MRR；旧首次 Live 报告只记录 Gate 后证据数量，不能补写为身份证据。
+
+EXP-07/08 的 48 条回答已完成 AI 初步分类但未人工批准：28 条可回答支持、14 条有效拒答、
+6 条部分支持；其中事实错误 2、漏答 1、证据冲突 3、引用不支持 2、引用集合差异 6。失败
+明细保留在未提交的实验产物中，不转写为版本 PASS。
+
+正式候选的无云端回归结果：
+
+| 集合 | 检索 | 生成 | Any-Hit@5 | All-Evidence@5 | MRR@5 | 无答案空证据 |
+|---|---|---|---:|---:|---:|---:|
+| observed 40 | 真实 Ollama + pgvector | Stub | 32/32 | 32/32 | 0.963542 | 0/8 |
+| calibration 8 | 真实 Ollama + pgvector | Stub | 4/4 | 4/4 | 1.000000 | 0/4 |
+
+这两组证明 EXP-07 的检索/证据身份与排序路径；生成答案为 Stub，不证明真实模型的语义
+正确性、拒答能力或对证据内指令的抵抗。空证据程序拒答另由空知识库集成测试验证。定向
+单元与集成回归为 `37/37` 与 `26/26` PASS，覆盖互补证据、空证据、跨账户、删除/撤权、
+Grant 撤销及证据内指令位置边界；指令负例只证明应用把该文本放入 user/evidence 载荷，
+不冒充真实模型安全效果。
+
+本轮脱敏证据文件未提交到 Git，保留在工作区供复核：observed JSON SHA-256
+`809ce8aa3f4b4dde85dc7c17a218efacc5b33c334faf15b28cc0143b27767098`，calibration
+JSON SHA-256 `18af0a822039bdb11e9e524d52d47adbf809353417b55ce5057a1a9a02652657`。
 
 ## 最终 40 问准备（2026-12-13）
 
