@@ -1,0 +1,7 @@
+[INFO] Running dev.ragent.next.knowledge.FinalRagEvaluationAcceptanceTests
+2026-12-13T18:13:06.389Z WARN 157 --- [ledge-ingestion] d.r.n.k.KnowledgeIngestionService : Keeping version 6d984cda-cad9-42fe-89cd-0900c8f750d6 as PROCESSING because Ollama exit was not confirmed
+java.lang.AssertionError: Knowledge document did not become READY within 120 seconds
+    at dev.ragent.next.knowledge.FinalRagEvaluationAcceptanceTests.awaitReady(FinalRagEvaluationAcceptanceTests.java:948)
+    at dev.ragent.next.knowledge.FinalRagEvaluationAcceptanceTests.executesTheSealedFinalSetOnceAndWritesTheResult(FinalRagEvaluationAcceptanceTests.java:178)
+[INFO] Tests run: 1, Failures: 1, Errors: 0, Skipped: 0
+[INFO] BUILD FAILURE
