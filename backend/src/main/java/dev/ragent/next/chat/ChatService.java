@@ -83,8 +83,6 @@ public class ChatService implements ExecutionDrain {
 	private SseEmitter startAdmitted(AccountPrincipal account, ChatRequest request) {
 		ChatModelClient.DispatchProfile profile = modelClient.dispatchProfile();
 		requireModeConfirmation(request, profile);
-		String message = normalize(request.message());
-		String admittedMessage = modelClient.prepareMessage(request, message);
 		ChatPurpose purpose = ChatPurpose.parse(request.purpose());
 		UUID knowledgeBaseId = request.knowledgeBaseId();
 		if (purpose == ChatPurpose.CHAT && knowledgeBaseId != null) {
@@ -94,6 +92,10 @@ public class ChatService implements ExecutionDrain {
 		if (purpose == ChatPurpose.RAG && ragRetriever == null) {
 			throw ChatApiException.badRequest("rag_unavailable", "RAG retrieval is unavailable.");
 		}
+		int maxInputCodePoints = purpose == ChatPurpose.RAG
+				? ragRetriever.maxQueryCodePoints() : properties.maxInputCodePoints();
+		String message = normalize(request.message(), maxInputCodePoints);
+		String admittedMessage = modelClient.prepareMessage(request, message);
 		ChatStore.AcceptedRun acceptedRun = withExecutionPermit(
 				() -> store.accept(account.id(), account.sessionVersion(), request.conversationId(),
 						request.runId(), request.startsConversation(), admittedMessage,
@@ -296,15 +298,15 @@ public class ChatService implements ExecutionDrain {
 		return drained;
 	}
 
-	private String normalize(String rawMessage) {
+	private String normalize(String rawMessage, int maxInputCodePoints) {
 		if (rawMessage == null || rawMessage.isBlank()) {
 			throw ChatApiException.badRequest("invalid_message", "Message must not be blank.");
 		}
 		String message = rawMessage.strip();
 		int length = message.codePointCount(0, message.length());
-		if (length > properties.maxInputCodePoints()) {
+		if (length > maxInputCodePoints) {
 			throw ChatApiException.badRequest("invalid_message",
-					"Message must be at most " + properties.maxInputCodePoints() + " Unicode characters.");
+					"Message must be at most " + maxInputCodePoints + " Unicode characters.");
 		}
 		return message;
 	}

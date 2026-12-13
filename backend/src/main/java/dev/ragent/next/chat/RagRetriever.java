@@ -8,4 +8,6 @@ public interface RagRetriever {
 
 	List<RagEvidence> retrieve(UUID accountId, UUID knowledgeBaseId, String query, int limit,
 			Duration timeout);
+
+	int maxQueryCodePoints();
 }

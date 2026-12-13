@@ -13,7 +13,7 @@ public class KnowledgeSearchService {
 
 	private static final int DEFAULT_LIMIT = 5;
 	private static final int MAX_LIMIT = 5;
-	private static final int MAX_QUERY_CODE_POINTS = 2000;
+	public static final int MAX_QUERY_CODE_POINTS = 2000;
 
 	private final JdbcClient jdbc;
 	private final KnowledgeEmbeddingClient embeddings;

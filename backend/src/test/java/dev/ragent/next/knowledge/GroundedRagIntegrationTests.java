@@ -124,6 +124,42 @@ class GroundedRagIntegrationTests extends KnowledgeIntegrationTest {
 			.single()).isZero();
 	}
 
+	@Test
+	void appliesTheRetrievalQueryLengthLimitBeforeCreatingARun() throws Exception {
+		UUID accountId = createAccount("knowledge-rag-length");
+		UUID knowledgeBaseId = knowledge.create(accountId, "RAG length library").id();
+		KnowledgeTestSupport.LoginResult login = KnowledgeTestSupport.login(mockMvc,
+				objectMapper, "knowledge-rag-length", PASSWORD);
+		KnowledgeTestSupport.CsrfProof csrf = KnowledgeTestSupport.nonce(mockMvc,
+				objectMapper, login.session());
+		UUID conversationId = createRagConversation(login, csrf, knowledgeBaseId);
+		UUID runId = UUID.randomUUID();
+
+		MvcResult rejected = mockMvc.perform(post("/api/chat")
+				.header(HttpHeaders.HOST, KnowledgeTestSupport.HOST)
+				.header(HttpHeaders.ORIGIN, KnowledgeTestSupport.ORIGIN)
+				.header(KnowledgeTestSupport.CSRF_HEADER, csrf.token())
+				.cookie(csrf.cookie())
+				.session(login.session())
+				.contentType(MediaType.APPLICATION_JSON)
+				.content(objectMapper.writeValueAsString(Map.of(
+						"conversationId", conversationId,
+						"runId", runId,
+						"newConversation", false,
+						"message", "a".repeat(KnowledgeSearchService.MAX_QUERY_CODE_POINTS + 1),
+						"confirmedMode", "FAKE",
+						"externalProviderConfirmed", false,
+						"purpose", "RAG"))))
+			.andExpect(status().isBadRequest())
+			.andReturn();
+		assertThat(json(rejected).path("code").asText()).isEqualTo("invalid_message");
+
+		assertThat(jdbc.sql("select count(*) from chat_run where id = :runId")
+			.param("runId", runId)
+			.query(Long.class)
+			.single()).isZero();
+	}
+
 	private UUID createRagConversation(KnowledgeTestSupport.LoginResult login,
 			KnowledgeTestSupport.CsrfProof csrf, UUID knowledgeBaseId) throws Exception {
 		MvcResult created = mockMvc.perform(post("/api/conversations")
