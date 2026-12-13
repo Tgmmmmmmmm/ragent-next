@@ -161,6 +161,20 @@ class OllamaKnowledgeEmbeddingClientTests {
 			.hasMessageContaining("before exit was confirmed");
 	}
 
+	@Test
+	void usesTheIngestionDeadlineBeyondTheQueryTimeout() {
+		responseDelayMillis = 300;
+		responseBody = response("qwen3-embedding:0.6b", 1);
+		OllamaKnowledgeEmbeddingClient client = client(Duration.ofMillis(100));
+
+		KnowledgeEmbeddingClient.EmbeddingResult result = client.embed(
+				List.of("Synthetic delayed cold start"),
+				Instant.now().plusSeconds(2));
+
+		assertThat(result.vectors()).hasSize(1);
+		assertThat(result.vectors().getFirst()).hasSize(1024);
+	}
+
 	private OllamaKnowledgeEmbeddingClient client() {
 		return client(Duration.ofSeconds(5));
 	}

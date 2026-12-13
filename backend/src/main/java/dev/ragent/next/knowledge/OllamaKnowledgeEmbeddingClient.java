@@ -72,7 +72,7 @@ final class OllamaKnowledgeEmbeddingClient implements KnowledgeEmbeddingClient {
 		if (remaining.isNegative() || remaining.isZero()) {
 			throw new IllegalStateException("Ollama embedding deadline was exceeded");
 		}
-		return remaining.compareTo(timeout) < 0 ? remaining : timeout;
+		return remaining;
 	}
 
 	@Override

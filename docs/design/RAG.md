@@ -143,7 +143,9 @@ Top-K，不引入 ANN。Fake Embedding 用于确定性测试，真实本地 Embe
 保存正文及原文位置；正文与 Embedding 输入关系明确，不重复保存无必要文本。检索限定当前
 账户、指定知识库、有效版本，精确 Top-K 返回授权范围内全部合法 Chunk，并原序形成
 Evidence；产品流程不再施加词汇覆盖率、固定相似度或二次相关性 Gate。仅当检索结果为空时
-没有 Evidence。摄取与查询共用有界推理容量。
+没有 Evidence。摄取与查询共用有界推理容量。查询保持单次 30 秒 timeout；摄取批次使用
+既有 120 秒总 deadline 的剩余时间，不再被查询 timeout 提前截断。传输结果仍不确定时
+保持 fail-closed。
 
 ## D6 固定 RAG Workflow
 

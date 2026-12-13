@@ -217,6 +217,32 @@ V2 与 V1、observed 40 问及 calibration 8 问通过文档 ID、文件名、�
 精确候选的独立只读审查在建评前为 `GO`。该审查只确认执行器与 43 Attempt 预检合同，
 不替代本次实际失败后的质量结论，也不构成人工事实或版本验收。
 
+### V2 摄取故障修复（2026-12-14）
+
+根因是摄取总 deadline 与查询单次 timeout 的合同冲突：Worker 传入既有 120 秒摄取
+deadline，但 `OllamaKnowledgeEmbeddingClient` 又将每个 batch 的 HTTP timeout 强制截断
+为 30 秒。V2 run1 的首个摄取在约 30 秒处因传输超时被保守分类为
+`inference_unavailable`；共享推理 Gate 保持封闭，Worker 正常退出并释放队列槽，版本按
+合同保留 `PROCESSING`，但不自动重试，因此 120 秒轮询只能看到持续 `PROCESSING`。
+
+最小修复仅让显式传入的操作 deadline 成为请求 timeout：摄取可在其 120 秒总预算内完成
+多批真实推理；查询路径仍通过共享 Gate 的既有 30 秒预算，不延长查询 SLA。Embedding
+模型、Chunk、Top-K、EXP-07 检索算法、Prompt、ACL 与预算均未改变。
+
+真实 CPU-only Ollama + PG17/pgvector 使用独立 `Juniper Observatory` 合成文档复现：
+
+- 冷模型首个 4-Chunk `/api/embed` 实际 `36.22s`，第二 batch `7.50s`；完整 5-Chunk
+  文档 READY 用时 `44.2s`，随后容量探针成功，证明 Worker/共享槽已释放；
+- 注入 PG Chunk 写入失败时，真实 Embedding 完成后版本终态为 `FAILED`，随后容量探针
+  成功；独立 uncertain transport 负例仍保持 `PROCESSING` 并封闭推理容量，重启恢复将其
+  标为 `ingestion_interrupted`；
+- Ollama 日志在每个成功响应后显示 `all slots are idle`；测试结束正常停止容器，
+  `Ollama` 状态 `exited`、`ExitCode=0`、`OOMKilled=false`。这不证明在途超时的推理已
+  实际退出，RAG-09 继续保持非 PASS。
+
+真实摄取回归 `2/2`，客户端、容量、失败恢复与 uncertain 定向套件 `17/17` PASS。此次
+没有真实云端调用、没有重跑冻结 V2 问答、没有调整预算或评测集。
+
 ### LiveGrant 与费用准备
 
 原持久 PRODUCT grant `deepseek-flash-stub` 已在唯一一次最终 Eval 结束后不可逆撤销，
