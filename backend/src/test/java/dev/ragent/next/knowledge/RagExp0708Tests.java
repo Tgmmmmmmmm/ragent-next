@@ -313,7 +313,7 @@ class RagExp0708Tests {
 						allEvidence++;
 					}
 					reciprocalRank += item.path("mrrContribution").asDouble();
-					if (item.path("category").asText().equals("cross_document")) {
+					if (item.path("expectedDocumentIds").size() > 1) {
 						cross++;
 						if (item.path("allEvidence").asBoolean()) {
 							crossAll++;

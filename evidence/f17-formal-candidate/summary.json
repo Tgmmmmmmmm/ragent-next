@@ -2,7 +2,6 @@
   "schemaVersion": 1,
   "base": "46c4a0d4bac457d1fb5a5a630f0905a90ec45a29",
   "formalCodeCandidate": "66bb82f70a8e5a6dd7e13a105ec5b27450c046ac",
-  "documentationHead": "64f6bc12bc14501b55baeb4788bb7294bdf5f8e0",
   "status": "FORMAL_CANDIDATE_TESTED_NO_CLOUD",
   "separates": {
     "retrieval": "REAL_LOCAL_OLLAMA_PGVECTOR",
@@ -22,8 +21,10 @@
       "evidence-instruction payload boundary",
       "citation rejection"
     ],
-    "unitLog": "e71dffef570f2731c9c3b36fef5586dc3a3a9f5de591706230d2369b5d9c23c3",
-    "integrationLog": "2bef5923d02859dad449ae13b8b48e490956baf522c6d7640d915e43fc33d1ef"
+    "unitLog": "unit-tests.txt",
+    "unitLogSha256": "e71dffef570f2731c9c3b36fef5586dc3a3a9f5de591706230d2369b5d9c23c3",
+    "integrationLog": "integration-tests.txt",
+    "integrationLogSha256": "2bef5923d02859dad449ae13b8b48e490956baf522c6d7640d915e43fc33d1ef"
   },
   "observed": {
     "anyHitAt5": "32/32",

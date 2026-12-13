@@ -14,7 +14,7 @@
     "storedGateAfterMetrics": "NOT_CAPTURED",
     "storedGateEvidence": "count only",
     "derivedPostGateHitDiagnostic": "17/32",
-    "derivedPostGateMrr": "NOT_CAPTURED (lower bound 18/32, exact rank identities absent)",
+    "derivedPostGateMrr": "NOT_CAPTURED",
     "contradictionConclusion": "No contradiction: 1.0 is Gate-before; 17/32 is a post-hoc diagnostic from citations/refusals, not a stored rank metric."
   },
   "codeReferences": {
