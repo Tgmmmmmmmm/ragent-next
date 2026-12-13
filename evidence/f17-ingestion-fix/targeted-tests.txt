@@ -12,8 +12,18 @@ Classes: OllamaKnowledgeEmbeddingClientTests, KnowledgeInferenceGateTests,
 KnowledgeInferenceUncertainTests, KnowledgeIngestionIntegrationTests,
 KnowledgeCapacityReservationTests, KnowledgeIngestionExecutorCapacityTests
 
+Run 4 (query timeout boundary):
+Tests run: 9, Failures: 0, Errors: 0, Skipped: 0
+Classes: OllamaKnowledgeEmbeddingClientTests, KnowledgeSearchServiceTimeoutTests
+
+Run 5 (Spring/PG search deadline and ingestion context):
+Tests run: 8, Failures: 0, Errors: 0, Skipped: 0
+Classes: KnowledgeIngestionIntegrationTests, KnowledgeRagRetrieverTests,
+KnowledgeSearchServiceTimeoutTests
+
 Coverage:
 - explicit ingestion deadline longer than query timeout
+- explicit query deadlines above 30s are bounded to the embedding timeout
 - default query timeout remains uncertain/fail-closed
 - real cold Ollama full READY ingestion
 - real Ollama + PostgreSQL activation failure reaches FAILED

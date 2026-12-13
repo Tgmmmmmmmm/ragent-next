@@ -242,7 +242,9 @@ deadline，但 `OllamaKnowledgeEmbeddingClient` 又将每个 batch 的 HTTP time
 
 真实摄取回归 `2/2`，客户端、容量、失败恢复与 uncertain 定向套件 `17/17` PASS。此次
 没有真实云端调用、没有重跑冻结 V2 问答、没有调整预算或评测集。根因、真实请求耗时、
-测试摘要及候选身份保存在 `evidence/f17-ingestion-fix/`。
+测试摘要及候选身份保存在 `evidence/f17-ingestion-fix/`。复审发现的查询 deadline
+扩张风险另由客户端边界 `9/9` 及 Spring/PG 搜索、摄取、Retriever 回归 `8/8` 覆盖：
+显式查询 deadline 仍封顶 30 秒，更短的 Run 剩余时间保持原值。
 
 ### LiveGrant 与费用准备
 
