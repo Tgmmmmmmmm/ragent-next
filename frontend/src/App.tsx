@@ -183,6 +183,7 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
   const cancelRequestedRunRef = useRef<string | null>(null)
   const cancelOutcomeRef = useRef<CancelOutcomeState | null>(null)
   const controllerRef = useRef<AbortController | null>(null)
+  const accountControllerRef = useRef<AbortController | null>(null)
   const createConversationControllerRef = useRef<AbortController | null>(null)
   const timeoutRef = useRef<number | null>(null)
   const activeConversationRef = useRef<string | null>(null)
@@ -225,6 +226,33 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
       (modelStatusState === 'current' &&
         modelStatus?.authorizationState === 'ACTIVE'))
 
+  function isCurrentAccount(generation: number) {
+    return mountedRef.current && authGenerationRef.current === generation
+  }
+
+  function beginAccountSession() {
+    authGenerationRef.current++
+    accountControllerRef.current?.abort()
+    const controller = new AbortController()
+    accountControllerRef.current = controller
+    return controller.signal
+  }
+
+  function invalidateAccountSession() {
+    authGenerationRef.current++
+    accountControllerRef.current?.abort()
+    accountControllerRef.current = null
+    controllerRef.current?.abort()
+    controllerRef.current = null
+    createConversationControllerRef.current?.abort()
+    createConversationControllerRef.current = null
+    historyRequestRef.current++
+    modelStatusRequestRef.current++
+    knowledgeBasesRequestRef.current++
+    activeRunRef.current = null
+    submitInFlightRef.current = false
+  }
+
   useEffect(() => {
     const controller = new AbortController()
     void loadRuntime(controller.signal)
@@ -261,18 +289,18 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
     requestMe(controller.signal)
       .then((me) => {
         if (me === null) {
-          authGenerationRef.current++
+          invalidateAccountSession()
           setAuth('anonymous')
           return
         }
-        authGenerationRef.current++
+        const signal = beginAccountSession()
         setUsername(me.username)
         setAuth('authenticated')
-        void bootstrap(me.username, controller.signal).catch(handleAuthFailure)
+        void bootstrap(me.username, signal).catch(handleAuthFailure)
       })
       .catch((caught) => {
         if (!(caught instanceof DOMException && caught.name === 'AbortError')) {
-          authGenerationRef.current++
+          invalidateAccountSession()
           setAuth('anonymous')
         }
       })
@@ -288,6 +316,7 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
       modelStatusRequestRef.current++
       knowledgeBasesRequestRef.current++
       controllerRef.current?.abort()
+      accountControllerRef.current?.abort()
       createConversationControllerRef.current?.abort()
       if (timeoutRef.current !== null) {
         window.clearTimeout(timeoutRef.current)
@@ -324,27 +353,42 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
   }, [auth])
 
   async function bootstrap(name: string, signal: AbortSignal) {
+    const generation = authGenerationRef.current
     const list = await requestConversations(signal)
+    if (!isCurrentAccount(generation) || signal.aborted) {
+      return
+    }
     setConversations(list)
-    void refreshKnowledgeBases()
-    await refreshModelStatus(signal)
+    void refreshKnowledgeBases(signal, generation)
+    await refreshModelStatus(signal, generation)
+    if (!isCurrentAccount(generation) || signal.aborted) {
+      return
+    }
     if (list.length > 0) {
-      await selectConversation(list[0].id, signal)
+      await selectConversation(list[0].id, signal, generation)
     } else {
       activeConversationRef.current = null
       setActiveConversationId(null)
       setMessages([])
       setStatus('idle')
     }
-    setUsername(name)
+    if (isCurrentAccount(generation) && !signal.aborted) {
+      setUsername(name)
+    }
   }
 
-  async function refreshKnowledgeBases() {
+  async function refreshKnowledgeBases(
+    signal = accountControllerRef.current?.signal ?? new AbortController().signal,
+    generation = authGenerationRef.current,
+  ) {
     const requestId = knowledgeBasesRequestRef.current + 1
     knowledgeBasesRequestRef.current = requestId
     try {
-      const bases = await requestKnowledgeBases(new AbortController().signal)
-      if (!mountedRef.current || knowledgeBasesRequestRef.current !== requestId) {
+      const bases = await requestKnowledgeBases(signal)
+      if (
+        !isCurrentAccount(generation) ||
+        knowledgeBasesRequestRef.current !== requestId
+      ) {
         return
       }
       setKnowledgeBases(bases)
@@ -354,7 +398,11 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
           : (bases[0]?.id ?? ''),
       )
     } catch (caught) {
-      if (mountedRef.current && knowledgeBasesRequestRef.current === requestId) {
+      if (
+        isCurrentAccount(generation) &&
+        knowledgeBasesRequestRef.current === requestId &&
+        !(caught instanceof DOMException && caught.name === 'AbortError')
+      ) {
         handleAuthFailure(caught)
       }
     }
@@ -367,27 +415,44 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
   }
 
   async function refreshConversations() {
+    const generation = authGenerationRef.current
+    const signal =
+      accountControllerRef.current?.signal ?? new AbortController().signal
     try {
-      setConversations(await requestConversations(new AbortController().signal))
+      const list = await requestConversations(signal)
+      if (isCurrentAccount(generation) && !signal.aborted) {
+        setConversations(list)
+      }
     } catch (caught) {
-      handleAuthFailure(caught)
+      if (
+        isCurrentAccount(generation) &&
+        !(caught instanceof DOMException && caught.name === 'AbortError')
+      ) {
+        handleAuthFailure(caught)
+      }
     }
   }
 
-  async function refreshModelStatus(signal = new AbortController().signal) {
+  async function refreshModelStatus(
+    signal = accountControllerRef.current?.signal ?? new AbortController().signal,
+    generation = authGenerationRef.current,
+  ) {
     const requestId = modelStatusRequestRef.current + 1
     modelStatusRequestRef.current = requestId
     setModelStatusState('checking')
     try {
       const next = await requestChatStatus(signal)
-      if (!mountedRef.current || modelStatusRequestRef.current !== requestId) {
+      if (
+        !isCurrentAccount(generation) ||
+        modelStatusRequestRef.current !== requestId
+      ) {
         return
       }
       setModelStatus(next)
       setModelStatusState('current')
     } catch (caught) {
       if (
-        !mountedRef.current ||
+        !isCurrentAccount(generation) ||
         modelStatusRequestRef.current !== requestId ||
         (caught instanceof DOMException && caught.name === 'AbortError')
       ) {
@@ -401,9 +466,7 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
 
   function handleAuthFailure(caught: unknown) {
     if (caught instanceof ApiError && caught.status === 401) {
-      authGenerationRef.current++
-      createConversationControllerRef.current?.abort()
-      createConversationControllerRef.current = null
+      invalidateAccountSession()
       clearKnowledgeBases()
       setAuth('anonymous')
       setUsername('')
@@ -417,8 +480,16 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
     }
   }
 
-  async function selectConversation(id: string, signal?: AbortSignal) {
+  async function selectConversation(
+    id: string,
+    signal = accountControllerRef.current?.signal ??
+      new AbortController().signal,
+    generation = authGenerationRef.current,
+  ) {
     if (isBusy) {
+      return
+    }
+    if (!isCurrentAccount(generation)) {
       return
     }
     const requestId = historyRequestRef.current + 1
@@ -430,11 +501,17 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
     setError('')
     setStatus('idle')
     try {
-      const turns = await requestTurns(id, signal ?? new AbortController().signal)
-      if (historyRequestRef.current === requestId) {
+      const turns = await requestTurns(id, signal)
+      if (
+        isCurrentAccount(generation) &&
+        historyRequestRef.current === requestId
+      ) {
         setMessages(messagesFromTurns(turns))
       }
     } catch (caught) {
+      if (!isCurrentAccount(generation)) {
+        return
+      }
       handleAuthFailure(caught)
       if (caught instanceof ApiError && caught.status === 404) {
         setMessages([])
@@ -443,7 +520,10 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
         setError('The conversation history could not be loaded.')
       }
     } finally {
-      if (historyRequestRef.current === requestId) {
+      if (
+        isCurrentAccount(generation) &&
+        historyRequestRef.current === requestId
+      ) {
         setLoadingHistory(false)
       }
     }
@@ -459,12 +539,12 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
     const controller = new AbortController()
     try {
       const me = await requestLogin(loginUsername.trim(), loginPassword, controller.signal)
-      authGenerationRef.current++
+      const signal = beginAccountSession()
       clearKnowledgeBases()
       setLoginPassword('')
       setAuth('authenticated')
       setUsername(me.username)
-      await bootstrap(me.username, new AbortController().signal)
+      await bootstrap(me.username, signal)
     } catch (caught) {
       if (caught instanceof ApiError) {
         setLoginError(
@@ -486,10 +566,7 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
     } catch {
       // The local session is treated as closed even if the response is lost.
     }
-    authGenerationRef.current++
-    controllerRef.current?.abort()
-    createConversationControllerRef.current?.abort()
-    createConversationControllerRef.current = null
+    invalidateAccountSession()
     clearKnowledgeBases()
     setAuth('anonymous')
     setUsername('')
@@ -690,9 +767,7 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
       )
     } catch (caught) {
       if (caught instanceof ChatStreamError && caught.code === 'unauthorized') {
-        authGenerationRef.current++
-        createConversationControllerRef.current?.abort()
-        createConversationControllerRef.current = null
+        invalidateAccountSession()
         clearKnowledgeBases()
         setAuth('anonymous')
         setUsername('')
@@ -842,6 +917,7 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
       }
     } catch (caught) {
       if (caught instanceof ChatStreamError && caught.code === 'unauthorized') {
+        invalidateAccountSession()
         clearKnowledgeBases()
         setAuth('anonymous')
         setUsername('')
@@ -917,16 +993,19 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
     if (isBusy) {
       return
     }
+    const generation = authGenerationRef.current
+    const signal =
+      accountControllerRef.current?.signal ?? new AbortController().signal
     try {
-      await requestDeleteConversation(
-        conversationId,
-        new AbortController().signal,
-      )
+      await requestDeleteConversation(conversationId, signal)
+      if (!isCurrentAccount(generation)) {
+        return
+      }
       const remaining = conversations.filter((item) => item.id !== conversationId)
       setConversations(remaining)
       if (activeConversationRef.current === conversationId) {
         if (remaining.length > 0) {
-          await selectConversation(remaining[0].id)
+          await selectConversation(remaining[0].id, signal, generation)
         } else {
           setActiveConversationId(null)
           activeConversationRef.current = null
@@ -935,8 +1014,13 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
         }
       }
     } catch (caught) {
-      handleAuthFailure(caught)
-      setError('The conversation could not be deleted.')
+      if (
+        isCurrentAccount(generation) &&
+        !(caught instanceof DOMException && caught.name === 'AbortError')
+      ) {
+        handleAuthFailure(caught)
+        setError('The conversation could not be deleted.')
+      }
     }
   }
 
@@ -953,20 +1037,31 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
     if (activeConversation === null || renameValue.trim() === '') {
       return
     }
+    const generation = authGenerationRef.current
+    const signal =
+      accountControllerRef.current?.signal ?? new AbortController().signal
     try {
       const updated = await requestRenameConversation(
         activeConversation.id,
         renameValue.trim(),
-        new AbortController().signal,
+        signal,
       )
+      if (!isCurrentAccount(generation)) {
+        return
+      }
       setConversations((current) =>
         current.map((item) => (item.id === updated.id ? updated : item)),
       )
       setRenaming(false)
       setError('')
     } catch (caught) {
-      handleAuthFailure(caught)
-      setError('The conversation title could not be updated.')
+      if (
+        isCurrentAccount(generation) &&
+        !(caught instanceof DOMException && caught.name === 'AbortError')
+      ) {
+        handleAuthFailure(caught)
+        setError('The conversation title could not be updated.')
+      }
     }
   }
 

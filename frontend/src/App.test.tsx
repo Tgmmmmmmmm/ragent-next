@@ -1101,6 +1101,134 @@ describe('App', () => {
     expect(screen.getByRole('button', { name: 'New chat' })).toBeEnabled()
   })
 
+  it('does not apply a previous account conversation list after login switch', async () => {
+    const staleList = deferred<Response>()
+    let listCalls = 0
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input)
+      if (url === '/api/auth/me') {
+        return json({ username: 'bob' })
+      }
+      if (url === '/api/auth/logout') {
+        return new Response(null, { status: 204 })
+      }
+      if (url === '/api/auth/login') {
+        return json({ username: 'alice' })
+      }
+      if (url === '/api/conversations?page=0&size=50') {
+        listCalls += 1
+        return listCalls === 1
+          ? staleList.promise
+          : conversations()
+      }
+      if (url === '/api/chat/nonce') {
+        return nonceResponse()
+      }
+      if (url === '/api/knowledge-bases?page=0&size=50') {
+        return knowledgeBases()
+      }
+      if (url === '/api/chat/status') {
+        return chatStatusResponse()
+      }
+      throw new Error(`Unexpected request: ${url}`)
+    })
+
+    render(<App />)
+    await screen.findByText('Signed in as bob')
+    await waitFor(() => expect(listCalls).toBe(1))
+    fireEvent.click(screen.getByRole('button', { name: 'Sign out' }))
+    expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeVisible()
+    fireEvent.change(screen.getByLabelText('Username'), {
+      target: { value: 'alice' },
+    })
+    fireEvent.change(screen.getByLabelText('Password'), {
+      target: { value: 'synthetic-pass-678' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
+    await screen.findByText('Signed in as alice')
+
+    await act(async () => {
+      staleList.resolve(
+        conversations({ id: 'bob-private', title: 'bob private history' }),
+      )
+      await staleList.promise
+    })
+
+    expect(screen.queryByText('bob private history')).not.toBeInTheDocument()
+  })
+
+  it('does not apply previous account history after login switch', async () => {
+    const staleHistory = deferred<Response>()
+    let historyCalls = 0
+    let listCalls = 0
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input)
+      if (url === '/api/auth/me') {
+        return json({ username: 'bob' })
+      }
+      if (url === '/api/auth/logout') {
+        return new Response(null, { status: 204 })
+      }
+      if (url === '/api/auth/login') {
+        return json({ username: 'alice' })
+      }
+      if (url === '/api/conversations?page=0&size=50') {
+        listCalls += 1
+        return listCalls === 1
+          ? conversations({ id: 'bob-conversation', title: 'Bob chat' })
+          : conversations({ id: 'alice-conversation', title: 'Alice chat' })
+      }
+      if (url === '/api/conversations/bob-conversation/turns?page=0&size=50') {
+        historyCalls += 1
+        return staleHistory.promise
+      }
+      if (url === '/api/conversations/alice-conversation/turns?page=0&size=50') {
+        return turns({
+          sequence: 1,
+          userMessage: 'Synthetic Alice question',
+          assistantMessage: 'Alice saved answer',
+        })
+      }
+      if (url === '/api/chat/nonce') {
+        return nonceResponse()
+      }
+      if (url === '/api/knowledge-bases?page=0&size=50') {
+        return knowledgeBases()
+      }
+      if (url === '/api/chat/status') {
+        return chatStatusResponse()
+      }
+      throw new Error(`Unexpected request: ${url}`)
+    })
+
+    render(<App />)
+    await waitFor(() => expect(historyCalls).toBe(1))
+    fireEvent.click(screen.getByRole('button', { name: 'Sign out' }))
+    expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeVisible()
+    fireEvent.change(screen.getByLabelText('Username'), {
+      target: { value: 'alice' },
+    })
+    fireEvent.change(screen.getByLabelText('Password'), {
+      target: { value: 'synthetic-pass-901' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
+    expect(await screen.findByText('Alice saved answer')).toBeVisible()
+
+    await act(async () => {
+      staleHistory.resolve(
+        turns({
+          sequence: 1,
+          userMessage: 'Synthetic Bob question',
+          assistantMessage: 'Bob private answer',
+        }),
+      )
+      await staleHistory.promise
+    })
+
+    expect(screen.getByText('Alice saved answer')).toBeVisible()
+    expect(screen.queryByText('Bob private answer')).not.toBeInTheDocument()
+  })
+
   it('releases the first-submit lock after creation failure and cancellation', async () => {
     let conversationPosts = 0
     let chatPosts = 0
