@@ -241,7 +241,8 @@ deadline，但 `OllamaKnowledgeEmbeddingClient` 又将每个 batch 的 HTTP time
   实际退出，RAG-09 继续保持非 PASS。
 
 真实摄取回归 `2/2`，客户端、容量、失败恢复与 uncertain 定向套件 `17/17` PASS。此次
-没有真实云端调用、没有重跑冻结 V2 问答、没有调整预算或评测集。
+没有真实云端调用、没有重跑冻结 V2 问答、没有调整预算或评测集。根因、真实请求耗时、
+测试摘要及候选身份保存在 `evidence/f17-ingestion-fix/`。
 
 ### LiveGrant 与费用准备
 

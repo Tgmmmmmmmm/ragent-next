@@ -1,0 +1,27 @@
+{
+  "baseSha": "ac68928ba9c50099f20676e2be041f819e637deb",
+  "failedCandidateSha": "de98aa7ac1291276de31ff6dfb21f6e701d04cea",
+  "fixCandidateSha": "04349fb9931e83eec126d86dbbe1731d40ad3032",
+  "failedRunFirstDocumentCreatedAt": "2026-12-13T18:12:36.216863Z",
+  "failedRunUncertainWarningAt": "2026-12-13T18:13:06.389Z",
+  "observedTimeoutMillis": 30000,
+  "configuredQueryEmbeddingTimeoutSeconds": 30,
+  "configuredIngestionDeadlineSeconds": 120,
+  "oldRequestTimeoutRule": "min(remaining ingestion deadline, embedding timeout)",
+  "fixedRequestTimeoutRule": "remaining explicit operation deadline",
+  "workerSlotReleasedOnUncertain": true,
+  "inferenceGateKeptClosedOnUncertain": true,
+  "versionStatusOnUncertain": "PROCESSING",
+  "automaticRetry": false,
+  "productionDiff": {
+    "file": "backend/src/main/java/dev/ragent/next/knowledge/OllamaKnowledgeEmbeddingClient.java",
+    "linesChanged": 1
+  },
+  "unchanged": [
+    "EXP-07 retrieval algorithm",
+    "Prompt",
+    "Embedding model and digest",
+    "Chunk parameters",
+    "V2 frozen datasets"
+  ]
+}
