@@ -168,6 +168,7 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
   const [renaming, setRenaming] = useState(false)
   const [renameValue, setRenameValue] = useState('')
   const [conversations, setConversations] = useState<ConversationSummary[]>([])
+  const [creatingConversation, setCreatingConversation] = useState(false)
   const [knowledgeBases, setKnowledgeBases] = useState<KnowledgeBase[]>([])
   const [newPurpose, setNewPurpose] = useState<'CHAT' | 'RAG'>('CHAT')
   const [newKnowledgeBaseId, setNewKnowledgeBaseId] = useState('')
@@ -814,9 +815,10 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
   }
 
   async function newChat() {
-    if (isBusy || submitInFlightRef.current) {
+    if (isBusy || creatingConversation || submitInFlightRef.current) {
       return
     }
+    setCreatingConversation(true)
     controllerRef.current?.abort()
     controllerRef.current = null
     activeRunRef.current = null
@@ -840,6 +842,8 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
     } catch (caught) {
       handleAuthFailure(caught)
       setError('A new conversation could not be created.')
+    } finally {
+      setCreatingConversation(false)
     }
   }
 
@@ -997,7 +1001,7 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
             id="new-purpose"
             value={newPurpose}
             onChange={(event) => setNewPurpose(event.target.value as 'CHAT' | 'RAG')}
-            disabled={isBusy}
+            disabled={isBusy || creatingConversation}
           >
             <option value="CHAT">Chat</option>
             <option value="RAG">Knowledge Q&amp;A</option>
@@ -1009,7 +1013,7 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
                 id="new-knowledge-base"
                 value={newKnowledgeBaseId}
                 onChange={(event) => setNewKnowledgeBaseId(event.target.value)}
-                disabled={isBusy || knowledgeBases.length === 0}
+                disabled={isBusy || creatingConversation || knowledgeBases.length === 0}
                 required
               >
                 {knowledgeBases.length === 0 ? (
@@ -1029,7 +1033,11 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
           type="button"
           className="new-chat-button"
           onClick={() => void newChat()}
-          disabled={isBusy || (newPurpose === 'RAG' && newKnowledgeBaseId === '')}
+          disabled={
+            isBusy ||
+            creatingConversation ||
+            (newPurpose === 'RAG' && newKnowledgeBaseId === '')
+          }
         >
           New chat
         </button>
@@ -1296,7 +1304,7 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
             onChange={(event) => updateMessage(event.target.value)}
             placeholder="Try: Summarize the purpose of this project"
             rows={4}
-            disabled={isBusy || loadingHistory}
+            disabled={isBusy || creatingConversation || loadingHistory}
           />
           <div className="form-footer">
             <span className="character-count">
@@ -1319,6 +1327,7 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
                 data-testid="send-button"
                 disabled={
                   isBusy ||
+                  creatingConversation ||
                   loadingHistory ||
                   message.trim() === '' ||
                   !liveReady

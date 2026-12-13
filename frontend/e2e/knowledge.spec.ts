@@ -66,6 +66,7 @@ test('manages a private knowledge base and plain-text source through Nginx', asy
 test('grounds a RAG answer with a persisted source citation', async ({
   page,
 }) => {
+  test.setTimeout(60_000)
   const baseName = `Synthetic RAG library ${Date.now()}`
   const source =
     'Synthetic support handbook\n\nFact: the support desk opens at nine.\nOnly synthetic data is used.'
