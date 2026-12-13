@@ -43,7 +43,8 @@ $compose = @(
     '-f', 'compose.yaml',
     '-f', 'compose.stub.yaml',
     '-f', 'compose.live.yaml',
-    '-f', 'compose.f17-eval.yaml'
+    '-f', 'compose.f17-eval.yaml',
+    '-f', 'compose.f17-live-eval.yaml'
 )
 
 try {

@@ -2,11 +2,6 @@
 # Compose project, keeps the runtime network internal, and makes no Live path
 # available.
 services:
-  app:
-    networks:
-      fake-only:
-        ipv4_address: 172.31.0.2
-
   postgres:
     networks:
       fake-only:
@@ -21,11 +16,6 @@ services:
     networks:
       fake-only:
         ipv4_address: 172.31.0.3
-
-  egress-gateway:
-    networks:
-      fake-only:
-        ipv4_address: 172.31.0.10
 
   backend-test:
     extra_hosts:
