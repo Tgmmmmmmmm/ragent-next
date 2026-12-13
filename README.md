@@ -453,13 +453,14 @@ docker compose -p ragent-f17-eval -f compose.yaml -f compose.stub.yaml `
 完整 F-17 本地定向门禁同时覆盖 RAG API、Gate、取消、deadline 与 Ollama 不确定结果：
 
 ```powershell
+$f17Tests = 'LocalRagEvaluationTests,KnowledgeRagRetrieverTests,' +
+  'GroundedRagIntegrationTests,ChatControllerTests,ChatCancelTests,' +
+  'ChatDeadlineTests,OllamaKnowledgeEmbeddingClientTests,' +
+  'KnowledgeInferenceUncertainTests'
 docker compose -p ragent-f17-eval -f compose.yaml -f compose.stub.yaml `
   -f compose.f17-eval.yaml --profile ollama run --rm --no-deps backend-test `
   ./mvnw --offline --batch-mode --no-transfer-progress `
-  "-Dtest=LocalRagEvaluationTests,KnowledgeRagRetrieverTests,"`
-  "GroundedRagIntegrationTests,ChatControllerTests,ChatCancelTests,"`
-  "ChatDeadlineTests,OllamaKnowledgeEmbeddingClientTests,"`
-  "KnowledgeInferenceUncertainTests" test
+  "-Dtest=$f17Tests" test
 ```
 
 清理：
