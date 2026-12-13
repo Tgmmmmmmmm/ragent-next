@@ -1,7 +1,7 @@
 # F-17 Basic RAG Release — 本地链路与检索质量证据
 
 状态：`LOCAL_CANDIDATE_EVIDENCE / NOT_RELEASED`。本记录绑定 F-17 代码候选
-`da2760d877c560d5abd252acccbddb8b22d42f23`，不构成合并、版本验收、发布或部署结论。
+`540781cb17c0424e50e0a357a0dda9a305883c54`，不构成合并、版本验收、发布或部署结论。
 分支为 `f-17/basic-rag-release`，基线为 `origin/main`
 `0c241b439281da7baebd38a2d05d4477733e2fd7`。
 
@@ -78,10 +78,18 @@ nonce 向前端公开同一上限，UI 按会话用途切换计数和提交保�
 - 最终集合本轮 `NOT_RUN`，不得用于调参。`FinalRagEvaluationAcceptanceTests` 只能以
   `RAGENT_FINAL_RAG_EVAL_ENABLED=true` 和 `RAGENT_FINAL_RAG_EVAL_MODE=LIVE` 显式启动，
   不提供 Stub 预跑路径。
+- Live runner 会对自己实际读取的字节重新计算哈希并重做隔离检查；使用独立测试数据库，
+  不清空 `model_attempt`。启动前要求同名账户、报告文件均不存在，作为一次性执行保护。
+- 40 问只使用两个各 20 轮的持久 RAG 会话，保持在 32 会话/20 Turn 现有硬上限内；不扩大
+  产品资源参数。报告逐问写入新路径，provider 失败/超时/UNKNOWN 也会保留已发生费用记录。
+- 报告状态最多为 `AUTOMATED_PASS`，并标记 `manualFactReview=REQUIRED`；最终版本 PASS
+  仍需人工事实核对，不以确定性词项评分冒充语义审查。
 
 最终执行会写 JSON 报告并统计：Hit@5、MRR@5、回答正确率、无答案拒答率、引用支持率、
-每问延迟、Attempt 数、known 实际费用、UNKNOWN 预留和未知次数。门禁为 Hit@5 ≥90%、
-回答正确率 ≥85%、无答案拒答率 ≥90%、引用支持 100%、UNKNOWN=0，且调用/费用不超过授权。
+每问延迟、Attempt 数、known 实际费用、UNKNOWN 预留和未知次数。自动门禁为 Hit@5
+≥90%、回答正确率 ≥85%、无答案拒答率 ≥90%、引用集合精确匹配、UNKNOWN=0，且调用/
+费用不超过授权；否定表述会被保守判错，额外引用会被判不支持。最终状态仍为
+`AUTOMATED_PASS + manualFactReview=REQUIRED`。
 
 | 最终集指标 | 当前状态 |
 |---|---|
@@ -108,10 +116,10 @@ cache-miss 的最坏情况，单次上限 `0.0147456 USD`；48 次绝对上限 `
 
 ### 无需云端的本轮验证
 
-代码候选 `da2760d`、本轮工作树的本地定向结果 `62/62 PASS`，覆盖：
+代码候选 `540781c`、本轮工作树的本地定向结果 `62/62 PASS`，覆盖：
 
 - 最终集冻结、隔离与评分单测；
-- 实际 `pg_dump/pg_restore`、V8 结构/权限/不可变约束校验；
+- 实际 `pg_dump/pg_restore`、V8 结构、应用权限语义与不可变约束校验；
 - 恢复后账户/历史/知识隔离；
 - Stop、断线、deadline、worker/transport 退出收口；
 - Product Grant、RAG 用途、按调用/Token/费用上限及 UNKNOWN 冻结负例。
