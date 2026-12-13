@@ -28,6 +28,7 @@ if (Test-Path -LiteralPath $report) {
     throw "RAG final Eval report already exists: $report"
 }
 $reportDirectory = Split-Path -Parent $report
+$reportFile = Split-Path -Leaf $report
 New-Item -ItemType Directory -Path $reportDirectory -Force | Out-Null
 
 $env:RAGENT_FINAL_RAG_EVAL_CANDIDATE_SHA = $sourceSha
@@ -39,6 +40,7 @@ $compose = @(
     'compose',
     '-p', $ProjectName,
     '-f', 'compose.yaml',
+    '-f', 'compose.stub.yaml',
     '-f', 'compose.live.yaml',
     '-f', 'compose.f17-eval.yaml'
 )
@@ -55,7 +57,7 @@ try {
         -e RAGENT_FINAL_RAG_EVAL_MODE=LIVE `
         -e RAGENT_FINAL_RAG_EVAL_GRANT_KEY=$GrantKey `
         -e RAGENT_FINAL_RAG_EVAL_API_KEY_FILE=/run/secrets/deepseek-api-key `
-        -e RAGENT_FINAL_RAG_EVAL_REPORT=/workspace/backend/target/rag-final-eval/report.json `
+        -e "RAGENT_FINAL_RAG_EVAL_REPORT=/workspace/backend/target/rag-final-eval/$reportFile" `
         backend-test ./mvnw --offline --batch-mode --no-transfer-progress `
         -Dtest=FinalRagEvaluationAcceptanceTests test
 }
