@@ -1,7 +1,7 @@
 # F-17 Basic RAG Release — 本地链路与检索质量证据
 
 状态：`LOCAL_CANDIDATE_EVIDENCE / NOT_RELEASED`。本记录绑定 F-17 代码候选
-`0821279cead49c294dc95cffd25db5974db4b683`，不构成合并、版本验收、发布或部署结论。
+`19855f2`，不构成合并、版本验收、发布或部署结论。
 分支为 `f-17/basic-rag-release`，基线为 `origin/main`
 `0c241b439281da7baebd38a2d05d4477733e2fd7`。
 
@@ -15,11 +15,15 @@
 | 网络 | 独立 Compose 项目 `ragent-f17-eval`，internal `172.31.0.0/24`；Ollama 无宿主端口和 GPU 设备 |
 | 数据 | 仅固定合成验收集和独立合成校准集 |
 
-## 固定 40 问结果
+## 固定 40 问阶段回放结果
 
 固定文件 `backend/src/test/resources/rag/eval/synthetic-basic-v1.json` 未修改。Gate 前为真实
 Ollama 查询 Embedding + PostgreSQL/pgvector Top-5；Gate 后使用相似度、词法覆盖和候选内
 词频降权。
+
+该文件在本阶段已被用于缺陷诊断，因此以下最终数值是**同一固定集的阶段回放**，不是未观察
+的最终 holdout，也不能单独关闭 RAG-11。独立 8 问校准只防止本轮规则直接拟合单一失败项，
+同样不替代最终 40 问样本外评估。
 
 | 指标 | 初始基线 | 最终候选 |
 |---|---:|---:|
@@ -28,6 +32,7 @@ Ollama 查询 Embedding + PostgreSQL/pgvector Top-5；Gate 后使用相似度、
 | Gate 后 Hit@5 | 29/32（90.625%） | 29/32（90.625%） |
 | Gate 后 MRR@5 | 0.906250 | 0.906250 |
 | 无答案 Gate 拒答 | 0/8（0%） | 8/8（100%） |
+| 可回答问题混入额外证据 | 未统计 | 0/32 问题，0 条额外证据 |
 
 初始 Gate 因停用词和公共词误命中，q01 完整问答被误拒，且 8 个无答案样本全部放行。
 最终未命中为：
@@ -53,9 +58,11 @@ Gate 对 8 个样本均返回空证据。
   引用指向 `refund-policy.md`。
 - q33：Ollama 检索 → Gate 无证据 → 程序拒答；`done.citations=0`，无生成 Attempt。
 
-精确候选定向门禁共 `22/22 PASS`，包括固定评估、独立校准、Gate 单测、RAG API、取消、
-deadline、Ollama 超时/中断及不确定结果。RAG 查询在创建 Run 前限制为 2,000 Unicode
-code points；普通 Chat 仍沿用 8,000 上限。
+定向门禁共 `32/32 PASS`，包括固定评估、独立校准、Gate 单测、RAG API、nonce 长度
+合同、取消、deadline、Ollama 超时/中断及不确定结果；前端 lint、`49/49` Vitest、
+typecheck 与生产构建 PASS。RAG 查询在创建 Run 前限制为 2,000 Unicode code points，
+nonce 向前端公开同一上限，UI 按会话用途切换计数和提交保护；普通 Chat 仍沿用 8,000
+上限。
 
 ## 边界与剩余验收
 
@@ -71,8 +78,9 @@ code points；普通 Chat 仍沿用 8,000 上限。
 | RAG-08 | F-16 Workflow；本次真实本地可回答与无答案链路 | 最终候选历史/引用/拒答全套复核 |
 | RAG-09 | 本次取消、deadline 和 Ollama 中断测试 | 真实 Ollama 实际退出未确认；继续保持 fail-closed 和容量占用 |
 | RAG-10 | F-15 CPU-only、固定 digest、internal 网络；F-16 Grant 合同 | 专项 Live RAG `NOT_RUN`，未获授权 |
-| RAG-11 | 固定 40 问检索指标达到候选目标；独立校准通过 | 回答正确率、语义引用支持率、延迟及费用仍待真实生成评估 |
+| RAG-11 | 固定 40 问阶段回放达到检索候选目标；独立 8 问校准通过 | Gate 冻结后的未观察 40 问最终评估、回答正确率、语义引用支持率、延迟及费用仍待真实生成评估 |
 | RAG-12 | F-14/F-15 历史备份恢复；本次 V8 迁移启动 | 最终候选实际备份恢复、历史回归、完整制品和制品身份 |
 
-RAG-01–RAG-12 均不因本记录获得版本级 PASS。专项 Live、适用历史回归、实际备份恢复、
-正式制品、独立只读审查及发布审批仍属于 F-17 后续阶段。
+RAG-01–RAG-12 均不因本记录获得版本级 PASS；固定 40 问的阶段回放也不构成 RAG-11
+最终样本外证据。专项 Live、适用历史回归、实际备份恢复、正式制品、独立只读审查及
+发布审批仍属于 F-17 后续阶段。

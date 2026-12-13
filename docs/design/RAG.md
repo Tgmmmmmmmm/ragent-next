@@ -270,9 +270,10 @@ Radeon R5 M330 2 GB / Intel HD 520、Windows 10 Pro 22H2 x64、无 NVIDIA/CUDA�
 - F-15 Ingestion & Retrieval：Ollama 准入、分块、真实 Embedding、原子激活、更新删除、
   授权检索与恢复；先隔离准入与合成样例，尽早跑通真实语义检索并展示检索证据，再补齐
   对应产品合同；开始固定 Eval 数据集，少量校准题与最终评估题分开。
-- F-16 Grounded RAG Chat：`DONE`。RAG 会话、固定 Workflow、引用拒答、执行生命周期、
-  产品授权、前端体验及回答质量验证已通过 PR #39 合并；先 Fake/Stub 完整证据问答，
-  再补齐适用执行及授权合同，在单独授权下验证真实生成；交付完整证据问答。
+- F-16 Grounded RAG Chat：`DONE`。RAG 会话、固定 Workflow、引用格式与拒答、执行
+  生命周期、产品授权及前端体验已通过 PR #39 合并；先 Fake/Stub 完整证据问答，再补齐
+  适用执行及授权合同，在单独授权下验证真实生成；交付完整证据问答。语义回答正确率属于
+  F-17/RAG-11，不由 F-16 代替验收。
 - F-17 Basic RAG Release：`IN_PROGRESS`（Issue #41）。完整 RAG-01–12、固定 Eval、
   适用历史回归、实际备份恢复、专项 Live、独立审查、精确候选及正式制品。达到已批准
   版本验收即停止扩展，非阻断优化延后，不机械增加重复验收轮次。

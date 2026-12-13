@@ -448,12 +448,30 @@ docker compose -p ragent-f17-eval -f compose.yaml -f compose.stub.yaml `
   -f compose.f17-eval.yaml --profile ollama run --rm --no-deps backend-test `
   ./mvnw --offline --batch-mode --no-transfer-progress `
   -Dtest=LocalRagEvaluationTests test
+```
+
+完整 F-17 本地定向门禁同时覆盖 RAG API、Gate、取消、deadline 与 Ollama 不确定结果：
+
+```powershell
+docker compose -p ragent-f17-eval -f compose.yaml -f compose.stub.yaml `
+  -f compose.f17-eval.yaml --profile ollama run --rm --no-deps backend-test `
+  ./mvnw --offline --batch-mode --no-transfer-progress `
+  "-Dtest=LocalRagEvaluationTests,KnowledgeRagRetrieverTests,"`
+  "GroundedRagIntegrationTests,ChatControllerTests,ChatCancelTests,"`
+  "ChatDeadlineTests,OllamaKnowledgeEmbeddingClientTests,"`
+  "KnowledgeInferenceUncertainTests" test
+```
+
+清理：
+
+```powershell
 docker compose -p ragent-f17-eval -f compose.yaml -f compose.stub.yaml `
   -f compose.f17-eval.yaml down
 ```
 
-固定 40 问集不得在评测后修改；阈值校准只使用独立合成样例。当前候选实测、未命中、
-RAG-01–12 剩余项及未宣称的 Live/实际退出边界见
+固定 40 问集不得在评测后修改；本轮已用于缺陷诊断，因此其复跑结果是阶段回放，不是
+Gate 冻结后的未观察最终 holdout。当前候选实测、未命中、RAG-01–12 剩余项及未宣称的
+Live/实际退出边界见
 [F-17 EVIDENCE](docs/F-17-EVIDENCE.md)。
 
 ## 测试命令
