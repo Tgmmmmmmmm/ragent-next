@@ -1,9 +1,9 @@
 # F-17 Basic RAG Release — 本地链路与检索质量证据
 
 状态：`LOCAL_CANDIDATE_EVIDENCE / NOT_RELEASED`。本记录绑定 F-17 代码候选
-`6376e95762676f67bef349a80150b76a6acc25a4`，不构成合并、版本验收、发布或部署结论。
-最终测试镜像已以 SHA `6376e957...`、tree `c61ae9b6...` 构建并从镜像内读回身份，
-镜像 config digest 为 `ed8aaccec551da03dacaa2979257098eb052769c294c8eb81ca8f2622919cace`。
+`f7a08ba571ef089e5f9d8e14e5e02013420bf6db`，不构成合并、版本验收、发布或部署结论。
+最终测试镜像已以 SHA `f7a08ba5...`、tree `a99ad7fe...` 构建并从镜像内读回身份，
+镜像 config digest 为 `91231fc71f5ae251456d69bb9885cab65c27bdfa55c087afa45a2b14f3ce15d7`。
 分支为 `f-17/basic-rag-release`，基线为 `origin/main`
 `0c241b439281da7baebd38a2d05d4477733e2fd7`。
 
@@ -132,7 +132,7 @@ cache-miss 的最坏情况，单次上限 `0.0147456 USD`；48 次绝对上限 `
 
 ### 无需云端的本轮验证
 
-代码候选 `6376e95`、本轮工作树的本地定向结果 `62/62 PASS`，覆盖：
+代码候选 `f7a08ba`、本轮工作树的本地定向结果 `62/62 PASS`，覆盖：
 
 - 最终集冻结、隔离与评分单测；
 - 实际 `pg_dump/pg_restore`、V8 结构、应用权限语义与不可变约束校验；
