@@ -20,6 +20,7 @@ import java.util.concurrent.TimeUnit;
 import dev.ragent.next.chat.ChatModelClient.ChatModelRequest;
 import dev.ragent.next.chat.ChatModelClient.DispatchProfile;
 import dev.ragent.next.chat.ChatModelClient.Usage;
+import dev.ragent.next.knowledge.KnowledgeService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -38,6 +39,9 @@ class ProductGrantPersistenceTests extends PostgresIntegrationTest {
 
 	@Autowired
 	private ChatProperties properties;
+
+	@Autowired
+	private KnowledgeService knowledge;
 
 	@Autowired
 	private JdbcClient jdbc;
@@ -171,7 +175,8 @@ class ProductGrantPersistenceTests extends PostgresIntegrationTest {
 			.update();
 
 		assertThat(store.succeed(deletedRun, "Synthetic answer [1]",
-				List.of(new RagCitation(1, deleted.evidence())))).isFalse();
+				List.of(new RagCitation(1, deleted.evidence())),
+				List.of(deleted.evidence()))).isFalse();
 		assertThat(jdbc.sql("""
 				select status, failure_code from chat_run where id = :runId
 				""")
@@ -181,13 +186,55 @@ class ProductGrantPersistenceTests extends PostgresIntegrationTest {
 	}
 
 	@Test
+	void deletionCancelsRunningRagRunsOnlyForTheSelectedKnowledgeBase() {
+		RagFixture deleted = insertReadyRagDocument("Delete cancels runs");
+		RagFixture retained = insertReadyRagDocument("Retained runs");
+		ChatStore.AcceptedRun deletedRun = acceptFakeRag(
+				"Synthetic delete cancellation", deleted.knowledgeBaseId());
+		ChatStore.AcceptedRun retainedRun = acceptFakeRag(
+				"Synthetic retained run", retained.knowledgeBaseId());
+
+		knowledge.delete(TEST_ACCOUNT_ID, deleted.knowledgeBaseId());
+
+		assertThat(runStatus(deletedRun)).isEqualTo("CANCELLED:knowledge_deleted");
+		assertThat(runStatus(retainedRun)).isEqualTo("RUNNING:null");
+	}
+
+	@Test
+	void documentDeletionCancelsRunningRagRunsForItsKnowledgeBase() {
+		RagFixture fixture = insertReadyRagDocument("Delete document cancels runs");
+		ChatStore.AcceptedRun run = acceptFakeRag(
+				"Synthetic document delete cancellation", fixture.knowledgeBaseId());
+
+		knowledge.deleteDocument(TEST_ACCOUNT_ID, fixture.knowledgeBaseId(), fixture.documentId());
+
+		assertThat(runStatus(run)).isEqualTo("CANCELLED:knowledge_deleted");
+	}
+
+	@Test
+	void successCommitRejectsDeletionOfUnreferencedDispatchedEvidence() {
+		RagFixture cited = insertReadyRagDocument("Cited evidence");
+		RagFixture unreferenced = insertReadyRagDocument(cited.knowledgeBaseId(), "other.md");
+		ChatStore.AcceptedRun run = acceptFakeRag(
+				"Synthetic unreferenced evidence deletion", cited.knowledgeBaseId());
+		jdbc.sql("delete from knowledge_document where id = :id")
+			.param("id", unreferenced.documentId())
+			.update();
+
+		assertThat(store.succeed(run, "INSUFFICIENT_EVIDENCE", List.of(),
+				List.of(cited.evidence(), unreferenced.evidence()))).isFalse();
+		assertThat(runStatus(run)).isEqualTo("CANCELLED:knowledge_deleted");
+	}
+
+	@Test
 	void persistsTheOriginalServerCitationIndex() {
 		RagFixture fixture = insertReadyRagDocument("Citation index library");
 		ChatStore.AcceptedRun run = acceptFakeRag(
 				"Synthetic citation index", fixture.knowledgeBaseId());
 
 		assertThat(store.succeed(run, "Synthetic answer [2]",
-				List.of(new RagCitation(2, fixture.evidence())))).isTrue();
+				List.of(new RagCitation(2, fixture.evidence())),
+				List.of(fixture.evidence()))).isTrue();
 
 		assertThat(jdbc.sql("""
 				select c.citation_index
@@ -638,12 +685,7 @@ class ProductGrantPersistenceTests extends PostgresIntegrationTest {
 
 	private RagFixture insertReadyRagDocument(String baseName) {
 		UUID knowledgeBaseId = UUID.randomUUID();
-		UUID documentId = UUID.randomUUID();
-		UUID versionId = UUID.randomUUID();
-		UUID chunkId = UUID.randomUUID();
 		Timestamp now = Timestamp.from(clock.instant());
-		String text = "Synthetic refunds return to the original payment method within five days.";
-		byte[] content = text.getBytes(StandardCharsets.UTF_8);
 		jdbc.sql("""
 				insert into knowledge_base (id, account_id, name, created_at, updated_at)
 				values (:id, :accountId, :name, :now, :now)
@@ -653,16 +695,27 @@ class ProductGrantPersistenceTests extends PostgresIntegrationTest {
 			.param("name", baseName)
 			.param("now", now)
 			.update();
+		return insertReadyRagDocument(knowledgeBaseId, "refund.md");
+	}
+
+	private RagFixture insertReadyRagDocument(UUID knowledgeBaseId, String filename) {
+		UUID documentId = UUID.randomUUID();
+		UUID versionId = UUID.randomUUID();
+		UUID chunkId = UUID.randomUUID();
+		Timestamp now = Timestamp.from(clock.instant());
+		String text = "Synthetic refunds return to the original payment method within five days.";
+		byte[] content = text.getBytes(StandardCharsets.UTF_8);
 		jdbc.sql("""
 				insert into knowledge_document
 					(id, knowledge_base_id, account_id, filename, status,
 						active_version_id, created_at, updated_at)
-				values (:id, :knowledgeBaseId, :accountId, 'refund.md', 'UPLOADED',
+				values (:id, :knowledgeBaseId, :accountId, :filename, 'UPLOADED',
 					null, :now, :now)
 				""")
 			.param("id", documentId)
 			.param("knowledgeBaseId", knowledgeBaseId)
 			.param("accountId", TEST_ACCOUNT_ID)
+			.param("filename", filename)
 			.param("now", now)
 			.update();
 		jdbc.sql("""
@@ -705,7 +758,17 @@ class ProductGrantPersistenceTests extends PostgresIntegrationTest {
 			.param("now", now)
 			.update();
 		return new RagFixture(knowledgeBaseId, documentId, new RagEvidence(documentId, versionId,
-				chunkId, "refund.md", text, 0, text.length(), 0.99));
+				chunkId, filename, text, 0, text.length(), 0.99));
+	}
+
+	private String runStatus(ChatStore.AcceptedRun run) {
+		return jdbc.sql("""
+				select status || ':' || coalesce(failure_code, 'null')
+				from chat_run where id = :runId
+				""")
+			.param("runId", run.runId())
+			.query(String.class)
+			.single();
 	}
 
 	private DispatchProfile liveProfile() {

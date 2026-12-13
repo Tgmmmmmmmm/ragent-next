@@ -192,6 +192,7 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
   const runtimeRequestRef = useRef(0)
   const modelStatusRequestRef = useRef(0)
   const knowledgeBasesRequestRef = useRef(0)
+  const authGenerationRef = useRef(0)
   const mountedRef = useRef(true)
   const isBusy = status === 'streaming' || status === 'stopping'
   const messageLength = Array.from(message).length
@@ -260,15 +261,18 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
     requestMe(controller.signal)
       .then((me) => {
         if (me === null) {
+          authGenerationRef.current++
           setAuth('anonymous')
           return
         }
+        authGenerationRef.current++
         setUsername(me.username)
         setAuth('authenticated')
         void bootstrap(me.username, controller.signal).catch(handleAuthFailure)
       })
       .catch((caught) => {
         if (!(caught instanceof DOMException && caught.name === 'AbortError')) {
+          authGenerationRef.current++
           setAuth('anonymous')
         }
       })
@@ -397,9 +401,13 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
 
   function handleAuthFailure(caught: unknown) {
     if (caught instanceof ApiError && caught.status === 401) {
+      authGenerationRef.current++
+      createConversationControllerRef.current?.abort()
+      createConversationControllerRef.current = null
       clearKnowledgeBases()
       setAuth('anonymous')
       setUsername('')
+      setCreatingConversation(false)
       setConversations([])
       setActiveConversationId(null)
       activeConversationRef.current = null
@@ -451,6 +459,7 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
     const controller = new AbortController()
     try {
       const me = await requestLogin(loginUsername.trim(), loginPassword, controller.signal)
+      authGenerationRef.current++
       clearKnowledgeBases()
       setLoginPassword('')
       setAuth('authenticated')
@@ -477,10 +486,14 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
     } catch {
       // The local session is treated as closed even if the response is lost.
     }
+    authGenerationRef.current++
     controllerRef.current?.abort()
+    createConversationControllerRef.current?.abort()
+    createConversationControllerRef.current = null
     clearKnowledgeBases()
     setAuth('anonymous')
     setUsername('')
+    setCreatingConversation(false)
     setLoginUsername('')
     setLoginPassword('')
     setConversations([])
@@ -541,6 +554,7 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
       let conversationId = activeConversationRef.current
       if (conversationId === null) {
         const createController = new AbortController()
+        const authGeneration = authGenerationRef.current
         createConversationControllerRef.current = createController
         setCreatingConversation(true)
         try {
@@ -549,18 +563,29 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
             newPurpose,
             newPurpose === 'RAG' ? newKnowledgeBaseId : null,
           )
+          if (
+            !mountedRef.current ||
+            authGenerationRef.current !== authGeneration
+          ) {
+            return
+          }
           conversationId = created.id
           activeConversationRef.current = created.id
           setActiveConversationId(created.id)
           setConversations((current) => [created, ...current])
         } catch (caught) {
-          handleAuthFailure(caught)
-          setError('A new conversation could not be created.')
+          if (
+            authGenerationRef.current === authGeneration &&
+            !(caught instanceof DOMException && caught.name === 'AbortError')
+          ) {
+            handleAuthFailure(caught)
+            setError('A new conversation could not be created.')
+          }
           return
         } finally {
-          setCreatingConversation(false)
           if (createConversationControllerRef.current === createController) {
             createConversationControllerRef.current = null
+            setCreatingConversation(false)
           }
         }
       }
@@ -665,9 +690,13 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
       )
     } catch (caught) {
       if (caught instanceof ChatStreamError && caught.code === 'unauthorized') {
+        authGenerationRef.current++
+        createConversationControllerRef.current?.abort()
+        createConversationControllerRef.current = null
         clearKnowledgeBases()
         setAuth('anonymous')
         setUsername('')
+        setCreatingConversation(false)
         setConversations([])
         setActiveConversationId(null)
         activeConversationRef.current = null
@@ -849,12 +878,18 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
     setRenaming(false)
     autoScrollRef.current = true
     setStatus('idle')
+    const createController = new AbortController()
+    const authGeneration = authGenerationRef.current
+    createConversationControllerRef.current = createController
     try {
       const created = await requestCreateConversation(
-        new AbortController().signal,
+        createController.signal,
         newPurpose,
         newPurpose === 'RAG' ? newKnowledgeBaseId : null,
       )
+      if (!mountedRef.current || authGenerationRef.current !== authGeneration) {
+        return
+      }
       setConversations((current) => [created, ...current])
       setActiveConversationId(created.id)
       activeConversationRef.current = created.id
@@ -863,10 +898,18 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
       setMessage('')
       setLoadingHistory(false)
     } catch (caught) {
-      handleAuthFailure(caught)
-      setError('A new conversation could not be created.')
+      if (
+        authGenerationRef.current === authGeneration &&
+        !(caught instanceof DOMException && caught.name === 'AbortError')
+      ) {
+        handleAuthFailure(caught)
+        setError('A new conversation could not be created.')
+      }
     } finally {
-      setCreatingConversation(false)
+      if (createConversationControllerRef.current === createController) {
+        createConversationControllerRef.current = null
+        setCreatingConversation(false)
+      }
     }
   }
 

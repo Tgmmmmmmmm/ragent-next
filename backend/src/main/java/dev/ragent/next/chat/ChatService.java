@@ -473,7 +473,7 @@ public class ChatService implements ExecutionDrain {
 							|| answer.codePointCount(0, answer.length()) > properties.maxOutputCodePoints()
 							|| chunks.count() > maxDownstreamChunks()
 							|| !citations.valid()
-							|| !store.succeed(run, answer, citations.citations())) {
+							|| !store.succeed(run, answer, citations.citations(), evidence)) {
 						closeAndAwait(call);
 						if (!store.isRunning(run)) {
 							reportTerminal(run, emitter, chunks.sequence());
@@ -551,7 +551,7 @@ public class ChatService implements ExecutionDrain {
 				+ "enough relevant evidence.";
 		ChunkWriter chunks = new ChunkWriter(run, emitter, deadlineNanos);
 		if (!chunks.append(refusal) || !chunks.finish()
-				|| !store.succeed(run, refusal, List.of())) {
+				|| !store.succeed(run, refusal, List.of(), List.of())) {
 			failAndReport(run, emitter, "provider_failed", chunks.sequence());
 			return;
 		}

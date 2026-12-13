@@ -138,7 +138,8 @@ final class InMemoryChatStore implements ChatStore {
 	}
 
 	@Override
-	public boolean succeed(AcceptedRun acceptedRun, String assistantMessage) {
+	public boolean succeed(AcceptedRun acceptedRun, String assistantMessage,
+			List<RagCitation> citations, List<RagEvidence> evidence) {
 		synchronized (lock) {
 			RunState run = running(acceptedRun);
 			if (run == null) {

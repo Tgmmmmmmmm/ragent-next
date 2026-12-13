@@ -21,13 +21,15 @@ public class KnowledgeService {
 	private final JdbcClient jdbc;
 	private final TransactionTemplate transaction;
 	private final KnowledgeIngestionService ingestion;
+	private final KnowledgeRunRevoker runRevoker;
 	private final Clock clock;
 
 	public KnowledgeService(JdbcClient jdbc, PlatformTransactionManager transactionManager,
-			KnowledgeIngestionService ingestion, Clock clock) {
+			KnowledgeIngestionService ingestion, KnowledgeRunRevoker runRevoker, Clock clock) {
 		this.jdbc = jdbc;
 		this.transaction = new TransactionTemplate(transactionManager);
 		this.ingestion = ingestion;
+		this.runRevoker = runRevoker;
 		this.clock = clock;
 	}
 
@@ -114,6 +116,8 @@ public class KnowledgeService {
 		transaction.executeWithoutResult(status -> {
 			lockActiveAccount(accountId);
 			lockBase(accountId, knowledgeBaseId);
+			runRevoker.cancelRunningRagRuns(accountId, knowledgeBaseId, "knowledge_deleted",
+					clock.instant());
 			jdbc.sql("delete from knowledge_base where id = :id and account_id = :accountId")
 				.param("id", knowledgeBaseId)
 				.param("accountId", accountId)
@@ -433,6 +437,8 @@ public class KnowledgeService {
 			if (existing.isEmpty()) {
 				throw KnowledgeApiException.notFound();
 			}
+			runRevoker.cancelRunningRagRuns(accountId, knowledgeBaseId, "knowledge_deleted",
+					clock.instant());
 			jdbc.sql("delete from knowledge_document where id = :documentId")
 				.param("documentId", documentId)
 				.update();

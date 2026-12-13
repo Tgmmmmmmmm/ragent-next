@@ -48,12 +48,12 @@ public interface ChatStore {
 	AttemptSettlement settleProviderResult(DispatchAttempt attempt, ProviderResult result,
 			String failureCode);
 
-	boolean succeed(AcceptedRun acceptedRun, String assistantMessage);
-
-	default boolean succeed(AcceptedRun acceptedRun, String assistantMessage,
-			List<RagCitation> citations) {
-		return succeed(acceptedRun, assistantMessage);
+	default boolean succeed(AcceptedRun acceptedRun, String assistantMessage) {
+		return succeed(acceptedRun, assistantMessage, List.of(), List.of());
 	}
+
+	boolean succeed(AcceptedRun acceptedRun, String assistantMessage,
+			List<RagCitation> citations, List<RagEvidence> evidence);
 
 	boolean fail(AcceptedRun acceptedRun, String failureCode);
 

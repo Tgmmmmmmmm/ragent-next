@@ -945,13 +945,8 @@ public class JdbcChatStore implements ChatStore {
 	}
 
 	@Override
-	public boolean succeed(AcceptedRun acceptedRun, String assistantMessage) {
-		return succeed(acceptedRun, assistantMessage, List.of());
-	}
-
-	@Override
 	public boolean succeed(AcceptedRun acceptedRun, String assistantMessage,
-			List<RagCitation> citations) {
+			List<RagCitation> citations, List<RagEvidence> evidence) {
 		return Boolean.TRUE.equals(transaction.execute(status -> {
 			Instant now = clock.instant();
 			Optional<AccountRow> account = lockAccount(acceptedRun.accountId());
@@ -983,7 +978,7 @@ public class JdbcChatStore implements ChatStore {
 				return false;
 			}
 			if (acceptedRun.purpose() == ChatPurpose.RAG && !ragSourcesPresent(acceptedRun,
-					conversation.get().knowledgeBaseId(), citations)) {
+					conversation.get().knowledgeBaseId(), evidence)) {
 				cancelRunningInTransaction(acceptedRun, "knowledge_deleted", now);
 				return false;
 			}
@@ -1077,22 +1072,55 @@ public class JdbcChatStore implements ChatStore {
 	}
 
 	private boolean ragSourcesPresent(AcceptedRun run, UUID knowledgeBaseId,
-			List<RagCitation> citations) {
+			List<RagEvidence> evidence) {
 		if (knowledgeBaseId == null || !knowledgeBaseId.equals(run.knowledgeBaseId())) {
 			return false;
 		}
-		for (RagCitation citation : citations) {
+		boolean basePresent = jdbc.sql("""
+				select exists (
+					select 1 from knowledge_base
+					where id = :knowledgeBaseId and account_id = :accountId
+				)
+				""")
+			.param("knowledgeBaseId", knowledgeBaseId)
+			.param("accountId", run.accountId())
+			.query(Boolean.class)
+			.single();
+		if (!basePresent) {
+			return false;
+		}
+		for (RagEvidence item : evidence) {
 			boolean present = jdbc.sql("""
 					select exists (
-						select 1 from knowledge_document d
-						where d.id = :documentId
-							and d.account_id = :accountId
-							and d.knowledge_base_id = :knowledgeBaseId
+						select 1
+						from knowledge_base b
+						join knowledge_document d
+							on d.knowledge_base_id = b.id and d.account_id = b.account_id
+						join knowledge_document_version v
+							on v.id = d.active_version_id and v.document_id = d.id
+						join knowledge_chunk c on c.version_id = v.id
+						where b.id = :knowledgeBaseId
+							and b.account_id = :accountId
+							and d.id = :documentId
+							and d.filename = :filename
+							and d.status = 'READY'
+							and v.id = :versionId
+							and v.status = 'READY'
+							and c.id = :chunkId
+							and c.content_text = :text
+							and c.start_offset = :startOffset
+							and c.end_offset = :endOffset
 					)
 					""")
-				.param("documentId", citation.evidence().documentId())
-				.param("accountId", run.accountId())
 				.param("knowledgeBaseId", knowledgeBaseId)
+				.param("accountId", run.accountId())
+				.param("documentId", item.documentId())
+				.param("filename", item.filename())
+				.param("versionId", item.versionId())
+				.param("chunkId", item.chunkId())
+				.param("text", item.text())
+				.param("startOffset", item.startOffset())
+				.param("endOffset", item.endOffset())
 				.query(Boolean.class)
 				.single();
 			if (!present) {

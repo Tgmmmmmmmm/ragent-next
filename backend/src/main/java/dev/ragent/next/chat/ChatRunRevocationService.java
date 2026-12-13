@@ -28,4 +28,24 @@ public class ChatRunRevocationService {
 			.update();
 	}
 
+	public int cancelRunningRagRuns(UUID accountId, UUID knowledgeBaseId, String failureCode,
+			Instant now) {
+		return jdbc.sql("""
+				update chat_run r
+				set status = 'CANCELLED', failure_code = :failureCode, ended_at = :now
+				from conversation c
+				where r.conversation_id = c.id
+					and r.account_id = :accountId
+					and r.status = 'RUNNING'
+					and c.account_id = :accountId
+					and c.purpose = 'RAG'
+					and c.knowledge_base_id = :knowledgeBaseId
+				""")
+			.param("failureCode", failureCode)
+			.param("now", Timestamp.from(now))
+			.param("accountId", accountId)
+			.param("knowledgeBaseId", knowledgeBaseId)
+			.update();
+	}
+
 }
