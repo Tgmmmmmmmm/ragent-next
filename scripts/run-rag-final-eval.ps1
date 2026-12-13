@@ -3,6 +3,11 @@ param(
     [string]$GrantKey,
     [Parameter(Mandatory)]
     [string]$ReportPath,
+    [string]$DatasetResource = '/rag/eval/f17-final-v1.json',
+    [string]$DatasetSha256 = '680c71970540de8d26c944d611548753e115e080644cd8c619b3b0c629028aaa',
+    [string]$SafetyResource = '',
+    [string]$SafetySha256 = '',
+    [string]$EvalAccount = 'knowledge-f17-final-eval',
     [string]$ProjectName = 'ragent-final-eval-live',
     [switch]$ConfirmLiveEvaluation
 )
@@ -55,6 +60,11 @@ try {
         -e RAGENT_FINAL_RAG_EVAL_ENABLED=true `
         -e RAGENT_FINAL_RAG_EVAL_MODE=LIVE `
         -e RAGENT_FINAL_RAG_EVAL_GRANT_KEY=$GrantKey `
+        -e RAGENT_FINAL_RAG_EVAL_DATASET_RESOURCE=$DatasetResource `
+        -e RAGENT_FINAL_RAG_EVAL_DATASET_SHA256=$DatasetSha256 `
+        -e RAGENT_FINAL_RAG_EVAL_SAFETY_RESOURCE=$SafetyResource `
+        -e RAGENT_FINAL_RAG_EVAL_SAFETY_SHA256=$SafetySha256 `
+        -e RAGENT_FINAL_RAG_EVAL_ACCOUNT=$EvalAccount `
         -e "RAGENT_FINAL_RAG_EVAL_REPORT=/workspace/backend/target/rag-final-eval/$reportFile" `
         backend-test ./mvnw --offline --batch-mode --no-transfer-progress `
         -Dtest=FinalRagEvaluationAcceptanceTests test

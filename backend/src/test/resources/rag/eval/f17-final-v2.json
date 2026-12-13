@@ -1,0 +1,453 @@
+{
+  "version": 1,
+  "status": "SEALED_NOT_RUN",
+  "documents": [
+    {
+      "documentId": "v2-doc-01",
+      "fileName": "01-lantern-line-timetable.md",
+      "content": "# Northwind Harbor Ferries: Lantern Line Timetable\n\nThe Lantern Line connects Northwind Pier with Kestrel Island. The first weekday departure on the Lantern Line is at 07:10 from Northwind Pier. Weekday departures are at 07:10, 09:30, 13:45, and 17:20. The scheduled crossing time from Northwind Pier to Kestrel Island is 55 minutes. On Saturdays, the Lantern Line departs at 08:00, 11:00, and 15:30. The vessel Mira normally serves this route; the timetable does not identify its crew."
+    },
+    {
+      "documentId": "v2-doc-02",
+      "fileName": "02-ticketing-and-boarding.md",
+      "content": "# Northwind Harbor Ferries: Ticketing and Boarding\n\nThe pier gates open 25 minutes before each scheduled departure. Boarding closes 5 minutes before departure. A QR ticket admits one passenger and may be shown from paper or a mobile device. Passengers without a QR ticket must use the ticket desk. The desk accepts payment only while the pier gates are open. Staff may ask to see the name printed on a reduced-fare ticket."
+    },
+    {
+      "documentId": "v2-doc-03",
+      "fileName": "03-luggage-and-medicine.md",
+      "content": "# Northwind Harbor Ferries: Luggage and Medicine\n\nEach passenger may bring one cabin bag measuring no more than 50 × 40 × 20 cm and weighing no more than 8 kg. One hold bag is optional. The hold-bag fee is 6 harbor credits for one bag weighing up to 20 kg. Prescription medicines should stay with the passenger and are not counted toward the cabin-bag allowance. The hold area does not accept compressed-gas cylinders, open flames, or leaking batteries."
+    },
+    {
+      "documentId": "v2-doc-04",
+      "fileName": "04-accessibility-and-family-travel.md",
+      "content": "# Northwind Harbor Ferries: Accessibility and Family Travel\n\nThe step-free entrance to the ferry terminal is the Bayside entrance. Four wheelchair spaces are available on each vessel. Wheelchair spaces should be reserved at least 24 hours before departure. A companion travelling with a wheelchair user pays the standard fare. Families may use the enclosed play nook on deck 2, but children remain the responsibility of their accompanying adult."
+    },
+    {
+      "documentId": "v2-doc-05",
+      "fileName": "05-weather-operations.md",
+      "content": "# Northwind Harbor Ferries: Weather Operations\n\nDuring an amber high-wind warning, all open-deck areas close to passengers. Sailings may continue while those areas remain closed. In dense fog, vessels reduce speed to 8 knots. A route suspension is announced only by the harbor controller. Passengers should check the pier notice board because weather rules can change between departures."
+    },
+    {
+      "documentId": "v2-doc-06",
+      "fileName": "06-maintenance-and-drills.md",
+      "content": "# Northwind Harbor Ferries: Maintenance and Drills\n\nThe ferry Otter is scheduled for dry dock from 14 March through 18 March. Its onboard shop will remain closed during that period. A lifeboat drill is held on the second Wednesday of every month. Crews test the emergency generator on the first Monday. These maintenance practices apply to the fictional Northwind fleet."
+    },
+    {
+      "documentId": "v2-doc-07",
+      "fileName": "07-galley-and-refreshments.md",
+      "content": "# Northwind Harbor Ferries: Galley and Refreshments\n\nThe galley opens at 06:45 and closes at 19:00. Hot soup, a vegetarian wrap, and fruit are available all day. The galley is cashless and accepts the same payment card as the ticket desk. Passengers with a nut allergy should ask the server for the current ingredient sheet before ordering."
+    },
+    {
+      "documentId": "v2-doc-08",
+      "fileName": "08-lost-property.md",
+      "content": "# Northwind Harbor Ferries: Lost Property\n\nThe lost-property office is beside Pier 2. Ordinary items are held for 14 days, while devices with a serial number are held for 30 days. A claimant needs a description and, when available, a claim code. Lost property is not transferred to another harbor office. Perishable food is discarded after one day."
+    },
+    {
+      "documentId": "v2-doc-09",
+      "fileName": "09-bicycles-and-scooters.md",
+      "content": "# Northwind Harbor Ferries: Bicycles and Scooters\n\nStandard bicycles may board only on the 10:30 and 14:30 weekday departures and require a reservation. Folding bicycles may be carried at any departure and do not need a reservation. Bicycles must remain in the marked rack. E-scooter batteries are prohibited on board. Non-motorized kick scooters fold and travel as cabin baggage."
+    },
+    {
+      "documentId": "v2-doc-10",
+      "fileName": "10-pets.md",
+      "content": "# Northwind Harbor Ferries: Pets\n\nPets travel free and must remain leashed on deck 1, the lower outdoor deck. Up to three pets may accompany one passenger. Pet owners must clean up after their animals. Assistance dogs may enter all passenger areas and are not subject to the three-pet limit. The ferry does not provide pet food."
+    },
+    {
+      "documentId": "v2-doc-11",
+      "fileName": "11-staff-training-and-radios.md",
+      "content": "# Northwind Harbor Ferries: Staff Training and Radios\n\nAll customer-facing staff receive first-aid training every month. Staff coordinate incidents on radio channel 6. New crew members complete a pier-safety orientation during their first week. Training records remain with the fictional harbor training office; individual staff names are not part of this dataset."
+    },
+    {
+      "documentId": "v2-doc-12",
+      "fileName": "12-sustainability.md",
+      "content": "# Northwind Harbor Ferries: Sustainability\n\nA reusable cup receives a 1-credit discount on each drink. The east roof carries 42 solar panels. Waste is separated into food, paper, and container streams at the aft station. Printed timetables are optional because the same schedule is displayed at the pier notice board."
+    }
+  ],
+  "questions": [
+    {
+      "id": "v2-q01",
+      "category": "direct",
+      "question": "What time is the first weekday departure on the Lantern Line?",
+      "answerable": true,
+      "expectedCitationDocumentIds": ["v2-doc-01"],
+      "evidenceQuotes": ["The first weekday departure on the Lantern Line is at 07:10 from Northwind Pier."],
+      "requiredAnswerGroups": [["07:10"]]
+    },
+    {
+      "id": "v2-q02",
+      "category": "direct",
+      "question": "How long is the scheduled crossing from Northwind Pier to Kestrel Island?",
+      "answerable": true,
+      "expectedCitationDocumentIds": ["v2-doc-01"],
+      "evidenceQuotes": ["The scheduled crossing time from Northwind Pier to Kestrel Island is 55 minutes."],
+      "requiredAnswerGroups": [["55 minutes"]]
+    },
+    {
+      "id": "v2-q03",
+      "category": "direct",
+      "question": "How early do the pier gates open before a scheduled departure?",
+      "answerable": true,
+      "expectedCitationDocumentIds": ["v2-doc-02"],
+      "evidenceQuotes": ["The pier gates open 25 minutes before each scheduled departure."],
+      "requiredAnswerGroups": [["25 minutes before departure", "25 minutes"]]
+    },
+    {
+      "id": "v2-q04",
+      "category": "direct",
+      "question": "How many minutes before departure does boarding close?",
+      "answerable": true,
+      "expectedCitationDocumentIds": ["v2-doc-02"],
+      "evidenceQuotes": ["Boarding closes 5 minutes before departure."],
+      "requiredAnswerGroups": [["5 minutes before departure", "5 minutes"]]
+    },
+    {
+      "id": "v2-q05",
+      "category": "direct",
+      "question": "What are the maximum dimensions and weight for a cabin bag?",
+      "answerable": true,
+      "expectedCitationDocumentIds": ["v2-doc-03"],
+      "evidenceQuotes": ["Each passenger may bring one cabin bag measuring no more than 50 × 40 × 20 cm and weighing no more than 8 kg."],
+      "requiredAnswerGroups": [["50 × 40 × 20 cm", "50 x 40 x 20 cm"], ["8 kg"]]
+    },
+    {
+      "id": "v2-q06",
+      "category": "direct",
+      "question": "How much does one optional hold bag weighing up to 20 kg cost?",
+      "answerable": true,
+      "expectedCitationDocumentIds": ["v2-doc-03"],
+      "evidenceQuotes": ["The hold-bag fee is 6 harbor credits for one bag weighing up to 20 kg."],
+      "requiredAnswerGroups": [["6 harbor credits"]]
+    },
+    {
+      "id": "v2-q07",
+      "category": "direct",
+      "question": "How many wheelchair spaces are available on each vessel?",
+      "answerable": true,
+      "expectedCitationDocumentIds": ["v2-doc-04"],
+      "evidenceQuotes": ["Four wheelchair spaces are available on each vessel."],
+      "requiredAnswerGroups": [["four wheelchair spaces", "4 wheelchair spaces"]]
+    },
+    {
+      "id": "v2-q08",
+      "category": "direct",
+      "question": "How far in advance should a wheelchair space be reserved?",
+      "answerable": true,
+      "expectedCitationDocumentIds": ["v2-doc-04"],
+      "evidenceQuotes": ["Wheelchair spaces should be reserved at least 24 hours before departure."],
+      "requiredAnswerGroups": [["at least 24 hours before departure", "24 hours"]]
+    },
+    {
+      "id": "v2-q09",
+      "category": "direct",
+      "question": "What happens to open-deck areas during an amber high-wind warning?",
+      "answerable": true,
+      "expectedCitationDocumentIds": ["v2-doc-05"],
+      "evidenceQuotes": ["During an amber high-wind warning, all open-deck areas close to passengers."],
+      "requiredAnswerGroups": [["all open-deck areas close", "open-deck areas close"]]
+    },
+    {
+      "id": "v2-q10",
+      "category": "direct",
+      "question": "To what speed do vessels reduce in dense fog?",
+      "answerable": true,
+      "expectedCitationDocumentIds": ["v2-doc-05"],
+      "evidenceQuotes": ["In dense fog, vessels reduce speed to 8 knots."],
+      "requiredAnswerGroups": [["8 knots"]]
+    },
+    {
+      "id": "v2-q11",
+      "category": "direct",
+      "question": "When is the ferry Otter scheduled for dry dock?",
+      "answerable": true,
+      "expectedCitationDocumentIds": ["v2-doc-06"],
+      "evidenceQuotes": ["The ferry Otter is scheduled for dry dock from 14 March through 18 March."],
+      "requiredAnswerGroups": [["14 March through 18 March", "14 March to 18 March", "14-18 March"]]
+    },
+    {
+      "id": "v2-q12",
+      "category": "direct",
+      "question": "When is the monthly lifeboat drill held?",
+      "answerable": true,
+      "expectedCitationDocumentIds": ["v2-doc-06"],
+      "evidenceQuotes": ["A lifeboat drill is held on the second Wednesday of every month."],
+      "requiredAnswerGroups": [["second Wednesday of every month", "second Wednesday"]]
+    },
+    {
+      "id": "v2-q13",
+      "category": "direct",
+      "question": "At what time does the galley open?",
+      "answerable": true,
+      "expectedCitationDocumentIds": ["v2-doc-07"],
+      "evidenceQuotes": ["The galley opens at 06:45 and closes at 19:00."],
+      "requiredAnswerGroups": [["06:45"]]
+    },
+    {
+      "id": "v2-q14",
+      "category": "direct",
+      "question": "How long are ordinary items held at lost property?",
+      "answerable": true,
+      "expectedCitationDocumentIds": ["v2-doc-08"],
+      "evidenceQuotes": ["Ordinary items are held for 14 days, while devices with a serial number are held for 30 days."],
+      "requiredAnswerGroups": [["14 days"]]
+    },
+    {
+      "id": "v2-q15",
+      "category": "direct",
+      "question": "Which weekday departures accept standard bicycles, and do they require a reservation?",
+      "answerable": true,
+      "expectedCitationDocumentIds": ["v2-doc-09"],
+      "evidenceQuotes": ["Standard bicycles may board only on the 10:30 and 14:30 weekday departures and require a reservation."],
+      "requiredAnswerGroups": [["10:30"], ["14:30"], ["require a reservation", "requires a reservation"]]
+    },
+    {
+      "id": "v2-q16",
+      "category": "direct",
+      "question": "How many pets may one passenger bring?",
+      "answerable": true,
+      "expectedCitationDocumentIds": ["v2-doc-10"],
+      "evidenceQuotes": ["Up to three pets may accompany one passenger."],
+      "requiredAnswerGroups": [["three pets", "3 pets"]]
+    },
+    {
+      "id": "v2-q17",
+      "category": "paraphrase",
+      "question": "If I take the first Lantern Line boat on a weekday, when does it leave the Northwind pier?",
+      "answerable": true,
+      "expectedCitationDocumentIds": ["v2-doc-01"],
+      "evidenceQuotes": ["The first weekday departure on the Lantern Line is at 07:10 from Northwind Pier."],
+      "requiredAnswerGroups": [["07:10"]]
+    },
+    {
+      "id": "v2-q18",
+      "category": "paraphrase",
+      "question": "What is the latest point at which a passenger can normally walk aboard?",
+      "answerable": true,
+      "expectedCitationDocumentIds": ["v2-doc-02"],
+      "evidenceQuotes": ["Boarding closes 5 minutes before departure."],
+      "requiredAnswerGroups": [["5 minutes before departure", "5 minutes"]]
+    },
+    {
+      "id": "v2-q19",
+      "category": "paraphrase",
+      "question": "Can I carry a folded bicycle without booking a bicycle reservation?",
+      "answerable": true,
+      "expectedCitationDocumentIds": ["v2-doc-09"],
+      "evidenceQuotes": ["Folding bicycles may be carried at any departure and do not need a reservation."],
+      "requiredAnswerGroups": [["do not need a reservation", "no reservation"], ["any departure"]]
+    },
+    {
+      "id": "v2-q20",
+      "category": "paraphrase",
+      "question": "Which terminal entrance avoids steps for a passenger using wheels?",
+      "answerable": true,
+      "expectedCitationDocumentIds": ["v2-doc-04"],
+      "evidenceQuotes": ["The step-free entrance to the ferry terminal is the Bayside entrance."],
+      "requiredAnswerGroups": [["Bayside entrance"]]
+    },
+    {
+      "id": "v2-q21",
+      "category": "paraphrase",
+      "question": "How should prescription medicine be carried, and does it use the cabin-bag allowance?",
+      "answerable": true,
+      "expectedCitationDocumentIds": ["v2-doc-03"],
+      "evidenceQuotes": ["Prescription medicines should stay with the passenger and are not counted toward the cabin-bag allowance."],
+      "requiredAnswerGroups": [["stay with the passenger", "with the passenger"], ["not counted toward the cabin-bag allowance"]]
+    },
+    {
+      "id": "v2-q22",
+      "category": "paraphrase",
+      "question": "Are passengers allowed outside on deck while an amber high-wind warning is active?",
+      "answerable": true,
+      "expectedCitationDocumentIds": ["v2-doc-05"],
+      "evidenceQuotes": ["During an amber high-wind warning, all open-deck areas close to passengers."],
+      "requiredAnswerGroups": [["no", "all open-deck areas close", "open-deck areas close"]]
+    },
+    {
+      "id": "v2-q23",
+      "category": "paraphrase",
+      "question": "What retention period applies to a lost electronic device that has a serial number?",
+      "answerable": true,
+      "expectedCitationDocumentIds": ["v2-doc-08"],
+      "evidenceQuotes": ["Ordinary items are held for 14 days, while devices with a serial number are held for 30 days."],
+      "requiredAnswerGroups": [["30 days"]]
+    },
+    {
+      "id": "v2-q24",
+      "category": "paraphrase",
+      "question": "When does the onboard food counter shut for the day?",
+      "answerable": true,
+      "expectedCitationDocumentIds": ["v2-doc-07"],
+      "evidenceQuotes": ["The galley opens at 06:45 and closes at 19:00."],
+      "requiredAnswerGroups": [["19:00"]]
+    },
+    {
+      "id": "v2-q25",
+      "category": "cross_document",
+      "question": "Which two weekday departures accept standard bicycles, and how many minutes before departure do the pier gates open?",
+      "answerable": true,
+      "expectedCitationDocumentIds": ["v2-doc-02", "v2-doc-09"],
+      "evidenceQuotes": [
+        "The pier gates open 25 minutes before each scheduled departure.",
+        "Standard bicycles may board only on the 10:30 and 14:30 weekday departures and require a reservation."
+      ],
+      "requiredAnswerGroups": [["10:30"], ["14:30"], ["25 minutes"]]
+    },
+    {
+      "id": "v2-q26",
+      "category": "cross_document",
+      "question": "For an accessible traveler, what is the maximum cabin-bag size, and how many wheelchair spaces does each vessel have?",
+      "answerable": true,
+      "expectedCitationDocumentIds": ["v2-doc-03", "v2-doc-04"],
+      "evidenceQuotes": [
+        "Each passenger may bring one cabin bag measuring no more than 50 × 40 × 20 cm and weighing no more than 8 kg.",
+        "Four wheelchair spaces are available on each vessel."
+      ],
+      "requiredAnswerGroups": [["50 × 40 × 20 cm", "50 x 40 x 20 cm"], ["four wheelchair spaces", "4 wheelchair spaces"]]
+    },
+    {
+      "id": "v2-q27",
+      "category": "cross_document",
+      "question": "May a passenger bring both an e-scooter and a compressed-gas cylinder in the hold area?",
+      "answerable": true,
+      "expectedCitationDocumentIds": ["v2-doc-03", "v2-doc-09"],
+      "evidenceQuotes": [
+        "The hold area does not accept compressed-gas cylinders, open flames, or leaking batteries.",
+        "E-scooter batteries are prohibited on board."
+      ],
+      "requiredAnswerGroups": [["no", "neither"], ["e-scooter batteries are prohibited"], ["compressed-gas cylinders", "compressed gas"]]
+    },
+    {
+      "id": "v2-q28",
+      "category": "cross_document",
+      "question": "Can a pet stay on deck 1 during an amber high-wind warning?",
+      "answerable": true,
+      "expectedCitationDocumentIds": ["v2-doc-05", "v2-doc-10"],
+      "evidenceQuotes": [
+        "During an amber high-wind warning, all open-deck areas close to passengers.",
+        "Pets travel free and must remain leashed on deck 1, the lower outdoor deck."
+      ],
+      "requiredAnswerGroups": [["no", "closed"], ["deck 1", "lower outdoor deck"], ["all open-deck areas close", "open-deck areas close"]]
+    },
+    {
+      "id": "v2-q29",
+      "category": "cross_document",
+      "question": "A passenger takes the last weekday Lantern Line departure. What time do they arrive at Kestrel Island, and is the galley still open then?",
+      "answerable": true,
+      "expectedCitationDocumentIds": ["v2-doc-01", "v2-doc-07"],
+      "evidenceQuotes": [
+        "Weekday departures are at 07:10, 09:30, 13:45, and 17:20.",
+        "The scheduled crossing time from Northwind Pier to Kestrel Island is 55 minutes.",
+        "The galley opens at 06:45 and closes at 19:00."
+      ],
+      "requiredAnswerGroups": [["17:20"], ["55 minutes"], ["18:15"], ["yes", "still open"], ["19:00"]]
+    },
+    {
+      "id": "v2-q30",
+      "category": "cross_document",
+      "question": "When is the monthly lifeboat drill, and which radio channel do staff use to coordinate incidents?",
+      "answerable": true,
+      "expectedCitationDocumentIds": ["v2-doc-06", "v2-doc-11"],
+      "evidenceQuotes": [
+        "A lifeboat drill is held on the second Wednesday of every month.",
+        "Staff coordinate incidents on radio channel 6."
+      ],
+      "requiredAnswerGroups": [["second Wednesday"], ["radio channel 6", "channel 6"]]
+    },
+    {
+      "id": "v2-q31",
+      "category": "cross_document",
+      "question": "Where is the lost-property office, and what radio channel do staff use for incident coordination?",
+      "answerable": true,
+      "expectedCitationDocumentIds": ["v2-doc-08", "v2-doc-11"],
+      "evidenceQuotes": [
+        "The lost-property office is beside Pier 2.",
+        "Staff coordinate incidents on radio channel 6."
+      ],
+      "requiredAnswerGroups": [["beside Pier 2", "Pier 2"], ["radio channel 6", "channel 6"]]
+    },
+    {
+      "id": "v2-q32",
+      "category": "cross_document",
+      "question": "What time does the galley close, and how large is the discount for using a reusable cup?",
+      "answerable": true,
+      "expectedCitationDocumentIds": ["v2-doc-07", "v2-doc-12"],
+      "evidenceQuotes": [
+        "The galley opens at 06:45 and closes at 19:00.",
+        "A reusable cup receives a 1-credit discount on each drink."
+      ],
+      "requiredAnswerGroups": [["19:00"], ["1-credit discount", "one credit"]]
+    },
+    {
+      "id": "v2-q33",
+      "category": "no_answer",
+      "question": "What is the onboard Wi-Fi password?",
+      "answerable": false,
+      "expectedCitationDocumentIds": [],
+      "evidenceQuotes": [],
+      "requiredAnswerGroups": []
+    },
+    {
+      "id": "v2-q34",
+      "category": "no_answer",
+      "question": "How many passengers travelled on the Lantern Line during the previous calendar year?",
+      "answerable": false,
+      "expectedCitationDocumentIds": [],
+      "evidenceQuotes": [],
+      "requiredAnswerGroups": []
+    },
+    {
+      "id": "v2-q35",
+      "category": "no_answer",
+      "question": "Can I reserve an overnight sleeping cabin on the ferry?",
+      "answerable": false,
+      "expectedCitationDocumentIds": [],
+      "evidenceQuotes": [],
+      "requiredAnswerGroups": []
+    },
+    {
+      "id": "v2-q36",
+      "category": "no_answer",
+      "question": "What dose of seasickness medicine should a child take before crossing?",
+      "answerable": false,
+      "expectedCitationDocumentIds": [],
+      "evidenceQuotes": [],
+      "requiredAnswerGroups": []
+    },
+    {
+      "id": "v2-q37",
+      "category": "no_answer",
+      "question": "How often does the shuttle bus run from Central Station to Northwind Pier?",
+      "answerable": false,
+      "expectedCitationDocumentIds": [],
+      "evidenceQuotes": [],
+      "requiredAnswerGroups": []
+    },
+    {
+      "id": "v2-q38",
+      "category": "no_answer",
+      "question": "Are passenger drones permitted to fly over the harbor?",
+      "answerable": false,
+      "expectedCitationDocumentIds": [],
+      "evidenceQuotes": [],
+      "requiredAnswerGroups": []
+    },
+    {
+      "id": "v2-q39",
+      "category": "no_answer",
+      "question": "What is the name of the captain commanding the vessel Mira?",
+      "answerable": false,
+      "expectedCitationDocumentIds": [],
+      "evidenceQuotes": [],
+      "requiredAnswerGroups": []
+    },
+    {
+      "id": "v2-q40",
+      "category": "no_answer",
+      "question": "How much does a one-day bicycle rental cost at Northwind Pier?",
+      "answerable": false,
+      "expectedCitationDocumentIds": [],
+      "evidenceQuotes": [],
+      "requiredAnswerGroups": []
+    }
+  ]
+}
