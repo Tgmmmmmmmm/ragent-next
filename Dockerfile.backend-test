@@ -1,10 +1,5 @@
 FROM eclipse-temurin:21.0.13.1_2-jdk-jammy@sha256:d8f38a1b0dd10ea48bfdd161614157d29ef6154ca86371446dcd54cadcda8faf
 
-ARG SOURCE_SHA=unknown
-ARG SOURCE_TREE=unknown
-RUN mkdir -p /workspace \
-    && printf '%s\n%s\n' "$SOURCE_SHA" "$SOURCE_TREE" > /workspace/source-identity
-
 RUN apt-get update \
     && apt-get install --yes --no-install-recommends ca-certificates curl gnupg unzip \
     && install -d /usr/share/postgresql-common/pgdg \
@@ -31,5 +26,12 @@ RUN chmod +x mvnw \
 
 COPY --chown=app:app backend/src ./src
 RUN ./mvnw --offline --batch-mode --no-transfer-progress -DskipTests test
+
+USER root
+ARG SOURCE_SHA=unknown
+ARG SOURCE_TREE=unknown
+RUN mkdir -p /workspace \
+    && printf '%s\n%s\n' "$SOURCE_SHA" "$SOURCE_TREE" > /workspace/source-identity
+USER app
 
 CMD ["./mvnw", "--offline", "--batch-mode", "--no-transfer-progress", "test"]
