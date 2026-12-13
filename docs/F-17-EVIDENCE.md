@@ -82,6 +82,9 @@ nonce 向前端公开同一上限，UI 按会话用途切换计数和提交保�
   不清空 `model_attempt`。启动前要求同名账户、报告文件均不存在，作为一次性执行保护。
 - 最终测试镜像将 `SOURCE_SHA`/`SOURCE_TREE` 写入镜像，runner 要求其与 LIVE 环境值完全
   一致；授权和预算预检先于一次性账户创建，避免无效授权消耗重试保护。
+- 未来执行必须从 clean checkout 设置 `RAGENT_FINAL_RAG_EVAL_CANDIDATE_SHA`（HEAD）和
+  `..._CANDIDATE_TREE`（HEAD tree），用这些值构建测试镜像，并设置 enabled、LIVE、
+  GRANT_KEY、API_KEY_FILE、REPORT 与独立测试数据库；缺任一项均不运行。
 - 40 问只使用两个各 20 轮的持久 RAG 会话，保持在 32 会话/20 Turn 现有硬上限内；不扩大
   产品资源参数。报告逐问写入新路径，provider 失败/超时/UNKNOWN 也会保留已发生费用记录。
 - 报告状态最多为 `AUTOMATED_PASS`，并标记 `manualFactReview=REQUIRED`；最终版本 PASS

@@ -267,6 +267,8 @@ services:
       RAGENT_TEST_DB_URL: jdbc:postgresql://postgres:5432/ragent
       RAGENT_TEST_DB_USER: ragent
       RAGENT_TEST_DB_PASSWORD: ragent
+      RAGENT_FINAL_RAG_EVAL_CANDIDATE_SHA: ${RAGENT_FINAL_RAG_EVAL_CANDIDATE_SHA:-}
+      RAGENT_FINAL_RAG_EVAL_CANDIDATE_TREE: ${RAGENT_FINAL_RAG_EVAL_CANDIDATE_TREE:-}
     depends_on:
       app:
         condition: service_healthy
