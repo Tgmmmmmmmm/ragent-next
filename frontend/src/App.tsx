@@ -191,6 +191,7 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
   const historyRequestRef = useRef(0)
   const runtimeRequestRef = useRef(0)
   const modelStatusRequestRef = useRef(0)
+  const knowledgeBasesRequestRef = useRef(0)
   const mountedRef = useRef(true)
   const isBusy = status === 'streaming' || status === 'stopping'
   const messageLength = Array.from(message).length
@@ -281,6 +282,7 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
       mountedRef.current = false
       runtimeRequestRef.current++
       modelStatusRequestRef.current++
+      knowledgeBasesRequestRef.current++
       controllerRef.current?.abort()
       createConversationControllerRef.current?.abort()
       if (timeoutRef.current !== null) {
@@ -334,8 +336,13 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
   }
 
   async function refreshKnowledgeBases() {
+    const requestId = knowledgeBasesRequestRef.current + 1
+    knowledgeBasesRequestRef.current = requestId
     try {
       const bases = await requestKnowledgeBases(new AbortController().signal)
+      if (!mountedRef.current || knowledgeBasesRequestRef.current !== requestId) {
+        return
+      }
       setKnowledgeBases(bases)
       setNewKnowledgeBaseId((current) =>
         current !== '' && bases.some((base) => base.id === current)
@@ -343,8 +350,16 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
           : (bases[0]?.id ?? ''),
       )
     } catch (caught) {
-      handleAuthFailure(caught)
+      if (mountedRef.current && knowledgeBasesRequestRef.current === requestId) {
+        handleAuthFailure(caught)
+      }
     }
+  }
+
+  function clearKnowledgeBases() {
+    knowledgeBasesRequestRef.current++
+    setKnowledgeBases([])
+    setNewKnowledgeBaseId('')
   }
 
   async function refreshConversations() {
@@ -382,6 +397,7 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
 
   function handleAuthFailure(caught: unknown) {
     if (caught instanceof ApiError && caught.status === 401) {
+      clearKnowledgeBases()
       setAuth('anonymous')
       setUsername('')
       setConversations([])
@@ -435,6 +451,7 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
     const controller = new AbortController()
     try {
       const me = await requestLogin(loginUsername.trim(), loginPassword, controller.signal)
+      clearKnowledgeBases()
       setLoginPassword('')
       setAuth('authenticated')
       setUsername(me.username)
@@ -461,6 +478,7 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
       // The local session is treated as closed even if the response is lost.
     }
     controllerRef.current?.abort()
+    clearKnowledgeBases()
     setAuth('anonymous')
     setUsername('')
     setLoginUsername('')
@@ -508,6 +526,7 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
     if (
       submittedMessage.length === 0 ||
       submitInFlightRef.current ||
+      creatingConversation ||
       isBusy ||
       activeRunRef.current !== null ||
       runtimeState !== 'ready' ||
@@ -523,6 +542,7 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
       if (conversationId === null) {
         const createController = new AbortController()
         createConversationControllerRef.current = createController
+        setCreatingConversation(true)
         try {
           const created = await requestCreateConversation(
             createController.signal,
@@ -538,6 +558,7 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
           setError('A new conversation could not be created.')
           return
         } finally {
+          setCreatingConversation(false)
           if (createConversationControllerRef.current === createController) {
             createConversationControllerRef.current = null
           }
@@ -644,6 +665,7 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
       )
     } catch (caught) {
       if (caught instanceof ChatStreamError && caught.code === 'unauthorized') {
+        clearKnowledgeBases()
         setAuth('anonymous')
         setUsername('')
         setConversations([])
@@ -791,6 +813,7 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
       }
     } catch (caught) {
       if (caught instanceof ChatStreamError && caught.code === 'unauthorized') {
+        clearKnowledgeBases()
         setAuth('anonymous')
         setUsername('')
         setConversations([])
