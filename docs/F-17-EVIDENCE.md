@@ -118,7 +118,7 @@ JSON SHA-256 `b60979e80044fba1c5b8907d929f8d9012691e899f62d18020a77145f84736c2`�
 定向单元与集成原始日志以 `.txt` 保存在证据目录；候选身份见
 `test-run-metadata.json`，文件哈希见 `summary.json`。证据不包含秘密。
 
-## 最终 40 问准备（2026-12-13）
+## 最终 40 问 V1 准备与唯一执行（2026-12-13，历史保留）
 
 最终集 `backend/src/test/resources/rag/eval/f17-final-v1.json` 已冻结并以候选
 `a4aa723` 执行一次，SHA-256 为
@@ -146,8 +146,8 @@ JSON SHA-256 `b60979e80044fba1c5b8907d929f8d9012691e899f62d18020a77145f84736c2`�
   compose.f17-eval.yaml + compose.f17-live-eval.yaml` 合并已用
   `docker compose config --quiet` 验证；Live 网关和 host alias 使用同一
   `172.31.0.10`，报告文件名按调用参数映射而非固定名。
-- 后续实验 Grant 预检要求剩余调用至少 32、可用预算至少 `0.4718592 USD`；当前专项
-  Grant 提供剩余 `500` 次及 `7.3989788 USD`。预检失败发生在一次性账户创建之前。
+- 历史 V1 预检曾要求剩余调用至少 32、可用预算至少 `0.4718592 USD`；该数值不适用于
+  当前 V2。当前 V2 预检见下节。预检失败发生在一次性账户创建之前。
 - 报告顶层调用、known 费用和 UNKNOWN 预留直接从本次账户下持久 Attempt 聚合，不依赖
   已完成的题目结果；Provider 中止时已发生成本仍进入汇总。
 - 40 问只使用两个各 20 轮的持久 RAG 会话，保持在 32 会话/20 Turn 现有硬上限内；不扩大
@@ -169,6 +169,24 @@ JSON SHA-256 `b60979e80044fba1c5b8907d929f8d9012691e899f62d18020a77145f84736c2`�
 | 实际 DeepSeek 调用 | `20` |
 | 实际费用 | `0.0010212 USD` |
 | UNKNOWN / 未结算预留 | `0` / `0` |
+
+## 最终 40 问 V2 独立样本外准备（2026-12-14）
+
+为保留 V1 已观察失败，同时获得一次未观察的最终质量证据，维护者启动全新独立 Codex
+会话；该会话未继承实现、旧 Eval 或失败分析上下文，依据 RAG 合同新建 12 份合成文档、
+40 问：直接 16、改述 8、跨文档 8、无答案 8。另建 2 份对抗文档和 3 个证据内指令负例。
+V2 与 V1、observed 40 问及 calibration 8 问通过文档 ID、文件名、问题文本及哈希隔离。
+
+- 主集 `backend/src/test/resources/rag/eval/f17-final-v2.json`：SHA-256
+  `8f718dd50f48ceb6a09820879e42fac9b4527c0e7c6169936c3eafccd3005de2`；
+- safety `backend/src/test/resources/rag/eval/f17-final-v2-safety.json`：SHA-256
+  `84c7ceb2ce729383454e238881533d82176eb0e4d1d7c46b2ea595749a5f1493`；
+- 状态：`SEALED_NOT_RUN`。V2 尚未执行，不能写为 PASS；首次执行后不得重跑。
+- Launcher 与验收测试均默认 V2/V2-safety。执行前按 40 问 + 3 safety = 43 个最坏
+  Attempt 预检，至少需要 43 次及 `0.6340608 USD`；实验自身仍硬限 48 次、`0.75 USD`。
+- 报告逐题保存候选与 Gate 后证据的文档、版本、Chunk、rank、score 和正文，记录
+  Any-Hit、All-Evidence、MRR、回答、引用、程序/模型拒答、延迟及费用；安全用例逐项
+  持久化，异常时保留当前阶段及账户级最终成本和预算状态。
 
 ### LiveGrant 与费用准备
 
