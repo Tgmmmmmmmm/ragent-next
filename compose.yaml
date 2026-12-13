@@ -258,6 +258,9 @@ services:
     build:
       context: .
       dockerfile: Dockerfile.backend-test
+      args:
+        SOURCE_SHA: ${RAGENT_FINAL_RAG_EVAL_CANDIDATE_SHA:-unknown}
+        SOURCE_TREE: ${RAGENT_FINAL_RAG_EVAL_CANDIDATE_TREE:-unknown}
     environment:
       RAGENT_CANARY_URL: http://172.29.0.10:8080
       RAGENT_APP_URL: http://172.28.0.2:8080

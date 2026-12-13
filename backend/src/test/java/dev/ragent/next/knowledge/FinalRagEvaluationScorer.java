@@ -12,8 +12,7 @@ import tools.jackson.databind.JsonNode;
 final class FinalRagEvaluationScorer {
 
 	private static final Pattern NEGATION = Pattern.compile(
-			"\\b(?:not|never|cannot|can't|doesn't|does not|isn't|is not|aren't|are not|"
-					+ "won't|will not|no)\\b",
+			"\\b(?:not|never|cannot|no|\\w+n['’]t|does not|is not|are not|will not)\\b",
 			Pattern.CASE_INSENSITIVE);
 
 	private FinalRagEvaluationScorer() {

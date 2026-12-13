@@ -133,14 +133,17 @@ class FinalRagEvaluationAcceptanceTests {
 		Instant startedAt = Instant.now();
 		assertThat(requiredEnvironment("RAGENT_FINAL_RAG_EVAL_CANDIDATE_SHA"))
 			.matches("[0-9a-f]{40}");
+		assertThat(requiredEnvironment("RAGENT_FINAL_RAG_EVAL_CANDIDATE_TREE"))
+			.matches("[0-9a-f]{40}");
 		assertThat(jdbc.sql("""
 				select count(*) from account where username = 'knowledge-f17-final-eval'
 				""")
 			.query(Long.class)
 			.single()).isZero();
 		Path reportPath = newReportPath();
-		UUID accountId = createFinalAccount();
 		ChatStatusView initialStatus = assertLiveGrantReady();
+		assertExecutedSourceIdentity();
+		UUID accountId = createFinalAccount();
 		UUID knowledgeBaseId = knowledge.create(accountId, "F-17 sealed final evaluation").id();
 		Map<String, UUID> documentIds = new LinkedHashMap<>();
 		Map<UUID, String> logicalDocumentIds = new LinkedHashMap<>();
@@ -201,7 +204,7 @@ class FinalRagEvaluationAcceptanceTests {
 			try {
 				stream = stream(login, csrf, conversationId, runId, query);
 			}
-			catch (Exception exception) {
+			catch (Throwable exception) {
 				CostRecord failedCost = cost(runId);
 				ObjectNode failedItem = detail.addObject();
 				failedItem.put("id", questionId);
@@ -213,7 +216,10 @@ class FinalRagEvaluationAcceptanceTests {
 				populateReport(report, initialStatus, dataset, results, detail, retrievalHits,
 						reciprocalRank, startedAt, "FAIL_ABORTED");
 				writeReport(reportPath, report);
-				throw exception;
+				if (exception instanceof Error error) {
+					throw error;
+				}
+				throw (Exception) exception;
 			}
 			long latencyMs = Duration.ofNanos(System.nanoTime() - started).toMillis();
 			CostRecord cost = cost(runId);
@@ -314,6 +320,22 @@ class FinalRagEvaluationAcceptanceTests {
 			.query(Long.class)
 			.single()).isZero();
 		return status;
+	}
+
+	private void assertExecutedSourceIdentity() {
+		Path identityPath = Path.of("/workspace/source-identity");
+		assertThat(identityPath).isRegularFile();
+		try {
+			List<String> identity = Files.readAllLines(identityPath, StandardCharsets.US_ASCII);
+			assertThat(identity).hasSize(2);
+			assertThat(identity.get(0)).isEqualTo(
+					requiredEnvironment("RAGENT_FINAL_RAG_EVAL_CANDIDATE_SHA"));
+			assertThat(identity.get(1)).isEqualTo(
+					requiredEnvironment("RAGENT_FINAL_RAG_EVAL_CANDIDATE_TREE"));
+		}
+		catch (java.io.IOException exception) {
+			throw new IllegalStateException("Unable to read executed source identity", exception);
+		}
 	}
 
 	private void populateReport(ObjectNode report, ChatStatusView initialStatus,
