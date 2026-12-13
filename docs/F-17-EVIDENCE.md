@@ -89,6 +89,11 @@ nonce 向前端公开同一上限，UI 按会话用途切换计数和提交保�
   GRANT_KEY、API_KEY_FILE、REPORT 与独立测试数据库；缺任一项均不运行。
 - `scripts/run-rag-final-eval.ps1` 从 clean checkout 自行取得 SHA/Tree、拒绝既有报告，
   仅为已获批的精确 Grant/Key 文件/报告路径执行一次；它不会授予权限，本轮未调用。
+- Launcher 的 `compose.yaml + compose.stub.yaml + compose.live.yaml +
+  compose.f17-eval.yaml` 合并已用 `docker compose config --quiet` 验证；Live 网关和
+  host alias 使用同一 `172.31.0.10`，报告文件名按调用参数映射而非固定名。
+- Grant 预检同时要求剩余调用在 32–48 之间、可用预算在 `0.4718592–0.75 USD` 之间；
+  预检失败发生在一次性账户创建之前。
 - 报告顶层调用、known 费用和 UNKNOWN 预留直接从本次账户下持久 Attempt 聚合，不依赖
   已完成的题目结果；Provider 中止时已发生成本仍进入汇总。
 - 40 问只使用两个各 20 轮的持久 RAG 会话，保持在 32 会话/20 Turn 现有硬上限内；不扩大
