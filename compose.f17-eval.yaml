@@ -1,0 +1,36 @@
+# Isolated local evaluation topology. It can run in parallel with the default
+# Compose project, keeps the runtime network internal, and makes no Live path
+# available.
+services:
+  postgres:
+    networks:
+      fake-only:
+        ipv4_address: 172.31.0.4
+
+  ollama:
+    networks:
+      fake-only:
+        ipv4_address: 172.31.0.5
+
+  stub-chat:
+    networks:
+      fake-only:
+        ipv4_address: 172.31.0.3
+
+  backend-test:
+    environment:
+      RAGENT_OLLAMA_EVAL_URL: http://ollama:11434
+      RAGENT_RAG_STUB_URL: http://stub-chat:8081
+
+networks:
+  fake-only:
+    internal: true
+    ipam:
+      config:
+        - subnet: 172.31.0.0/24
+  edge:
+    driver_opts:
+      com.docker.network.bridge.enable_ip_masquerade: "false"
+    ipam:
+      config:
+        - subnet: 172.32.0.0/24
