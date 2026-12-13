@@ -8,7 +8,8 @@ v0.3.0 Basic RAG 的权威合同，记录已批准的产品范围、D1–D10、R
 [F-14-ADMISSION](../F-14-ADMISSION.md)、[F-15-ADMISSION](../F-15-ADMISSION.md)）。
 F-16 已通过 PR #39 合并并 DONE；F-17 已从 main
 `0c241b439281da7baebd38a2d05d4477733e2fd7` 启动，Issue #41 当前 `IN_PROGRESS`，
-版本级 RAG-01–12 仍以精确候选的实际验收证据为准。
+版本级 RAG-01–12 仍以精确候选的实际验收证据为准。F-17 本地链路、固定 Eval 与剩余项见
+[F-17 EVIDENCE](../F-17-EVIDENCE.md)。
 D10 中 F-14/F-15 已实施值是当前运行硬上限（与 [ROADMAP](../ROADMAP.md) 一致），不是
 长期容量承诺；不改变已批准的产品范围、验收或产品授权。RAG 复用 [CHAT](CHAT.md) 的会话、Run、Attempt、预算、生成与
 SSE/Stop 生命周期合同；用途 CHAT/RAG 与既有 FAKE/STUB/LIVE 运行模式正交。

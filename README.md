@@ -430,6 +430,32 @@ Ollama 使用可选 `ollama` profile，只位于 internal `fake-only` 网络，�
   `deleted`/`historicalVersion` 状态；删除来源不会改写历史回答或开放旧原文。
 - Live RAG 还要求 PRODUCT Grant 显式 `ragAllowed=true`；旧 Grant 默认只能用于普通 Chat。
 
+F-17 独立本地评估使用 pgvector、固定 CPU-only Ollama Embedding 和 Stub 生成，不启动
+Live 路径。先在本机准备并复制合成评估模型，再运行：
+
+```powershell
+docker volume create ragent-f17-eval_ollama-data
+docker run --rm --network none -v ragent-next_ollama-data:/from:ro `
+  -v ragent-f17-eval_ollama-data:/to `
+  busybox:1.37.0@sha256:a7dbc319b1438115a207e11930dc4bb3e643dcb3ec0bdd694bb36cd8fad289ec `
+  sh -c "cp -a /from/. /to/"
+docker compose -p ragent-f17-eval -f compose.yaml -f compose.stub.yaml `
+  -f compose.f17-eval.yaml --profile ollama up --detach --wait `
+  postgres ollama stub-chat
+docker compose -p ragent-f17-eval -f compose.yaml -f compose.stub.yaml `
+  -f compose.f17-eval.yaml build backend-test
+docker compose -p ragent-f17-eval -f compose.yaml -f compose.stub.yaml `
+  -f compose.f17-eval.yaml --profile ollama run --rm --no-deps backend-test `
+  ./mvnw --offline --batch-mode --no-transfer-progress `
+  -Dtest=LocalRagEvaluationTests test
+docker compose -p ragent-f17-eval -f compose.yaml -f compose.stub.yaml `
+  -f compose.f17-eval.yaml down
+```
+
+固定 40 问集不得在评测后修改；阈值校准只使用独立合成样例。当前候选实测、未命中、
+RAG-01–12 剩余项及未宣称的 Live/实际退出边界见
+[F-17 EVIDENCE](docs/F-17-EVIDENCE.md)。
+
 ## 测试命令
 
 后端构建（PowerShell，不执行需要隔离网络的 JUnit）：
@@ -613,5 +639,6 @@ commit/tree、app image ID 和 Nginx image ID。Tag/Release 必须由维护者�
 | [F-09 RELEASE](docs/F-09-RELEASE.md) | v0.1.0 发布身份、Live 验收和账单限制 |
 | [F-14 ADMISSION](docs/F-14-ADMISSION.md) | pgvector 镜像身份、V5→V6 迁移与备份恢复准入证据 |
 | [F-15 ADMISSION](docs/F-15-ADMISSION.md) | Ollama 固定 Embedding、V7 摄取检索与备份恢复准入证据 |
+| [F-17 EVIDENCE](docs/F-17-EVIDENCE.md) | F-17 本地真实 RAG 链路、固定 Eval 与剩余验收矩阵 |
 | [DEVELOPMENT](docs/DEVELOPMENT.md) | 协作、授权、Git、测试及交付规则 |
 | [AGENTS](AGENTS.md) | Codex 常驻规则及文档导航 |
