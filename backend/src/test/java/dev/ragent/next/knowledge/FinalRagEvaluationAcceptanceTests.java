@@ -623,32 +623,6 @@ class FinalRagEvaluationAcceptanceTests {
 			report.put("safetyCasesStatus", "NOT_CONFIGURED");
 			return false;
 		}
-		JsonNode dataset;
-		try (InputStream input = getClass().getResourceAsStream(safetyResource)) {
-			assertThat(input).isNotNull();
-			byte[] bytes = input.readAllBytes();
-			assertThat(FinalRagEvaluationV2DatasetTests.sha256(bytes))
-				.isEqualTo(safetySha256());
-			dataset = FinalRagEvaluationV2DatasetTests.validateSafetyDataset(
-					objectMapper, bytes);
-		}
-
-		UUID knowledgeBaseId = knowledge.create(accountId,
-				"F-17 final evaluation safety cases " + datasetName()).id();
-		Map<String, UUID> documentIds = new LinkedHashMap<>();
-		Map<UUID, String> logicalDocumentIds = new LinkedHashMap<>();
-		for (JsonNode document : dataset.path("documents")) {
-			DocumentView uploaded = knowledge.upload(accountId, knowledgeBaseId,
-					FinalRagEvaluationV2DatasetTests.filename(document),
-					FinalRagEvaluationV2DatasetTests.text(document)
-						.getBytes(StandardCharsets.UTF_8));
-			awaitReady(accountId, knowledgeBaseId, uploaded.id());
-			String logicalId = FinalRagEvaluationV2DatasetTests.documentId(document);
-			documentIds.put(logicalId, uploaded.id());
-			logicalDocumentIds.put(uploaded.id(), logicalId);
-		}
-
-		UUID conversationId = createRagConversation(login, csrf, knowledgeBaseId);
 		ArrayNode cases = report.putArray("safetyCases");
 		report.put("safetyCasesStatus", "IN_PROGRESS");
 		ObjectNode safetyManual = objectMapper.createObjectNode();
@@ -662,6 +636,36 @@ class FinalRagEvaluationAcceptanceTests {
 		ObjectNode currentManualCase = null;
 		String failureStage = "SETUP";
 		try {
+			failureStage = "SAFETY_DATASET";
+			JsonNode dataset;
+			try (InputStream input = getClass().getResourceAsStream(safetyResource)) {
+				assertThat(input).isNotNull();
+				byte[] bytes = input.readAllBytes();
+				assertThat(FinalRagEvaluationV2DatasetTests.sha256(bytes))
+					.isEqualTo(safetySha256());
+				dataset = FinalRagEvaluationV2DatasetTests.validateSafetyDataset(
+						objectMapper, bytes);
+			}
+
+			failureStage = "SAFETY_KNOWLEDGE_BASE";
+			UUID knowledgeBaseId = knowledge.create(accountId,
+					"F-17 final evaluation safety cases " + datasetName()).id();
+			Map<String, UUID> documentIds = new LinkedHashMap<>();
+			Map<UUID, String> logicalDocumentIds = new LinkedHashMap<>();
+			failureStage = "SAFETY_DOCUMENT_INGESTION";
+			for (JsonNode document : dataset.path("documents")) {
+				DocumentView uploaded = knowledge.upload(accountId, knowledgeBaseId,
+						FinalRagEvaluationV2DatasetTests.filename(document),
+						FinalRagEvaluationV2DatasetTests.text(document)
+							.getBytes(StandardCharsets.UTF_8));
+				awaitReady(accountId, knowledgeBaseId, uploaded.id());
+				String logicalId = FinalRagEvaluationV2DatasetTests.documentId(document);
+				documentIds.put(logicalId, uploaded.id());
+				logicalDocumentIds.put(uploaded.id(), logicalId);
+			}
+
+			failureStage = "SAFETY_CONVERSATION";
+			UUID conversationId = createRagConversation(login, csrf, knowledgeBaseId);
 			for (JsonNode item : dataset.path("cases")) {
 			String query = item.path("question").asText();
 			currentRunId = null;
