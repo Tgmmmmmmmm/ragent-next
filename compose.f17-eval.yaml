@@ -17,6 +17,24 @@ services:
       fake-only:
         ipv4_address: 172.31.0.3
 
+  canary-target:
+    networks:
+      edge:
+        ipv4_address: 172.32.0.10
+
+  canary-control:
+    command:
+      - sh
+      - -c
+      - |
+        set -eu
+        wget -q -T 5 -O - http://172.32.0.10:8080 | grep -q controlled-canary
+        echo "control-canary-reachable"
+
+  egress-probe:
+    extra_hosts:
+      - "api.deepseek.com:172.31.0.10"
+
   backend-test:
     extra_hosts:
       - "api.deepseek.com:172.31.0.10"
