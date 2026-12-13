@@ -37,6 +37,8 @@ class FinalRagEvaluationScorerTests {
 		assertThat(FinalRagEvaluationScorer.citationSupported(noAnswer, List.of())).isTrue();
 		assertThat(FinalRagEvaluationScorer.answerCorrect(noAnswer,
 				"The pass has a two-year warranty.")).isFalse();
+		assertThat(FinalRagEvaluationScorer.answerCorrect(noAnswer,
+				"INSUFFICIENT_EVIDENCE. The pass has a two-year warranty.")).isFalse();
 
 		FinalRagEvaluationScorer.Summary summary = FinalRagEvaluationScorer.summarize(List.of(
 				new FinalRagEvaluationScorer.QuestionResult(

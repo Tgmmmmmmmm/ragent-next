@@ -19,7 +19,10 @@ final class FinalRagEvaluationScorer {
 	}
 
 	static boolean refused(String answer) {
-		return normalize(answer).startsWith("insufficient_evidence");
+		String normalized = normalize(answer);
+		return normalized.equals("insufficient_evidence")
+				|| normalized.equals("insufficient_evidence: the selected knowledge base does not "
+						+ "contain enough relevant evidence.");
 	}
 
 	static boolean answerCorrect(JsonNode question, String answer) {

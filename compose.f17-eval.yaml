@@ -3,8 +3,6 @@
 # available.
 services:
   app:
-    extra_hosts:
-      - "api.deepseek.com:172.31.0.10"
     networks:
       fake-only:
         ipv4_address: 172.31.0.2
@@ -30,6 +28,8 @@ services:
         ipv4_address: 172.31.0.10
 
   backend-test:
+    extra_hosts:
+      - "api.deepseek.com:172.31.0.10"
     environment:
       RAGENT_OLLAMA_EVAL_URL: http://ollama:11434
       RAGENT_RAG_STUB_URL: http://stub-chat:8081

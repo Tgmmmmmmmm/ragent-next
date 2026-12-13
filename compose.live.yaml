@@ -16,7 +16,7 @@ services:
       egress-gateway:
         condition: service_healthy
     extra_hosts:
-      - "api.deepseek.com:172.28.0.10"
+      - "api.deepseek.com:${RAGENT_LIVE_EGRESS_IP:-172.28.0.10}"
     secrets:
       - deepseek-api-key
     networks:

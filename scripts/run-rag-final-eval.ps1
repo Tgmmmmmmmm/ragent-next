@@ -35,6 +35,7 @@ $env:RAGENT_FINAL_RAG_EVAL_CANDIDATE_SHA = $sourceSha
 $env:RAGENT_FINAL_RAG_EVAL_CANDIDATE_TREE = $sourceTree
 $env:RAGENT_LIVE_API_KEY_FILE = $apiKeyPath
 $env:RAGENT_LIVE_GRANT_KEY = $GrantKey
+$env:RAGENT_LIVE_EGRESS_IP = '172.31.0.10'
 
 $compose = @(
     'compose',
@@ -50,7 +51,6 @@ try {
         postgres ollama egress-gateway
     docker @compose build backend-test
     docker @compose run --rm --no-deps `
-        --add-host api.deepseek.com:172.31.0.10 `
         --volume "${apiKeyPath}:/run/secrets/deepseek-api-key:ro" `
         --volume "${reportDirectory}:/workspace/backend/target/rag-final-eval" `
         -e RAGENT_FINAL_RAG_EVAL_ENABLED=true `
