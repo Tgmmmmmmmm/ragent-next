@@ -51,8 +51,9 @@ v0.3.0 Basic RAG 第六轮最终设计审批稿 Rev.1 已获维护者整体批�
 `546a2b983936c0dcc1bb73f4a168412a5a605c21` 并完成本地准入
 （见 [F-14-ADMISSION](F-14-ADMISSION.md)）；Ollama 已随 F-15 合并到 main
 `4c96f62ca457fb776d5d95148808dc426ee8160b` 并完成实际准入
-（见 [F-15-ADMISSION](F-15-ADMISSION.md)）。实际任务状态以 Issue/PR 为准。详细合同见
-[RAG](design/RAG.md)。
+（见 [F-15-ADMISSION](F-15-ADMISSION.md)）。F-16 已通过 PR #39 squash merge 到 main
+`041e8584f237e4e80b5b8995a27efa1d161b21f2`，源分支保留供回退；F-17 尚未启动。实际任务
+状态以 Issue/PR 为准。详细合同见 [RAG](design/RAG.md)。
 
 | ID | 状态 / 前置 | 任务与退出条件 |
 |---|---|---|
@@ -71,7 +72,7 @@ v0.3.0 Basic RAG 第六轮最终设计审批稿 Rev.1 已获维护者整体批�
 | F-13 | DONE / v0.2.0 RELEASED | 正式验收与发布：完整 REL、适用历史回归、独立审查、专项 Live、精确 Main 与实际制品。REL-01–11 非 Live PASS；REL-12 Live 场景 PASS；PR #33 已合并到 main `dd85adbd0adddb3f307f1bf4dc9dc3a60611f4f3`，发布后 CI `48923769004` 5/5 PASS；v0.2.0 Tag/Release 已发布，未部署。 |
 | F-14 | DONE | Knowledge Foundation：pgvector 准入、Knowledge 数据模型、知识库、文件上传/原文查看及权限隔离；PR #35 已合并到 main `546a2b983936c0dcc1bb73f4a168412a5a605c21`，源分支保留供回退。 |
 | F-15 | DONE | Ingestion & Retrieval：PR #37 已合并到 main `4c96f62ca457fb776d5d95148808dc426ee8160b`；Ollama 准入、分块、Embedding、原子激活、更新删除、授权检索与恢复完成，源分支 `f-15/ingestion-retrieval` 保留。 |
-| F-16 | IN_PROGRESS | Grounded RAG Chat：Issue #38；RAG 会话、固定 Workflow、引用拒答、执行生命周期、产品授权、前端体验及回答质量验证；交付完整证据问答。 |
+| F-16 | DONE | Grounded RAG Chat：Issue #38 已关闭；PR #39 已合并到 main `041e8584f237e4e80b5b8995a27efa1d161b21f2`。RAG 会话、固定 Workflow、引用拒答、执行生命周期、产品授权、账户切换隔离、前端体验和独立增量审查完成；源分支 `f-16/grounded-rag-chat` 保留供回退。 |
 | F-17 | NOT_STARTED | Basic RAG Release：完整 RAG-01–12、固定 Eval、适用历史回归、实际备份恢复、专项 Live、独立审查、精确候选及正式制品。 |
 
 F-14–F-17 与 RAG-01–12 的状态随 Issue/PR 与验收证据更新；上表为最近一次文档同步时的
