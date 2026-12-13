@@ -1,7 +1,7 @@
 # F-17 Basic RAG Release — 本地链路与检索质量证据
 
 状态：`LOCAL_CANDIDATE_EVIDENCE / NOT_RELEASED`。本记录绑定 F-17 代码候选
-`be7dea3f213aa58089b3169c6d8fe3dad2e97072`，不构成合并、版本验收、发布或部署结论。
+`fc16a17f58a49108224cb2a69294efff0e6cfaf7`，不构成合并、版本验收、发布或部署结论。
 分支为 `f-17/basic-rag-release`，基线为 `origin/main`
 `0c241b439281da7baebd38a2d05d4477733e2fd7`。
 
@@ -80,6 +80,8 @@ nonce 向前端公开同一上限，UI 按会话用途切换计数和提交保�
   不提供 Stub 预跑路径。
 - Live runner 会对自己实际读取的字节重新计算哈希并重做隔离检查；使用独立测试数据库，
   不清空 `model_attempt`。启动前要求同名账户、报告文件均不存在，作为一次性执行保护。
+- 最终测试镜像将 `SOURCE_SHA`/`SOURCE_TREE` 写入镜像，runner 要求其与 LIVE 环境值完全
+  一致；授权和预算预检先于一次性账户创建，避免无效授权消耗重试保护。
 - 40 问只使用两个各 20 轮的持久 RAG 会话，保持在 32 会话/20 Turn 现有硬上限内；不扩大
   产品资源参数。报告逐问写入新路径，provider 失败/超时/UNKNOWN 也会保留已发生费用记录。
 - 报告状态最多为 `AUTOMATED_PASS`，并标记 `manualFactReview=REQUIRED`；最终版本 PASS
@@ -116,7 +118,7 @@ cache-miss 的最坏情况，单次上限 `0.0147456 USD`；48 次绝对上限 `
 
 ### 无需云端的本轮验证
 
-代码候选 `be7dea3`、本轮工作树的本地定向结果 `62/62 PASS`，覆盖：
+代码候选 `fc16a17`、本轮工作树的本地定向结果 `62/62 PASS`，覆盖：
 
 - 最终集冻结、隔离与评分单测；
 - 实际 `pg_dump/pg_restore`、V8 结构、应用权限语义与不可变约束校验；
