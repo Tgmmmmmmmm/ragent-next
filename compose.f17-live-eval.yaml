@@ -9,3 +9,7 @@ services:
     networks:
       fake-only:
         ipv4_address: 172.31.0.10
+
+  backend-test:
+    secrets:
+      - ragent-next-key

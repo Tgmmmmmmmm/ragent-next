@@ -2,8 +2,6 @@ param(
     [Parameter(Mandatory)]
     [string]$GrantKey,
     [Parameter(Mandatory)]
-    [string]$ApiKeyFile,
-    [Parameter(Mandatory)]
     [string]$ReportPath,
     [string]$ProjectName = 'ragent-final-eval-live',
     [switch]$ConfirmLiveEvaluation
@@ -15,6 +13,9 @@ $PSNativeCommandUseErrorActionPreference = $true
 if (-not $ConfirmLiveEvaluation) {
     throw 'Explicit -ConfirmLiveEvaluation is required for the irreversible Live Eval.'
 }
+if (-not (Test-Path Env:RAGENT_NEXT_KEY)) {
+    throw 'RAGENT_NEXT_KEY is required for a separately authorized Live Eval.'
+}
 
 $root = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 if ((git -C $root status --porcelain)) {
@@ -22,7 +23,6 @@ if ((git -C $root status --porcelain)) {
 }
 $sourceSha = (git -C $root rev-parse HEAD).Trim()
 $sourceTree = (git -C $root rev-parse 'HEAD^{tree}').Trim()
-$apiKeyPath = (Resolve-Path -LiteralPath $ApiKeyFile).Path
 $report = [System.IO.Path]::GetFullPath($ReportPath)
 if (Test-Path -LiteralPath $report) {
     throw "RAG final Eval report already exists: $report"
@@ -33,7 +33,6 @@ New-Item -ItemType Directory -Path $reportDirectory -Force | Out-Null
 
 $env:RAGENT_FINAL_RAG_EVAL_CANDIDATE_SHA = $sourceSha
 $env:RAGENT_FINAL_RAG_EVAL_CANDIDATE_TREE = $sourceTree
-$env:RAGENT_LIVE_API_KEY_FILE = $apiKeyPath
 $env:RAGENT_LIVE_GRANT_KEY = $GrantKey
 $env:RAGENT_LIVE_EGRESS_IP = '172.31.0.10'
 
@@ -52,12 +51,10 @@ try {
         postgres ollama egress-gateway
     docker @compose build backend-test
     docker @compose run --rm --no-deps `
-        --volume "${apiKeyPath}:/run/secrets/deepseek-api-key:ro" `
         --volume "${reportDirectory}:/workspace/backend/target/rag-final-eval" `
         -e RAGENT_FINAL_RAG_EVAL_ENABLED=true `
         -e RAGENT_FINAL_RAG_EVAL_MODE=LIVE `
         -e RAGENT_FINAL_RAG_EVAL_GRANT_KEY=$GrantKey `
-        -e RAGENT_FINAL_RAG_EVAL_API_KEY_FILE=/run/secrets/deepseek-api-key `
         -e "RAGENT_FINAL_RAG_EVAL_REPORT=/workspace/backend/target/rag-final-eval/$reportFile" `
         backend-test ./mvnw --offline --batch-mode --no-transfer-progress `
         -Dtest=FinalRagEvaluationAcceptanceTests test

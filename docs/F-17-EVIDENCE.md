@@ -1,7 +1,7 @@
 # F-17 Basic RAG Release — 本地链路与检索质量证据
 
-状态：`LOCAL_CANDIDATE_EVIDENCE / STATIC_PREFLIGHT_READY / RUNTIME_EGRESS_NOT_RUN /
-LIVE_NOT_RUN`。本记录绑定 F-17 代码
+状态：`LOCAL_CANDIDATE_EVIDENCE / FINAL_EVAL_AUTOMATED_FAIL / FOLLOW_UP_CONFIG_ONLY /
+NOT_RELEASED`。本记录绑定 F-17 代码
 候选 `e7ec31dd2b4d1fad632e156b76f11e7c2fce4945`，不构成合并、版本验收、发布或部署
 结论。最终测试镜像已以 SHA `e7ec31dd...`、tree `8cfe24d3...` 构建并从镜像内读回
 身份，镜像 manifest-list ID 为
@@ -72,8 +72,8 @@ nonce 向前端公开同一上限，UI 按会话用途切换计数和提交保�
 
 ## 最终 40 问准备（2026-12-13）
 
-最终集 `backend/src/test/resources/rag/eval/f17-final-v1.json` 已冻结为
-`SEALED_NOT_RUN`，SHA-256 为
+最终集 `backend/src/test/resources/rag/eval/f17-final-v1.json` 已冻结并以候选
+`a4aa723` 执行一次，SHA-256 为
 `680c71970540de8d26c944d611548753e115e080644cd8c619b3b0c629028aaa`：
 
 - 12 份全新合成文档、40 问：直接事实 16、改述 8、跨文档 8、无答案 8。
@@ -81,7 +81,7 @@ nonce 向前端公开同一上限，UI 按会话用途切换计数和提交保�
   `INSUFFICIENT_EVIDENCE` 风格拒答且无引用。
 - 自动测试确认文档 ID、文件名和问题文本与已观察 40 问集及 8 问校准集均无交集；
   文件哈希变化会使隔离/冻结测试失败。
-- 最终集合本轮 `NOT_RUN`，不得用于调参。`FinalRagEvaluationAcceptanceTests` 只能以
+- 最终集合已执行一次且未重跑，不得用于调参。`FinalRagEvaluationAcceptanceTests` 只能以
   `RAGENT_FINAL_RAG_EVAL_ENABLED=true` 和 `RAGENT_FINAL_RAG_EVAL_MODE=LIVE` 显式启动，
   不提供 Stub 预跑路径。
 - Live runner 会对自己实际读取的字节重新计算哈希并重做隔离检查；使用独立测试数据库，
@@ -90,16 +90,16 @@ nonce 向前端公开同一上限，UI 按会话用途切换计数和提交保�
   一致；授权和预算预检先于一次性账户创建，避免无效授权消耗重试保护。
 - 未来执行必须从 clean checkout 设置 `RAGENT_FINAL_RAG_EVAL_CANDIDATE_SHA`（HEAD）和
   `..._CANDIDATE_TREE`（HEAD tree），用这些值构建测试镜像，并设置 enabled、LIVE、
-  GRANT_KEY、API_KEY_FILE、REPORT 与独立测试数据库；缺任一项均不运行。
+  `RAGENT_NEXT_KEY` 存在性、GRANT_KEY、REPORT 与独立测试数据库；缺任一项均不运行。
 - `scripts/run-rag-final-eval.ps1` 从 clean checkout 自行取得 SHA/Tree、拒绝既有报告，
-  仅为已获批的精确 Grant/Key 文件/报告路径执行一次；它不会授予权限，本轮未调用。
+  仅为已获批的精确 Grant/报告路径执行一次；Key 只检查 `RAGENT_NEXT_KEY` 存在性，
+  Compose 从该变量生成只读 secret。它不会授予权限。
 - Launcher 的 `compose.yaml + compose.stub.yaml + compose.live.yaml +
   compose.f17-eval.yaml + compose.f17-live-eval.yaml` 合并已用
   `docker compose config --quiet` 验证；Live 网关和 host alias 使用同一
   `172.31.0.10`，报告文件名按调用参数映射而非固定名。
-- Grant 预检要求剩余调用至少 32、可用预算至少 `0.4718592 USD`；全局 Grant 容量为
-  `100/5 USD`。预检失败发生在一次性账户创建之前。运行时无凭据 egress 探针仍
-  `NOT_RUN`，不得据静态拓扑宣称正式 Live 网络验收 PASS。
+- 后续实验 Grant 预检要求剩余调用至少 32、可用预算至少 `0.4718592 USD`；当前专项
+  Grant 提供剩余 `500` 次及 `7.3989788 USD`。预检失败发生在一次性账户创建之前。
 - 报告顶层调用、known 费用和 UNKNOWN 预留直接从本次账户下持久 Attempt 聚合，不依赖
   已完成的题目结果；Provider 中止时已发生成本仍进入汇总。
 - 40 问只使用两个各 20 轮的持久 RAG 会话，保持在 32 会话/20 Turn 现有硬上限内；不扩大
@@ -113,19 +113,19 @@ nonce 向前端公开同一上限，UI 按会话用途切换计数和提交保�
 费用不超过授权；否定表述会被保守判错，额外引用会被判不支持。最终状态仍为
 `AUTOMATED_PASS + manualFactReview=REQUIRED`。
 
-| 最终集指标 | 当前状态 |
+| 最终集指标 | 本次唯一执行结果 |
 |---|---|
-| 回答正确率 | `NOT_RUN` |
-| 无答案拒答率 | `NOT_RUN` |
-| 引用支持率 | `NOT_RUN` |
-| 实际 DeepSeek 调用 | `0`（最终集未执行） |
-| 实际费用 | `0`（最终集未执行） |
-| UNKNOWN / 未结算预留 | `0`（最终集未执行） |
+| 回答正确率 | `15/32`（46.875%） |
+| 无答案拒答率 | `8/8`（100%） |
+| 引用支持率 | `25/40`（62.5%） |
+| 实际 DeepSeek 调用 | `20` |
+| 实际费用 | `0.0010212 USD` |
+| UNKNOWN / 未结算预留 | `0` / `0` |
 
 ### LiveGrant 与费用准备
 
-现有持久 PRODUCT grant 仍为 `deepseek-flash-stub`，未创建新账本或并行预算。2026-12-13
-已依据实际证据处理此前 1 个 UNKNOWN Attempt：
+原持久 PRODUCT grant `deepseek-flash-stub` 已在唯一一次最终 Eval 结束后不可逆撤销，
+历史行与原账本保留。2026-12-13 已依据实际证据处理该账本此前 1 个 UNKNOWN Attempt：
 
 - Attempt `f6cc2f1b-2080-440e-b836-960355722d4f` 与
   `ProductLiveHttpStubTests.malformedProviderUsageFreezesTheGlobalProductDomainBeforeAnotherDispatch()`
@@ -138,19 +138,18 @@ nonce 向前端公开同一上限，UI 按会话用途切换计数和提交保�
   `append-product-grant-budget` 恢复同一 Grant 并追加 `90 calls / 4 USD`。
 - 通过 `upsert-product-grant` 在同一 Grant 上启用 RAG 并续期 24 小时，未重置累计用量。
 
-当前状态：`ACTIVE`、`rag_allowed=true`、`product-global`、`1/100 calls`、committed
-`0/5 USD`、UNKNOWN `0`、未结算预留 `0`、UNRESOLVED `0`、budget domain `NORMAL`；有效期
-`2026-12-13T06:33:53Z` 至 `2026-12-14T06:34:53Z`。
+后续实验使用单一新 ACTIVE PRODUCT Grant `f17-rag-eval-500`，仍绑定
+`product-global`，未创建并行预算。实际状态为：provider `api.deepseek.com`、model
+`deepseek-flash`、RAG 允许、有效期 `2026-12-13T08:11:26Z` 至
+`2026-12-14T08:12:26Z`、累计上限 `521` 次/`7.40 USD`。既有全局用量
+`21` 次/`0.0010212 USD` 保留，因此实际剩余 `500` 次与 `7.3989788 USD`；
+UNKNOWN、未结算预留及 UNRESOLVED 均为 `0`。
 
-已配置 DeepSeek 高峰费率快照：cache-hit `0.000000006`、cache-miss `0.0000003`、
-output `0.0000012` USD/token，验证日期 2026-12-11。按 32,768 输入 + 4,096 输出全部
-cache-miss 的最坏情况，单次上限 `0.0147456 USD`；48 次绝对上限 `0.7077888 USD`。
-F-17 执行仍为并发 1、deadline 120 秒；固定集 40 题、每题至多一个 Attempt 且无自动
-重试，因此结构性上限为 40 次新增调用；按单次最坏 `0.0147456 USD` 计算，最坏费用
-`0.589824 USD`。完成门禁继续要求实际调用 `≤48`、committed 费用 `≤0.75 USD`；这是
-结构性有界加分后断言，不是独立于全局 Grant 的派发前计数器。冻结集 SHA-256 保持
-`680c71970540de8d26c944d611548753e115e080644cd8c619b3b0c629028aaa`。静态预检已达到
-至少 32 次及 `0.4718592 USD` 的可用容量要求，但最终 40 问仍未执行。
+DeepSeek 高峰费率快照保持 cache-hit `0.000000006`、cache-miss `0.0000003`、output
+`0.0000012` USD/token，验证日期 2026-12-11。按 32,768 输入 + 4,096 输出全部
+cache-miss 的最坏情况，单次上限 `0.0147456 USD`，500 次最坏 `7.3728 USD`；
+当前剩余费用容量高于该保守上界。并发固定为 1、deadline 120 秒，每个问题最多一个
+Attempt 且不自动重试。实验执行完成后仍须撤销该 Grant 并保留账本。
 
 ### 无需云端的本轮验证
 
@@ -180,8 +179,8 @@ Ollama 超时/中断仍按 fail-closed 处理；实际 Ollama 进程退出继续
 | RAG-07 | 本次真实 PG17+pgvector、账户授权 Top-5、40 问检索 | 最终候选 ACL 完整回归 |
 | RAG-08 | F-16 Workflow；本次真实本地可回答与无答案链路 | 最终候选历史/引用/拒答全套复核 |
 | RAG-09 | 本次取消、deadline 和 Ollama 中断测试 | 真实 Ollama 实际退出未确认；继续保持 fail-closed 和容量占用 |
-| RAG-10 | F-15 CPU-only、固定 digest、internal 网络；F-16 Grant 合同 | 专项 Live RAG `NOT_RUN`，未获授权 |
-| RAG-11 | 固定 40 问阶段回放达到检索候选目标；独立 8 问校准通过；最终 40 问已冻结但未运行 | 在获批 Live 实验中一次性执行最终集，统计回答正确率、引用支持、延迟、调用、费用及 UNKNOWN |
+| RAG-10 | F-15 CPU-only、固定 digest、internal 网络；F-16 Grant 合同；本次无凭据 egress 正负例通过 | 后续实验模型隔离及费用合同复核 |
+| RAG-11 | 最终 40 问已一次性执行，自动门禁 FAIL；调用 20、费用 `0.0010212 USD`、UNKNOWN 0 | 失败已保留，未调参、未重跑；后续阶段由维护者决策 |
 | RAG-12 | F-14/F-15 历史备份恢复；本轮实际 V8 备份恢复和历史隔离 PASS | 精确最终候选复核、完整制品和制品身份 |
 
 RAG-01–RAG-12 均不因本记录获得版本级 PASS；固定 40 问的阶段回放也不构成 RAG-11

@@ -66,6 +66,7 @@ class FinalRagEvaluationAcceptanceTests {
 	private static final int TOP_K = 5;
 	private static final int MAX_CALLS = 48;
 	private static final BigDecimal MAX_COST_USD = new BigDecimal("0.75");
+	private static final String API_KEY_FILE = "/run/secrets/ragent-next-key";
 	private static final String MODEL = "qwen3-embedding:0.6b";
 	private static final String DIGEST =
 			"ac6da0dfba84a81fdbfbaf330198c33cd77c4cdfc53e8bc50eb581914a15621d";
@@ -121,8 +122,7 @@ class FinalRagEvaluationAcceptanceTests {
 		registry.add("app.chat.live.egress-mode", () -> "compose-restricted-tls");
 		registry.add("app.chat.live.grant-key",
 				() -> requiredEnvironment("RAGENT_FINAL_RAG_EVAL_GRANT_KEY"));
-		registry.add("app.chat.live.api-key-file",
-				() -> requiredEnvironment("RAGENT_FINAL_RAG_EVAL_API_KEY_FILE"));
+		registry.add("app.chat.live.api-key-file", () -> API_KEY_FILE);
 		registry.add("app.chat.live.connect-timeout", () -> "5s");
 		registry.add("app.chat.live.response-timeout", () -> "120s");
 	}

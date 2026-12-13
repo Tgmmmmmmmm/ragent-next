@@ -439,9 +439,9 @@ fallback 和 auth refresh 必须为 0。连接建立前失败时 gateway 计数�
 
 宿主机凭据变量固定为 `RAGENT_NEXT_KEY`，不保留旧变量 fallback。
 `scripts/check-live-key-presence.ps1` 只验证存在性，不读取或输出值/长度。实际运行时，
-维护者应把环境变量写入当前用户独占 ACL 的临时文件，路径通过
-`RAGENT_LIVE_API_KEY_FILE` 交给 Compose；Docker 仅以只读 secret 挂载。无论成功或失败
-都在 `finally` 中删除临时 Key 和 grant 文件；不得进入 shell 历史、日志、CI 或仓库。
+Compose 日志只允许声明 `ragent-next-key.environment: RAGENT_NEXT_KEY`，由 Compose 在
+运行时生成容器内只读 `/run/secrets/ragent-next-key`；不得产生临时 Key 文件。Key 不得
+进入 shell 历史、日志、CI、仓库、报告或命令行参数。
 
 ### 实施时处理的基线问题
 

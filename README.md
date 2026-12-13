@@ -318,9 +318,9 @@ Compose 项目和容器。
 Live key 只允许由维护者从宿主机变量 `RAGENT_NEXT_KEY` 在专用运行中注入，不提供旧
 变量 fallback。先用 `scripts/check-live-key-presence.ps1` 检查变量是否存在；该脚本
 不读取或输出 Key。不要在其他预检中读取、打印或记录 Key 或其长度。将 Key 写入
-用户的临时目录中一个仅当前用户可读写的临时文件，并把路径赋给
-`RAGENT_LIVE_API_KEY_FILE`。Compose 只以容器内只读 secret 路径暴露该值，不能把 Key
-写入仓库、`.env`、命令参数、日志、CI 或截图。运行结束或失败时必须删除临时文件；
+Compose secret 的来源只能声明为 `environment: RAGENT_NEXT_KEY`，由 Compose 在运行时
+向容器只读挂载为 `/run/secrets/ragent-next-key`。不能把 Key 写入仓库、`.env`、命令
+参数、日志、CI 或截图；
 正常产品重启可继续使用数据库中的有效 grant，但不会重置累计消费、未释放预留或异常
 冻结。研发实验仍按每次精确授权独立执行，不得复用产品 grant。
 

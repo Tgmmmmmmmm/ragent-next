@@ -77,10 +77,7 @@ function Get-SniCount {
     return $count
 }
 
-$dummyKey = Join-Path $temporaryRootResolved 'unused-empty-key'
-New-Item -ItemType File -Path $dummyKey | Out-Null
 $env:RAGENT_LIVE_GRANT_KEY = 'unused-product-grant'
-$env:RAGENT_LIVE_API_KEY_FILE = $dummyKey
 
 try {
     $configJson = & docker @dockerCompose config --format json
