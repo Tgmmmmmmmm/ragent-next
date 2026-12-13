@@ -1,7 +1,7 @@
 # F-17 Basic RAG Release — 本地链路与检索质量证据
 
 状态：`LOCAL_CANDIDATE_EVIDENCE / NOT_RELEASED`。本记录绑定 F-17 代码候选
-`fc16a17f58a49108224cb2a69294efff0e6cfaf7`，不构成合并、版本验收、发布或部署结论。
+`f2954644c9be181d48d8a808f3d0aea3b7e0b236`，不构成合并、版本验收、发布或部署结论。
 分支为 `f-17/basic-rag-release`，基线为 `origin/main`
 `0c241b439281da7baebd38a2d05d4477733e2fd7`。
 
@@ -85,6 +85,8 @@ nonce 向前端公开同一上限，UI 按会话用途切换计数和提交保�
 - 未来执行必须从 clean checkout 设置 `RAGENT_FINAL_RAG_EVAL_CANDIDATE_SHA`（HEAD）和
   `..._CANDIDATE_TREE`（HEAD tree），用这些值构建测试镜像，并设置 enabled、LIVE、
   GRANT_KEY、API_KEY_FILE、REPORT 与独立测试数据库；缺任一项均不运行。
+- `scripts/run-rag-final-eval.ps1` 从 clean checkout 自行取得 SHA/Tree、拒绝既有报告，
+  仅为已获批的精确 Grant/Key 文件/报告路径执行一次；它不会授予权限，本轮未调用。
 - 40 问只使用两个各 20 轮的持久 RAG 会话，保持在 32 会话/20 Turn 现有硬上限内；不扩大
   产品资源参数。报告逐问写入新路径，provider 失败/超时/UNKNOWN 也会保留已发生费用记录。
 - 报告状态最多为 `AUTOMATED_PASS`，并标记 `manualFactReview=REQUIRED`；最终版本 PASS
@@ -121,7 +123,7 @@ cache-miss 的最坏情况，单次上限 `0.0147456 USD`；48 次绝对上限 `
 
 ### 无需云端的本轮验证
 
-代码候选 `fc16a17`、本轮工作树的本地定向结果 `62/62 PASS`，覆盖：
+代码候选 `f295464`、本轮工作树的本地定向结果 `62/62 PASS`，覆盖：
 
 - 最终集冻结、隔离与评分单测；
 - 实际 `pg_dump/pg_restore`、V8 结构、应用权限语义与不可变约束校验；
