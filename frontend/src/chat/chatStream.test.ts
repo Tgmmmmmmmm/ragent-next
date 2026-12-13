@@ -221,6 +221,34 @@ describe('consumeChatStream', () => {
     expect(bounded.endsWith('…')).toBe(true)
   })
 
+  it('preserves an unauthorized nonce response', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+      new Response(JSON.stringify({ code: 'unauthorized' }), {
+        status: 401,
+        headers: { 'Content-Type': 'application/problem+json' },
+      }),
+    )
+
+    await expect(
+      requestChat(
+        {
+          conversationId: '11111111-1111-4111-8111-111111111111',
+          runId,
+          newConversation: true,
+          message: 'Synthetic expired session',
+          confirmedMode: 'FAKE',
+          externalProviderConfirmed: false,
+          purpose: 'CHAT',
+        },
+        new AbortController().signal,
+        { onChunk: vi.fn(), onDone: vi.fn() },
+      ),
+    ).rejects.toMatchObject<Partial<ChatStreamError>>({
+      code: 'unauthorized',
+      kind: 'rejected',
+    })
+  })
+
   it('marks a POST network failure before Response as unknown', async () => {
     let postStarted = false
     vi.spyOn(globalThis, 'fetch')

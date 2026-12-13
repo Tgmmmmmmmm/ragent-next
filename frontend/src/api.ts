@@ -1,4 +1,4 @@
-import { requestChatConfig } from './chat/chatStream'
+import { ChatStreamError, requestChatConfig } from './chat/chatStream'
 
 export type Me = {
   username: string
@@ -126,7 +126,12 @@ async function problem(response: Response): Promise<ApiError> {
 }
 
 async function csrfHeaders(signal: AbortSignal): Promise<Record<string, string>> {
-  const nonce = await requestChatConfig(signal)
+  const nonce = await requestChatConfig(signal).catch((caught: unknown) => {
+    if (caught instanceof ChatStreamError && caught.code === 'unauthorized') {
+      throw new ApiError(401, 'unauthorized', caught.message)
+    }
+    throw caught
+  })
   return { [nonce.headerName]: nonce.token }
 }
 

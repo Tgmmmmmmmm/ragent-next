@@ -1347,6 +1347,45 @@ describe('App', () => {
     expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeVisible()
   })
 
+  it('returns to sign in when a knowledge write nonce is unauthorized', async () => {
+    let nonceCalls = 0
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input)
+      if (url === '/api/auth/me') {
+        return json({ username: 'bob' })
+      }
+      if (url === '/api/conversations?page=0&size=50') {
+        return conversations()
+      }
+      if (url === '/api/knowledge-bases?page=0&size=50') {
+        return knowledgeBases()
+      }
+      if (url === '/api/chat/nonce') {
+        nonceCalls += 1
+        return nonceCalls === 1
+          ? nonceResponse()
+          : problem(401, 'unauthorized')
+      }
+      if (url === '/api/chat/status') {
+        return chatStatusResponse()
+      }
+      if (url === '/api/knowledge-bases' && init?.method === 'POST') {
+        throw new Error('The unauthorized nonce must stop the knowledge write')
+      }
+      throw new Error(`Unexpected request: ${url}`)
+    })
+
+    render(<App />)
+    await screen.findByText('Signed in as bob')
+    fireEvent.click(screen.getByRole('button', { name: 'Knowledge' }))
+    fireEvent.change(await screen.findByLabelText('New knowledge base'), {
+      target: { value: 'Expired session manual' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Create' }))
+
+    expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeVisible()
+  })
+
   it('does not let a previous account knowledge 401 sign out the current account', async () => {
     const staleKnowledge = deferred<Response>()
     let knowledgeCalls = 0

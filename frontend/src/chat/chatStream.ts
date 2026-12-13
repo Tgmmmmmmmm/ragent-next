@@ -595,7 +595,11 @@ async function requestNonce(signal: AbortSignal): Promise<ChatNonce> {
   })
   if (!response.ok) {
     const problem = await responseProblem(response)
-    throw new ChatStreamError('nonce_failed', problem.message, 'rejected')
+    throw new ChatStreamError(
+      response.status === 401 ? 'unauthorized' : 'nonce_failed',
+      problem.message,
+      'rejected',
+    )
   }
 
   const nonce = (await response.json()) as Partial<ChatNonce>
