@@ -3,7 +3,7 @@
   "status": "AI_PRELIMINARY_ONLY",
   "humanApproval": "NOT_GRANTED",
   "sourceReport": "evidence/f17-exp0708/exp0708-report.json",
-  "sourceReportSha256": "752899eb58987989426ac472c5eb7b6522806c8dd6bf916f037dedd9239a29d1",
+  "sourceReportSha256": "ca393d5d4c447ccbadc649b60d24c5d6699d3736423f2336206a33c1f2ab1323",
   "categories": "WRONG_FACT, OMISSION, EVIDENCE_CONFLICT, CITATION_UNSUPPORTED, CITATION_SET_DIFFERENCE, VALID_REFUSAL",
   "summary": {
     "total": 48,

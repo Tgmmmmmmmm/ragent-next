@@ -20,9 +20,9 @@
       "allEvidenceAt5": 1.0,
       "allEvidenceAt5Numerator": 17,
       "mrrAt5": 1.0,
-      "crossDocument": 8,
+      "crossDocument": 7,
       "crossDocumentAllEvidence": 1.0,
-      "crossDocumentAllEvidenceNumerator": 8,
+      "crossDocumentAllEvidenceNumerator": 7,
       "noAnswer": 7,
       "programRefusals": 0,
       "programRefusalRate": 0.0,
@@ -36,9 +36,9 @@
       "allEvidenceAt5": 0.9411764705882353,
       "allEvidenceAt5Numerator": 16,
       "mrrAt5": 1.0,
-      "crossDocument": 8,
-      "crossDocumentAllEvidence": 0.875,
-      "crossDocumentAllEvidenceNumerator": 7,
+      "crossDocument": 7,
+      "crossDocumentAllEvidence": 0.8571428571428571,
+      "crossDocumentAllEvidenceNumerator": 6,
       "noAnswer": 7,
       "programRefusals": 2,
       "programRefusalRate": 0.2857142857142857,
@@ -47,8 +47,15 @@
     }
   },
   "files": {
-    "report": "752899eb58987989426ac472c5eb7b6522806c8dd6bf916f037dedd9239a29d1",
+    "report": "ca393d5d4c447ccbadc649b60d24c5d6699d3736423f2336206a33c1f2ab1323",
     "manualFactReview": "f9fb27549361f6fecda56240ee4deaab28685a2ac6acef653cd2d18b3053a29d",
     "questionMetrics": "bb7bd3ed97ac791247db236582cd9bdbcf34496ac4c1fcc6d41db3eb136ee164"
+  },
+  "metricCorrection": {
+    "reason": "Same expected-document-count correction as primary report",
+    "correctedCrossDocumentCounts": {
+      "EXP07": "7/7",
+      "EXP08": "6/7"
+    }
   }
 }
