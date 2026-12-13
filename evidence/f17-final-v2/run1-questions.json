@@ -1,0 +1,18 @@
+{
+  "status": "NOT_EXECUTED",
+  "reason": "The one-shot final Eval aborted during primary-document ingestion before the first question.",
+  "datasetSha256": "8f718dd50f48ceb6a09820879e42fac9b4527c0e7c6169936c3eafccd3005de2",
+  "questions": [],
+  "safetyCases": [],
+  "metrics": {
+    "candidateAnyHitAt5": null,
+    "candidateAllEvidenceAt5": null,
+    "candidateMrrAt5": null,
+    "gatedAnyHitAt5": null,
+    "gatedAllEvidenceAt5": null,
+    "gatedMrrAt5": null,
+    "answerAccuracy": null,
+    "refusalRate": null,
+    "citationSupportRate": null
+  }
+}

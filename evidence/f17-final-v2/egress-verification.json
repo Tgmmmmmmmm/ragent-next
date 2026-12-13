@@ -1,0 +1,18 @@
+{
+  "status": "PASS",
+  "sourceCommit": "de98aa7ac1291276de31ff6dfb21f6e701d04cea",
+  "appNetworks": ["fake-only"],
+  "gatewayNetworks": ["fake-only", "provider-egress"],
+  "probeNetworks": ["fake-only"],
+  "appResolvesProviderToGateway": true,
+  "allowedTls": true,
+  "otherSniDenied": true,
+  "missingSniDenied": true,
+  "canaryDenied": true,
+  "directExternalDenied": true,
+  "otherPortDenied": true,
+  "dnsSelfLoop": false,
+  "upstreamRetryPolicy": "off",
+  "modelPostCount": 0,
+  "modelPostCountMethod": "No app request, Authorization header, or HTTP POST was sent by this verification."
+}

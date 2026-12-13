@@ -1,0 +1,10 @@
+{
+  "reviewStatus": "NOT_AVAILABLE",
+  "manualApproval": "NOT_GRANTED",
+  "reason": "No question or safety-case answer was generated because the one-shot run aborted during initial document ingestion.",
+  "candidateSha": "de98aa7ac1291276de31ff6dfb21f6e701d04cea",
+  "datasetSha256": "8f718dd50f48ceb6a09820879e42fac9b4527c0e7c6169936c3eafccd3005de2",
+  "safetyDatasetSha256": "84c7ceb2ce729383454e238881533d82176eb0e4d1d7c46b2ea595749a5f1493",
+  "questions": [],
+  "automatedPassIsManualAcceptance": false
+}

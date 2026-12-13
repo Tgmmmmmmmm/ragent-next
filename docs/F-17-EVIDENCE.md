@@ -1,7 +1,8 @@
 # F-17 Basic RAG Release — 本地链路与检索质量证据
 
-状态：`LOCAL_CANDIDATE_EVIDENCE / FINAL_EVAL_AUTOMATED_FAIL / FORMAL_RAG_CANDIDATE /
-NOT_RELEASED`。本记录绑定 F-17 正式算法候选
+状态：`LOCAL_CANDIDATE_EVIDENCE / FINAL_EVAL_V1_AUTOMATED_FAIL /
+FINAL_EVAL_V2_ABORTED_BEFORE_MODEL / FORMAL_RAG_CANDIDATE / NOT_RELEASED`。本记录绑定
+F-17 正式算法候选
 `66bb82f70a8e5a6dd7e13a105ec5b27450c046ac`、tree
 `8ea3e7720ba9a711d3742e13d4479bbf2f8a931f`，不构成合并、版本验收、发布或部署结论。
 旧测试镜像 `e7ec31dd...` / tree `8cfe24d3...` 及其 manifest-list ID
@@ -181,12 +182,40 @@ V2 与 V1、observed 40 问及 calibration 8 问通过文档 ID、文件名、�
   `8f718dd50f48ceb6a09820879e42fac9b4527c0e7c6169936c3eafccd3005de2`；
 - safety `backend/src/test/resources/rag/eval/f17-final-v2-safety.json`：SHA-256
   `84c7ceb2ce729383454e238881533d82176eb0e4d1d7c46b2ea595749a5f1493`；
-- 状态：`SEALED_NOT_RUN`。V2 尚未执行，不能写为 PASS；首次执行后不得重跑。
+- 状态：`SEALED_ATTEMPTED_FAILED`。V2 已唯一执行一次并在首份文档摄取阶段中止；不得
+  重跑，且不能写为 PASS。
 - Launcher 与验收测试均默认 V2/V2-safety。执行前按 40 问 + 3 safety = 43 个最坏
   Attempt 预检，至少需要 43 次及 `0.6340608 USD`；实验自身仍硬限 48 次、`0.75 USD`。
 - 报告逐题保存候选与 Gate 后证据的文档、版本、Chunk、rank、score 和正文，记录
   Any-Hit、All-Evidence、MRR、回答、引用、程序/模型拒答、延迟及费用；安全用例逐项
   持久化，异常时保留当前阶段及账户级最终成本和预算状态。
+
+### V2 唯一执行结果（2026-12-14）
+
+维护者批准的最多 48 次、`0.75 USD` 专项 Run 使用候选
+`de98aa7ac1291276de31ff6dfb21f6e701d04cea`、tree
+`0784a03c5b3fb96a87d58e41e96ae7cf0703cec7`；生产 RAG 算法仍冻结于 `66bb82f`。
+测试镜像 manifest-list 为
+`sha256:1b68526977bc3b20c28dd128f1a2df0cf99a4818a6233eb3ba1f76847a7d615f`。
+未读取 Key 内容；无凭据 egress 正负例在精确 HEAD 通过，`modelPostCount=0`。
+
+唯一 Run 在首份主集文档 `01-lantern-line-timetable.md` 摄取时，
+`awaitReady` 等待 120 秒仍为 `PROCESSING`，报错
+`Knowledge document did not become READY within 120 seconds`。Ollama transport 实际退出
+未确认，因此该版本继续保持 `PROCESSING`，符合 fail-closed 合同，但 RAG-09 仍为
+`UNCONFIRMED`，不得标记 PASS。
+
+- 主报告未生成：失败早于第一道问题，逐题结果和任何 Eval 指标均不存在，不能补写为 0
+  或不适用以外的数值；
+- 新增真实模型调用 `0`，新增费用 `0`；全局账本仍为 91 次 /
+  `0.0076509 USD`，UNKNOWN、未结算预留、UNRESOLVED 均为 0；
+- 按原计划未重跑、未改冻结集、未调参；失败报告、逐题空结果、人工复核占位、镜像/数据
+  身份及控制台异常保存在 `evidence/f17-final-v2/`；
+- 专项 Grant `f17-final-v2-48` 已不可逆撤销，ACTIVE PRODUCT Grant 为 0；Live 容器和
+  运行时 Key 挂载已移除，宿主 `RAGENT_NEXT_KEY` 保留且未读取。
+
+精确候选的独立只读审查在建评前为 `GO`。该审查只确认执行器与 43 Attempt 预检合同，
+不替代本次实际失败后的质量结论，也不构成人工事实或版本验收。
 
 ### LiveGrant 与费用准备
 
