@@ -5,10 +5,16 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
+import java.util.regex.Pattern;
 
 import tools.jackson.databind.JsonNode;
 
 final class FinalRagEvaluationScorer {
+
+	private static final Pattern NEGATION = Pattern.compile(
+			"\\b(?:not|never|cannot|can't|doesn't|does not|isn't|is not|aren't|are not|"
+					+ "won't|will not|no)\\b",
+			Pattern.CASE_INSENSITIVE);
 
 	private FinalRagEvaluationScorer() {
 	}
@@ -22,6 +28,9 @@ final class FinalRagEvaluationScorer {
 			return refused(answer);
 		}
 		if (refused(answer)) {
+			return false;
+		}
+		if (NEGATION.matcher(answer).find()) {
 			return false;
 		}
 		String normalized = normalize(answer);
@@ -49,7 +58,7 @@ final class FinalRagEvaluationScorer {
 		if (!question.path("answerable").asBoolean()) {
 			return actual.isEmpty();
 		}
-		return !actual.isEmpty() && actual.containsAll(expected);
+		return !actual.isEmpty() && actual.equals(expected);
 	}
 
 	static Summary summarize(List<QuestionResult> results) {

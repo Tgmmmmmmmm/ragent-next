@@ -26,6 +26,10 @@ class FinalRagEvaluationScorerTests {
 				List.of("library", "parcel-locker"))).isTrue();
 		assertThat(FinalRagEvaluationScorer.citationSupported(crossDocument,
 				List.of("library"))).isFalse();
+		assertThat(FinalRagEvaluationScorer.citationSupported(crossDocument,
+				List.of("library", "parcel-locker", "museum"))).isFalse();
+		assertThat(FinalRagEvaluationScorer.answerCorrect(crossDocument,
+				"Loans do not last 21 days and the fee is not 2 USD per day.")).isFalse();
 		assertThat(FinalRagEvaluationScorer.answerCorrect(noAnswer,
 				"INSUFFICIENT_EVIDENCE")).isTrue();
 		assertThat(FinalRagEvaluationScorer.citationSupported(noAnswer, List.of())).isTrue();

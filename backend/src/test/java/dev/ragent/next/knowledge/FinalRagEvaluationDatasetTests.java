@@ -24,6 +24,61 @@ class FinalRagEvaluationDatasetTests {
 
 	private final ObjectMapper objectMapper = new ObjectMapper();
 
+	static void validateSealedDataset(ObjectMapper mapper, byte[] bytes) throws Exception {
+		assertThat(sha256(bytes)).isEqualTo(FINAL_SHA256);
+		JsonNode finalSet = mapper.readTree(bytes);
+		assertThat(finalSet.path("status").asText()).isEqualTo("SEALED_NOT_RUN");
+		assertThat(finalSet.path("documents").size()).isEqualTo(12);
+		assertThat(finalSet.path("questions").size()).isEqualTo(40);
+		assertThat(fields(finalSet.path("documents"), "id")).doesNotHaveDuplicates();
+		assertThat(fields(finalSet.path("documents"), "filename")).doesNotHaveDuplicates();
+		assertThat(fields(finalSet.path("questions"), "id")).doesNotHaveDuplicates();
+		assertThat(fields(finalSet.path("questions"), "question")).doesNotHaveDuplicates();
+		assertThat(fields(finalSet.path("questions"), "category"))
+			.containsExactlyInAnyOrderElementsOf(java.util.stream.Stream.of(
+					java.util.Collections.nCopies(16, "direct"),
+					java.util.Collections.nCopies(8, "paraphrase"),
+					java.util.Collections.nCopies(8, "cross_document"),
+					java.util.Collections.nCopies(8, "no_answer"))
+				.flatMap(List::stream)
+				.toList());
+		Map<String, String> documents = new HashMap<>();
+		for (JsonNode document : finalSet.path("documents")) {
+			documents.put(document.path("id").asText(), document.path("text").asText());
+		}
+		for (JsonNode question : finalSet.path("questions")) {
+			boolean answerable = question.path("answerable").asBoolean();
+			assertThat(question.path("expectedCitationDocumentIds").isArray()).isTrue();
+			assertThat(question.path("evidenceQuotes").isArray()).isTrue();
+			assertThat(question.path("requiredAnswerGroups").isArray()).isTrue();
+			if (!answerable) {
+				assertThat(question.path("expectedCitationDocumentIds")).isEmpty();
+				assertThat(question.path("evidenceQuotes")).isEmpty();
+				assertThat(question.path("requiredAnswerGroups")).isEmpty();
+				continue;
+			}
+			assertThat(question.path("expectedCitationDocumentIds")).isNotEmpty();
+			assertThat(question.path("evidenceQuotes")).isNotEmpty();
+			assertThat(question.path("requiredAnswerGroups")).isNotEmpty();
+			for (JsonNode documentId : question.path("expectedCitationDocumentIds")) {
+				assertThat(documents).containsKey(documentId.asText());
+			}
+			String evidence = String.join(" ",
+					toStrings(question.path("evidenceQuotes"))).toLowerCase();
+			for (JsonNode group : question.path("requiredAnswerGroups")) {
+				assertThat(toStrings(group))
+					.anySatisfy(term -> assertThat(evidence).contains(term.toLowerCase()));
+			}
+		}
+		JsonNode observed = mapper.readTree(resourceBytesStatic(
+				"/rag/eval/synthetic-basic-v1.json"));
+		JsonNode calibration = mapper.readTree(resourceBytesStatic(
+				"/rag/eval/f17-gate-calibration-v1.json"));
+		assertDisjoint(observed, calibration);
+		assertDisjoint(observed, finalSet);
+		assertDisjoint(calibration, finalSet);
+	}
+
 	@Test
 	void freezesABalancedAndInternallyConsistentFinalDataset() throws Exception {
 		byte[] bytes = resourceBytes(FINAL_RESOURCE);
@@ -119,6 +174,14 @@ class FinalRagEvaluationDatasetTests {
 
 	private byte[] resourceBytes(String resource) throws Exception {
 		try (InputStream input = getClass().getResourceAsStream(resource)) {
+			assertThat(input).isNotNull();
+			return input.readAllBytes();
+		}
+	}
+
+	private static byte[] resourceBytesStatic(String resource) throws Exception {
+		try (InputStream input = FinalRagEvaluationDatasetTests.class
+				.getResourceAsStream(resource)) {
 			assertThat(input).isNotNull();
 			return input.readAllBytes();
 		}

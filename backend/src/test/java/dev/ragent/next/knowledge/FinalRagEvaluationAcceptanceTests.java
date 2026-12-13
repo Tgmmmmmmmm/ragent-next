@@ -11,6 +11,7 @@ import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -23,6 +24,8 @@ import java.util.concurrent.TimeUnit;
 
 import dev.ragent.next.chat.ChatPurpose;
 import dev.ragent.next.chat.ChatRequest;
+import dev.ragent.next.chat.ChatStatusView;
+import dev.ragent.next.chat.ProductAuthorizationService;
 import dev.ragent.next.chat.RagEvidence;
 import dev.ragent.next.chat.RagRetriever;
 import org.junit.jupiter.api.Test;
@@ -30,12 +33,19 @@ import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariables;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 
@@ -45,8 +55,12 @@ import tools.jackson.databind.node.ObjectNode;
 		@EnabledIfEnvironmentVariable(named = "RAGENT_FINAL_RAG_EVAL_MODE", matches = "LIVE")
 })
 @Timeout(1800)
-class FinalRagEvaluationAcceptanceTests extends KnowledgeIntegrationTest {
+@SpringBootTest
+@AutoConfigureMockMvc
+@ActiveProfiles("test")
+class FinalRagEvaluationAcceptanceTests {
 
+	private static final String PASSWORD = "synthetic-f17-final-password";
 	private static final Duration RETRIEVAL_TIMEOUT = Duration.ofSeconds(30);
 	private static final int TOP_K = 5;
 	private static final int MAX_CALLS = 48;
@@ -61,8 +75,32 @@ class FinalRagEvaluationAcceptanceTests extends KnowledgeIntegrationTest {
 	@Autowired
 	private RagRetriever retriever;
 
+	@Autowired
+	private ProductAuthorizationService authorization;
+
+	@Autowired
+	private MockMvc mockMvc;
+
+	@Autowired
+	private ObjectMapper objectMapper;
+
+	@Autowired
+	private JdbcClient jdbc;
+
+	@Autowired
+	private PasswordEncoder passwordEncoder;
+
+	@Autowired
+	private KnowledgeService knowledge;
+
 	@DynamicPropertySource
 	static void finalRagProperties(DynamicPropertyRegistry registry) {
+		registry.add("spring.datasource.url",
+				() -> requiredEnvironment("RAGENT_TEST_DB_URL"));
+		registry.add("spring.datasource.username",
+				() -> environmentOrDefault("RAGENT_TEST_DB_USER", "ragent"));
+		registry.add("spring.datasource.password",
+				() -> environmentOrDefault("RAGENT_TEST_DB_PASSWORD", "ragent"));
 		String ollamaUrl = requiredEnvironment("RAGENT_OLLAMA_EVAL_URL");
 		registry.add("app.knowledge.embedding.mode", () -> "ollama");
 		registry.add("app.knowledge.embedding.base-url", () -> ollamaUrl);
@@ -90,7 +128,16 @@ class FinalRagEvaluationAcceptanceTests extends KnowledgeIntegrationTest {
 	void executesTheSealedFinalSetOnceAndWritesTheResult() throws Exception {
 		JsonNode dataset = loadFinalDataset();
 		Instant startedAt = Instant.now();
-		UUID accountId = createAccount("knowledge-f17-final-eval");
+		assertThat(requiredEnvironment("RAGENT_FINAL_RAG_EVAL_CANDIDATE_SHA"))
+			.matches("[0-9a-f]{40}");
+		assertThat(jdbc.sql("""
+				select count(*) from account where username = 'knowledge-f17-final-eval'
+				""")
+			.query(Long.class)
+			.single()).isZero();
+		Path reportPath = newReportPath();
+		UUID accountId = createFinalAccount();
+		ChatStatusView initialStatus = assertLiveGrantReady();
 		UUID knowledgeBaseId = knowledge.create(accountId, "F-17 sealed final evaluation").id();
 		Map<String, UUID> documentIds = new LinkedHashMap<>();
 		Map<UUID, String> logicalDocumentIds = new LinkedHashMap<>();
@@ -112,8 +159,15 @@ class FinalRagEvaluationAcceptanceTests extends KnowledgeIntegrationTest {
 		ArrayNode detail = objectMapper.createArrayNode();
 		int retrievalHits = 0;
 		double reciprocalRank = 0;
+		ObjectNode report = objectMapper.createObjectNode();
 
+		UUID conversationId = null;
+		int questionIndex = 0;
 		for (JsonNode question : dataset.path("questions")) {
+			if (questionIndex % 20 == 0) {
+				conversationId = createRagConversation(login, csrf, knowledgeBaseId);
+			}
+			questionIndex++;
 			String questionId = question.path("id").asText();
 			String query = question.path("question").asText();
 			boolean answerable = question.path("answerable").asBoolean();
@@ -138,10 +192,26 @@ class FinalRagEvaluationAcceptanceTests extends KnowledgeIntegrationTest {
 				}
 			}
 
-			UUID conversationId = createRagConversation(login, csrf, knowledgeBaseId);
 			UUID runId = UUID.randomUUID();
 			long started = System.nanoTime();
-			StreamResult stream = stream(login, csrf, conversationId, runId, query);
+			StreamResult stream;
+			try {
+				stream = stream(login, csrf, conversationId, runId, query);
+			}
+			catch (Exception exception) {
+				CostRecord failedCost = cost(runId);
+				ObjectNode failedItem = detail.addObject();
+				failedItem.put("id", questionId);
+				failedItem.put("errorType", exception.getClass().getSimpleName());
+				failedItem.put("calls", failedCost.calls());
+				failedItem.put("actualCostUsd", failedCost.actualCostUsd());
+				failedItem.put("unknownReservedCostUsd", failedCost.unknownReservedCostUsd());
+				failedItem.put("unknownReservations", failedCost.unknownReservations());
+				populateReport(report, initialStatus, dataset, results, detail, retrievalHits,
+						reciprocalRank, startedAt, "FAIL_ABORTED");
+				writeReport(reportPath, report);
+				throw exception;
+			}
 			long latencyMs = Duration.ofNanos(System.nanoTime() - started).toMillis();
 			CostRecord cost = cost(runId);
 
@@ -171,38 +241,19 @@ class FinalRagEvaluationAcceptanceTests extends KnowledgeIntegrationTest {
 			item.put("unknownReservations", cost.unknownReservations());
 			item.put("latencyMs", latencyMs);
 			item.set("citedDocumentIds", objectMapper.valueToTree(citedLogicalIds));
+			populateReport(report, initialStatus, dataset, results, detail, retrievalHits,
+					reciprocalRank, startedAt, "IN_PROGRESS");
+			writeReport(reportPath, report);
 		}
 
 		FinalRagEvaluationScorer.Summary summary =
 				FinalRagEvaluationScorer.summarize(results);
-		long elapsedMs = Duration.between(startedAt, Instant.now()).toMillis();
-		ObjectNode report = objectMapper.createObjectNode();
-		report.put("status", "PASS".equals(summaryStatus(summary, retrievalHits,
-				dataset.path("questions").size())) ? "PASS" : "FAIL");
-		report.put("mode", "LIVE");
-		report.put("datasetSha256", FinalRagEvaluationDatasetTests.FINAL_SHA256);
-		report.put("candidateSha", System.getenv().getOrDefault("GITHUB_SHA", "LOCAL_CHECKOUT"));
-		report.put("total", summary.total());
-		report.put("answerable", summary.answerable());
-		report.put("answerCorrect", summary.answerCorrect());
-		report.put("answerAccuracy", summary.answerAccuracy());
-		report.put("noAnswer", summary.noAnswer());
-		report.put("refusals", summary.refusals());
-		report.put("refusalRate", summary.refusalRate());
-		report.put("citationSupported", summary.citationSupported());
-		report.put("citationSupportRate", summary.citationSupportRate());
-		report.put("hitAt5", (double) retrievalHits / summary.answerable());
-		report.put("mrrAt5", reciprocalRank / summary.answerable());
-		report.put("actualCalls", summary.calls());
-		report.put("actualCostUsd", summary.actualCostUsd());
-		report.put("unknownReservedCostUsd", summary.unknownReservedCostUsd());
-		report.put("unknownReservations", summary.unknownReservations());
-		report.put("committedCostUsd", summary.committedCostUsd());
-		report.put("elapsedMs", elapsedMs);
-		report.set("results", detail);
-		writeReport(report);
+		populateReport(report, initialStatus, dataset, results, detail, retrievalHits,
+				reciprocalRank, startedAt, summaryStatus(summary, retrievalHits,
+						dataset.path("questions").size()));
+		writeReport(reportPath, report);
 
-		assertThat(report.path("status").asText()).isEqualTo("PASS");
+		assertThat(report.path("status").asText()).isEqualTo("AUTOMATED_PASS");
 		assertThat((double) retrievalHits / summary.answerable()).isGreaterThanOrEqualTo(0.90);
 		assertThat(summary.answerAccuracy()).isGreaterThanOrEqualTo(0.85);
 		assertThat(summary.refusalRate()).isGreaterThanOrEqualTo(0.90);
@@ -223,20 +274,116 @@ class FinalRagEvaluationAcceptanceTests extends KnowledgeIntegrationTest {
 				&& summary.calls() <= MAX_CALLS
 				&& summary.committedCostUsd().compareTo(MAX_COST_USD) <= 0
 				&& summary.unknownReservations() == 0;
-		return passes ? "PASS" : "FAIL";
+		return passes ? "AUTOMATED_PASS" : "FAIL";
 	}
 
-	private void writeReport(ObjectNode report) throws Exception {
-		String configured = System.getenv("RAGENT_FINAL_RAG_EVAL_REPORT");
-		Path reportPath = configured == null || configured.isBlank()
-				? Path.of("target", "rag-final-eval", "report.json")
-				: Path.of(configured);
+	private ChatStatusView assertLiveGrantReady() {
+		ChatStatusView status = authorization.status();
+		assertThat(status.mode()).isEqualTo("LIVE");
+		assertThat(status.externalProviderTransmission()).isTrue();
+		assertThat(status.authorizationState()).isEqualTo("ACTIVE");
+		assertThat(status.provider()).isEqualTo("api.deepseek.com");
+		assertThat(status.model()).isEqualTo("deepseek-flash");
+		assertThat(status.deadlineMs()).isEqualTo(120_000L);
+		assertThat(status.maxInputTokensPerCall()).isEqualTo(32_768L);
+		assertThat(status.maxOutputTokensPerCall()).isEqualTo(4_096L);
+		assertThat(status.maxCalls()).isNotNull();
+		assertThat(status.maxCalls() - status.usedCalls()).isLessThanOrEqualTo(MAX_CALLS);
+		assertThat(status.availableUsd()).isNotNull().isPositive();
+		assertThat(status.availableUsd()).isLessThanOrEqualTo(MAX_COST_USD);
+		assertThat(status.unknownReservations()).isZero();
+		assertThat(status.unreleasedReservationUsd()).isNotNull().isZero();
+		String grantKey = requiredEnvironment("RAGENT_FINAL_RAG_EVAL_GRANT_KEY");
+		assertThat(jdbc.sql("""
+				select rag_allowed from live_grant where grant_key = :grantKey
+				""")
+			.param("grantKey", grantKey)
+			.query(Boolean.class)
+			.single()).isTrue();
+		assertThat(jdbc.sql("select state from product_budget_guard where id = 1")
+			.query(String.class)
+			.single()).isEqualTo("NORMAL");
+		assertThat(jdbc.sql("""
+				select count(*) from model_attempt a
+				join live_grant g on g.id = a.grant_id
+				where g.environment = 'PRODUCT' and a.anomaly_state = 'UNRESOLVED'
+				""")
+			.query(Long.class)
+			.single()).isZero();
+		return status;
+	}
+
+	private void populateReport(ObjectNode report, ChatStatusView initialStatus,
+			JsonNode dataset, List<FinalRagEvaluationScorer.QuestionResult> results,
+			ArrayNode detail, int retrievalHits, double reciprocalRank, Instant startedAt,
+			String status) {
+		FinalRagEvaluationScorer.Summary summary =
+				FinalRagEvaluationScorer.summarize(results);
+		report.put("status", status);
+		report.put("manualFactReview", "REQUIRED");
+		report.put("mode", "LIVE");
+		report.put("datasetSha256", FinalRagEvaluationDatasetTests.FINAL_SHA256);
+		report.put("candidateSha",
+				requiredEnvironment("RAGENT_FINAL_RAG_EVAL_CANDIDATE_SHA"));
+		report.put("startUsedCalls", initialStatus.usedCalls());
+		report.put("startSettledCostUsd", initialStatus.estimatedSettledUsd());
+		report.put("startReservedCostUsd", initialStatus.unreleasedReservationUsd());
+		report.put("startUnknownReservations", initialStatus.unknownReservations());
+		report.put("remainingCallsBeforeRun",
+				initialStatus.maxCalls() - initialStatus.usedCalls());
+		report.put("remainingBudgetBeforeRunUsd", initialStatus.availableUsd());
+		report.put("completed", results.size());
+		report.put("total", dataset.path("questions").size());
+		report.put("answerable", summary.answerable());
+		report.put("answerCorrect", summary.answerCorrect());
+		report.put("answerAccuracy", summary.answerAccuracy());
+		report.put("noAnswer", summary.noAnswer());
+		report.put("refusals", summary.refusals());
+		report.put("refusalRate", summary.refusalRate());
+		report.put("citationSupported", summary.citationSupported());
+		report.put("citationSupportRate", summary.citationSupportRate());
+		report.put("hitAt5", summary.answerable() == 0 ? 0
+				: (double) retrievalHits / summary.answerable());
+		report.put("mrrAt5", summary.answerable() == 0 ? 0
+				: reciprocalRank / summary.answerable());
+		report.put("actualCalls", summary.calls());
+		report.put("actualCostUsd", summary.actualCostUsd());
+		report.put("unknownReservedCostUsd", summary.unknownReservedCostUsd());
+		report.put("unknownReservations", summary.unknownReservations());
+		report.put("committedCostUsd", summary.committedCostUsd());
+		report.put("elapsedMs", Duration.between(startedAt, Instant.now()).toMillis());
+		report.set("results", detail);
+	}
+
+	private void writeReport(Path reportPath, ObjectNode report) throws Exception {
 		if (reportPath.getParent() != null) {
 			Files.createDirectories(reportPath.getParent());
 		}
 		Files.writeString(reportPath, objectMapper.writerWithDefaultPrettyPrinter()
 			.writeValueAsString(report), StandardCharsets.UTF_8);
 		System.out.println("RAG_FINAL_EVAL_REPORT=" + reportPath.toAbsolutePath());
+	}
+
+	private Path newReportPath() {
+		Path reportPath = Path.of(requiredEnvironment("RAGENT_FINAL_RAG_EVAL_REPORT"));
+		assertThat(reportPath).doesNotExist();
+		return reportPath;
+	}
+
+	private UUID createFinalAccount() {
+		UUID id = UUID.randomUUID();
+		Instant now = Instant.now();
+		jdbc.sql("""
+				insert into account
+					(id, username, password_hash, enabled, session_version, created_at, updated_at)
+				values (:id, :username, :hash, true, 0, :now, :now)
+				""")
+			.param("id", id)
+			.param("username", "knowledge-f17-final-eval")
+			.param("hash", passwordEncoder.encode(PASSWORD))
+			.param("now", Timestamp.from(now))
+			.update();
+		return id;
 	}
 
 	private UUID createRagConversation(KnowledgeTestSupport.LoginResult login,
@@ -318,7 +465,9 @@ class FinalRagEvaluationAcceptanceTests extends KnowledgeIntegrationTest {
 		try (InputStream input = getClass().getResourceAsStream(
 				FinalRagEvaluationDatasetTests.FINAL_RESOURCE)) {
 			assertThat(input).isNotNull();
-			return objectMapper.readTree(input);
+			byte[] bytes = input.readAllBytes();
+			FinalRagEvaluationDatasetTests.validateSealedDataset(objectMapper, bytes);
+			return objectMapper.readTree(bytes);
 		}
 	}
 
@@ -380,6 +529,11 @@ class FinalRagEvaluationAcceptanceTests extends KnowledgeIntegrationTest {
 			throw new IllegalStateException(name + " is required");
 		}
 		return value;
+	}
+
+	private static String environmentOrDefault(String name, String fallback) {
+		String value = System.getenv(name);
+		return value == null || value.isBlank() ? fallback : value;
 	}
 
 	private record StreamResult(String answer, List<UUID> citedDocumentIds, JsonNode done) {
