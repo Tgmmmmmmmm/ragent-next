@@ -151,6 +151,7 @@ function messagesFromTurns(turns: TurnRecord[]): DisplayMessage[] {
 
 function App({ streamTimeoutMs = 15_000 }: AppProps) {
   const [auth, setAuth] = useState<AuthState>('checking')
+  const [accountGeneration, setAccountGeneration] = useState(0)
   const [view, setView] = useState<'chat' | 'knowledge'>('chat')
   const [username, setUsername] = useState('')
   const [loginUsername, setLoginUsername] = useState('')
@@ -234,6 +235,7 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
 
   function beginAccountSession() {
     authGenerationRef.current++
+    setAccountGeneration(authGenerationRef.current)
     accountControllerRef.current?.abort()
     const controller = new AbortController()
     accountControllerRef.current = controller
@@ -242,6 +244,7 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
 
   function invalidateAccountSession() {
     authGenerationRef.current++
+    setAccountGeneration(authGenerationRef.current)
     accountControllerRef.current?.abort()
     accountControllerRef.current = null
     controllerRef.current?.abort()
@@ -505,6 +508,12 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
       return true
     }
     return false
+  }
+
+  function handleKnowledgeUnauthorized(generation: number) {
+    if (authGenerationRef.current === generation) {
+      invalidateAccountSession()
+    }
   }
 
   async function selectConversation(
@@ -1284,7 +1293,10 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
       </aside>
 
       {view === 'knowledge' ? (
-        <KnowledgeWorkspace onUnauthorized={invalidateAccountSession} />
+        <KnowledgeWorkspace
+          accountGeneration={accountGeneration}
+          onUnauthorized={handleKnowledgeUnauthorized}
+        />
       ) : (
       <section className="chat-panel" aria-label={`${modeLabel} Chat`}>
         <header className="page-header">

@@ -24,7 +24,8 @@ type SourceView = {
 }
 
 type KnowledgeWorkspaceProps = {
-  onUnauthorized?: () => void
+  accountGeneration?: number
+  onUnauthorized?: (generation: number) => void
 }
 
 function friendlyError(caught: unknown): string {
@@ -75,7 +76,10 @@ function friendlyError(caught: unknown): string {
   }
 }
 
-export function KnowledgeWorkspace({ onUnauthorized }: KnowledgeWorkspaceProps = {}) {
+export function KnowledgeWorkspace({
+  accountGeneration = 0,
+  onUnauthorized,
+}: KnowledgeWorkspaceProps = {}) {
   const [bases, setBases] = useState<KnowledgeBase[]>([])
   const [activeId, setActiveId] = useState<string | null>(null)
   const [documents, setDocuments] = useState<KnowledgeDocument[]>([])
@@ -92,6 +96,7 @@ export function KnowledgeWorkspace({ onUnauthorized }: KnowledgeWorkspaceProps =
   const [replacingDocumentId, setReplacingDocumentId] = useState<string | null>(null)
   const requestRef = useRef(0)
   const documentsRequestRef = useRef(0)
+  const controllerRef = useRef<AbortController | null>(null)
   const fileInputRef = useRef<HTMLInputElement | null>(null)
   const replaceInputRef = useRef<HTMLInputElement | null>(null)
 
@@ -99,14 +104,21 @@ export function KnowledgeWorkspace({ onUnauthorized }: KnowledgeWorkspaceProps =
 
   function handleRequestError(caught: unknown) {
     if (caught instanceof ApiError && caught.status === 401 && onUnauthorized) {
-      onUnauthorized()
+      onUnauthorized(accountGeneration)
       return
     }
     setError(friendlyError(caught))
   }
 
+  function requestSignal() {
+    return controllerRef.current?.signal ?? new AbortController().signal
+  }
+
   useEffect(() => {
+    const controller = new AbortController()
+    controllerRef.current = controller
     void loadBases()
+    return () => controller.abort()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
@@ -134,7 +146,7 @@ export function KnowledgeWorkspace({ onUnauthorized }: KnowledgeWorkspaceProps =
     requestRef.current = requestId
     setLoading(true)
     try {
-      const list = await requestKnowledgeBases(new AbortController().signal)
+      const list = await requestKnowledgeBases(requestSignal())
       if (requestRef.current !== requestId) {
         return
       }
@@ -168,7 +180,7 @@ export function KnowledgeWorkspace({ onUnauthorized }: KnowledgeWorkspaceProps =
     try {
       const list = await requestKnowledgeDocuments(
         knowledgeBaseId,
-        new AbortController().signal,
+        requestSignal(),
       )
       if (documentsRequestRef.current === requestId) {
         setDocuments(list)
@@ -201,7 +213,7 @@ export function KnowledgeWorkspace({ onUnauthorized }: KnowledgeWorkspaceProps =
     try {
       const created = await requestCreateKnowledgeBase(
         newName.trim(),
-        new AbortController().signal,
+        requestSignal(),
       )
       setNewName('')
       setBases((current) => [created, ...current])
@@ -227,7 +239,7 @@ export function KnowledgeWorkspace({ onUnauthorized }: KnowledgeWorkspaceProps =
       const updated = await requestRenameKnowledgeBase(
         activeBase.id,
         renameValue.trim(),
-        new AbortController().signal,
+        requestSignal(),
       )
       setBases((current) =>
         current.map((item) => (item.id === updated.id ? updated : item)),
@@ -249,7 +261,7 @@ export function KnowledgeWorkspace({ onUnauthorized }: KnowledgeWorkspaceProps =
     try {
       await requestDeleteKnowledgeBase(
         knowledgeBaseId,
-        new AbortController().signal,
+        requestSignal(),
       )
       const remaining = bases.filter((item) => item.id !== knowledgeBaseId)
       setBases(remaining)
@@ -280,7 +292,7 @@ export function KnowledgeWorkspace({ onUnauthorized }: KnowledgeWorkspaceProps =
       await requestUploadKnowledgeDocument(
         activeBase.id,
         file,
-        new AbortController().signal,
+        requestSignal(),
       )
       await loadDocuments(activeBase.id)
       setBases((current) =>
@@ -311,7 +323,7 @@ export function KnowledgeWorkspace({ onUnauthorized }: KnowledgeWorkspaceProps =
         activeBase.id,
         replacingDocumentId,
         file,
-        new AbortController().signal,
+        requestSignal(),
       )
       await loadDocuments(activeBase.id)
       setError('')
@@ -335,7 +347,7 @@ export function KnowledgeWorkspace({ onUnauthorized }: KnowledgeWorkspaceProps =
       await requestRetryKnowledgeIngestion(
         activeBase.id,
         document.id,
-        new AbortController().signal,
+        requestSignal(),
       )
       await loadDocuments(activeBase.id)
       setError('')
@@ -357,7 +369,7 @@ export function KnowledgeWorkspace({ onUnauthorized }: KnowledgeWorkspaceProps =
         await requestKnowledgeSearch(
           activeBase.id,
           searchQuery.trim(),
-          new AbortController().signal,
+          requestSignal(),
         ),
       )
       setError('')
@@ -377,7 +389,7 @@ export function KnowledgeWorkspace({ onUnauthorized }: KnowledgeWorkspaceProps =
       const text = await requestKnowledgeSource(
         activeBase.id,
         document.id,
-        new AbortController().signal,
+        requestSignal(),
       )
       setSource({ documentId: document.id, filename: document.filename, text })
       setError('')
@@ -401,7 +413,7 @@ export function KnowledgeWorkspace({ onUnauthorized }: KnowledgeWorkspaceProps =
       await requestDeleteKnowledgeDocument(
         activeBase.id,
         document.id,
-        new AbortController().signal,
+        requestSignal(),
       )
       setDocuments((current) => current.filter((item) => item.id !== document.id))
       setBases((current) =>

@@ -1347,6 +1347,66 @@ describe('App', () => {
     expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeVisible()
   })
 
+  it('does not let a previous account knowledge 401 sign out the current account', async () => {
+    const staleKnowledge = deferred<Response>()
+    let knowledgeCalls = 0
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input)
+      if (url === '/api/auth/me') {
+        return json({ username: 'bob' })
+      }
+      if (url === '/api/auth/logout') {
+        return new Response(null, { status: 204 })
+      }
+      if (url === '/api/auth/login') {
+        return json({ username: 'alice' })
+      }
+      if (url === '/api/conversations?page=0&size=50') {
+        return conversations()
+      }
+      if (url === '/api/knowledge-bases?page=0&size=50') {
+        knowledgeCalls += 1
+        if (knowledgeCalls === 1) {
+          return knowledgeBases()
+        }
+        if (knowledgeCalls === 2) {
+          return staleKnowledge.promise
+        }
+        return knowledgeBases()
+      }
+      if (url === '/api/chat/nonce') {
+        return nonceResponse()
+      }
+      if (url === '/api/chat/status') {
+        return chatStatusResponse()
+      }
+      throw new Error(`Unexpected request: ${url}`)
+    })
+
+    render(<App />)
+    await screen.findByText('Signed in as bob')
+    fireEvent.click(screen.getByRole('button', { name: 'Knowledge' }))
+    await waitFor(() => expect(knowledgeCalls).toBe(2))
+    fireEvent.click(screen.getByRole('button', { name: 'Sign out' }))
+    expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeVisible()
+    fireEvent.change(screen.getByLabelText('Username'), {
+      target: { value: 'alice' },
+    })
+    fireEvent.change(screen.getByLabelText('Password'), {
+      target: { value: 'synthetic-pass-678' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
+    await screen.findByText('Signed in as alice')
+
+    await act(async () => {
+      staleKnowledge.resolve(problem(401, 'unauthorized'))
+      await staleKnowledge.promise
+    })
+
+    expect(screen.getByText('Signed in as alice')).toBeVisible()
+    expect(screen.queryByRole('heading', { name: 'Sign in' })).not.toBeInTheDocument()
+  })
+
   it('does not apply previous account history after login switch', async () => {
     const staleHistory = deferred<Response>()
     let historyCalls = 0
