@@ -11,6 +11,7 @@ import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
 import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.Instant;
@@ -92,6 +93,8 @@ class FinalRagEvaluationAcceptanceTests {
 
 	@Autowired
 	private KnowledgeService knowledge;
+
+	private boolean reportCreated;
 
 	@DynamicPropertySource
 	static void finalRagProperties(DynamicPropertyRegistry registry) {
@@ -359,8 +362,17 @@ class FinalRagEvaluationAcceptanceTests {
 		if (reportPath.getParent() != null) {
 			Files.createDirectories(reportPath.getParent());
 		}
-		Files.writeString(reportPath, objectMapper.writerWithDefaultPrettyPrinter()
-			.writeValueAsString(report), StandardCharsets.UTF_8);
+		String payload = objectMapper.writerWithDefaultPrettyPrinter()
+			.writeValueAsString(report);
+		if (reportCreated) {
+			Files.writeString(reportPath, payload, StandardCharsets.UTF_8,
+					StandardOpenOption.WRITE, StandardOpenOption.TRUNCATE_EXISTING);
+		}
+		else {
+			Files.writeString(reportPath, payload, StandardCharsets.UTF_8,
+					StandardOpenOption.WRITE, StandardOpenOption.CREATE_NEW);
+			reportCreated = true;
+		}
 		System.out.println("RAG_FINAL_EVAL_REPORT=" + reportPath.toAbsolutePath());
 	}
 
