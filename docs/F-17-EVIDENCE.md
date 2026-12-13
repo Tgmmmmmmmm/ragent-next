@@ -1,9 +1,12 @@
 # F-17 Basic RAG Release — 本地链路与检索质量证据
 
-状态：`LOCAL_CANDIDATE_EVIDENCE / NOT_RELEASED`。本记录绑定 F-17 代码候选
-`f7a08ba571ef089e5f9d8e14e5e02013420bf6db`，不构成合并、版本验收、发布或部署结论。
-最终测试镜像已以 SHA `f7a08ba5...`、tree `a99ad7fe...` 构建并从镜像内读回身份，
-镜像 config digest 为 `91231fc71f5ae251456d69bb9885cab65c27bdfa55c087afa45a2b14f3ce15d7`。
+状态：`LOCAL_CANDIDATE_EVIDENCE / PREFLIGHT_READY / LIVE_NOT_RUN`。本记录绑定 F-17 代码
+候选 `e7ec31dd2b4d1fad632e156b76f11e7c2fce4945`，不构成合并、版本验收、发布或部署
+结论。最终测试镜像已以 SHA `e7ec31dd...`、tree `8cfe24d3...` 构建并从镜像内读回
+身份，镜像 manifest-list ID 为
+`sha256:2716c48bbd479c8b5671418cf0f08c4bc32747164b95738bdcb1013949cf5b84`，config
+digest 为
+`sha256:848e5fabafbfb27ec7989ffefca8cc54a3e3156432760a44cc8f4f5df212e46b`。
 分支为 `f-17/basic-rag-release`，基线为 `origin/main`
 `0c241b439281da7baebd38a2d05d4477733e2fd7`。
 
@@ -118,21 +121,38 @@ nonce 向前端公开同一上限，UI 按会话用途切换计数和提交保�
 
 ### LiveGrant 与费用准备
 
-现有持久 PRODUCT grant 为 `deepseek-flash-stub`：状态 `FROZEN`，有效期止于
-2026-12-11，PRODUCT Attempt `0`、UNKNOWN `0`、未结算预留 `0`；数据库当前为 V6，
-尚未执行 V8，因此该旧 grant 迁移后 `rag_allowed` 为 `false`。本轮未恢复、创建或修改
-任何 Grant。
+现有持久 PRODUCT grant 仍为 `deepseek-flash-stub`，未创建新账本或并行预算。2026-12-13
+已依据实际证据处理此前 1 个 UNKNOWN Attempt：
+
+- Attempt `f6cc2f1b-2080-440e-b836-960355722d4f` 与
+  `ProductLiveHttpStubTests.malformedProviderUsageFreezesTheGlobalProductDomainBeforeAnotherDispatch()`
+  的 malformed usage、随后冻结拒绝完全对应。
+- 该测试通过 `@Primary` 注入本地 `DeterministicOpenAiStub`，并断言仅发生 1 次本地 stub
+  请求；因此这是模拟异常夹具，不是已证实的 DeepSeek 调用或供应商费用。
+- 使用既有 `resolve-unknown-attempt` 将原预留 `0.0049647 USD` 保留在历史行，结算实际
+  费用为 `0`、`resolution_state=RELEASED_BY_EVIDENCE`；随后
+  `resolve-product-anomaly`、`resume-product-grant` 和
+  `append-product-grant-budget` 恢复同一 Grant 并追加 `90 calls / 4 USD`。
+- 通过 `upsert-product-grant` 在同一 Grant 上启用 RAG 并续期 24 小时，未重置累计用量。
+
+当前状态：`ACTIVE`、`rag_allowed=true`、`product-global`、`1/100 calls`、committed
+`0/5 USD`、UNKNOWN `0`、未结算预留 `0`、UNRESOLVED `0`、budget domain `NORMAL`；有效期
+`2026-12-13T06:33:53Z` 至 `2026-12-14T06:34:53Z`。F-17 本次专项仍以实际 Eval
+`≤48` 次新增调用和 `≤0.75 USD` 为硬上限；全局 Grant 容量与专项消耗上限现已分离校验。
 
 已配置 DeepSeek 高峰费率快照：cache-hit `0.000000006`、cache-miss `0.0000003`、
 output `0.0000012` USD/token，验证日期 2026-12-11。按 32,768 输入 + 4,096 输出全部
 cache-miss 的最坏情况，单次上限 `0.0147456 USD`；48 次绝对上限 `0.7077888 USD`。
-建议下一阶段专项 grant 最多 `48` 次、硬费用上限 `0.75 USD`、并发 1、deadline
-120 秒；预期生成 Attempt 最多 32 次，16 次余额留给不可重试场景内的运维/中断上限，
-不代表计划重试。
+F-17 执行仍为并发 1、deadline 120 秒；预期生成 Attempt 最多 32 次，16 次余额用于
+不可重试场景内的运维/中断上限，不代表计划重试。冻结集 SHA-256 保持
+`680c71970540de8d26c944d611548753e115e080644cd8c619b3b0c629028aaa`。Live 预检已达到
+至少 32 次及 `0.4718592 USD` 的可用容量要求，但最终 40 问仍未执行。
 
 ### 无需云端的本轮验证
 
-代码候选 `f7a08ba`、本轮工作树的本地定向结果 `62/62 PASS`，覆盖：
+前序代码候选 `f7a08ba` 的本地定向结果为 `62/62 PASS`。预算分离修复后的候选
+`e7ec31d` 已从镜像内重编译全部 81 个测试源，并重跑冻结集与评分测试 `3/3 PASS`，
+未重复云端或无云端全量套件。已有证据覆盖：
 
 - 最终集冻结、隔离与评分单测；
 - 实际 `pg_dump/pg_restore`、V8 结构、应用权限语义与不可变约束校验；
