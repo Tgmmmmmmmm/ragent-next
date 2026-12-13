@@ -1211,6 +1211,109 @@ describe('App', () => {
     expect(screen.queryByRole('heading', { name: 'Sign in' })).not.toBeInTheDocument()
   })
 
+  it('allows only one logout request across rapid clicks', async () => {
+    const logoutResponse = deferred<Response>()
+    let logoutCalls = 0
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input)
+      if (url === '/api/auth/me') {
+        return json({ username: 'bob' })
+      }
+      if (url === '/api/auth/logout') {
+        logoutCalls += 1
+        return logoutResponse.promise
+      }
+      if (url === '/api/auth/login') {
+        return json({ username: 'alice' })
+      }
+      if (url === '/api/conversations?page=0&size=50') {
+        return conversations()
+      }
+      if (url === '/api/chat/nonce') {
+        return nonceResponse()
+      }
+      if (url === '/api/knowledge-bases?page=0&size=50') {
+        return knowledgeBases()
+      }
+      if (url === '/api/chat/status') {
+        return chatStatusResponse()
+      }
+      throw new Error(`Unexpected request: ${url}`)
+    })
+
+    render(<App />)
+    await screen.findByText('Signed in as bob')
+    const logout = screen.getByRole('button', { name: 'Sign out' })
+    fireEvent.click(logout)
+    fireEvent.click(logout)
+    await waitFor(() => expect(logoutCalls).toBe(1))
+    expect(screen.getByRole('button', { name: 'Signing out…' })).toBeDisabled()
+
+    await act(async () => {
+      logoutResponse.resolve(new Response(null, { status: 204 }))
+      await logoutResponse.promise
+    })
+    expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeVisible()
+    fireEvent.change(screen.getByLabelText('Username'), {
+      target: { value: 'alice' },
+    })
+    fireEvent.change(screen.getByLabelText('Password'), {
+      target: { value: 'synthetic-pass-456' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
+
+    expect(await screen.findByText('Signed in as alice')).toBeVisible()
+    expect(logoutCalls).toBe(1)
+  })
+
+  it('does not restore an old history error after a current-session 401', async () => {
+    let listCalls = 0
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input)
+      if (url === '/api/auth/me') {
+        return json({ username: 'bob' })
+      }
+      if (url === '/api/auth/login') {
+        return json({ username: 'alice' })
+      }
+      if (url === '/api/conversations?page=0&size=50') {
+        listCalls += 1
+        return listCalls === 1
+          ? conversations({ id: 'bob-conversation', title: 'Bob chat' })
+          : conversations()
+      }
+      if (url === '/api/conversations/bob-conversation/turns?page=0&size=50') {
+        return problem(401, 'unauthorized')
+      }
+      if (url === '/api/chat/nonce') {
+        return nonceResponse()
+      }
+      if (url === '/api/knowledge-bases?page=0&size=50') {
+        return knowledgeBases()
+      }
+      if (url === '/api/chat/status') {
+        return chatStatusResponse()
+      }
+      throw new Error(`Unexpected request: ${url}`)
+    })
+
+    render(<App />)
+    expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeVisible()
+    fireEvent.change(screen.getByLabelText('Username'), {
+      target: { value: 'alice' },
+    })
+    fireEvent.change(screen.getByLabelText('Password'), {
+      target: { value: 'synthetic-pass-567' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
+    await screen.findByText('Signed in as alice')
+
+    expect(
+      screen.queryByText('The conversation history could not be loaded.'),
+    ).not.toBeInTheDocument()
+    expect(screen.getByLabelText('Message')).toBeEnabled()
+  })
+
   it('does not apply previous account history after login switch', async () => {
     const staleHistory = deferred<Response>()
     let historyCalls = 0

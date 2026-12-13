@@ -157,6 +157,7 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
   const [loginPassword, setLoginPassword] = useState('')
   const [loginError, setLoginError] = useState('')
   const [loggingIn, setLoggingIn] = useState(false)
+  const [loggingOut, setLoggingOut] = useState(false)
   const [runtime, setRuntime] = useState<ChatNonce | null>(null)
   const [runtimeState, setRuntimeState] = useState<
     'loading' | 'ready' | 'error'
@@ -180,6 +181,7 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
   const [error, setError] = useState('')
   const activeRunRef = useRef<string | null>(null)
   const submitInFlightRef = useRef(false)
+  const logoutInFlightRef = useRef(false)
   const cancelRequestedRunRef = useRef<string | null>(null)
   const cancelOutcomeRef = useRef<CancelOutcomeState | null>(null)
   const controllerRef = useRef<AbortController | null>(null)
@@ -485,7 +487,9 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
       ) {
         return
       }
-      handleAuthFailure(caught)
+      if (handleAuthFailure(caught)) {
+        return
+      }
       setModelStatus(null)
       setModelStatusState('stale')
     }
@@ -494,7 +498,9 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
   function handleAuthFailure(caught: unknown) {
     if (caught instanceof ApiError && caught.status === 401) {
       invalidateAccountSession()
+      return true
     }
+    return false
   }
 
   async function selectConversation(
@@ -529,7 +535,9 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
       if (!isCurrentAccount(generation)) {
         return
       }
-      handleAuthFailure(caught)
+      if (handleAuthFailure(caught)) {
+        return
+      }
       if (caught instanceof ApiError && caught.status === 404) {
         setMessages([])
         await refreshConversations()
@@ -578,12 +586,22 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
   }
 
   async function logout() {
+    if (logoutInFlightRef.current) {
+      return
+    }
+    logoutInFlightRef.current = true
+    setLoggingOut(true)
+    const generation = authGenerationRef.current
     try {
       await requestLogout(new AbortController().signal)
     } catch {
       // The local session is treated as closed even if the response is lost.
     }
-    invalidateAccountSession()
+    if (authGenerationRef.current === generation) {
+      invalidateAccountSession()
+    }
+    logoutInFlightRef.current = false
+    setLoggingOut(false)
   }
 
   function updateMessage(value: string) {
@@ -658,7 +676,9 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
             authGenerationRef.current === authGeneration &&
             !(caught instanceof DOMException && caught.name === 'AbortError')
           ) {
-            handleAuthFailure(caught)
+            if (handleAuthFailure(caught)) {
+              return
+            }
             setError('A new conversation could not be created.')
           }
           return
@@ -924,7 +944,9 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
         invalidateAccountSession()
         return
       }
-      handleAuthFailure(caught)
+      if (handleAuthFailure(caught)) {
+        return
+      }
       cancelOutcomeRef.current = { runId, outcome: 'UNKNOWN' }
       setError(
         'The Stop result is unknown. The response was aborted; reload the conversation before continuing.',
@@ -971,7 +993,9 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
         authGenerationRef.current === authGeneration &&
         !(caught instanceof DOMException && caught.name === 'AbortError')
       ) {
-        handleAuthFailure(caught)
+        if (handleAuthFailure(caught)) {
+          return
+        }
         setError('A new conversation could not be created.')
       }
     } finally {
@@ -1011,7 +1035,9 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
         isCurrentAccount(generation) &&
         !(caught instanceof DOMException && caught.name === 'AbortError')
       ) {
-        handleAuthFailure(caught)
+        if (handleAuthFailure(caught)) {
+          return
+        }
         setError('The conversation could not be deleted.')
       }
     }
@@ -1052,7 +1078,9 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
         isCurrentAccount(generation) &&
         !(caught instanceof DOMException && caught.name === 'AbortError')
       ) {
-        handleAuthFailure(caught)
+        if (handleAuthFailure(caught)) {
+          return
+        }
         setError('The conversation title could not be updated.')
       }
     }
@@ -1237,8 +1265,13 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
               ? ' Synthetic data only.'
               : ' Non-sensitive text only; messages and selected history are sent externally.'}
           </p>
-          <button type="button" className="secondary-button" onClick={() => void logout()}>
-            Sign out
+          <button
+            type="button"
+            className="secondary-button"
+            onClick={() => void logout()}
+            disabled={loggingOut}
+          >
+            {loggingOut ? 'Signing out…' : 'Sign out'}
           </button>
         </div>
       </aside>
