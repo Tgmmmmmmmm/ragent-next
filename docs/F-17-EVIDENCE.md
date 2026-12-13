@@ -1,7 +1,7 @@
 # F-17 Basic RAG Release — 本地链路与检索质量证据
 
 状态：`LOCAL_CANDIDATE_EVIDENCE / NOT_RELEASED`。本记录绑定 F-17 代码候选
-`19855f2`，不构成合并、版本验收、发布或部署结论。
+`da2760d877c560d5abd252acccbddb8b22d42f23`，不构成合并、版本验收、发布或部署结论。
 分支为 `f-17/basic-rag-release`，基线为 `origin/main`
 `0c241b439281da7baebd38a2d05d4477733e2fd7`。
 
@@ -64,6 +64,61 @@ typecheck 与生产构建 PASS。RAG 查询在创建 Run 前限制为 2,000 Unic
 nonce 向前端公开同一上限，UI 按会话用途切换计数和提交保护；普通 Chat 仍沿用 8,000
 上限。
 
+## 最终 40 问准备（2026-12-13）
+
+最终集 `backend/src/test/resources/rag/eval/f17-final-v1.json` 已冻结为
+`SEALED_NOT_RUN`，SHA-256 为
+`680c71970540de8d26c944d611548753e115e080644cd8c619b3b0c629028aaa`：
+
+- 12 份全新合成文档、40 问：直接事实 16、改述 8、跨文档 8、无答案 8。
+- 每题包含预期答案要点、期望引用文档和证据原文；无答案题要求
+  `INSUFFICIENT_EVIDENCE` 风格拒答且无引用。
+- 自动测试确认文档 ID、文件名和问题文本与已观察 40 问集及 8 问校准集均无交集；
+  文件哈希变化会使隔离/冻结测试失败。
+- 最终集合本轮 `NOT_RUN`，不得用于调参。`FinalRagEvaluationAcceptanceTests` 只能以
+  `RAGENT_FINAL_RAG_EVAL_ENABLED=true` 和 `RAGENT_FINAL_RAG_EVAL_MODE=LIVE` 显式启动，
+  不提供 Stub 预跑路径。
+
+最终执行会写 JSON 报告并统计：Hit@5、MRR@5、回答正确率、无答案拒答率、引用支持率、
+每问延迟、Attempt 数、known 实际费用、UNKNOWN 预留和未知次数。门禁为 Hit@5 ≥90%、
+回答正确率 ≥85%、无答案拒答率 ≥90%、引用支持 100%、UNKNOWN=0，且调用/费用不超过授权。
+
+| 最终集指标 | 当前状态 |
+|---|---|
+| 回答正确率 | `NOT_RUN` |
+| 无答案拒答率 | `NOT_RUN` |
+| 引用支持率 | `NOT_RUN` |
+| 实际 DeepSeek 调用 | `0`（最终集未执行） |
+| 实际费用 | `0`（最终集未执行） |
+| UNKNOWN / 未结算预留 | `0`（最终集未执行） |
+
+### LiveGrant 与费用准备
+
+现有持久 PRODUCT grant 为 `deepseek-flash-stub`：状态 `FROZEN`，有效期止于
+2026-12-11，PRODUCT Attempt `0`、UNKNOWN `0`、未结算预留 `0`；数据库当前为 V6，
+尚未执行 V8，因此该旧 grant 迁移后 `rag_allowed` 为 `false`。本轮未恢复、创建或修改
+任何 Grant。
+
+已配置 DeepSeek 高峰费率快照：cache-hit `0.000000006`、cache-miss `0.0000003`、
+output `0.0000012` USD/token，验证日期 2026-12-11。按 32,768 输入 + 4,096 输出全部
+cache-miss 的最坏情况，单次上限 `0.0147456 USD`；48 次绝对上限 `0.7077888 USD`。
+建议下一阶段专项 grant 最多 `48` 次、硬费用上限 `0.75 USD`、并发 1、deadline
+120 秒；预期生成 Attempt 最多 32 次，16 次余额留给不可重试场景内的运维/中断上限，
+不代表计划重试。
+
+### 无需云端的本轮验证
+
+代码候选 `da2760d`、本轮工作树的本地定向结果 `62/62 PASS`，覆盖：
+
+- 最终集冻结、隔离与评分单测；
+- 实际 `pg_dump/pg_restore`、V8 结构/权限/不可变约束校验；
+- 恢复后账户/历史/知识隔离；
+- Stop、断线、deadline、worker/transport 退出收口；
+- Product Grant、RAG 用途、按调用/Token/费用上限及 UNKNOWN 冻结负例。
+
+Ollama 超时/中断仍按 fail-closed 处理；实际 Ollama 进程退出继续为 `UNCONFIRMED`，
+不标记 PASS。
+
 ## 边界与剩余验收
 
 | ID | F-17 阶段可用证据 | 剩余验收 |
@@ -78,8 +133,8 @@ nonce 向前端公开同一上限，UI 按会话用途切换计数和提交保�
 | RAG-08 | F-16 Workflow；本次真实本地可回答与无答案链路 | 最终候选历史/引用/拒答全套复核 |
 | RAG-09 | 本次取消、deadline 和 Ollama 中断测试 | 真实 Ollama 实际退出未确认；继续保持 fail-closed 和容量占用 |
 | RAG-10 | F-15 CPU-only、固定 digest、internal 网络；F-16 Grant 合同 | 专项 Live RAG `NOT_RUN`，未获授权 |
-| RAG-11 | 固定 40 问阶段回放达到检索候选目标；独立 8 问校准通过 | Gate 冻结后的未观察 40 问最终评估、回答正确率、语义引用支持率、延迟及费用仍待真实生成评估 |
-| RAG-12 | F-14/F-15 历史备份恢复；本次 V8 迁移启动 | 最终候选实际备份恢复、历史回归、完整制品和制品身份 |
+| RAG-11 | 固定 40 问阶段回放达到检索候选目标；独立 8 问校准通过；最终 40 问已冻结但未运行 | 在获批 Live 实验中一次性执行最终集，统计回答正确率、引用支持、延迟、调用、费用及 UNKNOWN |
+| RAG-12 | F-14/F-15 历史备份恢复；本轮实际 V8 备份恢复和历史隔离 PASS | 精确最终候选复核、完整制品和制品身份 |
 
 RAG-01–RAG-12 均不因本记录获得版本级 PASS；固定 40 问的阶段回放也不构成 RAG-11
 最终样本外证据。专项 Live、适用历史回归、实际备份恢复、正式制品、独立只读审查及

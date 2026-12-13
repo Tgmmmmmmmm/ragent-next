@@ -74,7 +74,7 @@ v0.3.0 Basic RAG 第六轮最终设计审批稿 Rev.1 已获维护者整体批�
 | F-14 | DONE | Knowledge Foundation：pgvector 准入、Knowledge 数据模型、知识库、文件上传/原文查看及权限隔离；PR #35 已合并到 main `546a2b983936c0dcc1bb73f4a168412a5a605c21`，源分支保留供回退。 |
 | F-15 | DONE | Ingestion & Retrieval：PR #37 已合并到 main `4c96f62ca457fb776d5d95148808dc426ee8160b`；Ollama 准入、分块、Embedding、原子激活、更新删除、授权检索与恢复完成，源分支 `f-15/ingestion-retrieval` 保留。 |
 | F-16 | DONE | Grounded RAG Chat：Issue #38 已关闭；PR #39 已合并到 main `041e8584f237e4e80b5b8995a27efa1d161b21f2`。RAG 会话、固定 Workflow、引用格式与拒答、执行生命周期、产品授权、账户切换隔离、前端体验和独立增量审查完成；语义回答正确率留给 F-17/RAG-11；源分支 `f-16/grounded-rag-chat` 保留供回退。 |
-| F-17 | IN_PROGRESS | Basic RAG Release：Issue #41；当前执行本地链路与检索质量评估阶段，随后仍需完整 RAG-01–12、适用历史回归、实际备份恢复、专项 Live、独立审查、精确候选及正式制品。 |
+| F-17 | IN_PROGRESS | Basic RAG Release：Issue #41；本地链路、阶段回放、实际 V8 备份恢复及最终 40 问封存/评分准备已完成。随后仍需获批的一次性 Live Eval、完整 RAG-01–12、精确候选、正式制品和发布审查。 |
 
 F-14–F-17 与 RAG-01–12 的状态随 Issue/PR 与验收证据更新；上表为最近一次文档同步时的
 实际状态，不构成实施或操作授权。
