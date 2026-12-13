@@ -213,7 +213,7 @@ class FinalRagEvaluationAcceptanceTests {
 				failedItem.put("actualCostUsd", failedCost.actualCostUsd());
 				failedItem.put("unknownReservedCostUsd", failedCost.unknownReservedCostUsd());
 				failedItem.put("unknownReservations", failedCost.unknownReservations());
-				populateReport(report, initialStatus, dataset, results, detail, retrievalHits,
+				populateReport(report, initialStatus, accountId, dataset, results, detail, retrievalHits,
 						reciprocalRank, startedAt, "FAIL_ABORTED");
 				writeReport(reportPath, report);
 				if (exception instanceof Error error) {
@@ -250,14 +250,14 @@ class FinalRagEvaluationAcceptanceTests {
 			item.put("unknownReservations", cost.unknownReservations());
 			item.put("latencyMs", latencyMs);
 			item.set("citedDocumentIds", objectMapper.valueToTree(citedLogicalIds));
-			populateReport(report, initialStatus, dataset, results, detail, retrievalHits,
+			populateReport(report, initialStatus, accountId, dataset, results, detail, retrievalHits,
 					reciprocalRank, startedAt, "IN_PROGRESS");
 			writeReport(reportPath, report);
 		}
 
 		FinalRagEvaluationScorer.Summary summary =
 				FinalRagEvaluationScorer.summarize(results);
-		populateReport(report, initialStatus, dataset, results, detail, retrievalHits,
+		populateReport(report, initialStatus, accountId, dataset, results, detail, retrievalHits,
 				reciprocalRank, startedAt, summaryStatus(summary, retrievalHits,
 						dataset.path("questions").size()));
 		writeReport(reportPath, report);
@@ -338,12 +338,13 @@ class FinalRagEvaluationAcceptanceTests {
 		}
 	}
 
-	private void populateReport(ObjectNode report, ChatStatusView initialStatus,
+	private void populateReport(ObjectNode report, ChatStatusView initialStatus, UUID accountId,
 			JsonNode dataset, List<FinalRagEvaluationScorer.QuestionResult> results,
 			ArrayNode detail, int retrievalHits, double reciprocalRank, Instant startedAt,
 			String status) {
 		FinalRagEvaluationScorer.Summary summary =
 				FinalRagEvaluationScorer.summarize(results);
+		CostRecord accounted = accountCost(accountId);
 		report.put("status", status);
 		report.put("manualFactReview", "REQUIRED");
 		report.put("mode", "LIVE");
@@ -371,11 +372,12 @@ class FinalRagEvaluationAcceptanceTests {
 				: (double) retrievalHits / summary.answerable());
 		report.put("mrrAt5", summary.answerable() == 0 ? 0
 				: reciprocalRank / summary.answerable());
-		report.put("actualCalls", summary.calls());
-		report.put("actualCostUsd", summary.actualCostUsd());
-		report.put("unknownReservedCostUsd", summary.unknownReservedCostUsd());
-		report.put("unknownReservations", summary.unknownReservations());
-		report.put("committedCostUsd", summary.committedCostUsd());
+		report.put("actualCalls", accounted.calls());
+		report.put("actualCostUsd", accounted.actualCostUsd());
+		report.put("unknownReservedCostUsd", accounted.unknownReservedCostUsd());
+		report.put("unknownReservations", accounted.unknownReservations());
+		report.put("committedCostUsd",
+				accounted.actualCostUsd().add(accounted.unknownReservedCostUsd()));
 		report.put("elapsedMs", Duration.between(startedAt, Instant.now()).toMillis());
 		report.set("results", detail);
 	}
@@ -488,6 +490,25 @@ class FinalRagEvaluationAcceptanceTests {
 				where run_id = :runId
 				""")
 			.param("runId", runId)
+			.query((rs, row) -> new CostRecord(rs.getLong("calls"),
+					rs.getBigDecimal("actual_cost"),
+					rs.getBigDecimal("unknown_reserved_cost"),
+					rs.getLong("unknown_reservations")))
+			.single();
+	}
+
+	private CostRecord accountCost(UUID accountId) {
+		return jdbc.sql("""
+				select count(*) as calls,
+					coalesce(sum(case when cost_state = 'KNOWN' then actual_cost_usd else 0 end), 0)
+						as actual_cost,
+					coalesce(sum(case when cost_state = 'UNKNOWN' then reserved_cost_usd else 0 end), 0)
+						as unknown_reserved_cost,
+					count(*) filter (where usage_state = 'UNKNOWN') as unknown_reservations
+				from model_attempt
+				where run_id in (select id from chat_run where account_id = :accountId)
+				""")
+			.param("accountId", accountId)
 			.query((rs, row) -> new CostRecord(rs.getLong("calls"),
 					rs.getBigDecimal("actual_cost"),
 					rs.getBigDecimal("unknown_reserved_cost"),
