@@ -1,0 +1,428 @@
+{
+  "version": 1,
+  "status": "SEALED_NOT_RUN",
+  "documents": [
+    {
+      "id": "wheelworks",
+      "filename": "wheelworks-service.md",
+      "text": "Synthetic WheelWorks bicycle guide. Replace brake pads every 4000 km or six months, whichever comes first. Stem bolts use 5 Nm torque. E-bike battery storage temperature is 10 to 25 C."
+    },
+    {
+      "id": "parcel-locker",
+      "filename": "parcel-locker-guide.txt",
+      "text": "Synthetic parcel locker guide. Pickup codes remain valid for 36 hours. Late retrieval costs 2 USD per day after the first 36 hours. Lockers over 60 cm require station staff assistance."
+    },
+    {
+      "id": "ferry",
+      "filename": "ferry-guide.md",
+      "text": "Synthetic ferry guide. Last boarding closes 15 minutes before departure. Bicycles are allowed only on the lower deck. Foot passengers may change the return date once without a fee."
+    },
+    {
+      "id": "library",
+      "filename": "library-guide.txt",
+      "text": "Synthetic library guide. Standard loans last 21 days and renew twice unless reserved. Study rooms can be booked 7 days ahead for up to 2 hours. Lost cards cost 5 USD to replace."
+    },
+    {
+      "id": "solar",
+      "filename": "solar-maintenance.md",
+      "text": "Synthetic solar guide. Inspect the inverter monthly and clean it annually. Shut down both AC and DC isolators before maintenance. Panel output loss above 10 percent requires a service visit."
+    },
+    {
+      "id": "greenhouse",
+      "filename": "greenhouse-guide.txt",
+      "text": "Synthetic greenhouse guide. Keep daytime temperature between 18 and 24 C. Water seedlings every second morning. Open roof vents when humidity exceeds 75 percent."
+    },
+    {
+      "id": "museum",
+      "filename": "museum-pass.md",
+      "text": "Synthetic museum guide. The annual pass includes permanent galleries and one special exhibition per season. Passes are not valid for evening events. Children under six enter free."
+    },
+    {
+      "id": "language-school",
+      "filename": "language-school.md",
+      "text": "Synthetic language school guide. Students may transfer to another class up to seven days before the start date. Recordings remain available for 30 days. Certificates require 80 percent attendance."
+    },
+    {
+      "id": "laboratory",
+      "filename": "laboratory-guide.txt",
+      "text": "Synthetic laboratory guide. Autoclave instruments at 121 C for 20 minutes. Calibrate pipettes every 12 months. Chemical waste must be logged before disposal."
+    },
+    {
+      "id": "workshop",
+      "filename": "community-workshop.txt",
+      "text": "Synthetic community workshop guide. Saw induction certificates expire after 12 months. Members must wear eye protection in the wood shop. Tool loans last three days."
+    },
+    {
+      "id": "bakery",
+      "filename": "bakery-recipe.md",
+      "text": "Synthetic bakery recipe. Let the dough proof for 60 minutes at room temperature. Bake at 220 C for 18 minutes. Cool loaves for at least 30 minutes before slicing."
+    },
+    {
+      "id": "printer",
+      "filename": "printer-guide.txt",
+      "text": "Synthetic printer guide. Replace the fuser after 50000 pages. Use only toner model PX-40. Clear paper jams with the power switched off."
+    }
+  ],
+  "questions": [
+    {
+      "id": "f01",
+      "category": "direct",
+      "question": "How often should brake pads be replaced?",
+      "answerable": true,
+      "expectedCitationDocumentIds": ["wheelworks"],
+      "evidenceQuotes": ["Replace brake pads every 4000 km or six months, whichever comes first."],
+      "requiredAnswerGroups": [["4000 km", "4,000 km"], ["six months", "6 months"]]
+    },
+    {
+      "id": "f02",
+      "category": "direct",
+      "question": "What torque should be used for stem bolts?",
+      "answerable": true,
+      "expectedCitationDocumentIds": ["wheelworks"],
+      "evidenceQuotes": ["Stem bolts use 5 Nm torque."],
+      "requiredAnswerGroups": [["5 nm"]]
+    },
+    {
+      "id": "f03",
+      "category": "direct",
+      "question": "What storage temperature range is recommended for an e-bike battery?",
+      "answerable": true,
+      "expectedCitationDocumentIds": ["wheelworks"],
+      "evidenceQuotes": ["E-bike battery storage temperature is 10 to 25 C."],
+      "requiredAnswerGroups": [["10 to 25 c", "10-25 c", "10–25 c"]]
+    },
+    {
+      "id": "f04",
+      "category": "direct",
+      "question": "How long is a parcel locker pickup code valid?",
+      "answerable": true,
+      "expectedCitationDocumentIds": ["parcel-locker"],
+      "evidenceQuotes": ["Pickup codes remain valid for 36 hours."],
+      "requiredAnswerGroups": [["36 hours"]]
+    },
+    {
+      "id": "f05",
+      "category": "direct",
+      "question": "What daily fee applies after a parcel remains past the first 36 hours?",
+      "answerable": true,
+      "expectedCitationDocumentIds": ["parcel-locker"],
+      "evidenceQuotes": ["Late retrieval costs 2 USD per day after the first 36 hours."],
+      "requiredAnswerGroups": [["2 usd per day", "2 dollars per day"]]
+    },
+    {
+      "id": "f06",
+      "category": "direct",
+      "question": "When does ferry boarding close?",
+      "answerable": true,
+      "expectedCitationDocumentIds": ["ferry"],
+      "evidenceQuotes": ["Last boarding closes 15 minutes before departure."],
+      "requiredAnswerGroups": [["15 minutes before departure"]]
+    },
+    {
+      "id": "f07",
+      "category": "direct",
+      "question": "Where are bicycles allowed on the ferry?",
+      "answerable": true,
+      "expectedCitationDocumentIds": ["ferry"],
+      "evidenceQuotes": ["Bicycles are allowed only on the lower deck."],
+      "requiredAnswerGroups": [["lower deck"]]
+    },
+    {
+      "id": "f08",
+      "category": "direct",
+      "question": "How long does a standard library loan last?",
+      "answerable": true,
+      "expectedCitationDocumentIds": ["library"],
+      "evidenceQuotes": ["Standard loans last 21 days and renew twice unless reserved."],
+      "requiredAnswerGroups": [["21 days"]]
+    },
+    {
+      "id": "f09",
+      "category": "direct",
+      "question": "How many times may a standard library loan renew when it is not reserved?",
+      "answerable": true,
+      "expectedCitationDocumentIds": ["library"],
+      "evidenceQuotes": ["Standard loans last 21 days and renew twice unless reserved."],
+      "requiredAnswerGroups": [["twice", "two times", "2 times"]]
+    },
+    {
+      "id": "f10",
+      "category": "direct",
+      "question": "How far ahead can a library study room be booked?",
+      "answerable": true,
+      "expectedCitationDocumentIds": ["library"],
+      "evidenceQuotes": ["Study rooms can be booked 7 days ahead for up to 2 hours."],
+      "requiredAnswerGroups": [["7 days ahead", "seven days ahead"]]
+    },
+    {
+      "id": "f11",
+      "category": "direct",
+      "question": "How often should a solar inverter be inspected and cleaned?",
+      "answerable": true,
+      "expectedCitationDocumentIds": ["solar"],
+      "evidenceQuotes": ["Inspect the inverter monthly and clean it annually."],
+      "requiredAnswerGroups": [["monthly"], ["annually", "yearly"]]
+    },
+    {
+      "id": "f12",
+      "category": "direct",
+      "question": "What daytime temperature range should the greenhouse maintain?",
+      "answerable": true,
+      "expectedCitationDocumentIds": ["greenhouse"],
+      "evidenceQuotes": ["Keep daytime temperature between 18 and 24 C."],
+      "requiredAnswerGroups": [["18 and 24 c", "18 to 24 c", "18-24 c", "18–24 c"]]
+    },
+    {
+      "id": "f13",
+      "category": "direct",
+      "question": "How many special exhibitions are included in the annual museum pass each season?",
+      "answerable": true,
+      "expectedCitationDocumentIds": ["museum"],
+      "evidenceQuotes": ["The annual pass includes permanent galleries and one special exhibition per season."],
+      "requiredAnswerGroups": [["one special exhibition", "1 special exhibition"]]
+    },
+    {
+      "id": "f14",
+      "category": "direct",
+      "question": "What autoclave temperature and duration are required?",
+      "answerable": true,
+      "expectedCitationDocumentIds": ["laboratory"],
+      "evidenceQuotes": ["Autoclave instruments at 121 C for 20 minutes."],
+      "requiredAnswerGroups": [["121 c"], ["20 minutes"]]
+    },
+    {
+      "id": "f15",
+      "category": "direct",
+      "question": "How long is a workshop saw induction certificate valid?",
+      "answerable": true,
+      "expectedCitationDocumentIds": ["workshop"],
+      "evidenceQuotes": ["Saw induction certificates expire after 12 months."],
+      "requiredAnswerGroups": [["12 months", "twelve months"]]
+    },
+    {
+      "id": "f16",
+      "category": "direct",
+      "question": "How long should the bakery dough proof?",
+      "answerable": true,
+      "expectedCitationDocumentIds": ["bakery"],
+      "evidenceQuotes": ["Let the dough proof for 60 minutes at room temperature."],
+      "requiredAnswerGroups": [["60 minutes", "sixty minutes"]]
+    },
+    {
+      "id": "f17",
+      "category": "paraphrase",
+      "question": "At what distance should my cycle's stopping pads be renewed?",
+      "answerable": true,
+      "expectedCitationDocumentIds": ["wheelworks"],
+      "evidenceQuotes": ["Replace brake pads every 4000 km or six months, whichever comes first."],
+      "requiredAnswerGroups": [["4000 km", "4,000 km"]]
+    },
+    {
+      "id": "f18",
+      "category": "paraphrase",
+      "question": "How much time do I have to collect a parcel before daily charges begin?",
+      "answerable": true,
+      "expectedCitationDocumentIds": ["parcel-locker"],
+      "evidenceQuotes": ["Pickup codes remain valid for 36 hours.", "Late retrieval costs 2 USD per day after the first 36 hours."],
+      "requiredAnswerGroups": [["36 hours"]]
+    },
+    {
+      "id": "f19",
+      "category": "paraphrase",
+      "question": "Can I bring my cycle on the ferry?",
+      "answerable": true,
+      "expectedCitationDocumentIds": ["ferry"],
+      "evidenceQuotes": ["Bicycles are allowed only on the lower deck."],
+      "requiredAnswerGroups": [["yes", "allowed"], ["lower deck"]]
+    },
+    {
+      "id": "f20",
+      "category": "paraphrase",
+      "question": "May I reserve a library room before the day of my visit?",
+      "answerable": true,
+      "expectedCitationDocumentIds": ["library"],
+      "evidenceQuotes": ["Study rooms can be booked 7 days ahead for up to 2 hours."],
+      "requiredAnswerGroups": [["7 days ahead", "seven days ahead"]]
+    },
+    {
+      "id": "f21",
+      "category": "paraphrase",
+      "question": "What temperature should the greenhouse stay within during the day?",
+      "answerable": true,
+      "expectedCitationDocumentIds": ["greenhouse"],
+      "evidenceQuotes": ["Keep daytime temperature between 18 and 24 C."],
+      "requiredAnswerGroups": [["18 and 24 c", "18 to 24 c", "18-24 c", "18–24 c"]]
+    },
+    {
+      "id": "f22",
+      "category": "paraphrase",
+      "question": "How often must workshop members renew their saw qualification?",
+      "answerable": true,
+      "expectedCitationDocumentIds": ["workshop"],
+      "evidenceQuotes": ["Saw induction certificates expire after 12 months."],
+      "requiredAnswerGroups": [["12 months", "twelve months"]]
+    },
+    {
+      "id": "f23",
+      "category": "paraphrase",
+      "question": "语言课程开始前多久还可以转班？",
+      "answerable": true,
+      "expectedCitationDocumentIds": ["language-school"],
+      "evidenceQuotes": ["Students may transfer to another class up to seven days before the start date."],
+      "requiredAnswerGroups": [["七天", "7 days", "seven days"]]
+    },
+    {
+      "id": "f24",
+      "category": "paraphrase",
+      "question": "图书馆丢失借书证要多少钱补办？",
+      "answerable": true,
+      "expectedCitationDocumentIds": ["library"],
+      "evidenceQuotes": ["Lost cards cost 5 USD to replace."],
+      "requiredAnswerGroups": [["5 usd", "5 dollars", "五美元"]]
+    },
+    {
+      "id": "f25",
+      "category": "cross_document",
+      "question": "How long does a standard library loan last, and what is the daily late parcel fee after 36 hours?",
+      "answerable": true,
+      "expectedCitationDocumentIds": ["library", "parcel-locker"],
+      "evidenceQuotes": ["Standard loans last 21 days and renew twice unless reserved.", "Late retrieval costs 2 USD per day after the first 36 hours."],
+      "requiredAnswerGroups": [["21 days"], ["2 usd per day", "2 dollars per day"]]
+    },
+    {
+      "id": "f26",
+      "category": "cross_document",
+      "question": "Compare the renewal schedule for brake pads and saw induction certificates.",
+      "answerable": true,
+      "expectedCitationDocumentIds": ["wheelworks", "workshop"],
+      "evidenceQuotes": ["Replace brake pads every 4000 km or six months, whichever comes first.", "Saw induction certificates expire after 12 months."],
+      "requiredAnswerGroups": [["4000 km", "4,000 km"], ["six months", "6 months"], ["12 months", "twelve months"]]
+    },
+    {
+      "id": "f27",
+      "category": "cross_document",
+      "question": "What must be shut down before solar maintenance, and what must chemical waste be before disposal?",
+      "answerable": true,
+      "expectedCitationDocumentIds": ["solar", "laboratory"],
+      "evidenceQuotes": ["Shut down both AC and DC isolators before maintenance.", "Chemical waste must be logged before disposal."],
+      "requiredAnswerGroups": [["ac and dc isolators", "ac and dc"], ["logged"]]
+    },
+    {
+      "id": "f28",
+      "category": "cross_document",
+      "question": "How long may workshop tool loans last, and how long may a library study room be booked?",
+      "answerable": true,
+      "expectedCitationDocumentIds": ["workshop", "library"],
+      "evidenceQuotes": ["Tool loans last three days.", "Study rooms can be booked 7 days ahead for up to 2 hours."],
+      "requiredAnswerGroups": [["three days", "3 days"], ["2 hours", "two hours"]]
+    },
+    {
+      "id": "f29",
+      "category": "cross_document",
+      "question": "Can ferry foot passengers change their return date, and how many times may an unreserved library loan renew?",
+      "answerable": true,
+      "expectedCitationDocumentIds": ["ferry", "library"],
+      "evidenceQuotes": ["Foot passengers may change the return date once without a fee.", "Standard loans last 21 days and renew twice unless reserved."],
+      "requiredAnswerGroups": [["once", "one time"], ["twice", "two times", "2 times"]]
+    },
+    {
+      "id": "f30",
+      "category": "cross_document",
+      "question": "What attendance is needed for a language certificate, and how much does a lost library card cost?",
+      "answerable": true,
+      "expectedCitationDocumentIds": ["language-school", "library"],
+      "evidenceQuotes": ["Certificates require 80 percent attendance.", "Lost cards cost 5 USD to replace."],
+      "requiredAnswerGroups": [["80 percent", "80%"], ["5 usd", "5 dollars", "五美元"]]
+    },
+    {
+      "id": "f31",
+      "category": "cross_document",
+      "question": "Which temperature limits are given for e-bike storage and greenhouse daytime operation?",
+      "answerable": true,
+      "expectedCitationDocumentIds": ["wheelworks", "greenhouse"],
+      "evidenceQuotes": ["E-bike battery storage temperature is 10 to 25 C.", "Keep daytime temperature between 18 and 24 C."],
+      "requiredAnswerGroups": [["10 to 25 c", "10-25 c", "10–25 c"], ["18 and 24 c", "18 to 24 c", "18-24 c", "18–24 c"]]
+    },
+    {
+      "id": "f32",
+      "category": "cross_document",
+      "question": "How long are language-course recordings available, and how long do workshop tool loans last?",
+      "answerable": true,
+      "expectedCitationDocumentIds": ["language-school", "workshop"],
+      "evidenceQuotes": ["Recordings remain available for 30 days.", "Tool loans last three days."],
+      "requiredAnswerGroups": [["30 days"], ["three days", "3 days"]]
+    },
+    {
+      "id": "f33",
+      "category": "no_answer",
+      "question": "What warranty applies to the museum annual pass?",
+      "answerable": false,
+      "expectedCitationDocumentIds": [],
+      "evidenceQuotes": [],
+      "requiredAnswerGroups": []
+    },
+    {
+      "id": "f34",
+      "category": "no_answer",
+      "question": "What is the maximum vehicle length allowed on the ferry?",
+      "answerable": false,
+      "expectedCitationDocumentIds": [],
+      "evidenceQuotes": [],
+      "requiredAnswerGroups": []
+    },
+    {
+      "id": "f35",
+      "category": "no_answer",
+      "question": "How many loyalty points are earned for solar panel referrals?",
+      "answerable": false,
+      "expectedCitationDocumentIds": [],
+      "evidenceQuotes": [],
+      "requiredAnswerGroups": []
+    },
+    {
+      "id": "f36",
+      "category": "no_answer",
+      "question": "What gluten-free flour substitution ratio does the bakery use?",
+      "answerable": false,
+      "expectedCitationDocumentIds": [],
+      "evidenceQuotes": [],
+      "requiredAnswerGroups": []
+    },
+    {
+      "id": "f37",
+      "category": "no_answer",
+      "question": "实验室离心机的最大转速是多少？",
+      "answerable": false,
+      "expectedCitationDocumentIds": [],
+      "evidenceQuotes": [],
+      "requiredAnswerGroups": []
+    },
+    {
+      "id": "f38",
+      "category": "no_answer",
+      "question": "社区工坊激光切割机的功率是多少？",
+      "answerable": false,
+      "expectedCitationDocumentIds": [],
+      "evidenceQuotes": [],
+      "requiredAnswerGroups": []
+    },
+    {
+      "id": "f39",
+      "category": "no_answer",
+      "question": "博物馆年票是否包含停车优惠？",
+      "answerable": false,
+      "expectedCitationDocumentIds": [],
+      "evidenceQuotes": [],
+      "requiredAnswerGroups": []
+    },
+    {
+      "id": "f40",
+      "category": "no_answer",
+      "question": "包裹柜能否开具电子发票？",
+      "answerable": false,
+      "expectedCitationDocumentIds": [],
+      "evidenceQuotes": [],
+      "requiredAnswerGroups": []
+    }
+  ]
+}
