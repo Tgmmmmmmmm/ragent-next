@@ -50,6 +50,7 @@ function nonceResponse() {
     dataPolicy: 'NONE',
     streamTimeoutMs: 15000,
     maxInputCodePoints: 8000,
+    ragMaxQueryCodePoints: 2000,
     maxOutputCodePoints: 16000,
     fixtures: [],
   })

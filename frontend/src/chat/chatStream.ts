@@ -10,6 +10,7 @@ export type ChatNonce = {
   dataPolicy: string
   streamTimeoutMs: number
   maxInputCodePoints: number
+  ragMaxQueryCodePoints: number
   maxOutputCodePoints: number
   fixtures: ChatFixture[]
 }
@@ -617,6 +618,9 @@ async function requestNonce(signal: AbortSignal): Promise<ChatNonce> {
     Number(nonce.streamTimeoutMs) <= 0 ||
     !Number.isInteger(nonce.maxInputCodePoints) ||
     Number(nonce.maxInputCodePoints) <= 0 ||
+    !Number.isInteger(nonce.ragMaxQueryCodePoints) ||
+    Number(nonce.ragMaxQueryCodePoints) <= 0 ||
+    Number(nonce.ragMaxQueryCodePoints) > Number(nonce.maxInputCodePoints) ||
     !Number.isInteger(nonce.maxOutputCodePoints) ||
     Number(nonce.maxOutputCodePoints) <= 0 ||
     !Array.isArray(nonce.fixtures) ||

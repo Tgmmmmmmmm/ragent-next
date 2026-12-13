@@ -95,6 +95,8 @@ class LocalRagEvaluationTests extends KnowledgeIntegrationTest {
 		int noAnswer = 0;
 		int preHits = 0;
 		int postHits = 0;
+		int answerableWithExtraEvidence = 0;
+		int extraEvidenceItems = 0;
 		int noAnswerRefusals = 0;
 		double preReciprocalRank = 0;
 		double postReciprocalRank = 0;
@@ -129,6 +131,13 @@ class LocalRagEvaluationTests extends KnowledgeIntegrationTest {
 					postHits++;
 					postReciprocalRank += 1.0 / postRank;
 				}
+				long extras = gated.stream()
+					.filter(item -> !item.documentId().equals(expectedDocumentId))
+					.count();
+				if (extras > 0) {
+					answerableWithExtraEvidence++;
+					extraEvidenceItems += Math.toIntExact(extras);
+				}
 				if (preRank == 0 || postRank == 0) {
 					misses.add("%s(expected=%s,pre=%s,post=%s,top=%s@%.6f)".formatted(
 							id, question.path("expectedDocumentId").asText(),
@@ -152,10 +161,11 @@ class LocalRagEvaluationTests extends KnowledgeIntegrationTest {
 		System.out.printf(
 				"RAG_EVAL_SUMMARY total=40 answerable=%d no_answer=%d pre_hit5=%d/%d "
 						+ "post_hit5=%d/%d pre_mrr5=%.6f post_mrr5=%.6f "
-						+ "no_answer_gate_refusal=%d/%d%n",
+						+ "no_answer_gate_refusal=%d/%d answerable_with_extra_evidence=%d "
+						+ "extra_evidence_items=%d%n",
 				answerable, noAnswer, preHits, answerable, postHits, answerable,
 				preReciprocalRank / answerable, postReciprocalRank / answerable,
-				noAnswerRefusals, noAnswer);
+				noAnswerRefusals, noAnswer, answerableWithExtraEvidence, extraEvidenceItems);
 		System.out.println("RAG_EVAL_MISSES " + (misses.isEmpty() ? "none" : String.join(",", misses)));
 
 		assertThat(answerable).isEqualTo(32);

@@ -286,10 +286,11 @@ class ChatControllerTests extends PostgresIntegrationTest {
 
 		assertThat(fields).containsExactlyInAnyOrder("headerName", "parameterName", "token", "mode",
 				"syntheticDataOnly", "externalProviderTransmission", "provider", "model",
-				"dataPolicy", "streamTimeoutMs", "maxInputCodePoints", "maxOutputCodePoints",
-				"fixtures");
+				"dataPolicy", "streamTimeoutMs", "maxInputCodePoints", "ragMaxQueryCodePoints",
+				"maxOutputCodePoints", "fixtures");
 		assertThat(nonce.path("mode").asText()).isEqualTo("FAKE");
 		assertThat(nonce.path("syntheticDataOnly").asBoolean()).isTrue();
+		assertThat(nonce.path("ragMaxQueryCodePoints").asInt()).isEqualTo(2000);
 		assertThat(nonce.path("fixtures").isArray()).isTrue();
 		assertThat(fields).noneMatch(field -> field.toLowerCase().contains("endpoint")
 				|| field.toLowerCase().contains("key"));

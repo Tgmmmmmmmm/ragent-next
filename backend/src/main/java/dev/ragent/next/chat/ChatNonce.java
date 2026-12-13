@@ -14,6 +14,7 @@ public record ChatNonce(
 		String dataPolicy,
 		long streamTimeoutMs,
 		int maxInputCodePoints,
+		int ragMaxQueryCodePoints,
 		int maxOutputCodePoints,
 		List<ChatFixture> fixtures) {
 }
