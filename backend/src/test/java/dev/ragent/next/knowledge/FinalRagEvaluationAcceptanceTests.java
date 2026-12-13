@@ -185,17 +185,17 @@ class FinalRagEvaluationAcceptanceTests {
 					new KnowledgeSearchRequest(query, TOP_K), RETRIEVAL_TIMEOUT);
 			List<RagEvidence> gated = retriever.retrieve(accountId, knowledgeBaseId, query,
 					TOP_K, RETRIEVAL_TIMEOUT);
+			RagRetrievalMetrics.Result candidateMetrics = RagRetrievalMetrics.calculate(
+					candidates.stream().map(KnowledgeSearchHit::documentId).toList(),
+					expectedDocumentIds);
+			RagRetrievalMetrics.Result gatedMetrics = RagRetrievalMetrics.calculate(
+					gated.stream().map(RagEvidence::documentId).toList(),
+					expectedDocumentIds);
 			if (answerable) {
-				Set<UUID> retrieved = new java.util.HashSet<>();
-				candidates.stream().map(KnowledgeSearchHit::documentId)
-					.forEach(retrieved::add);
-				if (retrieved.containsAll(expectedDocumentIds)) {
+				if (candidateMetrics.allEvidence()) {
 					retrievalHits++;
 				}
-				int rank = firstExpectedRank(candidates, expectedDocumentIds);
-				if (rank > 0) {
-					reciprocalRank += 1.0 / rank;
-				}
+				reciprocalRank += candidateMetrics.reciprocalRank();
 			}
 
 			UUID runId = UUID.randomUUID();
@@ -244,6 +244,16 @@ class FinalRagEvaluationAcceptanceTests {
 			item.put("refused", refused);
 			item.put("citationSupported", citationSupported);
 			item.put("gatedEvidence", gated.size());
+			item.set("retrievalCandidates",
+					candidateEvidence(candidates, logicalDocumentIds));
+			item.set("gatedEvidenceDetails",
+					gatedEvidence(gated, logicalDocumentIds));
+			item.put("candidateAnyHit", candidateMetrics.anyHit());
+			item.put("candidateAllEvidence", candidateMetrics.allEvidence());
+			item.put("candidateMrrContribution", candidateMetrics.reciprocalRank());
+			item.put("gatedAnyHit", gatedMetrics.anyHit());
+			item.put("gatedAllEvidence", gatedMetrics.allEvidence());
+			item.put("gatedMrrContribution", gatedMetrics.reciprocalRank());
 			item.put("calls", cost.calls());
 			item.put("actualCostUsd", cost.actualCostUsd());
 			item.put("unknownReservedCostUsd", cost.unknownReservedCostUsd());
@@ -373,6 +383,39 @@ class FinalRagEvaluationAcceptanceTests {
 				: (double) retrievalHits / summary.answerable());
 		report.put("mrrAt5", summary.answerable() == 0 ? 0
 				: reciprocalRank / summary.answerable());
+		int candidateAnyHits = 0;
+		int candidateAllEvidence = 0;
+		int gatedAnyHits = 0;
+		int gatedAllEvidence = 0;
+		double candidateReciprocalRank = 0;
+		double gatedReciprocalRank = 0;
+		for (JsonNode item : detail) {
+			if (!item.path("answerable").asBoolean()) {
+				continue;
+			}
+			if (item.path("candidateAnyHit").asBoolean()) {
+				candidateAnyHits++;
+			}
+			if (item.path("candidateAllEvidence").asBoolean()) {
+				candidateAllEvidence++;
+			}
+			if (item.path("gatedAnyHit").asBoolean()) {
+				gatedAnyHits++;
+			}
+			if (item.path("gatedAllEvidence").asBoolean()) {
+				gatedAllEvidence++;
+			}
+			candidateReciprocalRank += item.path("candidateMrrContribution").asDouble();
+			gatedReciprocalRank += item.path("gatedMrrContribution").asDouble();
+		}
+		report.put("candidateAnyHitAt5Numerator", candidateAnyHits);
+		report.put("candidateAllEvidenceAt5Numerator", candidateAllEvidence);
+		report.put("candidateMrrAt5", summary.answerable() == 0
+				? 0 : candidateReciprocalRank / summary.answerable());
+		report.put("gatedAnyHitAt5Numerator", gatedAnyHits);
+		report.put("gatedAllEvidenceAt5Numerator", gatedAllEvidence);
+		report.put("gatedMrrAt5", summary.answerable() == 0
+				? 0 : gatedReciprocalRank / summary.answerable());
 		report.put("actualCalls", accounted.calls());
 		report.put("actualCostUsd", accounted.actualCostUsd());
 		report.put("unknownReservedCostUsd", accounted.unknownReservedCostUsd());
@@ -554,6 +597,47 @@ class FinalRagEvaluationAcceptanceTests {
 			}
 		}
 		return 0;
+	}
+
+	private ArrayNode candidateEvidence(List<KnowledgeSearchHit> candidates,
+			Map<UUID, String> logicalDocumentIds) {
+		ArrayNode result = objectMapper.createArrayNode();
+		for (int index = 0; index < candidates.size(); index++) {
+			KnowledgeSearchHit hit = candidates.get(index);
+			ObjectNode item = result.addObject();
+			item.put("rank", index + 1);
+			item.put("documentId", hit.documentId().toString());
+			item.put("logicalDocumentId",
+					logicalDocumentIds.getOrDefault(hit.documentId(), "unknown"));
+			item.put("versionId", hit.versionId().toString());
+			item.put("chunkId", hit.chunkId().toString());
+			item.put("filename", hit.filename());
+			item.put("score", hit.score());
+			item.put("startOffset", hit.startOffset());
+			item.put("endOffset", hit.endOffset());
+		}
+		return result;
+	}
+
+	private ArrayNode gatedEvidence(List<RagEvidence> evidence,
+			Map<UUID, String> logicalDocumentIds) {
+		ArrayNode result = objectMapper.createArrayNode();
+		for (int index = 0; index < evidence.size(); index++) {
+			RagEvidence item = evidence.get(index);
+			ObjectNode node = result.addObject();
+			node.put("rank", index + 1);
+			node.put("documentId", item.documentId().toString());
+			node.put("logicalDocumentId",
+					logicalDocumentIds.getOrDefault(item.documentId(), "unknown"));
+			node.put("versionId", item.versionId().toString());
+			node.put("chunkId", item.chunkId().toString());
+			node.put("filename", item.filename());
+			node.put("score", item.score());
+			node.put("startOffset", item.startOffset());
+			node.put("endOffset", item.endOffset());
+			node.put("text", item.text());
+		}
+		return result;
 	}
 
 	private List<JsonNode> events(String stream) throws Exception {

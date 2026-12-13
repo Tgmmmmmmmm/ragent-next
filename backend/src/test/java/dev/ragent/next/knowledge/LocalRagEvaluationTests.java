@@ -9,11 +9,15 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import java.io.InputStream;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 
@@ -32,6 +36,8 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MvcResult;
 import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.node.ArrayNode;
+import tools.jackson.databind.node.ObjectNode;
 
 @EnabledIfEnvironmentVariables({
 		@EnabledIfEnvironmentVariable(named = "RAGENT_OLLAMA_EVAL_URL", matches = ".+"),
@@ -95,50 +101,64 @@ class LocalRagEvaluationTests extends KnowledgeIntegrationTest {
 		int noAnswer = 0;
 		int preHits = 0;
 		int postHits = 0;
+		int preAnyHits = 0;
+		int postAnyHits = 0;
 		int answerableWithExtraEvidence = 0;
 		int extraEvidenceItems = 0;
 		int noAnswerRefusals = 0;
 		double preReciprocalRank = 0;
 		double postReciprocalRank = 0;
 		List<String> misses = new ArrayList<>();
+		ObjectNode report = evaluationReport("observed", dataset);
+		ArrayNode questionResults = report.putArray("questions");
 
 		for (JsonNode question : dataset.path("questions")) {
 			String id = question.path("id").asText();
 			String category = question.path("category").asText();
 			String query = question.path("question").asText();
 			boolean answerableQuestion = question.path("answerable").asBoolean();
-			UUID expectedDocumentId = answerableQuestion
-					? documentIds.get(question.path("expectedDocumentId").asText()) : null;
+			Set<UUID> expectedDocumentIds = answerableQuestion
+					? Set.of(documentIds.get(question.path("expectedDocumentId").asText()))
+					: Set.of();
 			List<KnowledgeSearchHit> candidates = search.search(accountId, knowledgeBaseId,
 					new KnowledgeSearchRequest(query, TOP_K), RETRIEVAL_TIMEOUT);
 			List<RagEvidence> gated = retriever.retrieve(accountId, knowledgeBaseId, query,
 					TOP_K, RETRIEVAL_TIMEOUT);
-			int preRank = rank(candidates.stream().map(KnowledgeSearchHit::documentId).toList(),
-					expectedDocumentId);
-			int postRank = rank(gated.stream().map(RagEvidence::documentId).toList(),
-					expectedDocumentId);
+			RagRetrievalMetrics.Result pre = RagRetrievalMetrics.calculate(
+					candidates.stream().map(KnowledgeSearchHit::documentId).toList(),
+					expectedDocumentIds);
+			RagRetrievalMetrics.Result post = RagRetrievalMetrics.calculate(
+					gated.stream().map(RagEvidence::documentId).toList(), expectedDocumentIds);
+			int preRank = pre.firstExpectedRank();
+			int postRank = post.firstExpectedRank();
 			double topScore = candidates.isEmpty() ? 0 : candidates.getFirst().score();
 			String topDocument = candidates.isEmpty() ? "none"
 					: logicalDocumentIds.getOrDefault(candidates.getFirst().documentId(), "unknown");
 
 			if (answerableQuestion) {
 				answerable++;
-				if (preRank > 0) {
-					preHits++;
-					preReciprocalRank += 1.0 / preRank;
+				if (pre.anyHit()) {
+					preAnyHits++;
 				}
-				if (postRank > 0) {
+				if (post.anyHit()) {
+					postAnyHits++;
+				}
+				if (pre.allEvidence()) {
+					preHits++;
+					preReciprocalRank += pre.reciprocalRank();
+				}
+				if (post.allEvidence()) {
 					postHits++;
-					postReciprocalRank += 1.0 / postRank;
+					postReciprocalRank += post.reciprocalRank();
 				}
 				long extras = gated.stream()
-					.filter(item -> !item.documentId().equals(expectedDocumentId))
+					.filter(item -> !expectedDocumentIds.contains(item.documentId()))
 					.count();
 				if (extras > 0) {
 					answerableWithExtraEvidence++;
 					extraEvidenceItems += Math.toIntExact(extras);
 				}
-				if (preRank == 0 || postRank == 0) {
+				if (!pre.allEvidence() || !post.allEvidence()) {
 					misses.add("%s(expected=%s,pre=%s,post=%s,top=%s@%.6f)".formatted(
 							id, question.path("expectedDocumentId").asText(),
 							rankLabel(preRank), rankLabel(postRank), topDocument, topScore));
@@ -150,6 +170,21 @@ class LocalRagEvaluationTests extends KnowledgeIntegrationTest {
 					noAnswerRefusals++;
 				}
 			}
+			ObjectNode item = questionResults.addObject();
+			item.put("id", id);
+			item.put("category", category);
+			item.put("question", query);
+			item.put("answerable", answerableQuestion);
+			item.set("expectedDocumentIds", objectMapper.valueToTree(expectedDocumentIds));
+			item.set("retrievalCandidates",
+					candidates(candidates, logicalDocumentIds));
+			item.set("gatedEvidence", evidence(gated, logicalDocumentIds));
+			item.put("candidateAnyHit", pre.anyHit());
+			item.put("candidateAllEvidence", pre.allEvidence());
+			item.put("candidateMrrContribution", pre.reciprocalRank());
+			item.put("gatedAnyHit", post.anyHit());
+			item.put("gatedAllEvidence", post.allEvidence());
+			item.put("gatedMrrContribution", post.reciprocalRank());
 
 			System.out.printf(
 					"RAG_EVAL question=%s category=%s pre_rank=%s post_rank=%s top_doc=%s "
@@ -161,22 +196,34 @@ class LocalRagEvaluationTests extends KnowledgeIntegrationTest {
 		System.out.printf(
 				"RAG_EVAL_SUMMARY total=40 answerable=%d no_answer=%d pre_hit5=%d/%d "
 						+ "post_hit5=%d/%d pre_mrr5=%.6f post_mrr5=%.6f "
-						+ "no_answer_gate_refusal=%d/%d answerable_with_extra_evidence=%d "
+						+ "no_answer_evidence_empty=%d/%d answerable_with_extra_evidence=%d "
 						+ "extra_evidence_items=%d%n",
 				answerable, noAnswer, preHits, answerable, postHits, answerable,
 				preReciprocalRank / answerable, postReciprocalRank / answerable,
 				noAnswerRefusals, noAnswer, answerableWithExtraEvidence, extraEvidenceItems);
+		ObjectNode summary = report.putObject("summary");
+		summary.put("answerable", answerable);
+		summary.put("noAnswer", noAnswer);
+		summary.put("candidateAnyHitAt5Numerator", preAnyHits);
+		summary.put("candidateAllEvidenceAt5Numerator", preHits);
+		summary.put("candidateMrrAt5", preReciprocalRank / answerable);
+		summary.put("gatedAnyHitAt5Numerator", postAnyHits);
+		summary.put("gatedAllEvidenceAt5Numerator", postHits);
+		summary.put("gatedMrrAt5", postReciprocalRank / answerable);
+		summary.put("noAnswerEvidenceEmptyNumerator", noAnswerRefusals);
+		writeEvaluationReport("observed.json", report);
 		System.out.println("RAG_EVAL_MISSES " + (misses.isEmpty() ? "none" : String.join(",", misses)));
 
 		assertThat(answerable).isEqualTo(32);
 		assertThat(noAnswer).isEqualTo(8);
 		assertThat(documentIds).hasSize(10);
 		assertThat((double) postHits / answerable).isGreaterThanOrEqualTo(0.90);
-		assertThat((double) noAnswerRefusals / noAnswer).isGreaterThanOrEqualTo(0.90);
 
 		completeGroundedWorkflow(knowledgeBaseId, "q01",
 				"How long do standard returns take?", documentIds.get("refund"));
-		completeNoAnswerWorkflow(knowledgeBaseId,
+		UUID emptyKnowledgeBaseId = knowledge.create(accountId,
+				"F-17 empty evidence refusal").id();
+		completeNoAnswerWorkflow(emptyKnowledgeBaseId,
 				"What is the synthetic loyalty reward expiration period?");
 	}
 
@@ -197,9 +244,16 @@ class LocalRagEvaluationTests extends KnowledgeIntegrationTest {
 		int answerable = 0;
 		int noAnswer = 0;
 		int postHits = 0;
+		int postAnyHits = 0;
+		int preHits = 0;
+		int preAnyHits = 0;
 		int noAnswerRefusals = 0;
+		double preReciprocalRank = 0;
+		double postReciprocalRank = 0;
 		Map<UUID, String> logicalDocumentIds = new LinkedHashMap<>();
 		documentIds.forEach((logicalId, documentId) -> logicalDocumentIds.put(documentId, logicalId));
+		ObjectNode report = evaluationReport("calibration", dataset);
+		ArrayNode questionResults = report.putArray("questions");
 		for (JsonNode question : dataset.path("questions")) {
 			String query = question.path("question").asText();
 			boolean answerableQuestion = question.path("answerable").asBoolean();
@@ -207,22 +261,38 @@ class LocalRagEvaluationTests extends KnowledgeIntegrationTest {
 					new KnowledgeSearchRequest(query, TOP_K), RETRIEVAL_TIMEOUT);
 			List<RagEvidence> gated = retriever.retrieve(accountId, knowledgeBaseId, query,
 					TOP_K, RETRIEVAL_TIMEOUT);
+			Set<UUID> expectedDocumentIds = answerableQuestion
+					? Set.of(documentIds.get(question.path("expectedDocumentId").asText()))
+					: Set.of();
+			RagRetrievalMetrics.Result pre = RagRetrievalMetrics.calculate(
+					candidates.stream().map(KnowledgeSearchHit::documentId).toList(),
+					expectedDocumentIds);
+			RagRetrievalMetrics.Result post = RagRetrievalMetrics.calculate(
+					gated.stream().map(RagEvidence::documentId).toList(), expectedDocumentIds);
 			String topDocument = candidates.isEmpty() ? "none"
 					: logicalDocumentIds.getOrDefault(candidates.getFirst().documentId(), "unknown");
 			double topScore = candidates.isEmpty() ? 0 : candidates.getFirst().score();
 			if (answerableQuestion) {
 				answerable++;
-				UUID expectedDocumentId = documentIds.get(
-						question.path("expectedDocumentId").asText());
-				int postRank = rank(gated.stream().map(RagEvidence::documentId).toList(),
-						expectedDocumentId);
-				if (postRank > 0) {
+				if (pre.anyHit()) {
+					preAnyHits++;
+				}
+				if (pre.allEvidence()) {
+					preHits++;
+					preReciprocalRank += pre.reciprocalRank();
+				}
+				if (post.anyHit()) {
+					postAnyHits++;
+				}
+				if (post.allEvidence()) {
 					postHits++;
+					postReciprocalRank += post.reciprocalRank();
 				}
 				System.out.printf(
 						"RAG_GATE_CALIBRATION question=%s post_rank=%s gated=%d "
 								+ "top_doc=%s top_score=%.6f%n",
-						question.path("id").asText(), rankLabel(postRank), gated.size(),
+						question.path("id").asText(),
+						rankLabel(post.firstExpectedRank()), gated.size(),
 						topDocument, topScore);
 			}
 			else {
@@ -239,12 +309,36 @@ class LocalRagEvaluationTests extends KnowledgeIntegrationTest {
 									+ "@%.6f".formatted(item.score()))
 							.toList());
 			}
+			ObjectNode item = questionResults.addObject();
+			item.put("id", question.path("id").asText());
+			item.put("category", question.path("category").asText());
+			item.put("question", query);
+			item.put("answerable", answerableQuestion);
+			item.set("expectedDocumentIds", objectMapper.valueToTree(expectedDocumentIds));
+			item.set("retrievalCandidates", candidates(candidates, logicalDocumentIds));
+			item.set("gatedEvidence", evidence(gated, logicalDocumentIds));
+			item.put("candidateAnyHit", pre.anyHit());
+			item.put("candidateAllEvidence", pre.allEvidence());
+			item.put("candidateMrrContribution", pre.reciprocalRank());
+			item.put("gatedAnyHit", post.anyHit());
+			item.put("gatedAllEvidence", post.allEvidence());
+			item.put("gatedMrrContribution", post.reciprocalRank());
 		}
 		System.out.printf(
-				"RAG_GATE_CALIBRATION_SUMMARY answerable_hit5=%d/%d no_answer_refusal=%d/%d%n",
+				"RAG_GATE_CALIBRATION_SUMMARY answerable_hit5=%d/%d no_answer_evidence_empty=%d/%d%n",
 				postHits, answerable, noAnswerRefusals, noAnswer);
+		ObjectNode summary = report.putObject("summary");
+		summary.put("answerable", answerable);
+		summary.put("noAnswer", noAnswer);
+		summary.put("candidateAnyHitAt5Numerator", preAnyHits);
+		summary.put("candidateAllEvidenceAt5Numerator", preHits);
+		summary.put("candidateMrrAt5", preReciprocalRank / answerable);
+		summary.put("gatedAnyHitAt5Numerator", postAnyHits);
+		summary.put("gatedAllEvidenceAt5Numerator", postHits);
+		summary.put("gatedMrrAt5", postReciprocalRank / answerable);
+		summary.put("noAnswerEvidenceEmptyNumerator", noAnswerRefusals);
+		writeEvaluationReport("calibration.json", report);
 		assertThat(postHits).isEqualTo(answerable);
-		assertThat(noAnswerRefusals).isEqualTo(noAnswer);
 	}
 
 	private void completeGroundedWorkflow(UUID knowledgeBaseId, String questionId,
@@ -352,6 +446,71 @@ class LocalRagEvaluationTests extends KnowledgeIntegrationTest {
 			assertThat(input).isNotNull();
 			return objectMapper.readTree(input);
 		}
+	}
+
+	private ObjectNode evaluationReport(String datasetName, JsonNode dataset) {
+		ObjectNode report = objectMapper.createObjectNode();
+		report.put("schemaVersion", 1);
+		report.put("dataset", datasetName);
+		report.put("status", "REAL_LOCAL_EMBEDDING_STUB_GENERATION");
+		report.put("retrieval", "REAL_OLLAMA");
+		report.put("generation", "STUB");
+		report.put("topK", TOP_K);
+		report.set("datasetMetadata", dataset.path("version"));
+		return report;
+	}
+
+	private ArrayNode candidates(List<KnowledgeSearchHit> candidates,
+			Map<UUID, String> logicalDocumentIds) {
+		ArrayNode result = objectMapper.createArrayNode();
+		for (int index = 0; index < candidates.size(); index++) {
+			KnowledgeSearchHit hit = candidates.get(index);
+			ObjectNode item = result.addObject();
+			item.put("rank", index + 1);
+			item.put("documentId", hit.documentId().toString());
+			item.put("logicalDocumentId",
+					logicalDocumentIds.getOrDefault(hit.documentId(), "unknown"));
+			item.put("versionId", hit.versionId().toString());
+			item.put("chunkId", hit.chunkId().toString());
+			item.put("filename", hit.filename());
+			item.put("score", hit.score());
+			item.put("startOffset", hit.startOffset());
+			item.put("endOffset", hit.endOffset());
+		}
+		return result;
+	}
+
+	private ArrayNode evidence(List<RagEvidence> evidence,
+			Map<UUID, String> logicalDocumentIds) {
+		ArrayNode result = objectMapper.createArrayNode();
+		for (int index = 0; index < evidence.size(); index++) {
+			RagEvidence item = evidence.get(index);
+			ObjectNode node = result.addObject();
+			node.put("rank", index + 1);
+			node.put("documentId", item.documentId().toString());
+			node.put("logicalDocumentId",
+					logicalDocumentIds.getOrDefault(item.documentId(), "unknown"));
+			node.put("versionId", item.versionId().toString());
+			node.put("chunkId", item.chunkId().toString());
+			node.put("filename", item.filename());
+			node.put("score", item.score());
+			node.put("startOffset", item.startOffset());
+			node.put("endOffset", item.endOffset());
+			node.put("text", item.text());
+		}
+		return result;
+	}
+
+	private void writeEvaluationReport(String filename, ObjectNode report) throws Exception {
+		String directory = System.getenv("RAGENT_LOCAL_RAG_EVAL_REPORT_DIR");
+		if (directory == null || directory.isBlank()) {
+			return;
+		}
+		Path path = Path.of(directory).resolve(filename);
+		Files.createDirectories(path.getParent());
+		Files.writeString(path, objectMapper.writerWithDefaultPrettyPrinter()
+			.writeValueAsString(report), StandardCharsets.UTF_8);
+		System.out.println("RAG_LOCAL_EVAL_REPORT=" + path);
 	}
 
 	private DocumentView awaitReady(UUID accountId, UUID knowledgeBaseId, UUID documentId)

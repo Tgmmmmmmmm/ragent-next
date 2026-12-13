@@ -66,13 +66,9 @@ class GroundedRagIntegrationTests extends KnowledgeIntegrationTest {
 	}
 
 	@Test
-	void refusesWithoutGenerationWhenEvidenceGateFindsNothing() throws Exception {
+	void refusesWithoutGenerationWhenAuthorizedKnowledgeHasNoEvidence() throws Exception {
 		UUID accountId = createAccount("knowledge-rag-refusal");
 		UUID knowledgeBaseId = knowledge.create(accountId, "RAG refusal library").id();
-		DocumentView uploaded = knowledge.upload(accountId, knowledgeBaseId, "refund.md",
-				"Synthetic refunds return to the original payment method within five days."
-					.getBytes(StandardCharsets.UTF_8));
-		awaitReady(accountId, knowledgeBaseId, uploaded.id());
 		KnowledgeTestSupport.LoginResult login = KnowledgeTestSupport.login(mockMvc,
 				objectMapper, "knowledge-rag-refusal", PASSWORD);
 		KnowledgeTestSupport.CsrfProof csrf = KnowledgeTestSupport.nonce(mockMvc,

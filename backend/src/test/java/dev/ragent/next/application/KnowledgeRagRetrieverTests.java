@@ -23,51 +23,56 @@ class KnowledgeRagRetrieverTests {
 	private static final Duration TIMEOUT = Duration.ofSeconds(1);
 
 	@Test
-	void rejectsStopWordsAndCorpusWideFixtureTermsAsEvidence() {
+	void returnsAllAuthorizedTopFiveEvidenceWithoutLexicalOrScoreFiltering() {
 		KnowledgeSearchService search = mock(KnowledgeSearchService.class);
+		List<KnowledgeSearchHit> candidates = List.of(
+				hit("Synthetic account help. The password is reset on the sign-in page.", 0.61),
+				hit("Synthetic privacy guide. Data is private to the account.", 0.55),
+				hit("Synthetic shipping guide. Delivery is available.", 0.49),
+				hit("Synthetic warranty guide. Defects are excluded.", 0.47),
+				hit("Synthetic refund guide. Refunds are available.", 0.45));
 		when(search.search(eq(ACCOUNT_ID), eq(KNOWLEDGE_BASE_ID), any(KnowledgeSearchRequest.class),
 				eq(TIMEOUT)))
-			.thenReturn(List.of(
-					hit("Synthetic account help. The password is reset on the sign-in page.", 0.61),
-					hit("Synthetic privacy guide. Data is private to the account.", 0.55),
-					hit("Synthetic shipping guide. Delivery is available.", 0.49),
-					hit("Synthetic warranty guide. Defects are excluded.", 0.47),
-					hit("Synthetic refund guide. Refunds are available.", 0.45)));
+			.thenReturn(candidates);
 
 		List<RagEvidence> evidence = new KnowledgeRagRetriever(search)
 			.retrieve(ACCOUNT_ID, KNOWLEDGE_BASE_ID,
 					"What is the synthetic loyalty reward expiration period?", 5, TIMEOUT);
 
-		assertThat(evidence).isEmpty();
+		assertThat(evidence).extracting(RagEvidence::chunkId)
+			.containsExactlyElementsOf(candidates.stream().map(KnowledgeSearchHit::chunkId).toList());
+		assertThat(evidence).extracting(RagEvidence::score)
+			.containsExactlyElementsOf(candidates.stream().map(KnowledgeSearchHit::score).toList());
 	}
 
 	@Test
-	void stemmedContentOverlapSupportsParaphrasedEvidence() {
+	void preservesComplementaryEvidenceFromDifferentDocumentsInRankOrder() {
 		KnowledgeSearchService search = mock(KnowledgeSearchService.class);
-		UUID expectedDocument = UUID.randomUUID();
+		KnowledgeSearchHit first = hit(UUID.randomUUID(),
+				"Synthetic bicycle warranty lasts two years.", 0.62);
+		KnowledgeSearchHit second = hit(UUID.randomUUID(),
+				"Overnight synthetic parcel delivery costs 12 USD.", 0.54);
 		when(search.search(eq(ACCOUNT_ID), eq(KNOWLEDGE_BASE_ID), any(KnowledgeSearchRequest.class),
 				eq(TIMEOUT)))
-			.thenReturn(List.of(
-					hit(expectedDocument,
-							"Synthetic warranty. Unauthorized repair is excluded and water damage is not covered.",
-							0.47),
-					hit(0.44), hit(0.42), hit(0.40), hit(0.38)));
+			.thenReturn(List.of(first, second));
 
 		List<RagEvidence> evidence = new KnowledgeRagRetriever(search)
-			.retrieve(ACCOUNT_ID, KNOWLEDGE_BASE_ID, "Are unauthorized repairs covered?", 5, TIMEOUT);
+			.retrieve(ACCOUNT_ID, KNOWLEDGE_BASE_ID,
+					"What is the warranty and the overnight parcel price?", 5, TIMEOUT);
 
-		assertThat(evidence).extracting(RagEvidence::documentId).contains(expectedDocument);
+		assertThat(evidence).extracting(RagEvidence::documentId)
+			.containsExactly(first.documentId(), second.documentId());
 	}
 
 	@Test
-	void strongVectorScoreWithoutContentOverlapIsRejected() {
+	void returnsEmptyEvidenceWhenAuthorizedSearchHasNoCandidates() {
 		KnowledgeSearchService search = mock(KnowledgeSearchService.class);
 		when(search.search(eq(ACCOUNT_ID), eq(KNOWLEDGE_BASE_ID), any(KnowledgeSearchRequest.class),
 				eq(TIMEOUT)))
-			.thenReturn(List.of(hit("Synthetic material with equivalent meaning.", 0.71)));
+			.thenReturn(List.of());
 
 		List<RagEvidence> evidence = new KnowledgeRagRetriever(search)
-			.retrieve(ACCOUNT_ID, KNOWLEDGE_BASE_ID, "Unrelated wording here", 5, TIMEOUT);
+			.retrieve(ACCOUNT_ID, KNOWLEDGE_BASE_ID, "No matching evidence", 5, TIMEOUT);
 
 		assertThat(evidence).isEmpty();
 	}
