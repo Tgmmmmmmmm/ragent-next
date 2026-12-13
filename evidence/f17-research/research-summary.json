@@ -1,0 +1,97 @@
+{
+  "schemaVersion": 1,
+  "status": "RESEARCH_ONLY",
+  "head": "46c4a0d4bac457d1fb5a5a630f0905a90ec45a29",
+  "cloudCalls": 0,
+  "sealedFinalSetRerun": false,
+  "observed": "synthetic-basic-v1",
+  "calibration": "f17-gate-calibration-v1",
+  "development": "f17-gate-research-dev-v1",
+  "metricDefinitions": "Hit@5 requires complete expected document set; MRR uses first expected document; no-answer filter requires empty retained evidence; cross-document recall uses all required documents",
+  "aggregate": [
+    {
+      "strategy": "current_gate",
+      "hitAt5Numerator": 38,
+      "answerable": 45,
+      "hitAt5": 0.844444,
+      "mrrAt5": 0.888889,
+      "crossDocumentFullRecallNumerator": 0,
+      "crossDocument": 4,
+      "crossDocumentFullRecall": 0.0,
+      "noAnswerFilteredNumerator": 15,
+      "noAnswer": 15,
+      "noAnswerFilterRate": 1.0
+    },
+    {
+      "strategy": "no_gate",
+      "hitAt5Numerator": 45,
+      "answerable": 45,
+      "hitAt5": 1.0,
+      "mrrAt5": 0.974074,
+      "crossDocumentFullRecallNumerator": 4,
+      "crossDocument": 4,
+      "crossDocumentFullRecall": 1.0,
+      "noAnswerFilteredNumerator": 0,
+      "noAnswer": 15,
+      "noAnswerFilterRate": 0.0
+    },
+    {
+      "strategy": "similarity_0_3",
+      "hitAt5Numerator": 45,
+      "answerable": 45,
+      "hitAt5": 1.0,
+      "mrrAt5": 0.974074,
+      "crossDocumentFullRecallNumerator": 4,
+      "crossDocument": 4,
+      "crossDocumentFullRecall": 1.0,
+      "noAnswerFilteredNumerator": 0,
+      "noAnswer": 15,
+      "noAnswerFilterRate": 0.0
+    },
+    {
+      "strategy": "similarity_0_5",
+      "hitAt5Numerator": 43,
+      "answerable": 45,
+      "hitAt5": 0.955556,
+      "mrrAt5": 0.951852,
+      "crossDocumentFullRecallNumerator": 3,
+      "crossDocument": 4,
+      "crossDocumentFullRecall": 0.75,
+      "noAnswerFilteredNumerator": 9,
+      "noAnswer": 15,
+      "noAnswerFilterRate": 0.6
+    },
+    {
+      "strategy": "similarity_0_7",
+      "hitAt5Numerator": 17,
+      "answerable": 45,
+      "hitAt5": 0.377778,
+      "mrrAt5": 0.4,
+      "crossDocumentFullRecallNumerator": 1,
+      "crossDocument": 4,
+      "crossDocumentFullRecall": 0.25,
+      "noAnswerFilteredNumerator": 15,
+      "noAnswer": 15,
+      "noAnswerFilterRate": 1.0
+    },
+    {
+      "strategy": "similarity_0_9",
+      "hitAt5Numerator": 0,
+      "answerable": 45,
+      "hitAt5": 0.0,
+      "mrrAt5": 0.0,
+      "crossDocumentFullRecallNumerator": 0,
+      "crossDocument": 4,
+      "crossDocumentFullRecall": 0.0,
+      "noAnswerFilteredNumerator": 15,
+      "noAnswer": 15,
+      "noAnswerFilterRate": 1.0
+    }
+  ],
+  "files": {
+    "gateResearch": "98e30b6e63447cfc1d0087751dc7cd09c8d1255788d0fe67e9f49b5406e3bdf9",
+    "historicalEvidence": "ee1bf07192e884d19ace34fe947ce56180d9071526d48097ed62c11b66f5d397",
+    "historicalAudit": "defd44da3b496cfbbf6c3a7978abc8d802ba18090e6a63f59b9492ae2fa18f50",
+    "gateSource": "30c90a088d5330b179599275b808af28dcf1bf8d335c366c8bd07eb0028b5693"
+  }
+}

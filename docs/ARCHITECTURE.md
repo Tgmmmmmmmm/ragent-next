@@ -212,12 +212,12 @@ Security、同源 REST + POST SSE、Compose、本地 PostgreSQL 17 / JDBC / Flyw
   非零向量与响应边界。固定 internal 服务，禁止任意 endpoint、自动下载/截断/重试与云端
   回退；模型制备与运行隔离并证明真实网络隔离。Fake Embedding 用于确定性测试。
 - RAG 执行复用 Chat T1–T4、唯一终态、SSE/Stop、持久预算与单实例保护：T1 准入后先本地
-  查询 Embedding、授权向量检索（授权范围进入数据库检索条件）与 Evidence Gate，再构造
-  实际 PreparedRequest 进入 T2 派发准入（实际 Prompt、知识权限、有效证据版本、Grant、
-  费用）。Gate 不通过直接拒答且无生成 Attempt；原始问题与实际 Prompt 区分；每轮独立
-  检索，不自动把历史回答或证据加入新 Prompt。成功 Turn、结构化引用关系与 Run 成功终态
-  原子提交；引用编号由服务端绑定文档/精确版本/Chunk/位置/正文并解析校验，模型不能自造
-  来源。
+  查询 Embedding、授权向量检索（授权范围进入数据库检索条件），并在原 rank 保留全部
+  合法 Top-K Evidence，再构造实际 PreparedRequest 进入 T2 派发准入（实际 Prompt、
+  知识权限、有效证据版本、Grant、费用）。不执行词汇覆盖率、固定相似度或二次相关性
+  Gate；仅空证据直接拒答且无生成 Attempt。原始问题与实际 Prompt 区分；每轮独立检索，
+  不自动把历史回答或证据加入新 Prompt。成功 Turn、结构化引用关系与 Run 成功终态原子
+  提交；引用编号由服务端绑定文档/精确版本/Chunk/位置/正文并解析校验，模型不能自造来源。
 - 候选部署拓扑：浏览器 → Spring 应用 → PG17+pgvector 与 internal CPU-only Ollama；
   生成沿用现有受限 Gateway → DeepSeek，默认出站关闭。仅新增 pgvector 与 Ollama 两项
   主要基础设施；不新增 Redis/MQ、MinIO/Milvus、通用 Job/Model/Workflow/Vector 平台或
@@ -239,7 +239,7 @@ Security、同源 REST + POST SSE、Compose、本地 PostgreSQL 17 / JDBC / Flyw
   数据库约束和短事务保护一致性，不在外部调用中持长事务。不修改已发布 migration；
   真实 PG 验证约束/并发。单实例、重启未知结果不盲重发；持久预算保守预留、
   usage/费用未知不当零。
-- v0.3.0 Basic RAG 已批准设计（第六轮 Rev.1）：pgvector 与 CPU-only Ollama Qwen3-Embedding-0.6B 已分别随 F-14/F-15 完成实际准入并锁定版本与 digest；先建立精确检索基线，不引入 ANN。文件名不作路径，资源有界，授权过滤必须进入数据库检索条件，并在证据发送至外部模型前完成；版本激活原子；撤权按 D8 定义的派发准入与成功提交事务竞争语义生效；迟到摄取不得复活删除文档；来源可定位。F-16 当前实现显式 RAG 会话、Evidence Gate、引用校验和删除感知历史，F-17 未启动；版本级 RAG-01–12 以实际验收证据为准。
+- v0.3.0 Basic RAG 已批准设计（第六轮 Rev.1）：pgvector 与 CPU-only Ollama Qwen3-Embedding-0.6B 已分别随 F-14/F-15 完成实际准入并锁定版本与 digest；先建立精确检索基线，不引入 ANN。文件名不作路径，资源有界，授权过滤必须进入数据库检索条件，并在证据发送至外部模型前完成；版本激活原子；撤权按 D8 定义的派发准入与成功提交事务竞争语义生效；迟到摄取不得复活删除文档；来源可定位。F-16 已实现显式 RAG 会话、引用校验和删除感知历史；F-17 基于 EXP-07 采用全部合法 Top-K Evidence，不设词汇/固定相似度 Gate，仅空证据程序拒答。版本级 RAG-01–12 以实际验收证据为准。
 
 v0.4.0 根据实验结果评估混合检索、RRF、Rerank、ANN 等能力，不预先承诺全部纳入。详细合同见 [RAG](design/RAG.md)。
 

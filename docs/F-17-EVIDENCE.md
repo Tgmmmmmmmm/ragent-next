@@ -112,9 +112,10 @@ EXP-07/08 的 48 条回答已完成 AI 初步分类但未人工批准：28 条�
 Grant 撤销及证据内指令位置边界；指令负例只证明应用把该文本放入 user/evidence 载荷，
 不冒充真实模型安全效果。
 
-本轮脱敏证据文件未提交到 Git，保留在工作区供复核：observed JSON SHA-256
-`809ce8aa3f4b4dde85dc7c17a218efacc5b33c334faf15b28cc0143b27767098`，calibration
-JSON SHA-256 `18af0a822039bdb11e9e524d52d47adbf809353417b55ce5057a1a9a02652657`。
+本轮脱敏证据随候选提交保存：observed JSON SHA-256
+`5ef68f57e71dfce68bcced9f5558a9829f1cc741520b5edad2eb1a75b04c6e57`，calibration
+JSON SHA-256 `b60979e80044fba1c5b8907d929f8d9012691e899f62d18020a77145f84736c2`；
+定向单元与集成原始日志也保存在证据目录。证据绑定说明见 `summary.json`，不包含秘密。
 
 ## 最终 40 问准备（2026-12-13）
 

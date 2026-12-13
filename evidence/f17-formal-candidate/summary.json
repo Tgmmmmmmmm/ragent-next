@@ -1,0 +1,42 @@
+{
+  "schemaVersion": 1,
+  "base": "46c4a0d4bac457d1fb5a5a630f0905a90ec45a29",
+  "formalCodeCandidate": "66bb82f70a8e5a6dd7e13a105ec5b27450c046ac",
+  "documentationHead": "64f6bc12bc14501b55baeb4788bb7294bdf5f8e0",
+  "status": "FORMAL_CANDIDATE_TESTED_NO_CLOUD",
+  "separates": {
+    "retrieval": "REAL_LOCAL_OLLAMA_PGVECTOR",
+    "generation": "STUB",
+    "realModelSemanticEffect": "NOT_RERUN_THIS_TASK"
+  },
+  "testResults": {
+    "unit": "37/37 PASS",
+    "integration": "26/26 PASS",
+    "coverage": [
+      "complementary evidence",
+      "empty evidence refusal",
+      "cross-account",
+      "account disable during query",
+      "deleted document",
+      "grant revocation",
+      "evidence-instruction payload boundary",
+      "citation rejection"
+    ],
+    "unitLog": "e71dffef570f2731c9c3b36fef5586dc3a3a9f5de591706230d2369b5d9c23c3",
+    "integrationLog": "2bef5923d02859dad449ae13b8b48e490956baf522c6d7640d915e43fc33d1ef"
+  },
+  "observed": {
+    "anyHitAt5": "32/32",
+    "allEvidenceAt5": "32/32",
+    "mrrAt5": 0.9635416666666666,
+    "noAnswerEvidenceEmpty": "0/8",
+    "reportSha256": "5ef68f57e71dfce68bcced9f5558a9829f1cc741520b5edad2eb1a75b04c6e57"
+  },
+  "calibration": {
+    "anyHitAt5": "4/4",
+    "allEvidenceAt5": "4/4",
+    "mrrAt5": 1.0,
+    "noAnswerEvidenceEmpty": "0/4",
+    "reportSha256": "b60979e80044fba1c5b8907d929f8d9012691e899f62d18020a77145f84736c2"
+  }
+}

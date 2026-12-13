@@ -148,9 +148,10 @@ F-01 是短准备工作，不是 Bootstrap 版本。初始仓库尚未存在时�
   （固定解析→分块→Embedding→原子激活，全局一个摄取槽，重启不自动重发，纳入实例
   生命周期）；D5 Embedding 与向量检索（Ollama CPU-only 候选、原生 `/api/embed`、
   pgvector 精确 cosine Top-K、模型身份绑定、固定 internal 服务）；D6 固定 RAG Workflow
-  （显式 CHAT/RAG 用途与 FAKE/STUB/LIVE 正交，T1→本地 Embedding→授权检索→Evidence
-  Gate→T2→T3→T4，Gate 不通过直接拒答）；D7 引用与拒答（服务端有限证据编号、模型只
-  能引用给定编号、非法引用不得成为正式成功回答、无证据拒答是合法成功）；D8 更新删除
+  （显式 CHAT/RAG 用途与 FAKE/STUB/LIVE 正交，T1→本地 Embedding→授权检索→保留全部
+  Top-K 合法证据→T2→T3→T4；无词汇、固定相似度或二次相关性 Gate，空证据直接拒答）；
+  D7 引用与拒答（服务端有限证据编号、模型只能引用给定编号、非法引用不得成为正式成功
+  回答、无证据拒答是合法成功，有候选但不足由模型拒答或说明）；D8 更新删除
   撤权与历史（历史引用保留旧版本、删除不开放旧原文、撤权竞争语义、迟到摄取不得复活）；
   D9 Live 授权与费用（复用 T1–T4/UNKNOWN/冻结/不可逆撤销，单一 ACTIVE Grant 增加明确
   RAG 用途，继续共用 `product-global`）；D10 资源边界（资源必须有界；F-14 已实施限制
