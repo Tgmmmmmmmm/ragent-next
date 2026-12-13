@@ -1,6 +1,7 @@
 # F-17 Basic RAG Release — 本地链路与检索质量证据
 
-状态：`LOCAL_CANDIDATE_EVIDENCE / PREFLIGHT_READY / LIVE_NOT_RUN`。本记录绑定 F-17 代码
+状态：`LOCAL_CANDIDATE_EVIDENCE / STATIC_PREFLIGHT_READY / RUNTIME_EGRESS_NOT_RUN /
+LIVE_NOT_RUN`。本记录绑定 F-17 代码
 候选 `e7ec31dd2b4d1fad632e156b76f11e7c2fce4945`，不构成合并、版本验收、发布或部署
 结论。最终测试镜像已以 SHA `e7ec31dd...`、tree `8cfe24d3...` 构建并从镜像内读回
 身份，镜像 manifest-list ID 为
@@ -93,10 +94,12 @@ nonce 向前端公开同一上限，UI 按会话用途切换计数和提交保�
 - `scripts/run-rag-final-eval.ps1` 从 clean checkout 自行取得 SHA/Tree、拒绝既有报告，
   仅为已获批的精确 Grant/Key 文件/报告路径执行一次；它不会授予权限，本轮未调用。
 - Launcher 的 `compose.yaml + compose.stub.yaml + compose.live.yaml +
-  compose.f17-eval.yaml` 合并已用 `docker compose config --quiet` 验证；Live 网关和
-  host alias 使用同一 `172.31.0.10`，报告文件名按调用参数映射而非固定名。
-- Grant 预检同时要求剩余调用在 32–48 之间、可用预算在 `0.4718592–0.75 USD` 之间；
-  预检失败发生在一次性账户创建之前。
+  compose.f17-eval.yaml + compose.f17-live-eval.yaml` 合并已用
+  `docker compose config --quiet` 验证；Live 网关和 host alias 使用同一
+  `172.31.0.10`，报告文件名按调用参数映射而非固定名。
+- Grant 预检要求剩余调用至少 32、可用预算至少 `0.4718592 USD`；全局 Grant 容量为
+  `100/5 USD`。预检失败发生在一次性账户创建之前。运行时无凭据 egress 探针仍
+  `NOT_RUN`，不得据静态拓扑宣称正式 Live 网络验收 PASS。
 - 报告顶层调用、known 费用和 UNKNOWN 预留直接从本次账户下持久 Attempt 聚合，不依赖
   已完成的题目结果；Provider 中止时已发生成本仍进入汇总。
 - 40 问只使用两个各 20 轮的持久 RAG 会话，保持在 32 会话/20 Turn 现有硬上限内；不扩大
@@ -137,15 +140,16 @@ nonce 向前端公开同一上限，UI 按会话用途切换计数和提交保�
 
 当前状态：`ACTIVE`、`rag_allowed=true`、`product-global`、`1/100 calls`、committed
 `0/5 USD`、UNKNOWN `0`、未结算预留 `0`、UNRESOLVED `0`、budget domain `NORMAL`；有效期
-`2026-12-13T06:33:53Z` 至 `2026-12-14T06:34:53Z`。F-17 本次专项仍以实际 Eval
-`≤48` 次新增调用和 `≤0.75 USD` 为硬上限；全局 Grant 容量与专项消耗上限现已分离校验。
+`2026-12-13T06:33:53Z` 至 `2026-12-14T06:34:53Z`。
 
 已配置 DeepSeek 高峰费率快照：cache-hit `0.000000006`、cache-miss `0.0000003`、
 output `0.0000012` USD/token，验证日期 2026-12-11。按 32,768 输入 + 4,096 输出全部
 cache-miss 的最坏情况，单次上限 `0.0147456 USD`；48 次绝对上限 `0.7077888 USD`。
-F-17 执行仍为并发 1、deadline 120 秒；预期生成 Attempt 最多 32 次，16 次余额用于
-不可重试场景内的运维/中断上限，不代表计划重试。冻结集 SHA-256 保持
-`680c71970540de8d26c944d611548753e115e080644cd8c619b3b0c629028aaa`。Live 预检已达到
+F-17 执行仍为并发 1、deadline 120 秒；固定集 40 题、每题至多一个 Attempt 且无自动
+重试，因此结构性上限为 40 次新增调用；按单次最坏 `0.0147456 USD` 计算，最坏费用
+`0.589824 USD`。完成门禁继续要求实际调用 `≤48`、committed 费用 `≤0.75 USD`；这是
+结构性有界加分后断言，不是独立于全局 Grant 的派发前计数器。冻结集 SHA-256 保持
+`680c71970540de8d26c944d611548753e115e080644cd8c619b3b0c629028aaa`。静态预检已达到
 至少 32 次及 `0.4718592 USD` 的可用容量要求，但最终 40 问仍未执行。
 
 ### 无需云端的本轮验证
