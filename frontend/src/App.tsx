@@ -181,7 +181,7 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
   const [error, setError] = useState('')
   const activeRunRef = useRef<string | null>(null)
   const submitInFlightRef = useRef(false)
-  const logoutInFlightRef = useRef(false)
+  const logoutControllerRef = useRef<AbortController | null>(null)
   const cancelRequestedRunRef = useRef<string | null>(null)
   const cancelOutcomeRef = useRef<CancelOutcomeState | null>(null)
   const controllerRef = useRef<AbortController | null>(null)
@@ -246,6 +246,8 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
     accountControllerRef.current = null
     controllerRef.current?.abort()
     controllerRef.current = null
+    logoutControllerRef.current?.abort()
+    logoutControllerRef.current = null
     createConversationControllerRef.current?.abort()
     createConversationControllerRef.current = null
     historyRequestRef.current++
@@ -265,6 +267,7 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
     setModelStatus(null)
     setModelStatusState('stale')
     setCreatingConversation(false)
+    setLoggingOut(false)
     setLoadingHistory(false)
     setMessage('')
     setRenaming(false)
@@ -336,6 +339,7 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
       knowledgeBasesRequestRef.current++
       controllerRef.current?.abort()
       accountControllerRef.current?.abort()
+      logoutControllerRef.current?.abort()
       createConversationControllerRef.current?.abort()
       if (timeoutRef.current !== null) {
         window.clearTimeout(timeoutRef.current)
@@ -586,22 +590,25 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
   }
 
   async function logout() {
-    if (logoutInFlightRef.current) {
+    if (logoutControllerRef.current !== null) {
       return
     }
-    logoutInFlightRef.current = true
+    const controller = new AbortController()
+    logoutControllerRef.current = controller
     setLoggingOut(true)
     const generation = authGenerationRef.current
     try {
-      await requestLogout(new AbortController().signal)
+      await requestLogout(controller.signal)
     } catch {
       // The local session is treated as closed even if the response is lost.
     }
     if (authGenerationRef.current === generation) {
       invalidateAccountSession()
     }
-    logoutInFlightRef.current = false
-    setLoggingOut(false)
+    if (logoutControllerRef.current === controller) {
+      logoutControllerRef.current = null
+      setLoggingOut(false)
+    }
   }
 
   function updateMessage(value: string) {
@@ -1277,7 +1284,7 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
       </aside>
 
       {view === 'knowledge' ? (
-        <KnowledgeWorkspace />
+        <KnowledgeWorkspace onUnauthorized={invalidateAccountSession} />
       ) : (
       <section className="chat-panel" aria-label={`${modeLabel} Chat`}>
         <header className="page-header">

@@ -1314,6 +1314,39 @@ describe('App', () => {
     expect(screen.getByLabelText('Message')).toBeEnabled()
   })
 
+  it('returns to sign in when the knowledge workspace receives a 401', async () => {
+    let knowledgeCalls = 0
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input)
+      if (url === '/api/auth/me') {
+        return json({ username: 'bob' })
+      }
+      if (url === '/api/conversations?page=0&size=50') {
+        return conversations()
+      }
+      if (url === '/api/knowledge-bases?page=0&size=50') {
+        knowledgeCalls += 1
+        return knowledgeCalls === 1
+          ? knowledgeBases()
+          : problem(401, 'unauthorized')
+      }
+      if (url === '/api/chat/nonce') {
+        return nonceResponse()
+      }
+      if (url === '/api/chat/status') {
+        return chatStatusResponse()
+      }
+      throw new Error(`Unexpected request: ${url}`)
+    })
+
+    render(<App />)
+    await screen.findByText('Signed in as bob')
+    await waitFor(() => expect(knowledgeCalls).toBe(1))
+    fireEvent.click(screen.getByRole('button', { name: 'Knowledge' }))
+
+    expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeVisible()
+  })
+
   it('does not apply previous account history after login switch', async () => {
     const staleHistory = deferred<Response>()
     let historyCalls = 0

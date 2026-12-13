@@ -23,6 +23,10 @@ type SourceView = {
   text: string
 }
 
+type KnowledgeWorkspaceProps = {
+  onUnauthorized?: () => void
+}
+
 function friendlyError(caught: unknown): string {
   if (!(caught instanceof ApiError)) {
     return 'The knowledge request failed.'
@@ -71,7 +75,7 @@ function friendlyError(caught: unknown): string {
   }
 }
 
-export function KnowledgeWorkspace() {
+export function KnowledgeWorkspace({ onUnauthorized }: KnowledgeWorkspaceProps = {}) {
   const [bases, setBases] = useState<KnowledgeBase[]>([])
   const [activeId, setActiveId] = useState<string | null>(null)
   const [documents, setDocuments] = useState<KnowledgeDocument[]>([])
@@ -92,6 +96,14 @@ export function KnowledgeWorkspace() {
   const replaceInputRef = useRef<HTMLInputElement | null>(null)
 
   const activeBase = bases.find((item) => item.id === activeId) ?? null
+
+  function handleRequestError(caught: unknown) {
+    if (caught instanceof ApiError && caught.status === 401 && onUnauthorized) {
+      onUnauthorized()
+      return
+    }
+    setError(friendlyError(caught))
+  }
 
   useEffect(() => {
     void loadBases()
@@ -142,7 +154,7 @@ export function KnowledgeWorkspace() {
       }
       setError('')
     } catch (caught) {
-      setError(friendlyError(caught))
+      handleRequestError(caught)
     } finally {
       if (requestRef.current === requestId) {
         setLoading(false)
@@ -168,7 +180,7 @@ export function KnowledgeWorkspace() {
       }
       setError('')
     } catch (caught) {
-      setError(friendlyError(caught))
+      handleRequestError(caught)
     }
   }
 
@@ -199,7 +211,7 @@ export function KnowledgeWorkspace() {
       setSearchHits([])
       setError('')
     } catch (caught) {
-      setError(friendlyError(caught))
+      handleRequestError(caught)
     } finally {
       setBusy(false)
     }
@@ -223,7 +235,7 @@ export function KnowledgeWorkspace() {
       setRenaming(false)
       setError('')
     } catch (caught) {
-      setError(friendlyError(caught))
+      handleRequestError(caught)
     } finally {
       setBusy(false)
     }
@@ -253,7 +265,7 @@ export function KnowledgeWorkspace() {
       }
       setError('')
     } catch (caught) {
-      setError(friendlyError(caught))
+      handleRequestError(caught)
     } finally {
       setBusy(false)
     }
@@ -280,7 +292,7 @@ export function KnowledgeWorkspace() {
       )
       setError('')
     } catch (caught) {
-      setError(friendlyError(caught))
+      handleRequestError(caught)
     } finally {
       setBusy(false)
       if (fileInputRef.current !== null) {
@@ -304,7 +316,7 @@ export function KnowledgeWorkspace() {
       await loadDocuments(activeBase.id)
       setError('')
     } catch (caught) {
-      setError(friendlyError(caught))
+      handleRequestError(caught)
     } finally {
       setBusy(false)
       setReplacingDocumentId(null)
@@ -328,7 +340,7 @@ export function KnowledgeWorkspace() {
       await loadDocuments(activeBase.id)
       setError('')
     } catch (caught) {
-      setError(friendlyError(caught))
+      handleRequestError(caught)
     } finally {
       setBusy(false)
     }
@@ -350,7 +362,7 @@ export function KnowledgeWorkspace() {
       )
       setError('')
     } catch (caught) {
-      setError(friendlyError(caught))
+      handleRequestError(caught)
     } finally {
       setSearching(false)
     }
@@ -370,7 +382,7 @@ export function KnowledgeWorkspace() {
       setSource({ documentId: document.id, filename: document.filename, text })
       setError('')
     } catch (caught) {
-      setError(friendlyError(caught))
+      handleRequestError(caught)
     } finally {
       setBusy(false)
     }
@@ -404,7 +416,7 @@ export function KnowledgeWorkspace() {
       )
       setError('')
     } catch (caught) {
-      setError(friendlyError(caught))
+      handleRequestError(caught)
     } finally {
       setBusy(false)
     }
