@@ -1,7 +1,7 @@
 # F-17 Basic RAG Release — 本地链路与检索质量证据
 
 状态：`LOCAL_CANDIDATE_EVIDENCE / NOT_RELEASED`。本记录绑定 F-17 代码候选
-`f2954644c9be181d48d8a808f3d0aea3b7e0b236`，不构成合并、版本验收、发布或部署结论。
+`ccea3e71d4073ccbf4fdd5c515981830aaa5b9cb`，不构成合并、版本验收、发布或部署结论。
 分支为 `f-17/basic-rag-release`，基线为 `origin/main`
 `0c241b439281da7baebd38a2d05d4477733e2fd7`。
 
@@ -123,7 +123,7 @@ cache-miss 的最坏情况，单次上限 `0.0147456 USD`；48 次绝对上限 `
 
 ### 无需云端的本轮验证
 
-代码候选 `f295464`、本轮工作树的本地定向结果 `62/62 PASS`，覆盖：
+代码候选 `ccea3e7`、本轮工作树的本地定向结果 `62/62 PASS`，覆盖：
 
 - 最终集冻结、隔离与评分单测；
 - 实际 `pg_dump/pg_restore`、V8 结构、应用权限语义与不可变约束校验；
