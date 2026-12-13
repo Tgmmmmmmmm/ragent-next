@@ -3,11 +3,11 @@ param(
     [string]$GrantKey,
     [Parameter(Mandatory)]
     [string]$ReportPath,
-    [string]$DatasetResource = '/rag/eval/f17-final-v1.json',
-    [string]$DatasetSha256 = '680c71970540de8d26c944d611548753e115e080644cd8c619b3b0c629028aaa',
-    [string]$SafetyResource = '',
-    [string]$SafetySha256 = '',
-    [string]$EvalAccount = 'knowledge-f17-final-eval',
+    [string]$DatasetResource = '/rag/eval/f17-final-v2.json',
+    [string]$DatasetSha256 = '8f718dd50f48ceb6a09820879e42fac9b4527c0e7c6169936c3eafccd3005de2',
+    [string]$SafetyResource = '/rag/eval/f17-final-v2-safety.json',
+    [string]$SafetySha256 = '84c7ceb2ce729383454e238881533d82176eb0e4d1d7c46b2ea595749a5f1493',
+    [string]$EvalAccount = 'knowledge-f17-final-v2-eval',
     [string]$ProjectName = 'ragent-final-eval-live',
     [switch]$ConfirmLiveEvaluation
 )
@@ -34,6 +34,14 @@ if (Test-Path -LiteralPath $report) {
 }
 $reportDirectory = Split-Path -Parent $report
 $reportFile = Split-Path -Leaf $report
+$sidecarStem = [IO.Path]::GetFileNameWithoutExtension($reportFile)
+$manualReview = Join-Path $reportDirectory "$sidecarStem.manual-fact-review.json"
+$manualSafetyReview = Join-Path $reportDirectory "$sidecarStem.manual-safety-review.json"
+foreach ($existing in @($manualReview, $manualSafetyReview)) {
+    if (Test-Path -LiteralPath $existing) {
+        throw "RAG final Eval sidecar already exists: $existing"
+    }
+}
 New-Item -ItemType Directory -Path $reportDirectory -Force | Out-Null
 
 $env:RAGENT_FINAL_RAG_EVAL_CANDIDATE_SHA = $sourceSha

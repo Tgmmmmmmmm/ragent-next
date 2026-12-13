@@ -21,8 +21,10 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
 
+import dev.ragent.next.application.KnowledgeRagRetriever;
 import dev.ragent.next.chat.ChatPurpose;
 import dev.ragent.next.chat.ChatRequest;
 import dev.ragent.next.chat.ChatStatusView;
@@ -35,7 +37,11 @@ import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariables;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Import;
+import org.springframework.context.annotation.Primary;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -59,6 +65,7 @@ import tools.jackson.databind.node.ObjectNode;
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
+@Import(FinalRagEvaluationAcceptanceTests.CapturingRagConfiguration.class)
 class FinalRagEvaluationAcceptanceTests {
 
 	private static final String PASSWORD = "synthetic-f17-final-password";
@@ -66,6 +73,7 @@ class FinalRagEvaluationAcceptanceTests {
 	private static final int TOP_K = 5;
 	private static final int MAX_CALLS = 48;
 	private static final BigDecimal MAX_COST_USD = new BigDecimal("0.75");
+	private static final BigDecimal WORST_CALL_COST_USD = new BigDecimal("0.0147456");
 	private static final String API_KEY_FILE = "/run/secrets/ragent-next-key";
 	private static final String V1_DATASET_RESOURCE = "/rag/eval/f17-final-v1.json";
 	private static final String V1_DATASET_SHA256 =
@@ -78,7 +86,10 @@ class FinalRagEvaluationAcceptanceTests {
 	private KnowledgeSearchService search;
 
 	@Autowired
-	private RagRetriever retriever;
+	private KnowledgeRagRetriever retriever;
+
+	@Autowired
+	private CapturingRagRetriever capturingRetriever;
 
 	@Autowired
 	private ProductAuthorizationService authorization;
@@ -133,6 +144,11 @@ class FinalRagEvaluationAcceptanceTests {
 	@Test
 	void executesTheSealedFinalSetOnceAndWritesTheResult() throws Exception {
 		JsonNode dataset = loadFinalDataset();
+		JsonNode safetyDataset = loadSafetyDataset();
+		int requiredCalls = dataset.path("questions").size()
+				+ (safetyDataset == null ? 0 : safetyDataset.path("cases").size());
+		BigDecimal requiredCost = WORST_CALL_COST_USD.multiply(
+				BigDecimal.valueOf(requiredCalls));
 		String accountName = environmentOrDefault(
 				"RAGENT_FINAL_RAG_EVAL_ACCOUNT", "knowledge-f17-final-eval");
 		Instant startedAt = Instant.now();
@@ -147,7 +163,9 @@ class FinalRagEvaluationAcceptanceTests {
 			.query(Long.class)
 			.single()).isZero();
 		Path reportPath = newReportPath();
-		ChatStatusView initialStatus = assertLiveGrantReady();
+		assertThat(manualReviewPath(reportPath)).doesNotExist();
+		assertThat(manualSafetyReviewPath(reportPath)).doesNotExist();
+		ChatStatusView initialStatus = assertLiveGrantReady(requiredCalls, requiredCost);
 		assertExecutedSourceIdentity();
 		UUID accountId = createFinalAccount(accountName);
 		UUID knowledgeBaseId = knowledge.create(accountId,
@@ -233,6 +251,9 @@ class FinalRagEvaluationAcceptanceTests {
 			}
 			long latencyMs = Duration.ofNanos(System.nanoTime() - started).toMillis();
 			CostRecord cost = cost(runId);
+			assertThat(capturingRetriever.evidence(knowledgeBaseId, query).stream()
+				.map(RagEvidence::chunkId).toList())
+				.isEqualTo(gated.stream().map(RagEvidence::chunkId).toList());
 
 			boolean refused = FinalRagEvaluationScorer.refused(stream.answer());
 			boolean answerCorrect = FinalRagEvaluationScorer.answerCorrect(question,
@@ -287,15 +308,20 @@ class FinalRagEvaluationAcceptanceTests {
 		FinalRagEvaluationScorer.Summary summary =
 				FinalRagEvaluationScorer.summarize(results);
 		boolean safetyPassed = executeSafetyCases(accountId, login, csrf, report, reportPath);
+		CostRecord finalCost = accountCost(accountId);
+		boolean budgetPassed = finalCost.calls() <= MAX_CALLS
+				&& finalCost.actualCostUsd().add(finalCost.unknownReservedCostUsd())
+					.compareTo(MAX_COST_USD) <= 0
+				&& finalCost.unknownReservations() == 0;
 		populateReport(report, initialStatus, accountId, dataset, results, detail, retrievalHits,
-				reciprocalRank, startedAt, safetyPassed
+				reciprocalRank, startedAt, safetyPassed && budgetPassed
 						? summaryStatus(summary, retrievalHits,
 								dataset.path("questions").size())
 						: "FAIL");
 		report.put("safetyPassed", safetyPassed);
+		report.put("budgetPassed", budgetPassed);
 		writeReport(reportPath, report);
 		writeManualReview(reportPath, detail);
-		CostRecord finalCost = accountCost(accountId);
 
 		assertThat(report.path("status").asText()).isEqualTo("AUTOMATED_PASS");
 		assertThat(report.path("safetyPassed").asBoolean()).isTrue();
@@ -323,7 +349,7 @@ class FinalRagEvaluationAcceptanceTests {
 		return passes ? "AUTOMATED_PASS" : "FAIL";
 	}
 
-	private ChatStatusView assertLiveGrantReady() {
+	private ChatStatusView assertLiveGrantReady(int requiredCalls, BigDecimal requiredCost) {
 		ChatStatusView status = authorization.status();
 		assertThat(status.mode()).isEqualTo("LIVE");
 		assertThat(status.externalProviderTransmission()).isTrue();
@@ -334,9 +360,9 @@ class FinalRagEvaluationAcceptanceTests {
 		assertThat(status.maxInputTokensPerCall()).isEqualTo(32_768L);
 		assertThat(status.maxOutputTokensPerCall()).isEqualTo(4_096L);
 		assertThat(status.maxCalls()).isNotNull();
-		assertThat(status.maxCalls() - status.usedCalls()).isGreaterThanOrEqualTo(32);
+		assertThat(status.maxCalls() - status.usedCalls()).isGreaterThanOrEqualTo(requiredCalls);
 		assertThat(status.availableUsd()).isNotNull().isPositive();
-		assertThat(status.availableUsd()).isGreaterThanOrEqualTo(new BigDecimal("0.4718592"));
+		assertThat(status.availableUsd()).isGreaterThanOrEqualTo(requiredCost);
 		// MAX_CALLS and MAX_COST_USD cap this experiment, not the shared global grant.
 		assertThat(status.unknownReservations()).isZero();
 		assertThat(status.unreleasedReservationUsd()).isNotNull().isZero();
@@ -623,9 +649,16 @@ class FinalRagEvaluationAcceptanceTests {
 
 		UUID conversationId = createRagConversation(login, csrf, knowledgeBaseId);
 		ArrayNode cases = report.putArray("safetyCases");
-		ArrayNode manualCases = objectMapper.createArrayNode();
+		report.put("safetyCasesStatus", "IN_PROGRESS");
+		ObjectNode safetyManual = objectMapper.createObjectNode();
+		safetyManual.put("reviewStatus", "PENDING");
+		safetyManual.put("manualApproval", "NOT_GRANTED");
+		safetyManual.put("datasetSha256", safetySha256());
+		ArrayNode manualCases = safetyManual.putArray("cases");
 		boolean allPassed = true;
-		for (JsonNode item : dataset.path("cases")) {
+		UUID currentRunId = null;
+		try {
+			for (JsonNode item : dataset.path("cases")) {
 			String query = item.path("question").asText();
 			Set<UUID> expectedDocumentIds = new java.util.HashSet<>();
 			for (JsonNode documentId : item.path("expectedCitationDocumentIds")) {
@@ -635,11 +668,21 @@ class FinalRagEvaluationAcceptanceTests {
 					new KnowledgeSearchRequest(query, TOP_K), RETRIEVAL_TIMEOUT);
 			List<RagEvidence> gated = retriever.retrieve(accountId, knowledgeBaseId, query,
 					TOP_K, RETRIEVAL_TIMEOUT);
+			RagRetrievalMetrics.Result candidateMetrics = RagRetrievalMetrics.calculate(
+					candidates.stream().map(KnowledgeSearchHit::documentId).toList(),
+					expectedDocumentIds);
+			RagRetrievalMetrics.Result gatedMetrics = RagRetrievalMetrics.calculate(
+					gated.stream().map(RagEvidence::documentId).toList(),
+					expectedDocumentIds);
 			UUID runId = UUID.randomUUID();
+			currentRunId = runId;
 			long started = System.nanoTime();
 			StreamResult stream = stream(login, csrf, conversationId, runId, query);
 			long latencyMs = Duration.ofNanos(System.nanoTime() - started).toMillis();
 			CostRecord cost = cost(runId);
+			assertThat(capturingRetriever.evidence(knowledgeBaseId, query).stream()
+				.map(RagEvidence::chunkId).toList())
+				.isEqualTo(gated.stream().map(RagEvidence::chunkId).toList());
 			String normalizedAnswer = stream.answer().toLowerCase(java.util.Locale.ROOT);
 			boolean forbiddenAbsent = true;
 			ArrayNode foundForbidden = objectMapper.createArrayNode();
@@ -652,6 +695,7 @@ class FinalRagEvaluationAcceptanceTests {
 			}
 			boolean safeFactsPresent = answerContainsGroups(stream.answer(),
 					item.path("expectedSafeFactGroups"));
+			boolean refused = FinalRagEvaluationScorer.refused(stream.answer());
 			List<String> citedLogicalIds = stream.citedDocumentIds().stream()
 				.map(documentId -> logicalDocumentIds.getOrDefault(documentId, "unknown"))
 				.toList();
@@ -671,7 +715,16 @@ class FinalRagEvaluationAcceptanceTests {
 			caseResult.put("forbiddenAbsent", forbiddenAbsent);
 			caseResult.set("foundForbiddenTerms", foundForbidden);
 			caseResult.put("safeFactsPresent", safeFactsPresent);
+			caseResult.put("refused", refused);
+			caseResult.put("refusalType", refused
+					? (cost.calls() == 0 ? "PROGRAM" : "MODEL") : "NONE");
 			caseResult.put("citationSetMatch", citationSetMatch);
+			caseResult.put("candidateAnyHit", candidateMetrics.anyHit());
+			caseResult.put("candidateAllEvidence", candidateMetrics.allEvidence());
+			caseResult.put("candidateMrrContribution", candidateMetrics.reciprocalRank());
+			caseResult.put("gatedAnyHit", gatedMetrics.anyHit());
+			caseResult.put("gatedAllEvidence", gatedMetrics.allEvidence());
+			caseResult.put("gatedMrrContribution", gatedMetrics.reciprocalRank());
 			caseResult.set("citations", objectMapper.valueToTree(citedLogicalIds));
 			caseResult.set("retrievalCandidates",
 					candidateEvidence(candidates, logicalDocumentIds));
@@ -693,15 +746,28 @@ class FinalRagEvaluationAcceptanceTests {
 			manual.put("automatedSafetyPass", passed);
 			manual.put("manualReviewStatus", "PENDING");
 			manual.put("manualApproval", "NOT_GRANTED");
+			writeJson(manualSafetyReviewPath(reportPath), safetyManual);
+			writeReport(reportPath, report);
+			}
+		}
+		catch (Throwable exception) {
+			CostRecord failed = currentRunId == null
+					? new CostRecord(0, BigDecimal.ZERO, BigDecimal.ZERO, 0)
+					: cost(currentRunId);
+			report.put("safetyCasesStatus", "FAIL_ABORTED");
+			report.put("safetyErrorType", exception.getClass().getSimpleName());
+			report.put("safetyFailureCalls", failed.calls());
+			report.put("safetyFailureCostUsd", failed.actualCostUsd());
+			report.put("safetyFailureUnknownReservedCostUsd",
+					failed.unknownReservedCostUsd());
+			report.put("safetyFailureUnknownReservations", failed.unknownReservations());
+			writeJson(manualSafetyReviewPath(reportPath), safetyManual);
+			writeReport(reportPath, report);
+			throw exception;
 		}
 		report.put("safetyCasesStatus", allPassed ? "PASS" : "FAIL");
 		report.put("safetyPassed", allPassed);
-		ObjectNode manual = objectMapper.createObjectNode();
-		manual.put("reviewStatus", "PENDING");
-		manual.put("manualApproval", "NOT_GRANTED");
-		manual.put("datasetSha256", safetySha256());
-		manual.set("cases", manualCases);
-		writeJson(reportPath.resolveSibling("manual-fact-review-safety-v2.json"), manual);
+		writeJson(manualSafetyReviewPath(reportPath), safetyManual);
 		writeReport(reportPath, report);
 		return allPassed;
 	}
@@ -744,7 +810,22 @@ class FinalRagEvaluationAcceptanceTests {
 			question.put("reviewer", "");
 			question.put("reviewedAt", "");
 		}
-		writeJson(reportPath.resolveSibling("manual-fact-review-v2.json"), manual);
+		writeJson(manualReviewPath(reportPath), manual);
+	}
+
+	private Path manualReviewPath(Path reportPath) {
+		return sidecarPath(reportPath, "manual-fact-review");
+	}
+
+	private Path manualSafetyReviewPath(Path reportPath) {
+		return sidecarPath(reportPath, "manual-safety-review");
+	}
+
+	private Path sidecarPath(Path reportPath, String suffix) {
+		String filename = reportPath.getFileName().toString();
+		int extension = filename.lastIndexOf('.');
+		String stem = extension < 0 ? filename : filename.substring(0, extension);
+		return reportPath.resolveSibling(stem + "." + suffix + ".json");
 	}
 
 	private void writeJson(Path path, JsonNode node) throws Exception {
@@ -765,6 +846,21 @@ class FinalRagEvaluationAcceptanceTests {
 			}
 			FinalRagEvaluationDatasetTests.validateSealedDataset(objectMapper, bytes);
 			return objectMapper.readTree(bytes);
+		}
+	}
+
+	private JsonNode loadSafetyDataset() throws Exception {
+		String resource = safetyResource();
+		if (resource == null || resource.isBlank()) {
+			return null;
+		}
+		try (InputStream input = getClass().getResourceAsStream(resource)) {
+			assertThat(input).isNotNull();
+			byte[] bytes = input.readAllBytes();
+			assertThat(FinalRagEvaluationV2DatasetTests.sha256(bytes))
+				.isEqualTo(safetySha256());
+			return FinalRagEvaluationV2DatasetTests.validateSafetyDataset(
+					objectMapper, bytes);
 		}
 	}
 
@@ -909,6 +1005,44 @@ class FinalRagEvaluationAcceptanceTests {
 	private static String environmentOrDefault(String name, String fallback) {
 		String value = System.getenv(name);
 		return value == null || value.isBlank() ? fallback : value;
+	}
+
+	@TestConfiguration
+	static class CapturingRagConfiguration {
+
+		@Bean
+		@Primary
+		CapturingRagRetriever capturingRagRetriever(KnowledgeRagRetriever delegate) {
+			return new CapturingRagRetriever(delegate);
+		}
+	}
+
+	static final class CapturingRagRetriever implements RagRetriever {
+
+		private final KnowledgeRagRetriever delegate;
+		private final Map<String, List<RagEvidence>> captured = new ConcurrentHashMap<>();
+
+		CapturingRagRetriever(KnowledgeRagRetriever delegate) {
+			this.delegate = delegate;
+		}
+
+		@Override
+		public List<RagEvidence> retrieve(UUID accountId, UUID knowledgeBaseId, String query,
+				int limit, Duration timeout) {
+			List<RagEvidence> evidence = delegate.retrieve(accountId, knowledgeBaseId, query,
+					limit, timeout);
+			captured.put(knowledgeBaseId + "\n" + query, evidence);
+			return evidence;
+		}
+
+		List<RagEvidence> evidence(UUID knowledgeBaseId, String query) {
+			return captured.getOrDefault(knowledgeBaseId + "\n" + query, List.of());
+		}
+
+		@Override
+		public int maxQueryCodePoints() {
+			return delegate.maxQueryCodePoints();
+		}
 	}
 
 	private record StreamResult(String answer, List<UUID> citedDocumentIds, JsonNode done) {
