@@ -2,6 +2,13 @@
 # Compose project, keeps the runtime network internal, and makes no Live path
 # available.
 services:
+  app:
+    extra_hosts:
+      - "api.deepseek.com:172.31.0.10"
+    networks:
+      fake-only:
+        ipv4_address: 172.31.0.2
+
   postgres:
     networks:
       fake-only:
@@ -16,6 +23,11 @@ services:
     networks:
       fake-only:
         ipv4_address: 172.31.0.3
+
+  egress-gateway:
+    networks:
+      fake-only:
+        ipv4_address: 172.31.0.10
 
   backend-test:
     environment:

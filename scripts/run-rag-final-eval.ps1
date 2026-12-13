@@ -50,7 +50,7 @@ try {
         postgres ollama egress-gateway
     docker @compose build backend-test
     docker @compose run --rm --no-deps `
-        --add-host api.deepseek.com:172.28.0.10 `
+        --add-host api.deepseek.com:172.31.0.10 `
         --volume "${apiKeyPath}:/run/secrets/deepseek-api-key:ro" `
         --volume "${reportDirectory}:/workspace/backend/target/rag-final-eval" `
         -e RAGENT_FINAL_RAG_EVAL_ENABLED=true `
