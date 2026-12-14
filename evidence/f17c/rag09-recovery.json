@@ -1,0 +1,36 @@
+{
+  "status": "PASS",
+  "sourceSha": "ba6ed114466a7d3cd9303cab115f4cce55d3dfd4",
+  "sourceTree": "0bfebf5921850146599fc43cfb764e9b8b7e10a9",
+  "projectName": "ragent-f17c-rag09",
+  "ollamaVolume": "ragent-f17-eval_ollama-data",
+  "model": "qwen3-embedding:0.6b",
+  "ollamaContainerId": "d21293ce98cf395acec6f134db81899a512f67e308c67412372b1aa58fa14541",
+  "ollamaImage": "ollama/ollama:0.40.22@sha256:d7edb5650ebf7affccf385e66c64dd65c73bb4d49b8d56f9d1250f5873ffcc06",
+  "uncertainty": {
+    "firstStatus": 503,
+    "firstElapsedMs": 1213.9,
+    "firstBody": "{\"detail\":\"Knowledge inference stopped after an uncertain transport result; restart is required.\",\"status\":503,\"title\":\"Service Unavailable\",\"code\":\"inference_unavailable\"}",
+    "secondStatus": 503,
+    "secondElapsedMs": 80.0483,
+    "secondBody": "{\"detail\":\"Knowledge inference stopped after an uncertain transport result; restart is required.\",\"status\":503,\"title\":\"Service Unavailable\",\"code\":\"inference_unavailable\"}",
+    "ollamaEmbedRequestsBeforeFirst": 0,
+    "ollamaEmbedRequestsAfterFirst": 1,
+    "ollamaEmbedRequestsAfterSecond": 1
+  },
+  "oldProcessExit": {
+    "beforeStatus": "running",
+    "afterStatus": "exited",
+    "exitCode": 0,
+    "oomKilled": false,
+    "finishedAt": "2026-12-14T03:20:02.477188993Z"
+  },
+  "recovery": {
+    "status": 200,
+    "elapsedMs": 1013.0598,
+    "body": "[]",
+    "restartedOllamaContainerId": "d21293ce98cf395acec6f134db81899a512f67e308c67412372b1aa58fa14541"
+  },
+  "contractInterpretation": "The client timeout entered an uncertain transport state. The Gate remained closed and rejected a second request before Ollama dispatch. Capacity was restored only after the old Ollama process exited and both Ollama and app were restarted.",
+  "completedAt": "2026-12-14T03:21:01.6516973+00:00"
+}

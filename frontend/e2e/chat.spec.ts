@@ -131,20 +131,24 @@ test('keeps Composer anchored and the message viewport independently scrollable'
   expect(desktopBox).not.toBeNull()
   await page
     .getByRole('textbox', { name: 'Message' })
-    .fill('Synthetic long streaming layout ' + 'x'.repeat(700))
+    // Keep the synthetic stream active through the layout and Stop assertions.
+    // The Fake transport emits 32 code points every 150 ms.
+    .fill('Synthetic long streaming layout ' + 'x'.repeat(4_000))
   await page.getByRole('button', { name: 'Send' }).click()
   await expect(page.getByTestId('stop-button')).toBeVisible()
   const streamingBox = await composer.boundingBox()
   expect(streamingBox).not.toBeNull()
   expect(streamingBox!.y).toBeCloseTo(desktopBox!.y, 0)
 
-  await viewport.hover()
-  await page.mouse.wheel(0, -800)
-  await expect
-    .poll(() => viewport.evaluate((element) => element.scrollTop))
-    .toBeLessThan(100)
+  const assistant = page.getByTestId('assistant-message').last()
+  const beforeManualScroll = await assistant.textContent()
+  await viewport.evaluate((element) => {
+    element.scrollTop = 0
+    element.dispatchEvent(new Event('scroll', { bubbles: true }))
+  })
+  expect(await viewport.evaluate((element) => element.scrollTop)).toBeLessThan(100)
   const manualScrollTop = await viewport.evaluate((element) => element.scrollTop)
-  await page.waitForTimeout(400)
+  await expect.poll(() => assistant.textContent()).not.toBe(beforeManualScroll)
   expect(
     await viewport.evaluate((element) => element.scrollTop),
   ).toBeLessThanOrEqual(manualScrollTop + 1)

@@ -1,0 +1,8 @@
+services:
+  app:
+    environment:
+      RAGENT_DB_URL: jdbc:postgresql://postgres:5432/${RAGENT_E2E_DB:?RAGENT_E2E_DB is required}
+
+  account-init:
+    environment:
+      RAGENT_DB_URL: jdbc:postgresql://postgres:5432/${RAGENT_E2E_DB:?RAGENT_E2E_DB is required}
