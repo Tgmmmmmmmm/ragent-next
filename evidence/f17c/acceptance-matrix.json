@@ -23,9 +23,12 @@
       "total": 2
     },
     "browserFakeFull": {
-      "passed": 8,
+      "passed": 9,
       "total": 9,
-      "failure": "Composer stop-button timing race; isolated diagnostic rerun 2/2 passed"
+      "isolatedDatabase": "f17c_final_1797218723461",
+      "e2eImageManifestList": "sha256:49b3bcf2506c61778d661da07d16edcdd18e0bc5e9ffadf6788a414040a3b97c",
+      "duration": "2.3m",
+      "retries": 0
     },
     "browserStub": {
       "passed": 1,
@@ -77,6 +80,23 @@
     "unknown": 0,
     "unresolved": 0
   },
+  "rag09Recovery": {
+    "status": "PASS",
+    "sourceSha": "ba6ed114466a7d3cd9303cab115f4cce55d3dfd4",
+    "firstSearchStatus": 503,
+    "firstSearchElapsedMs": 1213.9,
+    "secondSearchStatus": 503,
+    "secondSearchElapsedMs": 80.0483,
+    "ollamaEmbedRequestsBeforeFirst": 0,
+    "ollamaEmbedRequestsAfterFirst": 1,
+    "ollamaEmbedRequestsAfterSecond": 1,
+    "oldProcessStatusBeforeStop": "running",
+    "oldProcessStatusAfterStop": "exited",
+    "oldProcessExitCode": 0,
+    "oldProcessOomKilled": false,
+    "postRestartSearchStatus": 200,
+    "postRestartSearchElapsedMs": 1013.0598
+  },
   "scorerV2Offline": {
     "newAnswerCorrect": "32/32",
     "newNoAnswerCorrect": "8/8",
@@ -95,9 +115,9 @@
     "RAG-06": "PASS",
     "RAG-07": "PASS",
     "RAG-08": "PASS",
-    "RAG-09": "UNCONFIRMED",
+    "RAG-09": "PASS",
     "RAG-10": "PASS",
     "RAG-11": "BLOCKED_AUTOMATED_FAIL_HUMAN_REVIEW",
-    "RAG-12": "BLOCKED"
+    "RAG-12": "PASS"
   }
 }

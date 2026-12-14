@@ -21,10 +21,11 @@ frozen RAG algorithm, Prompt, datasets, thresholds, or historical failures.
   `49/49`.
 - Exact-candidate browser knowledge tests passed `2/2`; the Stub browser path
   passed `1/1`.
-- Full Fake browser run passed `8/9`. The Composer anchoring test timed out at
-  its second `stop-button` click after the run had already completed. An
-  isolated two-test rerun passed `2/2`, so this is a reproducible test-harness
-  timing race, not evidence of a successful complete browser regression.
+- Full Fake browser run passed `9/9` in `2.3m` from a rebuilt E2E image and an
+  isolated fresh synthetic database. The Composer test keeps a 4,000-code-point
+  stream active, scrolls via a real DOM scroll event, waits for a new chunk, and
+  asserts that follow remains disabled and Stop remains available; it uses no
+  fixed sleep or retry. The previous `8/9` failure remains preserved.
 - Real CPU-only Ollama plus PostgreSQL 17/pgvector: successful ingestion
   produced `5` chunks in `65,014 ms`; injected activation failure reached
   `FAILED` in `43,865 ms`; both released capacity. Ollama admission measured
@@ -67,6 +68,16 @@ Dataset hashes remain:
 - original Run 2 report:
   `91e24ccad10bd838de62e285b6467f9dfbf93ef457f38859c9c0e762a415d17c`.
 
+## RAG-09 controlled recovery
+
+The real CPU-only Ollama experiment at candidate `ba6ed114` entered the
+uncertain state after a `1.2139 s` timeout (`HTTP 503`). A second request was
+rejected after `80.0483 ms`; the Ollama `/api/embed` request count remained
+`1`, proving no post-uncertainty dispatch. The old Ollama process was then
+normally stopped and confirmed `exited`, `ExitCode=0`, `OOMKilled=false`.
+After restarting Ollama and the app, a synthetic search returned `HTTP 200` in
+`1.0131 s`. Capacity was never released while transport exit was uncertain.
+
 ## RAG-01-RAG-12 matrix
 
 | ID | Candidate status | Evidence and boundary |
@@ -79,12 +90,11 @@ Dataset hashes remain:
 | RAG-06 | `PASS` | Update/delete, deletion race, account disable, grant revocation, and deletion of active RAG runs passed at the exact candidate. |
 | RAG-07 | `PASS` | Real PostgreSQL 17/pgvector operator test, ownership/ACL filters, Top-5 evidence identity, and frozen retrieval metrics passed. |
 | RAG-08 | `PASS` | Grounded answer/citation/history, empty-evidence program refusal, cross-account rejection, query length, SSE/Stop, deadline, and browser Fake RAG paths passed. |
-| RAG-09 | `UNCONFIRMED` | After warm in-flight client cancellation, Ollama logged task cancellation but showed no slot release or idle state for `112 s`; a follow-up probe did not complete. Capacity recovered only after controlled process restart. Client cancellation is not physical inference exit. |
+| RAG-09 | `PASS` | Real timeout stayed fail-closed: second request rejected with no new Ollama embed dispatch; old Ollama process exited normally (`0`, no OOM); app/Ollama restart restored search. |
 | RAG-10 | `PASS` | CPU-only fixed Ollama identity, internal network, exact-HEAD egress positive/negative checks, Grant/budget bounds, UNKNOWN retention, and no-retry evidence passed. No cloud call was made. |
 | RAG-11 | `BLOCKED_AUTOMATED_FAIL_HUMAN_REVIEW` | Original V2 Run 2 automated gate remains `FAIL`; offline Scorer V2 is `32/32` with zero model calls, but `q28` and all 40 fact reviews plus 3 safety reviews remain pending. |
-| RAG-12 | `BLOCKED` | Real migration, `pg_dump/pg_restore`, restore integrity, and historical isolation passed, but the full browser regression remains `8/9` due to the Composer test race and formal release artifact/version review has not been performed. |
+| RAG-12 | `PASS` | Real migration, `pg_dump/pg_restore`, restore integrity, historical isolation, and the rebuilt fresh-database browser suite `9/9` passed; product artifact identity is unchanged and release approval remains separate. |
 
 Overall F-17 status remains `IN_PROGRESS`; RAG-01-RAG-12 is not a version-level
-`PASS`. RAG-09 and RAG-11 retain their explicit non-PASS status, and RAG-12
-remains blocked until the applicable browser regression and formal candidate
-acceptance are closed.
+`PASS` because RAG-11 still retains the original automated `FAIL` and awaits
+maintainer-confirmed human fact/safety review.

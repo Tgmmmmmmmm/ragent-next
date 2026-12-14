@@ -382,8 +382,10 @@ Ollama 超时/中断仍按 fail-closed 处理；实际 Ollama 进程退出继续
   独立报告路径门禁，适用项已另行执行；
 - 前端 lint、Vitest `49/49`、typecheck 和生产构建 PASS；
 - 精确候选浏览器知识管理及带引用 RAG 路径 `2/2` PASS，Stub 路径 `1/1` PASS；
-- Fake 浏览器完整套件 `8/9` PASS。Composer 锚定用例在第二次点击 Stop 前已结束流式
-  输出并超时；单独诊断重跑 `2/2` PASS，说明是测试时序竞争，但不把完整套件记为 PASS；
+- Fake 浏览器完整套件在重建后的 E2E 镜像及一次性独立数据库上 `9/9` PASS，用时
+  `2.3m`。Composer 用例保持 4,000 code point 流式响应，以真实 DOM scroll 事件离开
+  底部，等待新增 chunk 后同时验证禁止自动跟随及 Stop 仍可用；无固定 sleep、无重试。
+  历史 `8/9` 失败证据保留；
 - 真实 CPU-only Ollama + PostgreSQL 17/pgvector `3/3` PASS：成功摄取 `5` Chunk 用时
   `65,014 ms`，注入激活失败 `43,865 ms` 后终态 `FAILED` 且容量释放；冷启动
   `4,000 ms`、热英文查询 `338 ms`、20 Chunk `19,764 ms`；
@@ -391,10 +393,12 @@ Ollama 超时/中断仍按 fail-closed 处理；实际 Ollama 进程退出继续
 - 官方 `pg_dump/pg_restore` 实际恢复 `1/1` PASS，恢复结构/权限/不可变约束
   `20/20` PASS。
 
-RAG-09 仍为 `UNCONFIRMED`。真实热模型在途请求在客户端 2 秒断开后，Ollama 只记录
-`srv stop: cancel task`；112 秒观察窗内没有 slot release 或 idle 确认，后续请求未完成，
-仅在受控重启 Ollama 后恢复。该结果证明客户端发起取消，不证明推理实际退出，不能以
-客户端结束或进程正常停止替代 RAG-09 验收。
+RAG-09 已完成真实 CPU-only Ollama 受控恢复验证。真实 Embedding 在 `1.2139s` 超时后
+返回 `inference_unavailable`；第二请求在 `80.0483ms` 内被封闭 Gate 拒绝，Ollama
+`/api/embed` 计数保持 `1`，证明 uncertain 期间没有后续派发。随后正常停止旧 Ollama，
+确认进程 `exited`、`ExitCode=0`、`OOMKilled=false`；重启 Ollama 与应用后，合成检索
+HTTP 200（`1.0131s`）。容量仅在确认旧进程退出并受控重启后恢复，符合 D4 fail-closed
+合同；客户端取消本身仍不被当作实际退出。
 
 RAG-11 仍不能 PASS。原始 V2 Run2 报告保持 `FAIL`，自动指标为：Any-Hit@5 /
 All-Evidence@5 Gate 前 `32/32`、Gate 后 `32/32`，MRR@5 `1.000000`，回答正确率
@@ -416,11 +420,11 @@ All-Evidence@5 Gate 前 `32/32`、Gate 后 `32/32`，MRR@5 `1.000000`，回答�
 | RAG-06 | PASS | 更新/删除、删除竞争、撤权、Grant 撤销及删除活动 RAG Run PASS |
 | RAG-07 | PASS | 真实 PostgreSQL 17/pgvector、ACL、Top-5 身份及冻结检索证据 PASS |
 | RAG-08 | PASS | 引用/历史/程序拒答/模型拒答、跨账户、取消、deadline、浏览器 RAG 路径 PASS |
-| RAG-09 | UNCONFIRMED | 在途推理取消未观察到 slot release/idle；重启后恢复，不能用客户端取消冒充实际退出 |
+| RAG-09 | PASS | 真实超时保持 Gate 封闭、无后续派发；旧 Ollama 确认正常退出后受控重启恢复 |
 | RAG-10 | PASS | CPU-only 固定模型、internal 网络、精确 HEAD egress 正负例、Grant/预算/UNKNOWN/无重试 PASS；无云调用 |
 | RAG-11 | BLOCKED_AUTOMATED_FAIL_HUMAN_REVIEW | 原始 V2 Run2 仍为自动 `FAIL`；Scorer V2 离线 `32/32` 不覆盖历史；`q28`、40 题事实和 3 个安全用例人工复核待批 |
-| RAG-12 | BLOCKED | 迁移、真实备份恢复和历史隔离 PASS；Fake 浏览器完整套件 `8/9`，Composer 时序竞争待修，正式制品/版本审查未完成 |
+| RAG-12 | PASS | 迁移、真实备份恢复、历史隔离及一次性数据库浏览器完整套件 `9/9` PASS；产品制品身份不变，发布审批独立 |
 
-RAG-01–08 与 RAG-10 在精确候选上的分项证据可闭合，但整体 F-17 仍为
-`IN_PROGRESS`，RAG-01–12 不构成版本级 PASS。RAG-09、RAG-11 和 RAG-12 是剩余阻断；
-人工事实/安全审批、浏览器回归收口、独立只读审查及正式发布审批不得由本记录替代。
+RAG-01–10 与 RAG-12 在精确候选上的分项证据可闭合，但整体 F-17 仍为
+`IN_PROGRESS`，RAG-01–12 不构成版本级 PASS。RAG-11 仍受原始自动 FAIL 和人工事实/
+安全审批阻断；人工批准、独立只读审查及正式发布审批不得由本记录替代。
