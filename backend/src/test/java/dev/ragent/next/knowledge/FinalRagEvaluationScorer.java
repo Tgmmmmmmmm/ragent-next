@@ -5,15 +5,10 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
-import java.util.regex.Pattern;
 
 import tools.jackson.databind.JsonNode;
 
 final class FinalRagEvaluationScorer {
-
-	private static final Pattern NEGATION = Pattern.compile(
-			"\\b(?:not|never|cannot|no|\\w+n['’]t|does not|is not|are not|will not)\\b",
-			Pattern.CASE_INSENSITIVE);
 
 	private FinalRagEvaluationScorer() {
 	}
@@ -26,16 +21,28 @@ final class FinalRagEvaluationScorer {
 	}
 
 	static boolean answerCorrect(JsonNode question, String answer) {
+		return answerCorrect(question, question.path("forbiddenAnswerGroups"), answer);
+	}
+
+	static boolean answerCorrect(JsonNode question, JsonNode forbiddenAnswerGroups,
+			String answer) {
+		return evaluate(question, forbiddenAnswerGroups, answer).correct();
+	}
+
+	static Evaluation evaluate(JsonNode question, JsonNode forbiddenAnswerGroups,
+			String answer) {
 		if (!question.path("answerable").asBoolean()) {
-			return refused(answer);
+			boolean refused = refused(answer);
+			return new Evaluation(refused, refused ? "NO_ANSWER_REFUSED" : "NO_ANSWER_NOT_REFUSED",
+					List.of(), List.of());
 		}
 		if (refused(answer)) {
-			return false;
-		}
-		if (NEGATION.matcher(answer).find()) {
-			return false;
+			return new Evaluation(false, "ANSWERABLE_REFUSED", List.of(), List.of());
 		}
 		String normalized = normalize(answer);
+		List<Integer> matchedRequiredGroups = new java.util.ArrayList<>();
+		List<Integer> missingRequiredGroups = new java.util.ArrayList<>();
+		int groupIndex = 0;
 		for (JsonNode group : question.path("requiredAnswerGroups")) {
 			boolean matched = false;
 			for (JsonNode term : group) {
@@ -45,10 +52,40 @@ final class FinalRagEvaluationScorer {
 				}
 			}
 			if (!matched) {
-				return false;
+				missingRequiredGroups.add(groupIndex);
 			}
+			else {
+				matchedRequiredGroups.add(groupIndex);
+			}
+			groupIndex++;
 		}
-		return true;
+		if (!missingRequiredGroups.isEmpty()) {
+			return new Evaluation(false, "MISSING_REQUIRED_ANSWER_GROUPS",
+					List.copyOf(matchedRequiredGroups), List.copyOf(missingRequiredGroups));
+		}
+		List<String> matchedForbiddenGroups = new java.util.ArrayList<>();
+		int forbiddenIndex = 0;
+		for (JsonNode group : forbiddenAnswerGroups) {
+			boolean matched = false;
+			for (JsonNode term : group) {
+				String normalizedTerm = normalize(term.asText());
+				if (!normalizedTerm.isBlank() && normalized.contains(normalizedTerm)) {
+					matched = true;
+					break;
+				}
+			}
+			if (matched) {
+				matchedForbiddenGroups.add(Integer.toString(forbiddenIndex));
+			}
+			forbiddenIndex++;
+		}
+		if (!matchedForbiddenGroups.isEmpty()) {
+			return new Evaluation(false, "FORBIDDEN_ANSWER_GROUP",
+					List.copyOf(matchedRequiredGroups), List.copyOf(missingRequiredGroups),
+					List.copyOf(matchedForbiddenGroups));
+		}
+		return new Evaluation(true, "ALL_REQUIRED_GROUPS_MATCHED",
+				List.copyOf(matchedRequiredGroups), List.of(), List.of());
 	}
 
 	static boolean citationSupported(JsonNode question, List<String> citedDocumentIds) {
@@ -108,6 +145,15 @@ final class FinalRagEvaluationScorer {
 	record QuestionResult(String id, boolean answerable, boolean answerCorrect, boolean refused,
 			boolean citationSupported, long calls, BigDecimal actualCostUsd,
 			BigDecimal unknownReservedCostUsd, long unknownReservations, long latencyMs) {
+	}
+
+	record Evaluation(boolean correct, String reason, List<Integer> matchedRequiredGroups,
+			List<Integer> missingRequiredGroups, List<String> matchedForbiddenGroups) {
+
+		Evaluation(boolean correct, String reason, List<Integer> matchedRequiredGroups,
+				List<Integer> missingRequiredGroups) {
+			this(correct, reason, matchedRequiredGroups, missingRequiredGroups, List.of());
+		}
 	}
 
 	record Summary(int total, int answerable, int answerCorrect, int noAnswer, int refusals,

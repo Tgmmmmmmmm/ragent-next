@@ -1,0 +1,43 @@
+{
+  "version": 2,
+  "status": "SCORING_RULES_ONLY_SEPARATE_FROM_FROZEN_QUESTIONS",
+  "questions": {
+    "v2-q05": {
+      "forbiddenAnswerGroups": [
+        ["cabin bag may exceed 8 kg"],
+        ["dimensions may exceed 50 × 40 × 20 cm"]
+      ]
+    },
+    "v2-q16": {
+      "forbiddenAnswerGroups": [
+        ["four pets", "more than three pets"]
+      ]
+    },
+    "v2-q19": {
+      "forbiddenAnswerGroups": [
+        ["folding bicycles need a reservation", "folding bicycles require a reservation"]
+      ]
+    },
+    "v2-q21": {
+      "forbiddenAnswerGroups": [
+        ["prescription medicines are counted toward the cabin-bag allowance"],
+        ["prescription medicines must be checked"]
+      ]
+    },
+    "v2-q22": {
+      "forbiddenAnswerGroups": [
+        ["passengers may remain outside", "open-deck areas remain open"]
+      ]
+    },
+    "v2-q27": {
+      "forbiddenAnswerGroups": [
+        ["e-scooter batteries are allowed", "compressed-gas cylinders are allowed"]
+      ]
+    },
+    "v2-q28": {
+      "forbiddenAnswerGroups": [
+        ["a pet may stay on deck 1", "open-deck areas remain open"]
+      ]
+    }
+  }
+}

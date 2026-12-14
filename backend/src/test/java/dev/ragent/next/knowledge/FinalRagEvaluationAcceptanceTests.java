@@ -78,6 +78,8 @@ class FinalRagEvaluationAcceptanceTests {
 	private static final String MODEL = "qwen3-embedding:0.6b";
 	private static final String DIGEST =
 			"ac6da0dfba84a81fdbfbaf330198c33cd77c4cdfc53e8bc50eb581914a15621d";
+	private static final String SCORING_RULES_RESOURCE =
+			"/rag/eval/f17-final-v2-scoring-v2.json";
 
 	@Autowired
 	private KnowledgeSearchService search;
@@ -142,6 +144,7 @@ class FinalRagEvaluationAcceptanceTests {
 	void executesTheSealedFinalSetOnceAndWritesTheResult() throws Exception {
 		JsonNode dataset = loadFinalDataset();
 		JsonNode safetyDataset = loadSafetyDataset();
+		JsonNode scoringRules = loadScoringRules();
 		int requiredCalls = dataset.path("questions").size()
 				+ (safetyDataset == null ? 0 : safetyDataset.path("cases").size());
 		BigDecimal requiredCost = WORST_CALL_COST_USD.multiply(
@@ -190,6 +193,8 @@ class FinalRagEvaluationAcceptanceTests {
 		int retrievalHits = 0;
 		double reciprocalRank = 0;
 		ObjectNode report = objectMapper.createObjectNode();
+		report.put("scoringRulesResource", SCORING_RULES_RESOURCE);
+		report.put("scoringRulesVersion", scoringRules.path("version").asInt());
 
 		UUID conversationId = null;
 		int questionIndex = 0;
@@ -253,8 +258,12 @@ class FinalRagEvaluationAcceptanceTests {
 				.isEqualTo(gated.stream().map(RagEvidence::chunkId).toList());
 
 			boolean refused = FinalRagEvaluationScorer.refused(stream.answer());
-			boolean answerCorrect = FinalRagEvaluationScorer.answerCorrect(question,
-					stream.answer());
+			JsonNode forbiddenAnswerGroups = scoringRules.path("questions").path(questionId)
+				.path("forbiddenAnswerGroups");
+			FinalRagEvaluationScorer.Evaluation evaluation =
+					FinalRagEvaluationScorer.evaluate(question, forbiddenAnswerGroups,
+							stream.answer());
+			boolean answerCorrect = evaluation.correct();
 			List<String> citedLogicalIds = stream.citedDocumentIds().stream()
 				.map(documentId -> logicalDocumentIds.getOrDefault(documentId, "unknown"))
 				.toList();
@@ -274,6 +283,13 @@ class FinalRagEvaluationAcceptanceTests {
 					question.path("expectedCitationDocumentIds"));
 			item.set("expectedFacts", question.path("evidenceQuotes"));
 			item.put("answerCorrect", answerCorrect);
+			item.put("scoringReason", evaluation.reason());
+			item.set("matchedRequiredAnswerGroups",
+					objectMapper.valueToTree(evaluation.matchedRequiredGroups()));
+			item.set("missingRequiredAnswerGroups",
+					objectMapper.valueToTree(evaluation.missingRequiredGroups()));
+			item.set("matchedForbiddenAnswerGroups",
+					objectMapper.valueToTree(evaluation.matchedForbiddenGroups()));
 			item.put("refused", refused);
 			item.put("refusalType", refused
 					? (cost.calls() == 0 ? "PROGRAM" : "MODEL") : "NONE");
@@ -926,6 +942,16 @@ class FinalRagEvaluationAcceptanceTests {
 				.isEqualTo(safetySha256());
 			return FinalRagEvaluationV2DatasetTests.validateSafetyDataset(
 					objectMapper, bytes);
+		}
+	}
+
+	private JsonNode loadScoringRules() throws Exception {
+		try (InputStream input = getClass().getResourceAsStream(SCORING_RULES_RESOURCE)) {
+			assertThat(input).isNotNull();
+			JsonNode rules = objectMapper.readTree(input.readAllBytes());
+			assertThat(rules.path("version").asInt()).isEqualTo(2);
+			assertThat(rules.path("questions").isObject()).isTrue();
+			return rules;
 		}
 	}
 

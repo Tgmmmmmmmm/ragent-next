@@ -298,6 +298,28 @@ Key 挂载。逐题检索证据、耗时、资源和上述检查见 `evidence/f1
 Run1 失败证据仍原样保留。RAG-09 继续为 `UNCONFIRMED`，本次不构成 F-17、RAG-11 或
 RAG-01–12 的版本级 PASS，未重跑、未调参、未推送、合并、发布或部署。
 
+### Scorer V2 否定词误判修复与离线复核（2026-12-14）
+
+保留原 `FinalRagEvaluationScorerV1` 及 Run2 原始 `FAIL` 报告不变。新 Scorer V2 删除
+“答案任意位置出现否定词即判错”的规则，保留 `requiredAnswerGroups` 和精确
+`INSUFFICIENT_EVIDENCE` 拒答合同，并增加独立评分规则资源
+`f17-final-v2-scoring-v2.json` 中的题目级 `forbiddenAnswerGroups`。冻结 V2 问题、
+预期事实、验收阈值及原始报告均未修改。
+
+离线重评分不调用模型，结果绑定原始 Run2 报告 SHA-256
+`91e24ccad10bd838de62e285b6467f9dfbf93ef457f38859c9c0e762a415d17c` 和冻结数据集
+SHA-256 `8f718dd5...`：
+
+- 可回答问题 V1 `25/32`，V2 `32/32`；
+- `q05/q16/q19/q21/q22/q27/q28` 均由 V1 的全局否定误判变为 V2 全部必需 group 命中；
+- 8/8 无答案问题继续精确拒答，结果不变；
+- `q28` 虽通过确定性 V2 规则，仍标记 `HUMAN_REVIEW_REQUIRED`；
+- 真正矛盾答案负例及 `Loans do not last 21 days` 类句式继续由题目级 forbidden group
+  拒绝；Scorer/V2 边界与数据集测试 `7/7` PASS，离线重评分测试 PASS。
+
+该离线结果只校准判分器，不覆盖或追溯改写 Run2 `FAIL`，也不宣布 PASS。逐题新旧结果与
+原因见 `evidence/f17-final-v2/F-17-final-v2-run2.scorer-v2-offline.json`。
+
 ### LiveGrant 与费用准备
 
 原持久 PRODUCT grant `deepseek-flash-stub` 已在唯一一次最终 Eval 结束后不可逆撤销，
