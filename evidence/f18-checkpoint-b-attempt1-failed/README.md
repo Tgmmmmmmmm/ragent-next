@@ -2,6 +2,7 @@
 
 状态：`FAILED_BEFORE_EMBEDDING`。保留原始 `environment-report.json`、构建日志、控制台日志与
 清理日志，不覆盖为后续重跑结果。
+现存失败/清理日志的版本化摘录见 [excerpts](excerpts.md)。
 
 - 运行基线：`14be12c9b997956a373d72860dae96b521a8172a`
 - 失败阶段：PostgreSQL 启动；测试容器未启动，未发生 `/api/tags` 或 `/api/embed` 请求。

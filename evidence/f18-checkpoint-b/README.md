@@ -1,6 +1,7 @@
 # F-18 Checkpoint B — Real Local Dense & Evaluation
 
 状态：`REAL_LOCAL_COMPLETED`；F-18 仍为 `IN_PROGRESS`，不提前关闭。
+采样、服务端对账与镜像清理措辞的后续勘误见 [ERRATA](ERRATA.md)；原始 JSON 不改。
 
 - Issue：#45
 - 分支：`f-18/advanced-rag-research-eval`
