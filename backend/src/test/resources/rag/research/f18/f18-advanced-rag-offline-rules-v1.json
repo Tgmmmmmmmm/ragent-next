@@ -1,0 +1,83 @@
+{
+  "version": 1,
+  "study": "F-18 checkpoint A offline research",
+  "chunking": {
+    "reuse": "KnowledgeChunker",
+    "targetCodePoints": 600,
+    "maxCodePoints": 800,
+    "overlapCodePoints": 80
+  },
+  "tokenizer": {
+    "normalization": "Locale.ROOT lowercase",
+    "latinIdentifier": "contiguous letters/digits; internal hyphen, underscore, dot and slash retained only between letters/digits",
+    "han": "continuous Han runs emit single-character unigrams and adjacent bigrams",
+    "boundary": "whitespace and punctuation are hard boundaries; Han tokens never cross them"
+  },
+  "simpleLexical": {
+    "queryTerms": "distinct tokens",
+    "score": "number of distinct query tokens present in a chunk",
+    "candidates": "score > 0 only",
+    "order": "score desc, documentId asc, startOffset asc, endOffset asc"
+  },
+  "bm25": {
+    "idf": "ln(1+(N-df+0.5)/(df+0.5))",
+    "k1": 1.2,
+    "b": 0.75,
+    "n": "all chunks in the single authorized corpus",
+    "df": "chunks containing the token",
+    "avgdl": "mean token count over all chunks",
+    "queryTerms": "distinct tokens",
+    "candidates": "score > 0 only",
+    "order": "score desc, documentId asc, startOffset asc, endOffset asc"
+  },
+  "rrf": {
+    "formula": "sum(weight_i/(k+rank_i))",
+    "k": 20,
+    "rankStart": 1,
+    "absentContribution": 0,
+    "weights": {
+      "dense": 1.0,
+      "sparse": 1.0
+    },
+    "dedupe": "chunk identity documentId+startOffset+endOffset per channel and in the final ranking",
+    "ties": "documentId asc, startOffset asc, endOffset asc"
+  },
+  "syntheticDense": {
+    "dimensions": 64,
+    "vector": "signed SHA-256 token-hash counts over the same tokenizer, L2 normalized",
+    "similarity": "cosine",
+    "notAModel": true,
+    "semanticClaim": "NONE"
+  },
+  "metrics": {
+    "document": "RagRetrievalMetrics Any-Hit/All-Evidence/MRR over expected document IDs derived from Gold",
+    "factCoverage": "a required fact is covered when any alternative support range is fully contained in a retrieved chunk with the same documentId",
+    "duplicates": "a fact counts once per question; duplicate chunk identities are removed before NDCG",
+    "allEvidence": "all required facts for the question are covered",
+    "ndcg": {
+      "cutoff": 5,
+      "relevance": "number of distinct required facts covered by the unique chunk",
+      "gain": "2^relevance - 1",
+      "discount": "log2(rank+1)",
+      "ideal": "top 5 unique corpus chunks by frozen relevance, then stable chunk identity",
+      "zeroIdeal": 0.0
+    },
+    "candidateToContextLoss": "facts covered by the candidate pool minus facts covered by final Top-5"
+  },
+  "configs": [
+    {"id": "AR-EXP-00-dense-top5", "kind": "dense", "candidateDepth": 5, "finalTopK": 5},
+    {"id": "AR-EXP-01-dense-pool10", "kind": "dense", "candidateDepth": 10, "finalTopK": 5},
+    {"id": "AR-EXP-01-dense-pool20", "kind": "dense", "candidateDepth": 20, "finalTopK": 5},
+    {"id": "AR-EXP-02-simple-only", "kind": "sparse", "sparse": "simple", "candidateDepth": 5, "finalTopK": 5},
+    {"id": "AR-EXP-02-bm25-only", "kind": "sparse", "sparse": "bm25", "candidateDepth": 5, "finalTopK": 5},
+    {"id": "AR-EXP-03-simple-rrf-10", "kind": "hybrid", "sparse": "simple", "candidateDepth": 10, "finalTopK": 5},
+    {"id": "AR-EXP-03-simple-rrf-20", "kind": "hybrid", "sparse": "simple", "candidateDepth": 20, "finalTopK": 5},
+    {"id": "AR-EXP-04-bm25-rrf-10", "kind": "hybrid", "sparse": "bm25", "candidateDepth": 10, "finalTopK": 5},
+    {"id": "AR-EXP-04-bm25-rrf-20", "kind": "hybrid", "sparse": "bm25", "candidateDepth": 20, "finalTopK": 5}
+  ],
+  "searchBudget": {
+    "finalTopK": 5,
+    "depths": [10, 20],
+    "maxHybridConfigs": 8
+  }
+}

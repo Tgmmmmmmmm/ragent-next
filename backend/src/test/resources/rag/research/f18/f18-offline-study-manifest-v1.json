@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "study": "F-18 checkpoint A",
+  "files": [
+    {
+      "path": "f18-advanced-rag-calibration-v1.json",
+      "sha256": "1294a28927454bbaa681153e27adf3ef7e477143562dd9d3d3f5fb7e7f6cc4d5"
+    },
+    {
+      "path": "f18-advanced-rag-offline-rules-v1.json",
+      "sha256": "359414674d714de6c1c023e578cd4e415b4b8134036771022fc026078b6af0f8"
+    }
+  ]
+}
