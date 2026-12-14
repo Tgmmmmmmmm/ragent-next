@@ -1,6 +1,6 @@
-# F-17C Basic RAG Acceptance Evidence
+# F-17 Basic RAG Acceptance Evidence
 
-Status: `CANDIDATE_EVIDENCE_ONLY / VERSION_ACCEPTANCE_NOT_PASS`
+Status: `F17D_CANDIDATE_READY / RAG_01_12_CANDIDATE_PASS / NOT_RELEASED`
 
 The current regression evidence is bound to branch `f-17/basic-rag-release`,
 commit `1dcb177c488977fa447470f766e1250a9b26f946`, tree
@@ -80,6 +80,20 @@ After restarting Ollama and the app, a synthetic search returned `HTTP 200` in
 The evidence records a clean checkout, script SHA-256, runtime model digest,
 app image ID, and successful cleanup before assigning `PASS`.
 
+## RAG-11 maintainer decision
+
+The original Run 2 report remains `FAIL` with V1 answer correctness `25/32`.
+The offline Scorer V2 result remains `32/32` with zero model calls and does not
+rewrite the original report. The original manual-review sidecars remain
+unchanged as `PENDING / NOT_GRANTED`.
+
+The separate F-17D maintainer decision approves RAG-11 candidate closure after
+review of the retained fact and safety materials, including `v2-q28`. The
+decision cites the seven documented global-negation false positives, preserves
+all V1/V2 evidence, and does not change the `85%` answer threshold, the `90%`
+retrieval/refusal thresholds, the citation requirement, or the zero-UNKNOWN
+gate. See `evidence/f17d/RAG-11-maintainer-decision.json`.
+
 ## RAG-01-RAG-12 matrix
 
 | ID | Candidate status | Evidence and boundary |
@@ -94,9 +108,10 @@ app image ID, and successful cleanup before assigning `PASS`.
 | RAG-08 | `PASS` | Grounded answer/citation/history, empty-evidence program refusal, cross-account rejection, query length, SSE/Stop, deadline, and browser Fake RAG paths passed. |
 | RAG-09 | `PASS` | Clean-commit real run kept the Gate closed with no second dispatch, confirmed old Ollama exit (`0`, no OOM), and restored search only after app/Ollama restart; cleanup passed. |
 | RAG-10 | `PASS` | CPU-only fixed Ollama identity, internal network, exact-HEAD egress positive/negative checks, Grant/budget bounds, UNKNOWN retention, and no-retry evidence passed. No cloud call was made. |
-| RAG-11 | `BLOCKED_AUTOMATED_FAIL_HUMAN_REVIEW` | Original V2 Run 2 automated gate remains `FAIL`; offline Scorer V2 is `32/32` with zero model calls, but `q28` and all 40 fact reviews plus 3 safety reviews remain pending. |
+| RAG-11 | `PASS_HUMAN_APPROVED` | Original V2 Run 2 `FAIL`, Scorer V1/V2, and original PENDING sidecars remain; separate maintainer decision approves candidate closure with unchanged thresholds. |
 | RAG-12 | `PASS` | Real migration, `pg_dump/pg_restore`, restore integrity, historical isolation, and the rebuilt fresh-database browser suite `9/9` passed; product artifact identity is unchanged and release approval remains separate. |
 
-Overall F-17 status remains `IN_PROGRESS`; RAG-01-RAG-12 is not a version-level
-`PASS` because RAG-11 still retains the original automated `FAIL` and awaits
-maintainer-confirmed human fact/safety review.
+The F-17D candidate matrix is `RAG-01-RAG-12 PASS`, based on retained automated
+and human-approved evidence. The original automated `FAIL` remains visible and
+is not rewritten. Release remains `NOT_RELEASED` pending the focused PR,
+complete CI, merge approval, and release approval.

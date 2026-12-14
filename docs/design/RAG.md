@@ -287,8 +287,9 @@ Radeon R5 M330 2 GB / Intel HD 520、Windows 10 Pro 22H2 x64、无 NVIDIA/CUDA�
   离线复核且保留 `q28` 人工待确认。精确候选 `1dcb177` 的后端、前端、真实
   PG/Ollama、egress 和浏览器回归见 [F-17 EVIDENCE](../F-17-EVIDENCE.md)。RAG-09
   已通过 clean-SHA 真实超时封闭、旧 Ollama 实际退出及受控重启恢复；RAG-12 已通过
-  重建 fresh-database 浏览器 `9/9` 与既有备份恢复证据。RAG-11 仍待人工事实/安全
-  复核，版本级 RAG-01–12 仍不得宣称 PASS。
+  重建 fresh-database 浏览器 `9/9` 与既有备份恢复证据。RAG-11 由维护者独立决定
+  批准，原始 Run2 `FAIL`、Scorer V1/V2 和待签 sidecar 全部保留。F-17D 候选
+  RAG-01–12 已闭合，但 PR/CI/合并与发布审批未完成前仍不得宣称 Release PASS。
 
 每个实施任务一个 Issue、一个任务分支、一个聚焦 PR，按风险独立审查；普通问题由 Codex
 实施/审查闭环。局部测试优先、候选完整适用门禁。技术准入嵌入实际任务，不额外建设平台。

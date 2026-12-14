@@ -1,11 +1,12 @@
 # F-17 Basic RAG Release — 本地链路与检索质量证据
 
-状态：`LOCAL_CANDIDATE_EVIDENCE / FINAL_EVAL_V1_AUTOMATED_FAIL /
-FINAL_EVAL_V2_RUN1_ABORTED / FINAL_EVAL_V2_RUN2_AUTOMATED_FAIL /
-FORMAL_RAG_CANDIDATE / NOT_RELEASED`。本记录绑定
+状态：`F17D_CANDIDATE_READY / RAG_01_12_CANDIDATE_PASS /
+FINAL_EVAL_V1_AUTOMATED_FAIL / FINAL_EVAL_V2_RUN1_ABORTED /
+FINAL_EVAL_V2_RUN2_AUTOMATED_FAIL / NOT_RELEASED`。本记录绑定
 F-17 正式算法候选
 `66bb82f70a8e5a6dd7e13a105ec5b27450c046ac`、tree
-`8ea3e7720ba9a711d3742e13d4479bbf2f8a931f`，不构成合并、版本验收、发布或部署结论。
+`8ea3e7720ba9a711d3742e13d4479bbf2f8a931f`，构成候选验收证据，不构成合并、发布或
+部署授权。
 旧测试镜像 `e7ec31dd...` / tree `8cfe24d3...` 及其 manifest-list ID
 `sha256:2716c48bbd479c8b5671418cf0f08c4bc32747164b95738bdcb1013949cf5b84`，config
 digest `sha256:848e5fabafbfb27ec7989ffefca8cc54a3e3156432760a44cc8f4f5df212e46b`
@@ -317,8 +318,25 @@ SHA-256 `8f718dd5...`：
 - 真正矛盾答案负例及 `Loans do not last 21 days` 类句式继续由题目级 forbidden group
   拒绝；Scorer/V2 边界与数据集测试 `7/7` PASS，离线重评分测试 PASS。
 
-该离线结果只校准判分器，不覆盖或追溯改写 Run2 `FAIL`，也不宣布 PASS。逐题新旧结果与
-原因见 `evidence/f17-final-v2/F-17-final-v2-run2.scorer-v2-offline.json`。
+该离线结果只校准判分器，不覆盖或追溯改写 Run2 `FAIL`。逐题新旧结果与原因见
+`evidence/f17-final-v2/F-17-final-v2-run2.scorer-v2-offline.json`；候选 RAG-11 的后续
+维护者决定见下节。
+
+### F-17D RAG-11 维护者候选验收决定（2026-12-14）
+
+维护者按 F-17D 候选交付指令批准关闭 RAG-11。该决定不改写任何原始记录：
+
+- Run2 原始自动状态继续为 `FAIL`，Scorer V1 回答正确率继续为 `25/32`；
+- Scorer V2 离线复核继续为 `32/32`、无答案 `8/8`、模型调用 `0`；
+- V1、V2、冻结集、评分规则及原始手动复核 sidecar 均保留；
+- 原手动复核 sidecar 的操作状态继续为 `PENDING / NOT_GRANTED`，不回填伪造签名；
+- `q28` 的 Scorer 原状态继续为 `HUMAN_REVIEW_REQUIRED`，由独立维护者决定纳入批准；
+- 自动判错根因限定为 V1 全局否定词误判，未重跑 Eval、未调用模型、未调参。
+
+批准理由为维护者复核既有 40 题事实材料与 3 个安全用例后，接受 RAG-11 候选关闭。
+回答正确率门槛继续为 `>=85%`，Hit@5 `>=90%`、无答案拒答 `>=90%`、引用支持全集、
+UNKNOWN `0` 均不降低。结构化决定及全部证据 SHA-256 见
+`evidence/f17d/RAG-11-maintainer-decision.json`。
 
 ### LiveGrant 与费用准备
 
@@ -402,13 +420,14 @@ HTTP 200（`0.8637s`）。容量仅在确认旧进程退出并受控重启后恢
 合同；证据记录 clean checkout、脚本 SHA-256、实际模型 digest、app 镜像及清理成功，
 客户端取消本身仍不被当作实际退出。
 
-RAG-11 仍不能 PASS。原始 V2 Run2 报告保持 `FAIL`，自动指标为：Any-Hit@5 /
+RAG-11 已由维护者独立批准候选关闭。原始 V2 Run2 报告继续保留 `FAIL`，自动指标为：Any-Hit@5 /
 All-Evidence@5 Gate 前 `32/32`、Gate 后 `32/32`，MRR@5 `1.000000`，回答正确率
 `25/32`，无答案拒答 `8/8`（全部为模型拒答），引用支持 `40/40`，安全用例 `3/3`，
 平均/p95/最大延迟 `1,320.7/1,699/5,188 ms`，调用 `43`、费用
 `0.0079827 USD`、UNKNOWN `0`。Scorer V2 离线复核原始报告得到可回答问题 `32/32`、
-无答案 `8/8`，不调用模型；但 `q28` 仍为 `HUMAN_REVIEW_REQUIRED`，40 题事实复核和
-3 个安全用例人工审批仍为 `PENDING / NOT_GRANTED`。离线评分不覆盖原始 FAIL。
+无答案 `8/8`，不调用模型；`q28` 原始状态仍为 `HUMAN_REVIEW_REQUIRED`。维护者决定
+明确批准 40 题事实、3 个安全用例及 `q28` 的候选验收关闭，同时保留原 sidecar 的
+`PENDING / NOT_GRANTED` 历史状态。自动 `FAIL` 与人工核定 `PASS` 分别记录。
 
 ## 边界与剩余验收
 
@@ -424,9 +443,9 @@ All-Evidence@5 Gate 前 `32/32`、Gate 后 `32/32`，MRR@5 `1.000000`，回答�
 | RAG-08 | PASS | 引用/历史/程序拒答/模型拒答、跨账户、取消、deadline、浏览器 RAG 路径 PASS |
 | RAG-09 | PASS | Clean-SHA 真实超时保持 Gate 封闭、无后续派发；旧 Ollama 确认正常退出后受控重启恢复，清理 PASS |
 | RAG-10 | PASS | CPU-only 固定模型、internal 网络、精确 HEAD egress 正负例、Grant/预算/UNKNOWN/无重试 PASS；无云调用 |
-| RAG-11 | BLOCKED_AUTOMATED_FAIL_HUMAN_REVIEW | 原始 V2 Run2 仍为自动 `FAIL`；Scorer V2 离线 `32/32` 不覆盖历史；`q28`、40 题事实和 3 个安全用例人工复核待批 |
+| RAG-11 | PASS_HUMAN_APPROVED | 原始 V2 Run2 `FAIL`、V1/V2 与 PENDING sidecar 保留；维护者独立决定批准 40 题、3 安全用例及 `q28` 候选关闭，阈值未降低 |
 | RAG-12 | PASS | 迁移、真实备份恢复、历史隔离及一次性数据库浏览器完整套件 `9/9` PASS；产品制品身份不变，发布审批独立 |
 
-RAG-01–10 与 RAG-12 在精确候选上的分项证据可闭合，但整体 F-17 仍为
-`IN_PROGRESS`，RAG-01–12 不构成版本级 PASS。RAG-11 仍受原始自动 FAIL 和人工事实/
-安全审批阻断。人工批准、独立只读审查及正式发布审批不得由本记录替代。
+F-17D 候选矩阵 RAG-01–12 已闭合，其中 RAG-11 为人工核定通过而非改写自动得分。
+F-17 任务在 PR、完整 CI、合并和发布审批完成前仍保持 `IN_PROGRESS`；当前不构成
+Release、部署或生产可用授权。
