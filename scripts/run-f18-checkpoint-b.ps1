@@ -369,6 +369,11 @@ finally {
             if ($LASTEXITCODE -ne 0) {
                 throw "Compose cleanup failed with exit code $LASTEXITCODE"
             }
+            $remainingVolumes = @(& docker volume ls -q --filter "name=^${ProjectName}_ollama-data$")
+            foreach ($remaining in $remainingVolumes) {
+                Invoke-Docker -Arguments @('volume', 'rm', $remaining) |
+                    Add-Content -LiteralPath (Join-Path $evidence 'cleanup.log')
+            }
             $cleanup = 'PASS'
         }
         elseif ($volumeCreated) {
