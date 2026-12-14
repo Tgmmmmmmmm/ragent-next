@@ -1,0 +1,39 @@
+{
+  "status": "UNCONFIRMED",
+  "candidateSha": "1dcb177c488977fa447470f766e1250a9b26f946",
+  "model": "qwen3-embedding:0.6b",
+  "modelDigest": "ac6da0dfba84a81fdbfbaf330198c33cd77c4cdfc53e8bc50eb581914a15621d",
+  "coldLoadCancel": {
+    "clientExitCode": 28,
+    "clientElapsedSeconds": 2.037891,
+    "serverLog": "client connection closed before llama-server finished loading, aborting load",
+    "serverResult": "timed out waiting for llama-server to start: context canceled",
+    "runnerExitEvidence": "After five seconds only ollama serve remained in the container process list."
+  },
+  "inFlightInferenceCancel": {
+    "warmRequestHttpStatus": 200,
+    "warmRequestSeconds": 25.648118,
+    "clientExitCode": 28,
+    "clientElapsedSeconds": 2.004492,
+    "serverHttpStatus": 400,
+    "serverHttpSeconds": 1.99,
+    "taskId": 2,
+    "promptTokens": 2706,
+    "cancelLog": "srv stop: cancel task, id_task = 2",
+    "slotReleaseObserved": false,
+    "allSlotsIdleObserved": false,
+    "observationWindowSeconds": 112,
+    "followUpRequest": "No subsequent Ollama HTTP request completed; the client probe was canceled."
+  },
+  "controlledProcessExit": {
+    "status": "exited",
+    "exitCode": 0,
+    "oomKilled": false,
+    "finishedAt": "2026-12-14T02:31:52.043052595Z"
+  },
+  "postRestartRecovery": {
+    "httpStatus": 200,
+    "elapsedSeconds": 7.92153
+  },
+  "conclusion": "Client disconnect and the Ollama cancel request are not proof that the in-flight inference actually exited. No slot release or idle confirmation was observed. Capacity recovered only after controlled Ollama process restart. RAG-09 remains UNCONFIRMED."
+}

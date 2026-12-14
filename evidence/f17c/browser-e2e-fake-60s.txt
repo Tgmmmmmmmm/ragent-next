@@ -1,0 +1,25 @@
+ Container ragent-f17c-fake-e2e-canary-target-1 Running 
+ Container ragent-f17c-fake-e2e-app-1 Running 
+ Container ragent-f17c-fake-e2e-postgres-1 Running 
+ Container ragent-f17c-fake-e2e-proxy-1 Running 
+ Container ragent-f17c-fake-e2e-postgres-1 Waiting 
+ Container ragent-f17c-fake-e2e-postgres-1 Healthy 
+ Container ragent-f17c-fake-e2e-app-1 Waiting 
+ Container ragent-f17c-fake-e2e-app-1 Healthy 
+ Container ragent-f17c-fake-e2e-canary-target-1 Waiting 
+ Container ragent-f17c-fake-e2e-proxy-1 Waiting 
+ Container ragent-f17c-fake-e2e-canary-target-1 Healthy 
+ Container ragent-f17c-fake-e2e-proxy-1 Healthy 
+ Container ragent-f17c-fake-e2e-e2e-run-9c2612b7cb53 Creating 
+ Container ragent-f17c-fake-e2e-e2e-run-9c2612b7cb53 Created 
+
+> ragent-next-frontend@0.0.1 e2e
+> playwright test e2e/chat.spec.ts e2e/knowledge.spec.ts --timeout=60000 --grep streams a synthetic answer|keeps Composer anchored
+
+
+Running 2 tests using 1 worker
+
+  ✓  1 e2e/chat.spec.ts:28:1 › streams a synthetic answer through the real Fake Chat app (20.2s)
+  ✓  2 e2e/chat.spec.ts:115:1 › keeps Composer anchored and the message viewport independently scrollable (8.2s)
+
+  2 passed (34.4s)

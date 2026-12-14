@@ -1,0 +1,94 @@
+{
+  "status": "CANDIDATE_EVIDENCE_ONLY_VERSION_ACCEPTANCE_NOT_PASS",
+  "candidateSha": "1dcb177c488977fa447470f766e1250a9b26f946",
+  "candidateTree": "d621b6287c9fad1ba3022a6236802795ba7f6a18",
+  "imageManifestList": "sha256:ad2ec3371589ddc305c4390ec5d2a3e151020338ae34d9e656db5a7407c53fdc",
+  "frozenDatasetSha256": "8f718dd50f48ceb6a09820879e42fac9b4527c0e7c6169936c3eafccd3005de2",
+  "frozenSafetyDatasetSha256": "84c7ceb2ce729383454e238881533d82176eb0e4d1d7c46b2ea595749a5f1493",
+  "originalRun2ReportSha256": "91e24ccad10bd838de62e285b6467f9dfbf93ef457f38859c9c0e762a415d17c",
+  "tests": {
+    "backend": {
+      "tests": 281,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 12
+    },
+    "frontendVitest": {
+      "passed": 49,
+      "total": 49
+    },
+    "browserKnowledge": {
+      "passed": 2,
+      "total": 2
+    },
+    "browserFakeFull": {
+      "passed": 8,
+      "total": 9,
+      "failure": "Composer stop-button timing race; isolated diagnostic rerun 2/2 passed"
+    },
+    "browserStub": {
+      "passed": 1,
+      "total": 1
+    },
+    "realPgOllama": {
+      "ingestion": {
+        "successChunks": 5,
+        "successMillis": 65014,
+        "failedActivationMillis": 43865,
+        "failedTerminal": "FAILED",
+        "capacityReleased": true
+      },
+      "admission": {
+        "coldStartMillis": 4000,
+        "englishQueryMillis": 338,
+        "batch20Millis": 19764
+      },
+      "passed": 3,
+      "total": 3
+    }
+  },
+  "run2": {
+    "automatedStatus": "FAIL",
+    "candidateAnyHitAt5": "32/32",
+    "candidateAllEvidenceAt5": "32/32",
+    "gateAnyHitAt5": "32/32",
+    "gateAllEvidenceAt5": "32/32",
+    "gateBeforeMrrAt5": 1.0,
+    "gateAfterMrrAt5": 1.0,
+    "answerCorrect": "25/32",
+    "answerCorrectRate": 0.78125,
+    "noAnswerRefusal": "8/8",
+    "noAnswerRefusalType": "MODEL",
+    "citationSupport": "40/40",
+    "latencyMs": {
+      "average": 1320.7,
+      "p95": 1699,
+      "max": 5188
+    },
+    "calls": 43,
+    "costUsd": 0.0079827,
+    "unknown": 0,
+    "unresolved": 0
+  },
+  "scorerV2Offline": {
+    "newAnswerCorrect": "32/32",
+    "newNoAnswerCorrect": "8/8",
+    "modelCalls": 0,
+    "humanReviewPending": 1,
+    "q28": "HUMAN_REVIEW_REQUIRED"
+  },
+  "rag": {
+    "RAG-01": "PASS",
+    "RAG-02": "PASS",
+    "RAG-03": "PASS",
+    "RAG-04": "PASS",
+    "RAG-05": "PASS",
+    "RAG-06": "PASS",
+    "RAG-07": "PASS",
+    "RAG-08": "PASS",
+    "RAG-09": "UNCONFIRMED",
+    "RAG-10": "PASS",
+    "RAG-11": "BLOCKED_HUMAN_REVIEW",
+    "RAG-12": "BLOCKED"
+  }
+}

@@ -1,0 +1,80 @@
+ Network ragent-f17c-fake-e2e_edge Creating 
+ Network ragent-f17c-fake-e2e_fake-only Creating 
+ Network ragent-f17c-fake-e2e_fake-only Created 
+ Container ragent-f17c-fake-e2e-postgres-1 Creating 
+ Network ragent-f17c-fake-e2e_edge Created 
+ Container ragent-f17c-fake-e2e-canary-target-1 Creating 
+ Container ragent-f17c-fake-e2e-postgres-1 Created 
+ Container ragent-f17c-fake-e2e-app-1 Creating 
+ Container ragent-f17c-fake-e2e-canary-target-1 Created 
+ Container ragent-f17c-fake-e2e-app-1 Created 
+ Container ragent-f17c-fake-e2e-proxy-1 Creating 
+ Container ragent-f17c-fake-e2e-proxy-1 Created 
+ Container ragent-f17c-fake-e2e-canary-target-1 Starting 
+ Container ragent-f17c-fake-e2e-postgres-1 Starting 
+ Container ragent-f17c-fake-e2e-canary-target-1 Started 
+ Container ragent-f17c-fake-e2e-postgres-1 Started 
+ Container ragent-f17c-fake-e2e-postgres-1 Waiting 
+ Container ragent-f17c-fake-e2e-postgres-1 Healthy 
+ Container ragent-f17c-fake-e2e-app-1 Starting 
+ Container ragent-f17c-fake-e2e-app-1 Started 
+ Container ragent-f17c-fake-e2e-app-1 Waiting 
+ Container ragent-f17c-fake-e2e-app-1 Healthy 
+ Container ragent-f17c-fake-e2e-proxy-1 Starting 
+ Container ragent-f17c-fake-e2e-proxy-1 Started 
+ Container ragent-f17c-fake-e2e-canary-target-1 Waiting 
+ Container ragent-f17c-fake-e2e-proxy-1 Waiting 
+ Container ragent-f17c-fake-e2e-canary-target-1 Healthy 
+ Container ragent-f17c-fake-e2e-proxy-1 Healthy 
+ Container ragent-f17c-fake-e2e-e2e-run-652472e92076 Creating 
+ Container ragent-f17c-fake-e2e-e2e-run-652472e92076 Created 
+
+> ragent-next-frontend@0.0.1 e2e
+> playwright test e2e/chat.spec.ts e2e/knowledge.spec.ts --timeout=60000
+
+
+Running 9 tests using 1 worker
+
+  ✓  1 e2e/chat.spec.ts:28:1 › streams a synthetic answer through the real Fake Chat app (42.6s)
+  ✘  2 e2e/chat.spec.ts:115:1 › keeps Composer anchored and the message viewport independently scrollable (1.0m)
+  ✓  3 e2e/chat.spec.ts:158:1 › rejects a state-changing request without a nonce (649ms)
+  ✓  4 e2e/chat.spec.ts:190:1 › stops visible output, returns to capacity, and continues from prior successes (16.8s)
+  ✓  5 e2e/chat.spec.ts:253:1 › rejects a request body above the ingress limit (2.5s)
+  ✓  6 e2e/chat.spec.ts:292:1 › renders safe markdown, copies code, and renames a conversation (11.9s)
+  ✓  7 e2e/chat.spec.ts:335:1 › isolated Playwright runner and browser cannot reach the control canary (3.0s)
+  ✓  8 e2e/knowledge.spec.ts:10:1 › manages a private knowledge base and plain-text source through Nginx (13.6s)
+  ✓  9 e2e/knowledge.spec.ts:66:1 › grounds a RAG answer with a persisted source citation (22.1s)
+
+
+  1) e2e/chat.spec.ts:115:1 › keeps Composer anchored and the message viewport independently scrollable 
+
+    Test timeout of 60000ms exceeded.
+
+    Error: locator.click: Test timeout of 60000ms exceeded.
+    Call log:
+      - waiting for getByTestId('stop-button')
+
+
+      150 |   ).toBeLessThanOrEqual(manualScrollTop + 1)
+      151 |
+    > 152 |   await page.getByTestId('stop-button').click()
+          |                                         ^
+      153 |   await expect(page.getByTestId('chat-status')).toHaveText(
+      154 |     /Cancelled|Complete/,
+      155 |   )
+        at /workspace/frontend/e2e/chat.spec.ts:152:41
+
+    Error Context: ../../tmp/playwright-test-results/chat-keeps-Composer-anchor-5260c-rt-independently-scrollable/error-context.md
+
+    attachment #2: trace (application/zip) ─────────────────────────────────────────────────────────
+    ../../tmp/playwright-test-results/chat-keeps-Composer-anchor-5260c-rt-independently-scrollable/trace.zip
+    Usage:
+
+        npx playwright show-trace ../../tmp/playwright-test-results/chat-keeps-Composer-anchor-5260c-rt-independently-scrollable/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  1 failed
+    e2e/chat.spec.ts:115:1 › keeps Composer anchored and the message viewport independently scrollable 
+  8 passed (3.2m)
+

@@ -1,0 +1,123 @@
+[INFO] Scanning for projects...
+[INFO] Loaded 24836 auto-discovered prefixes for remote repository central (prefixes-central.txt)
+[INFO] 
+[INFO] -------------------< dev.ragent:ragent-next-backend >-------------------
+[INFO] Building Ragent Next Backend 0.0.1-SNAPSHOT
+[INFO]   from pom.xml
+[INFO] --------------------------------[ jar ]---------------------------------
+[INFO] Loaded 24836 auto-discovered prefixes for remote repository maven-central (prefixes-maven-central.txt)
+[INFO] 
+[INFO] --- resources:3.5.0:resources (default-resources) @ ragent-next-backend ---
+[INFO] Copying 2 resources from src/main/resources to target/classes
+[INFO] Copying 8 resources from src/main/resources to target/classes
+[INFO] 
+[INFO] --- compiler:3.16.0:compile (default-compile) @ ragent-next-backend ---
+[INFO] Nothing to compile - all classes are up to date.
+[INFO] 
+[INFO] --- resources:3.5.0:testResources (default-testResources) @ ragent-next-backend ---
+[INFO] Copying 9 resources from src/test/resources to target/test-classes
+[INFO] 
+[INFO] --- compiler:3.16.0:testCompile (default-testCompile) @ ragent-next-backend ---
+[INFO] Recompiling the module because of changed dependency.
+[INFO] Compiling 91 source files with javac [debug parameters release 21] to target/test-classes
+[INFO] /workspace/backend/src/test/java/dev/ragent/next/chat/AuthIntegrationTests.java: Some input files use or override a deprecated API.
+[INFO] /workspace/backend/src/test/java/dev/ragent/next/chat/AuthIntegrationTests.java: Recompile with -Xlint:deprecation for details.
+[INFO] 
+[INFO] --- surefire:3.6.1:test (default-test) @ ragent-next-backend ---
+[INFO] Using configured provider org.apache.maven.surefire.junitplatform.JUnitPlatformProvider
+[INFO] 
+[INFO] -------------------------------------------------------
+[INFO]  T E S T S
+[INFO] -------------------------------------------------------
+[INFO] Running dev.ragent.next.knowledge.RealOllamaIngestionIntegrationTests
+02:41:56.260 [main] INFO org.springframework.test.context.support.AnnotationConfigContextLoaderUtils -- Could not detect default configuration classes for test class [dev.ragent.next.knowledge.RealOllamaIngestionIntegrationTests]: RealOllamaIngestionIntegrationTests does not declare any static, non-private, non-final, nested classes annotated with @Configuration.
+02:41:56.299 [main] INFO org.springframework.test.context.support.AnnotationConfigContextLoaderUtils -- Could not detect default configuration classes for test class [dev.ragent.next.knowledge.KnowledgeIntegrationTest]: KnowledgeIntegrationTest does not declare any static, non-private, non-final, nested classes annotated with @Configuration.
+02:41:56.306 [main] INFO org.springframework.test.context.support.AnnotationConfigContextLoaderUtils -- Could not detect default configuration classes for test class [dev.ragent.next.chat.PostgresIntegrationTest]: PostgresIntegrationTest does not declare any static, non-private, non-final, nested classes annotated with @Configuration.
+02:41:57.417 [main] INFO org.springframework.boot.test.context.SpringBootTestContextBootstrapper -- Found @SpringBootConfiguration dev.ragent.next.RagentNextApplication for test class dev.ragent.next.knowledge.RealOllamaIngestionIntegrationTests
+
+  .   ____          _            __ _ _
+ /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
+( ( )\___ | '_ | '_| | '_ \/ _` | \ \ \ \
+ \\/  ___)| |_)| | | | | || (_| |  ) ) ) )
+  '  |____| .__|_| |_|_| |_\__, | / / / /
+ =========|_|==============|___/=/_/_/_/
+
+ :: Spring Boot ::                (v4.2.0)
+
+2026-12-14T02:42:00.609Z  INFO 157 --- [ragent-next-backend] [           main] .n.k.RealOllamaIngestionIntegrationTests : Starting RealOllamaIngestionIntegrationTests using Java 21.0.13.1 with PID 157 (started by app in /workspace/backend)
+2026-12-14T02:42:00.625Z  INFO 157 --- [ragent-next-backend] [           main] .n.k.RealOllamaIngestionIntegrationTests : The following 1 profile is active: "test"
+2026-12-14T02:42:17.602Z  INFO 157 --- [ragent-next-backend] [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Starting...
+2026-12-14T02:42:22.493Z  INFO 157 --- [ragent-next-backend] [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Start completed.
+2026-12-14T02:42:23.206Z  INFO 157 --- [ragent-next-backend] [           main] org.flywaydb.core.FlywayExecutor         : Database: jdbc:postgresql://postgres:5432/f17c_full_20261214 (PostgreSQL 17.12)
+2026-12-14T02:42:23.843Z  INFO 157 --- [ragent-next-backend] [           main] o.f.core.internal.command.DbValidate     : Successfully validated 8 migrations (execution time 00:00.141s)
+2026-12-14T02:42:24.078Z  INFO 157 --- [ragent-next-backend] [           main] o.f.core.internal.command.DbMigrate      : Current version of schema "public": 8
+2026-12-14T02:42:24.091Z  INFO 157 --- [ragent-next-backend] [           main] o.f.core.internal.command.DbMigrate      : Schema "public" is up to date. No migration necessary.
+2026-12-14T02:42:30.041Z  INFO 157 --- [ragent-next-backend] [           main] r$InitializeUserDetailsManagerConfigurer : Global AuthenticationManager configured with UserDetailsService bean with name accountUserDetailsService
+2026-12-14T02:42:34.008Z  INFO 157 --- [ragent-next-backend] [           main] o.s.b.t.m.w.SpringBootMockServletContext : Initializing Spring TestDispatcherServlet ''
+2026-12-14T02:42:34.017Z  INFO 157 --- [ragent-next-backend] [           main] o.s.t.web.servlet.TestDispatcherServlet  : Initializing Servlet ''
+2026-12-14T02:42:34.053Z  INFO 157 --- [ragent-next-backend] [           main] o.s.t.web.servlet.TestDispatcherServlet  : Completed initialization in 34 ms
+2026-12-14T02:42:35.335Z  INFO 157 --- [ragent-next-backend] [           main] .n.k.RealOllamaIngestionIntegrationTests : Started RealOllamaIngestionIntegrationTests in 37.077 seconds (process running for 45.204)
+Mockito is currently self-attaching to enable the inline-mock-maker. This will no longer work in future releases of the JDK. Please add Mockito as an agent to your build as described in Mockito's documentation: https://javadoc.io/doc/org.mockito/mockito-core/latest/org.mockito/org/mockito/Mockito.html#0.3
+OpenJDK 64-Bit Server VM warning: Sharing is only supported for boot loader classes because bootstrap classpath has been appended
+WARNING: A Java agent has been loaded dynamically (/home/app/.m2/repository/net/bytebuddy/byte-buddy-agent/1.18.17/byte-buddy-agent-1.18.17.jar)
+WARNING: If a serviceability tool is in use, please run with -XX:+EnableDynamicAgentLoading to hide this warning
+WARNING: If a serviceability tool is not in use, please run with -Djdk.instrument.traceUsage for more information
+WARNING: Dynamic loading of agents will be disallowed by default in a future release
+REAL_OLLAMA_INGESTION successMillis=65014 chunks=5 capacityReleased=true
+2026-12-14T02:44:31.873Z  WARN 157 --- [ragent-next-backend] [ledge-ingestion] d.r.n.k.KnowledgeIngestionService        : Knowledge ingestion failed for document 225461b7-28eb-42d6-9cd3-ab0d7233f1c5 version 00907c71-3091-414d-bf4c-277c8839943f
+
+org.springframework.jdbc.UncategorizedSQLException: PreparedStatementCallback; uncategorized SQLException for SQL [insert into knowledge_chunk
+	(id, version_id, chunk_index, content_text, start_offset, end_offset,
+		embedding, created_at)
+values (?, ?, ?, ?, ?, ?,
+	cast(? as vector), ?)
+]; SQL state [P0001]; error code [0]; ERROR: synthetic real Ollama activation failure
+  Where: PL/pgSQL function reject_real_ollama_chunk() line 3 at RAISE
+	at org.springframework.jdbc.core.JdbcTemplate.translateException(JdbcTemplate.java:1551) ~[spring-jdbc-7.1.0.jar:7.1.0]
+	at org.springframework.jdbc.core.JdbcTemplate.execute(JdbcTemplate.java:689) ~[spring-jdbc-7.1.0.jar:7.1.0]
+	at org.springframework.jdbc.core.JdbcTemplate.update(JdbcTemplate.java:966) ~[spring-jdbc-7.1.0.jar:7.1.0]
+	at org.springframework.jdbc.core.JdbcTemplate.update(JdbcTemplate.java:987) ~[spring-jdbc-7.1.0.jar:7.1.0]
+	at org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate.update(NamedParameterJdbcTemplate.java:340) ~[spring-jdbc-7.1.0.jar:7.1.0]
+	at org.springframework.jdbc.core.simple.DefaultJdbcClient$DefaultStatementSpec.update(DefaultJdbcClient.java:263) ~[spring-jdbc-7.1.0.jar:7.1.0]
+	at dev.ragent.next.knowledge.KnowledgeIngestionService.insertChunks(KnowledgeIngestionService.java:470) ~[classes/:na]
+	at dev.ragent.next.knowledge.KnowledgeIngestionService.lambda$activate$7(KnowledgeIngestionService.java:405) ~[classes/:na]
+	at org.springframework.transaction.support.TransactionOperations.lambda$executeWithoutResult$0(TransactionOperations.java:68) ~[spring-tx-7.1.0.jar:7.1.0]
+	at org.springframework.transaction.support.TransactionTemplate.execute(TransactionTemplate.java:137) ~[spring-tx-7.1.0.jar:7.1.0]
+	at org.springframework.transaction.support.TransactionOperations.executeWithoutResult(TransactionOperations.java:67) ~[spring-tx-7.1.0.jar:7.1.0]
+	at dev.ragent.next.knowledge.KnowledgeIngestionService.activate(KnowledgeIngestionService.java:351) ~[classes/:na]
+	at dev.ragent.next.knowledge.KnowledgeIngestionService.ingest(KnowledgeIngestionService.java:271) ~[classes/:na]
+	at dev.ragent.next.knowledge.KnowledgeIngestionService.lambda$schedule$2(KnowledgeIngestionService.java:144) ~[classes/:na]
+	at java.base/java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1144) ~[na:na]
+	at java.base/java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:642) ~[na:na]
+	at java.base/java.lang.Thread.run(Thread.java:1583) ~[na:na]
+Caused by: org.postgresql.util.PSQLException: ERROR: synthetic real Ollama activation failure
+  Where: PL/pgSQL function reject_real_ollama_chunk() line 3 at RAISE
+	at org.postgresql.core.v3.QueryExecutorImpl.receiveErrorResponse(QueryExecutorImpl.java:2993) ~[postgresql-42.7.14.jar:42.7.14]
+	at org.postgresql.core.v3.QueryExecutorImpl.processResults(QueryExecutorImpl.java:2656) ~[postgresql-42.7.14.jar:42.7.14]
+	at org.postgresql.core.v3.QueryExecutorImpl.execute(QueryExecutorImpl.java:446) ~[postgresql-42.7.14.jar:42.7.14]
+	at org.postgresql.jdbc.PgStatement.executeInternal(PgStatement.java:533) ~[postgresql-42.7.14.jar:42.7.14]
+	at org.postgresql.jdbc.PgStatement.execute(PgStatement.java:449) ~[postgresql-42.7.14.jar:42.7.14]
+	at org.postgresql.jdbc.PgPreparedStatement.executeWithFlags(PgPreparedStatement.java:197) ~[postgresql-42.7.14.jar:42.7.14]
+	at org.postgresql.jdbc.PgPreparedStatement.executeUpdate(PgPreparedStatement.java:158) ~[postgresql-42.7.14.jar:42.7.14]
+	at com.zaxxer.hikari.pool.ProxyPreparedStatement.executeUpdate(ProxyPreparedStatement.java:61) ~[HikariCP-7.1.0.jar:na]
+	at com.zaxxer.hikari.pool.HikariProxyPreparedStatement.executeUpdate(HikariProxyPreparedStatement.java) ~[HikariCP-7.1.0.jar:na]
+	at org.springframework.jdbc.core.JdbcTemplate.lambda$update$0(JdbcTemplate.java:971) ~[spring-jdbc-7.1.0.jar:7.1.0]
+	at org.springframework.jdbc.core.JdbcTemplate.execute(JdbcTemplate.java:670) ~[spring-jdbc-7.1.0.jar:7.1.0]
+	... 15 common frames omitted
+
+REAL_OLLAMA_INGESTION failedActivationMillis=43865 terminal=FAILED capacityReleased=true
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 157.3 s -- in dev.ragent.next.knowledge.RealOllamaIngestionIntegrationTests
+[INFO] Running dev.ragent.next.knowledge.RealOllamaAdmissionTests
+OLLAMA_ADMISSION coldStartMillis=4000 englishQueryMillis=338 batch20Millis=19764
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 24.60 s -- in dev.ragent.next.knowledge.RealOllamaAdmissionTests
+[INFO] 
+[INFO] Results:
+[INFO] 
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0
+[INFO] 
+[INFO] ------------------------------------------------------------------------
+[INFO] BUILD SUCCESS
+[INFO] ------------------------------------------------------------------------
+[INFO] Total time:  04:04 min
+[INFO] Finished at: 2026-12-14T02:44:58Z
+[INFO] ------------------------------------------------------------------------

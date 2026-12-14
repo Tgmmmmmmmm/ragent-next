@@ -1,0 +1,45 @@
+{
+  "status": "UNCONFIRMED",
+  "candidateSha": "1dcb177c488977fa447470f766e1250a9b26f946",
+  "ollamaImage": "ollama/ollama:0.40.22@sha256:d7edb5650ebf7affccf385e66c64dd65c73bb4d49b8d56f9d1250f5873ffcc06",
+  "model": "qwen3-embedding:0.6b",
+  "modelDigest": "ac6da0dfba84a81fdbfbaf330198c33cd77c4cdfc53e8bc50eb581914a15621d",
+  "coldLoadCancellation": {
+    "clientStartedAt": "2026-12-14T02:27:41.3360237Z",
+    "clientMaxTimeSeconds": 2,
+    "clientExitCode": 28,
+    "clientElapsedSeconds": 2.037891,
+    "serverLog": "client connection closed before llama-server finished loading, aborting load",
+    "serverFailure": "timed out waiting for llama-server to start: context canceled",
+    "runnerAfterFiveSeconds": "llama-server absent; only ollama serve remained"
+  },
+  "warmInferenceCancellation": {
+    "warmRequestHttpStatus": 200,
+    "warmRequestSeconds": 25.648118,
+    "clientStartedAt": "2026-12-14T02:29:30.3921546Z",
+    "clientMaxTimeSeconds": 2,
+    "clientExitCode": 28,
+    "clientElapsedSeconds": 2.004492,
+    "serverHttpStatus": 400,
+    "serverHttpElapsedSeconds": 1.99,
+    "inFlightTask": 2,
+    "inFlightPromptTokens": 2706,
+    "serverCancelLog": "srv stop: cancel task, id_task = 2",
+    "slotReleaseObservedAfterSeconds": null,
+    "allSlotsIdleObservedAfterSeconds": null,
+    "noReleaseObservedWindowSeconds": 112,
+    "postCancelProbe": "did not receive an Ollama request log or response before local probe cancellation"
+  },
+  "controlledProcessExit": {
+    "status": "exited",
+    "exitCode": 0,
+    "oomKilled": false,
+    "finishedAt": "2026-12-14T02:31:52.043052595Z"
+  },
+  "postRestartRecovery": {
+    "httpStatus": 200,
+    "elapsedSeconds": 7.92153,
+    "capacityRecoveredOnlyAfterProcessRestart": true
+  },
+  "conclusion": "Client disconnect is not proof of actual in-flight inference exit. No slot release was observed after the warm inference cancel; capacity recovered after controlled Ollama restart. RAG-09 remains UNCONFIRMED."
+}

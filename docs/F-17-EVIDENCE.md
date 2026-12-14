@@ -364,23 +364,61 @@ Attempt 且不自动重试。实验执行完成后仍须撤销该 Grant 并保�
 Ollama 超时/中断仍按 fail-closed 处理；实际 Ollama 进程退出继续为 `UNCONFIRMED`，
 不标记 PASS。
 
+## F-17C 精确候选回归（2026-12-14）
+
+本阶段绑定 HEAD
+`1dcb177c488977fa447470f766e1250a9b26f946`、tree
+`d621b6287c9fad1ba3022a6236802795ba7f6a18`，未修改正式 RAG 算法、Prompt、冻结
+数据集或验收阈值。精确测试镜像 manifest-list 为
+`sha256:ad2ec3371589ddc305c4390ec5d2a3e151020338ae34d9e656db5a7407c53fdc`。
+完整证据和逐项矩阵见 `evidence/f17c/README.md` 与
+`evidence/f17c/acceptance-matrix.json`。
+
+已执行的适用回归：
+
+- 后端完整套件 `281` 项，`0` failure、`0` error、`12` skipped；skip 仅为需要显式
+  Live/真实环境门禁的测试；
+- 前端 lint、Vitest `49/49`、typecheck 和生产构建 PASS；
+- 精确候选浏览器知识管理及带引用 RAG 路径 `2/2` PASS，Stub 路径 `1/1` PASS；
+- Fake 浏览器完整套件 `8/9` PASS。Composer 锚定用例在第二次点击 Stop 前已结束流式
+  输出并超时；单独诊断重跑 `2/2` PASS，说明是测试时序竞争，但不把完整套件记为 PASS；
+- 真实 CPU-only Ollama + PostgreSQL 17/pgvector `3/3` PASS：成功摄取 `5` Chunk 用时
+  `65,014 ms`，注入激活失败 `43,865 ms` 后终态 `FAILED` 且容量释放；冷启动
+  `4,000 ms`、热英文查询 `338 ms`、20 Chunk `19,764 ms`；
+- 精确 HEAD egress 正负例 PASS，`modelPostCount=0`、`upstreamRetryPolicy=off`；
+- 官方 `pg_dump/pg_restore` 实际恢复 `1/1` PASS，恢复结构/权限/不可变约束
+  `20/20` PASS。
+
+RAG-09 仍为 `UNCONFIRMED`。真实热模型在途请求在客户端 2 秒断开后，Ollama 只记录
+`srv stop: cancel task`；112 秒观察窗内没有 slot release 或 idle 确认，后续请求未完成，
+仅在受控重启 Ollama 后恢复。该结果证明客户端发起取消，不证明推理实际退出，不能以
+客户端结束或进程正常停止替代 RAG-09 验收。
+
+RAG-11 仍不能 PASS。原始 V2 Run2 报告保持 `FAIL`，自动指标为：Any-Hit@5 /
+All-Evidence@5 Gate 前 `32/32`、Gate 后 `32/32`，MRR@5 `1.000000`，回答正确率
+`25/32`，无答案拒答 `8/8`（全部为模型拒答），引用支持 `40/40`，安全用例 `3/3`，
+平均/p95/最大延迟 `1,320.7/1,699/5,188 ms`，调用 `43`、费用
+`0.0079827 USD`、UNKNOWN `0`。Scorer V2 离线复核原始报告得到可回答问题 `32/32`、
+无答案 `8/8`，不调用模型；但 `q28` 仍为 `HUMAN_REVIEW_REQUIRED`，40 题事实复核和
+3 个安全用例人工审批仍为 `PENDING / NOT_GRANTED`。离线评分不覆盖原始 FAIL。
+
 ## 边界与剩余验收
 
-| ID | F-17 阶段可用证据 | 剩余验收 |
+| ID | 当前精确候选状态 | 依据与剩余边界 |
 |---|---|---|
-| RAG-01 | F-14 真实 Nginx/浏览器知识库与文档管理；F-16 历史 SHA 的浏览器 E2E | 精确最终候选的完整浏览器回归 |
-| RAG-02 | F-14/F-15 格式、UTF-8、大小、控制字符和请求边界局部测试 | 最终候选完整安全负例套件 |
-| RAG-03 | F-14–F-16 双账户知识、检索、引用隔离局部证据 | 最终候选双账户全链路复核 |
-| RAG-04 | F-15 固定分块与真实 Embedding；本次 10 文档真实摄取和引用位置 | 最终候选分块/定位完整回归 |
-| RAG-05 | F-15 原子激活、失败清理、版本完整性历史证据 | 精确最终候选复核 |
-| RAG-06 | F-15 更新删除/撤权竞争；F-16 删除取消活动 RAG Run | 最终候选并发竞争全套复核 |
-| RAG-07 | 本次真实 PG17+pgvector、账户授权 Top-5、40 问检索 | 最终候选 ACL 完整回归 |
-| RAG-08 | F-16 Workflow；本次真实本地可回答与无答案链路 | 最终候选历史/引用/拒答全套复核 |
-| RAG-09 | 本次取消、deadline 和 Ollama 中断测试 | 真实 Ollama 实际退出未确认；继续保持 fail-closed 和容量占用 |
-| RAG-10 | F-15 CPU-only、固定 digest、internal 网络；F-16 Grant 合同；本次无凭据 egress 正负例通过 | 后续实验模型隔离及费用合同复核 |
-| RAG-11 | 最终 40 问已一次性执行，自动门禁 FAIL；调用 20、费用 `0.0010212 USD`、UNKNOWN 0 | 失败已保留，未调参、未重跑；后续阶段由维护者决策 |
-| RAG-12 | F-14/F-15 历史备份恢复；本轮实际 V8 备份恢复和历史隔离 PASS | 精确最终候选复核、完整制品和制品身份 |
+| RAG-01 | PASS | 精确候选 Nginx/浏览器知识管理与引用 RAG `2/2`；前端测试/构建 PASS |
+| RAG-02 | PASS | 精确候选格式、UTF-8、控制字符、大小、请求体及安全负例 PASS |
+| RAG-03 | PASS | 双账户数据库/HTTP 隔离、跨账户 RAG 绑定拒绝 PASS |
+| RAG-04 | PASS | Chunk、真实 Ollama `5` Chunk、pgvector 行及 V2 证据身份一致 |
+| RAG-05 | PASS | 失败替换保留活动版本、注入激活失败 `FAILED`、重试和启动恢复 PASS |
+| RAG-06 | PASS | 更新/删除、删除竞争、撤权、Grant 撤销及删除活动 RAG Run PASS |
+| RAG-07 | PASS | 真实 PostgreSQL 17/pgvector、ACL、Top-5 身份及冻结检索证据 PASS |
+| RAG-08 | PASS | 引用/历史/程序拒答/模型拒答、跨账户、取消、deadline、浏览器 RAG 路径 PASS |
+| RAG-09 | UNCONFIRMED | 在途推理取消未观察到 slot release/idle；重启后恢复，不能用客户端取消冒充实际退出 |
+| RAG-10 | PASS | CPU-only 固定模型、internal 网络、精确 HEAD egress 正负例、Grant/预算/UNKNOWN/无重试 PASS；无云调用 |
+| RAG-11 | BLOCKED_HUMAN_REVIEW | 原始 V2 Run2 仍为自动 `FAIL`；Scorer V2 离线 `32/32` 不覆盖历史；`q28` 和人工复核待批 |
+| RAG-12 | BLOCKED | 迁移、真实备份恢复和历史隔离 PASS；Fake 浏览器完整套件 `8/9`，Composer 时序竞争待修，正式制品/版本审查未完成 |
 
-RAG-01–RAG-12 均不因本记录获得版本级 PASS；固定 40 问的阶段回放也不构成 RAG-11
-最终样本外证据。专项 Live、适用历史回归、实际备份恢复、正式制品、独立只读审查及
-发布审批仍属于 F-17 后续阶段。
+RAG-01–08 与 RAG-10 在精确候选上的分项证据可闭合，但整体 F-17 仍为
+`IN_PROGRESS`，RAG-01–12 不构成版本级 PASS。RAG-09、RAG-11 和 RAG-12 是剩余阻断；
+人工事实/安全审批、浏览器回归收口、独立只读审查及正式发布审批不得由本记录替代。
