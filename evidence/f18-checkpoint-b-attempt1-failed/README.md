@@ -5,7 +5,9 @@
 现存失败/清理日志的版本化摘录见 [excerpts](excerpts.md)。
 
 - 运行基线：`14be12c9b997956a373d72860dae96b521a8172a`
-- 失败阶段：PostgreSQL 启动；测试容器未启动，未发生 `/api/tags` 或 `/api/embed` 请求。
+- 失败阶段：PostgreSQL 启动；测试容器未启动，应用侧模型请求为 0（应用 `/api/tags` 0、
+  `/api/embed` 0）。Ollama 健康/运维流量与应用请求分开，不能把 0 应用请求扩大解释为
+  服务端从未收到任何健康检查或运维流量。
 - 根因：新建 PostgreSQL 数据卷上 `cap_drop: ALL` 阻止入口脚本执行
   `chmod/chown`，容器退出码 1。
 - 修复：`compose.f18-b.yaml` 仅恢复 PostgreSQL 初始化与降权所需的

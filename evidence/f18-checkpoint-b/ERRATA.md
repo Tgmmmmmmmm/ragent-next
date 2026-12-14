@@ -4,6 +4,9 @@
 [environment-report.json](environment-report.json) 的原始内容；原始结果仍绑定运行代码
 `f35d18e13d6ee2214e06989a9ecc32f96e044a6c`。
 
+历史 B 的综合状态更正为 **`REAL_LOCAL_COMPLETED_WITH_ERRATA`**；独立 Ollama 服务端
+对账保持 **`NOT_VERIFIED`**，未因工具改进而追溯转为已验证。
+
 ## 1. 采样间隔与截止延迟
 
 历史环境报告中的 `resourceSampling.intervalsSeconds = 2` 是 **sleepSeconds 休眠参数**，
@@ -20,7 +23,9 @@
 采样完成后作出停止决定，停止延迟至少包含实际采样周期和查询开销。历史 runner 的 pagefile
 规则是“3 个连续样本”，不是单调时钟持续时间；不能把它解释为固定秒数的持续超限。后继
 runner 分开记录 `sleepSeconds`、单调时钟实际采样周期与 pagefile 超限持续时间，并以
-15 秒单调持续时间作为 pagefile 持续超限规则；该规则未回溯应用于历史运行。
+15 秒单调持续时间作为 pagefile 持续超限规则；同时记录上一采样单调时间，间隔超过
+12 秒或采样失败以 `MONITORING_GAP_EXCEEDED` 停止，不累计未观测时间，最终样本进入
+同一状态机。该规则未回溯应用于历史运行。
 
 ## 2. 调用对账口径
 
@@ -46,6 +51,10 @@ digest 字符串，因此独立服务端身份记录为 **`NOT_RECORDED`**。
 ## 3. 测试镜像清理措辞
 
 此前交接将“运行结束清理”概括为包含本地测试镜像，表述不准确：原始 runner 只自动清理
-本次容器、网络和卷；测试镜像是在证据生成后另行手工删除的，`environment-report.json`
-只记录构建镜像 ID，不证明该删除动作。后继交接应把 runner 自动清理与证据生成后的手工
-清理分开记录。
+本次容器、网络和卷；`environment-report.json` 只记录构建镜像 ID。证据生成后的手工
+镜像删除没有版本化记录，因此其状态标为 **`NOT_RECORDED`**，不能由本仓库证据倒推为
+已完成清理。后继交接应把 runner 自动清理与证据生成后的手工动作分开记录。
+
+后继 runner 将 `compose ps`/日志/模型清单采集分别捕获异常，无论采集是否失败都独立尝试
+`compose down` 与预建卷删除；internal、无宿主端口/GPU/Live secret 同时作为启动准入门禁
+和运行中失败条件。

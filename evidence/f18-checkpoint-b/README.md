@@ -1,6 +1,8 @@
 # F-18 Checkpoint B — Real Local Dense & Evaluation
 
-状态：`REAL_LOCAL_COMPLETED`；F-18 仍为 `IN_PROGRESS`，不提前关闭。
+原始执行状态：`REAL_LOCAL_COMPLETED`；结合勘误的历史 B 状态为
+`REAL_LOCAL_COMPLETED_WITH_ERRATA`，独立服务端对账仍 `NOT_VERIFIED`；F-18 仍为
+`IN_PROGRESS`，不提前关闭。
 采样、服务端对账与镜像清理措辞的后续勘误见 [ERRATA](ERRATA.md)；原始 JSON 不改。
 
 - Issue：#45
