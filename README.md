@@ -3,8 +3,7 @@
 本地优先的 Chat、知识工程（RAG）与 Agent 平台，同时作为 AI 辅助软件研发的研究项目。
 以 [nageoffer/ragent](https://github.com/nageoffer/ragent) 为主要业务与架构参考，在独立代码库中渐进重构与重新实现，不追求逐功能兼容。产品范围和取舍见 [PRODUCT](docs/PRODUCT.md)。
 
-**当前状态：v0.0.1、v0.0.2、v0.1.0 与 v0.2.0 已发布；F-01–F-16 DONE，
-F-17 CANDIDATE READY（未 Release）。**
+**当前状态：v0.0.1、v0.0.2、v0.1.0、v0.2.0 与 v0.3.0 已发布；F-01–F-17 DONE。**
 v0.0.1 以 `v0.0.1` Tag 和 GitHub Release 发布。F-04 增加服务端内存多轮会话、
 成功历史、最小 Run、幂等、TTL、有界执行和新会话 UI；仍仅允许本地合成数据，不调用
 真实模型或外部服务。F-05 增加独立 Cancel、Stop/Stopping、唯一终态竞争和实际
@@ -28,9 +27,9 @@ F-11 已通过 PR #29 合并到 main `b5ce4fdc79df6910a00c9e974a8140db858f1421`�
 `dd85adbd0adddb3f307f1bf4dc9dc3a60611f4f3` 正式发布：PR #33 已合并，REL-01–12 PASS，
 发布后 CI `48923769004` 5/5 PASS，独立复审无阻断；发布未部署。专项 Live Grant 已撤销、
 Key 已删除、Live 出站已关闭，供应商实际账单保持 `UNCONFIRMED`。v0.3.0 Basic RAG
-第六轮设计 Rev.1 已获维护者批准（`ROUND_6_DESIGN_APPROVED`）：F-14–F-16 已合并 DONE，
-pgvector 与 Ollama 已完成实际准入；F-17D 候选矩阵 RAG-01–12 已闭合，等待聚焦 PR、
-完整 CI、合并与发布审批。
+第六轮设计 Rev.1 已获维护者批准（`ROUND_6_DESIGN_APPROVED`）：F-14–F-17 已合并 DONE，
+RAG-01–12 候选验收闭合；PR #42 已合并，完整 CI 6/6 PASS，`v0.3.0` Tag 和 GitHub
+Release 已发布，未部署。
 详见 [ROADMAP](docs/ROADMAP.md)、[CHAT](docs/design/CHAT.md) 与
 [RAG](docs/design/RAG.md)。
 
@@ -87,13 +86,10 @@ PASS，发布后 CI `48923769004` 5/5 PASS，独立复审无阻断；发布制�
 提供（交接记录中的镜像/制品 digest 仅为截断标识，完整值以发布资产为准）。发布不等于
 部署；专项 Live Grant 已撤销，默认模式恢复为 Fake。
 
-v0.3.0 Basic RAG 第六轮设计 Rev.1 已获维护者批准：已同步产品范围、D1–D10、RAG-01–12
-验收、最小技术准入、候选参数与 F-14–F-17。pgvector 与 Ollama 已完成 F-14/F-15
-实际准入；F-15 已合并到 main `4c96f62ca457fb776d5d95148808dc426ee8160b`，F-16
-已通过 PR #39 合并并 DONE；F-17 已从 `origin/main`
-`0c241b439281da7baebd38a2d05d4477733e2fd7` 启动，Issue #41 当前为候选交付。
-F-17D 的 RAG-01–12 候选证据已闭合，发布仍待 PR、CI 和维护者审批，合同见
-[RAG](docs/design/RAG.md)。
+v0.3.0 Basic RAG 第六轮设计 Rev.1 已获维护者批准：产品范围、D1–D10、RAG-01–12
+验收、最小技术准入和 F-14–F-17 已收口。pgvector 与 Ollama 已完成 F-14/F-15
+实际准入；F-16 已通过 PR #39 合并；F-17D 通过 PR #42 合并并发布。精确证据见
+[F-17 EVIDENCE](docs/F-17-EVIDENCE.md)，合同见 [RAG](docs/design/RAG.md)。
 
 main `546a2b983936c0dcc1bb73f4a168412a5a605c21` 已包含 F-14 Knowledge Foundation
 （PR #35）；源分支 `feat/f14-knowledge-foundation` 保留用于回退。RAG-01–03 已随
@@ -644,8 +640,8 @@ commit/tree、app image ID 和 Nginx image ID。Tag/Release 必须由维护者�
   `48923769004` 5/5 PASS）；Tag/Release `v0.2.0` 指向 main
   `dd85adbd0adddb3f307f1bf4dc9dc3a60611f4f3`，未部署。
 - v0.3.0 Basic RAG 第六轮设计 Rev.1 已批准：F-14/F-15 已实际准入并合并，F-16
-  已完成并合并，F-17D 候选 RAG-01–12 已闭合（Issue #41）；Release 仍待 PR、CI
-  和维护者审批。
+  已完成并合并，F-17D 通过 PR #42 合并；RAG-01–12 候选验收闭合，`v0.3.0`
+  Tag/Release 已发布且未部署。
   合同见
   [RAG](docs/design/RAG.md)。
 
@@ -655,11 +651,11 @@ commit/tree、app image ID 和 Nginx image ID。Tag/Release 必须由维护者�
 | [ROADMAP](docs/ROADMAP.md) | 版本交付、技术引入时机和验收 |
 | [ARCHITECTURE](docs/ARCHITECTURE.md) | 架构、技术取舍与已批准演进合同 |
 | [CHAT](docs/design/CHAT.md) | Chat 行为、安全与验收（v0.1.0 已发布；v0.2.0 已发布，REL-01–12 PASS） |
-| [RAG](docs/design/RAG.md) | v0.3.0 Basic RAG 合同、验收与准入（F-14–F-16 DONE；F-17 CANDIDATE READY） |
+| [RAG](docs/design/RAG.md) | v0.3.0 Basic RAG 合同、验收与准入（F-14–F-17 DONE / RELEASED） |
 | [F-07 ADMISSION](docs/F-07-ADMISSION.md) | 框架选型决定、依赖和回归证据 |
 | [F-09 RELEASE](docs/F-09-RELEASE.md) | v0.1.0 发布身份、Live 验收和账单限制 |
 | [F-14 ADMISSION](docs/F-14-ADMISSION.md) | pgvector 镜像身份、V5→V6 迁移与备份恢复准入证据 |
 | [F-15 ADMISSION](docs/F-15-ADMISSION.md) | Ollama 固定 Embedding、V7 摄取检索与备份恢复准入证据 |
-| [F-17 EVIDENCE](docs/F-17-EVIDENCE.md) | F-17D 候选验收、固定 Eval、人工决定与 RAG-01–12 矩阵 |
+| [F-17 EVIDENCE](docs/F-17-EVIDENCE.md) | v0.3.0 发布验收、固定 Eval、人工决定与 RAG-01–12 矩阵 |
 | [DEVELOPMENT](docs/DEVELOPMENT.md) | 协作、授权、Git、测试及交付规则 |
 | [AGENTS](AGENTS.md) | Codex 常驻规则及文档导航 |

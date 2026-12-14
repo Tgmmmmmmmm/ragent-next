@@ -53,9 +53,8 @@ v0.3.0 Basic RAG 第六轮最终设计审批稿 Rev.1 已获维护者整体批�
 `4c96f62ca457fb776d5d95148808dc426ee8160b` 并完成实际准入
 （见 [F-15-ADMISSION](F-15-ADMISSION.md)）。F-16 已通过 PR #39 squash merge 到 main
 `041e8584f237e4e80b5b8995a27efa1d161b21f2`，源分支保留供回退；F-17 已通过 Issue #41
-从 main `0c241b439281da7baebd38a2d05d4477733e2fd7` 启动，当前
-`CANDIDATE READY / NOT_RELEASED`。实际任务状态以 Issue/PR 为准。详细合同见
-[RAG](design/RAG.md)。
+完成，PR #42 已合并，`v0.3.0` Tag 和 GitHub Release 已发布。实际任务状态以 Issue/PR
+和发布资产为准。详细合同见 [RAG](design/RAG.md)。
 
 | ID | 状态 / 前置 | 任务与退出条件 |
 |---|---|---|
@@ -75,7 +74,7 @@ v0.3.0 Basic RAG 第六轮最终设计审批稿 Rev.1 已获维护者整体批�
 | F-14 | DONE | Knowledge Foundation：pgvector 准入、Knowledge 数据模型、知识库、文件上传/原文查看及权限隔离；PR #35 已合并到 main `546a2b983936c0dcc1bb73f4a168412a5a605c21`，源分支保留供回退。 |
 | F-15 | DONE | Ingestion & Retrieval：PR #37 已合并到 main `4c96f62ca457fb776d5d95148808dc426ee8160b`；Ollama 准入、分块、Embedding、原子激活、更新删除、授权检索与恢复完成，源分支 `f-15/ingestion-retrieval` 保留。 |
 | F-16 | DONE | Grounded RAG Chat：Issue #38 已关闭；PR #39 已合并到 main `041e8584f237e4e80b5b8995a27efa1d161b21f2`。RAG 会话、固定 Workflow、引用格式与拒答、执行生命周期、产品授权、账户切换隔离、前端体验和独立增量审查完成；语义回答正确率留给 F-17/RAG-11；源分支 `f-16/grounded-rag-chat` 保留供回退。 |
-| F-17 | CANDIDATE READY / NOT_RELEASED | Basic RAG Release：Issue #41；F-17D 候选 RAG-01–12 已闭合。RAG-09 clean-SHA 退出恢复、RAG-12 备份/浏览器 `9/9`、RAG-10 egress 均有精确证据；RAG-11 保留原始 Run2 `FAIL` 与 V1/V2，并由独立维护者决定批准人工候选关闭。尚待聚焦 PR、完整 CI、合并与发布审批。 |
+| F-17 | DONE / v0.3.0 RELEASED | Basic RAG Release：Issue #41；PR #42 squash merge 到 main `3930857bcae2bd3ab406df23a4cc4e2376f78c7e`，完整 CI `49212020892` 6/6 PASS。F-17D RAG-01–12 候选验收闭合；RAG-09 clean-SHA 退出恢复、RAG-12 备份/浏览器 `9/9`、RAG-10 egress 均有精确证据；RAG-11 保留原始 Run2 `FAIL` 与 V1/V2，并由独立维护者决定批准人工候选关闭。`v0.3.0` 已发布，未部署。 |
 
 F-14–F-17 与 RAG-01–12 的状态随 Issue/PR 与验收证据更新；上表为最近一次文档同步时的
 实际状态，不构成实施或操作授权。

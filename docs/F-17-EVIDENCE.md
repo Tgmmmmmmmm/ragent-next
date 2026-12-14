@@ -1,8 +1,8 @@
 # F-17 Basic RAG Release — 本地链路与检索质量证据
 
-状态：`F17D_CANDIDATE_READY / RAG_01_12_CANDIDATE_PASS /
+状态：`F17D_DONE / RAG_01_12_CANDIDATE_PASS / V0_3_0_RELEASED / NOT_DEPLOYED /
 FINAL_EVAL_V1_AUTOMATED_FAIL / FINAL_EVAL_V2_RUN1_ABORTED /
-FINAL_EVAL_V2_RUN2_AUTOMATED_FAIL / NOT_RELEASED`。本记录绑定
+FINAL_EVAL_V2_RUN2_AUTOMATED_FAIL`。本记录绑定
 F-17 正式算法候选
 `66bb82f70a8e5a6dd7e13a105ec5b27450c046ac`、tree
 `8ea3e7720ba9a711d3742e13d4479bbf2f8a931f`，构成候选验收证据，不构成合并、发布或
@@ -452,5 +452,5 @@ All-Evidence@5 Gate 前 `32/32`、Gate 后 `32/32`，MRR@5 `1.000000`，回答�
 | RAG-12 | PASS | 迁移、真实备份恢复、历史隔离及一次性数据库浏览器完整套件 `9/9` PASS；产品制品身份不变，发布审批独立 |
 
 F-17D 候选矩阵 RAG-01–12 已闭合，其中 RAG-11 为人工核定通过而非改写自动得分。
-F-17 任务在 PR、完整 CI、合并和发布审批完成前仍保持 `IN_PROGRESS`；当前不构成
-Release、部署或生产可用授权。
+PR #42 已合并到 main，完整 CI `49212020892` 为 6/6 PASS；`v0.3.0` Tag/Release
+已发布且未部署。发布不构成生产部署或后续 Agent 能力的授权。

@@ -7,8 +7,8 @@ v0.3.0 Basic RAG 的权威合同，记录已批准的产品范围、D1–D10、R
 证据为准。pgvector 与 Ollama 已分别完成 F-14/F-15 实际准入并合并（见
 [F-14-ADMISSION](../F-14-ADMISSION.md)、[F-15-ADMISSION](../F-15-ADMISSION.md)）。
 F-16 已通过 PR #39 合并并 DONE；F-17 已从 main
-`0c241b439281da7baebd38a2d05d4477733e2fd7` 启动，Issue #41 当前
-`CANDIDATE READY / NOT_RELEASED`，F-17D 候选 RAG-01–12 已按精确证据闭合。F-17
+`0c241b439281da7baebd38a2d05d4477733e2fd7` 启动，Issue #41 已由 PR #42 合并完成，
+F-17D 候选 RAG-01–12 已按精确证据闭合并随 `v0.3.0` 发布。F-17
 本地链路、固定 Eval、人工决定与候选矩阵见
 [F-17 EVIDENCE](../F-17-EVIDENCE.md)。
 D10 中 F-14/F-15 已实施值是当前运行硬上限（与 [ROADMAP](../ROADMAP.md) 一致），不是
@@ -280,7 +280,7 @@ Radeon R5 M330 2 GB / Intel HD 520、Windows 10 Pro 22H2 x64、无 NVIDIA/CUDA�
   生命周期、产品授权及前端体验已通过 PR #39 合并；先 Fake/Stub 完整证据问答，再补齐
   适用执行及授权合同，在单独授权下验证真实生成；交付完整证据问答。语义回答正确率属于
   F-17/RAG-11，不由 F-16 代替验收。
-- F-17 Basic RAG Release：`CANDIDATE READY / NOT_RELEASED`（Issue #41）。完整 RAG-01–12、固定 Eval、
+- F-17 Basic RAG Release：`DONE / v0.3.0 RELEASED / NOT_DEPLOYED`（Issue #41）。完整 RAG-01–12、固定 Eval、
   适用历史回归、实际备份恢复、专项 Live、独立审查、精确候选及正式制品。达到已批准
   版本验收即停止扩展，非阻断优化延后，不机械增加重复验收轮次。本地链路、V8 备份恢复
   和与观察/校准集隔离的最终 40 问已执行一次且自动门禁 FAIL，失败和负结果保留且不
@@ -290,7 +290,7 @@ Radeon R5 M330 2 GB / Intel HD 520、Windows 10 Pro 22H2 x64、无 NVIDIA/CUDA�
   已通过 clean-SHA 真实超时封闭、旧 Ollama 实际退出及受控重启恢复；RAG-12 已通过
   重建 fresh-database 浏览器 `9/9` 与既有备份恢复证据。RAG-11 由维护者独立决定
   批准，原始 Run2 `FAIL`、Scorer V1/V2 和待签 sidecar 全部保留。F-17D 候选
-  RAG-01–12 已闭合，但 PR/CI/合并与发布审批未完成前仍不得宣称 Release PASS。
+  RAG-01–12 已闭合；PR #42 合并和完整 CI 完成后随 `v0.3.0` 发布，未部署。
 
 每个实施任务一个 Issue、一个任务分支、一个聚焦 PR，按风险独立审查；普通问题由 Codex
 实施/审查闭环。局部测试优先、候选完整适用门禁。技术准入嵌入实际任务，不额外建设平台。
