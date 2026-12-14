@@ -387,8 +387,12 @@ finally {
     }
 }
 
+if ($null -eq $failure -and $cleanup -notin @('PASS', 'NOT_CREATED')) {
+    $failure = "Cleanup did not complete: $cleanup"
+}
 $completed = ($null -eq $failure) -and ($null -eq $stopReason) -and
-    ($testExitCode -eq 0) -and (Test-Path -LiteralPath (Join-Path $evidence 'local-embedding-report.json'))
+    ($testExitCode -eq 0) -and ($cleanup -eq 'PASS') -and
+    (Test-Path -LiteralPath (Join-Path $evidence 'local-embedding-report.json'))
 $environment = [ordered]@{
     schemaVersion = 1
     study = 'F-18 checkpoint B environment'
