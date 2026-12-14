@@ -178,7 +178,7 @@ try {
     $appImage = (& docker inspect $appId --format '{{.Config.Image}}').Trim()
     $result.appImage = $appImage
     $result.appImageId = (& docker image inspect $appImage --format '{{.Id}}').Trim()
-    $tags = & docker exec -T $appId curl --silent --show-error --max-time 10 `
+    $tags = & docker exec $appId curl --silent --show-error --max-time 10 `
         http://ollama:11434/api/tags | ConvertFrom-Json
     $runtimeModel = @($tags.models | Where-Object {
             $_.name -eq $Model -or $_.model -eq $Model
