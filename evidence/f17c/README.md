@@ -68,7 +68,7 @@ Dataset hashes remain:
 - original Run 2 report:
   `91e24ccad10bd838de62e285b6467f9dfbf93ef457f38859c9c0e762a415d17c`.
 
-## RAG-09 controlled recovery
+## RAG-09 controlled recovery (provisional)
 
 The real CPU-only Ollama experiment at candidate `ba6ed114` entered the
 uncertain state after a `1.2139 s` timeout (`HTTP 503`). A second request was
@@ -77,6 +77,9 @@ rejected after `80.0483 ms`; the Ollama `/api/embed` request count remained
 normally stopped and confirmed `exited`, `ExitCode=0`, `OOMKilled=false`.
 After restarting Ollama and the app, a synthetic search returned `HTTP 200` in
 `1.0131 s`. Capacity was never released while transport exit was uncertain.
+This working-tree observation is retained as provisional evidence only. A
+clean-commit rerun must bind the verification script, runtime model digest, app
+image, and successful cleanup before RAG-09 can become `PASS`.
 
 ## RAG-01-RAG-12 matrix
 
@@ -90,11 +93,12 @@ After restarting Ollama and the app, a synthetic search returned `HTTP 200` in
 | RAG-06 | `PASS` | Update/delete, deletion race, account disable, grant revocation, and deletion of active RAG runs passed at the exact candidate. |
 | RAG-07 | `PASS` | Real PostgreSQL 17/pgvector operator test, ownership/ACL filters, Top-5 evidence identity, and frozen retrieval metrics passed. |
 | RAG-08 | `PASS` | Grounded answer/citation/history, empty-evidence program refusal, cross-account rejection, query length, SSE/Stop, deadline, and browser Fake RAG paths passed. |
-| RAG-09 | `PASS` | Real timeout stayed fail-closed: second request rejected with no new Ollama embed dispatch; old Ollama process exited normally (`0`, no OOM); app/Ollama restart restored search. |
+| RAG-09 | `EVIDENCE_REBIND_REQUIRED` | Observed behavior is fail-closed, but the provisional run must be repeated from a clean commit with script, model, app-image, and cleanup provenance. |
 | RAG-10 | `PASS` | CPU-only fixed Ollama identity, internal network, exact-HEAD egress positive/negative checks, Grant/budget bounds, UNKNOWN retention, and no-retry evidence passed. No cloud call was made. |
 | RAG-11 | `BLOCKED_AUTOMATED_FAIL_HUMAN_REVIEW` | Original V2 Run 2 automated gate remains `FAIL`; offline Scorer V2 is `32/32` with zero model calls, but `q28` and all 40 fact reviews plus 3 safety reviews remain pending. |
 | RAG-12 | `PASS` | Real migration, `pg_dump/pg_restore`, restore integrity, historical isolation, and the rebuilt fresh-database browser suite `9/9` passed; product artifact identity is unchanged and release approval remains separate. |
 
 Overall F-17 status remains `IN_PROGRESS`; RAG-01-RAG-12 is not a version-level
-`PASS` because RAG-11 still retains the original automated `FAIL` and awaits
-maintainer-confirmed human fact/safety review.
+`PASS` because RAG-09 evidence is being rebound and RAG-11 still retains the
+original automated `FAIL` and awaits maintainer-confirmed human fact/safety
+review.

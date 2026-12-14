@@ -420,11 +420,12 @@ All-Evidence@5 Gate 前 `32/32`、Gate 后 `32/32`，MRR@5 `1.000000`，回答�
 | RAG-06 | PASS | 更新/删除、删除竞争、撤权、Grant 撤销及删除活动 RAG Run PASS |
 | RAG-07 | PASS | 真实 PostgreSQL 17/pgvector、ACL、Top-5 身份及冻结检索证据 PASS |
 | RAG-08 | PASS | 引用/历史/程序拒答/模型拒答、跨账户、取消、deadline、浏览器 RAG 路径 PASS |
-| RAG-09 | PASS | 真实超时保持 Gate 封闭、无后续派发；旧 Ollama 确认正常退出后受控重启恢复 |
+| RAG-09 | EVIDENCE_REBIND_REQUIRED | 行为已观察为封闭/退出/恢复，但 provisional run 需从 clean commit 重跑并绑定脚本、模型、app 镜像及清理结果 |
 | RAG-10 | PASS | CPU-only 固定模型、internal 网络、精确 HEAD egress 正负例、Grant/预算/UNKNOWN/无重试 PASS；无云调用 |
 | RAG-11 | BLOCKED_AUTOMATED_FAIL_HUMAN_REVIEW | 原始 V2 Run2 仍为自动 `FAIL`；Scorer V2 离线 `32/32` 不覆盖历史；`q28`、40 题事实和 3 个安全用例人工复核待批 |
 | RAG-12 | PASS | 迁移、真实备份恢复、历史隔离及一次性数据库浏览器完整套件 `9/9` PASS；产品制品身份不变，发布审批独立 |
 
-RAG-01–10 与 RAG-12 在精确候选上的分项证据可闭合，但整体 F-17 仍为
-`IN_PROGRESS`，RAG-01–12 不构成版本级 PASS。RAG-11 仍受原始自动 FAIL 和人工事实/
-安全审批阻断；人工批准、独立只读审查及正式发布审批不得由本记录替代。
+RAG-01–08、RAG-10 与 RAG-12 在精确候选上的分项证据可闭合，但整体 F-17 仍为
+`IN_PROGRESS`，RAG-01–12 不构成版本级 PASS。RAG-09 正在完成 clean-SHA 证据重绑；
+RAG-11 仍受原始自动 FAIL 和人工事实/安全审批阻断。人工批准、独立只读审查及正式
+发布审批不得由本记录替代。

@@ -2,7 +2,8 @@ param(
     [string]$ProjectName = 'ragent-f17c-rag09',
     [string]$EvidencePath = 'evidence/f17c/rag09-recovery.json',
     [string]$OllamaVolume = 'ragent-f17-eval_ollama-data',
-    [string]$Model = 'qwen3-embedding:0.6b'
+    [string]$Model = 'qwen3-embedding:0.6b',
+    [string]$ExpectedModelDigest = 'ac6da0dfba84a81fdbfbaf330198c33cd77c4cdfc53e8bc50eb581914a15621d'
 )
 
 $ErrorActionPreference = 'Stop'
@@ -12,6 +13,9 @@ $root = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $evidence = [IO.Path]::GetFullPath((Join-Path $root $EvidencePath))
 if (Test-Path -LiteralPath $evidence) {
     throw "RAG-09 evidence already exists: $evidence"
+}
+if ((& git -C $root status --porcelain)) {
+    throw 'RAG-09 verification requires a clean checkout'
 }
 $temporaryRoot = Join-Path ([IO.Path]::GetTempPath()) "ragent-rag09-$([Guid]::NewGuid().ToString('N'))"
 $temporaryRoot = [IO.Path]::GetFullPath($temporaryRoot)
@@ -143,13 +147,17 @@ function Count-EmbedRequests {
     return @($lines | Where-Object { $_ -match 'POST\s+"/api/embed"' }).Count
 }
 
+$scriptSha256 = (Get-FileHash -Algorithm SHA256 -LiteralPath $PSCommandPath).Hash.ToLowerInvariant()
 $result = [ordered]@{
     status = 'FAIL'
     sourceSha = (& git -C $root rev-parse HEAD).Trim()
     sourceTree = (& git -C $root rev-parse 'HEAD^{tree}').Trim()
+    checkoutClean = $true
+    scriptSha256 = $scriptSha256
     projectName = $ProjectName
     ollamaVolume = $OllamaVolume
     model = $Model
+    expectedModelDigest = $ExpectedModelDigest
 }
 
 $baseUri = 'http://127.0.0.1:8080'
@@ -166,6 +174,22 @@ try {
     }
     $result.ollamaContainerId = $ollamaId
     $result.ollamaImage = (& docker inspect $ollamaId --format '{{.Config.Image}}').Trim()
+    $appId = (Invoke-Compose ps -q app).Trim()
+    $appImage = (& docker inspect $appId --format '{{.Config.Image}}').Trim()
+    $result.appImage = $appImage
+    $result.appImageId = (& docker image inspect $appImage --format '{{.Id}}').Trim()
+    $tags = & docker exec -T $appId curl --silent --show-error --max-time 10 `
+        http://ollama:11434/api/tags | ConvertFrom-Json
+    $runtimeModel = @($tags.models | Where-Object {
+            $_.name -eq $Model -or $_.model -eq $Model
+        })
+    if ($runtimeModel.Count -ne 1) {
+        throw 'Runtime Ollama model identity was unavailable'
+    }
+    $result.modelDigest = $runtimeModel[0].digest
+    if (($result.modelDigest -replace '^sha256:', '') -ne $ExpectedModelDigest) {
+        throw 'Runtime Ollama model digest did not match'
+    }
 
     $auth = Login-And-OpenBase $baseUri
     $created = Invoke-JsonRequest -Uri "$baseUri/api/knowledge-bases" -Method Post `
@@ -264,19 +288,51 @@ try {
         'The Gate remained closed and rejected a second request before Ollama dispatch.'
         'Capacity was restored only after the old Ollama process exited and both Ollama and app were restarted.'
     ) -join ' '
-    $result.status = 'PASS'
+    $result.verificationChecks = 'PASS'
 }
 catch {
-    $result.error = $_.Exception.Message
-    throw
+    $failure = $_
+    $result.error = $failure.Exception.Message
 }
 finally {
+    $cleanupFailure = $null
+    try {
+        & docker @compose --profile ollama down
+        if ($LASTEXITCODE -ne 0) {
+            throw "docker compose down failed with exit code $LASTEXITCODE"
+        }
+        $result.cleanup = 'PASS'
+    }
+    catch {
+        $cleanupFailure = $_
+        $result.cleanup = 'FAIL'
+        $result.cleanupError = $cleanupFailure.Exception.Message
+    }
+    if (Test-Path -LiteralPath $temporaryRoot) {
+        try {
+            Remove-Item -LiteralPath $temporaryRoot -Recurse -Force
+        }
+        catch {
+            $cleanupFailure = $_
+            $result.cleanup = 'FAIL'
+            $result.cleanupError = $cleanupFailure.Exception.Message
+        }
+    }
     $result.completedAt = [DateTimeOffset]::UtcNow.ToString('o')
+    $result.status = if ($null -eq $failure -and $null -eq $cleanupFailure -and
+            $result.verificationChecks -eq 'PASS' -and $result.cleanup -eq 'PASS') {
+        'PASS'
+    }
+    else {
+        'FAIL'
+    }
     $evidenceDirectory = Split-Path -Parent $evidence
     New-Item -ItemType Directory -Path $evidenceDirectory -Force | Out-Null
     $result | ConvertTo-Json -Depth 10 | Set-Content -Encoding utf8 -LiteralPath $evidence
-    & docker @compose --profile ollama down
-    if (Test-Path -LiteralPath $temporaryRoot) {
-        Remove-Item -LiteralPath $temporaryRoot -Recurse -Force
-    }
+}
+if ($null -ne $failure) {
+    throw $failure
+}
+if ($null -ne $cleanupFailure) {
+    throw $cleanupFailure
 }

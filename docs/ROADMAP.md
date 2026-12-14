@@ -74,7 +74,7 @@ v0.3.0 Basic RAG 第六轮最终设计审批稿 Rev.1 已获维护者整体批�
 | F-14 | DONE | Knowledge Foundation：pgvector 准入、Knowledge 数据模型、知识库、文件上传/原文查看及权限隔离；PR #35 已合并到 main `546a2b983936c0dcc1bb73f4a168412a5a605c21`，源分支保留供回退。 |
 | F-15 | DONE | Ingestion & Retrieval：PR #37 已合并到 main `4c96f62ca457fb776d5d95148808dc426ee8160b`；Ollama 准入、分块、Embedding、原子激活、更新删除、授权检索与恢复完成，源分支 `f-15/ingestion-retrieval` 保留。 |
 | F-16 | DONE | Grounded RAG Chat：Issue #38 已关闭；PR #39 已合并到 main `041e8584f237e4e80b5b8995a27efa1d161b21f2`。RAG 会话、固定 Workflow、引用格式与拒答、执行生命周期、产品授权、账户切换隔离、前端体验和独立增量审查完成；语义回答正确率留给 F-17/RAG-11；源分支 `f-16/grounded-rag-chat` 保留供回退。 |
-| F-17 | IN_PROGRESS | Basic RAG Release：Issue #41；精确候选的后端、前端、真实 PG/Ollama、egress、备份恢复、RAG-09 受控退出恢复及浏览器 `9/9` 已留证。原始 V2 Run2 仍为自动 `FAIL`，Scorer V2 为无模型离线复核；当前仅 RAG-11 仍同时受自动 `FAIL` 与人工事实/安全复核阻断。 |
+| F-17 | IN_PROGRESS | Basic RAG Release：Issue #41；精确候选的后端、前端、真实 PG/Ollama、egress、备份恢复及浏览器 `9/9` 已留证。RAG-09 行为已观察通过，正在从 clean commit 重绑证据；原始 V2 Run2 仍为自动 `FAIL`，RAG-11 同时受自动 `FAIL` 与人工事实/安全复核阻断。 |
 
 F-14–F-17 与 RAG-01–12 的状态随 Issue/PR 与验收证据更新；上表为最近一次文档同步时的
 实际状态，不构成实施或操作授权。

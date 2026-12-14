@@ -286,7 +286,7 @@ Radeon R5 M330 2 GB / Intel HD 520、Windows 10 Pro 22H2 x64、无 NVIDIA/CUDA�
   重跑；独立 V2 40 问完成一次 Run 2，原始自动门禁仍为 FAIL，Scorer V2 仅做无模型
   离线复核且保留 `q28` 人工待确认。精确候选 `1dcb177` 的后端、前端、真实
   PG/Ollama、egress 和浏览器回归见 [F-17 EVIDENCE](../F-17-EVIDENCE.md)。RAG-09
-  已通过真实超时封闭、旧 Ollama 实际退出及受控重启恢复；RAG-12 已通过重建
+  的真实行为已观察通过，但 evidence 需从 clean commit 重绑；RAG-12 已通过重建
   fresh-database 浏览器 `9/9` 与既有备份恢复证据。RAG-11 仍待人工事实/安全复核，
   版本级 RAG-01–12 仍不得宣称 PASS。
 

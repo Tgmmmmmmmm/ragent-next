@@ -7,6 +7,8 @@
   "productionCodeDiffFromCurrentCandidate": "EMPTY_BACKEND_AND_FRONTEND_SRC",
   "changedTestOnly": "frontend/e2e/chat.spec.ts",
   "blockerClosureSourceSha": "ba6ed114466a7d3cd9303cab115f4cce55d3dfd4",
+  "browserE2eTestFileSha256": "e3cb4379851f27bd09c2741902e8d436b719449dcb1fd8b99027deddd3229bba",
+  "browserE2eImageManifestList": "sha256:49b3bcf2506c61778d661da07d16edcdd18e0bc5e9ffadf6788a414040a3b97c",
   "imageManifestList": "sha256:ad2ec3371589ddc305c4390ec5d2a3e151020338ae34d9e656db5a7407c53fdc",
   "egressSourceCommitObserved": "1dcb177c488977fa447470f766e1250a9b26f946",
   "run2CandidateSha": "aa6331e30b80f674e3f787ee4617b1171e0c8e8b",
