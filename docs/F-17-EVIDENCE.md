@@ -322,6 +322,11 @@ SHA-256 `8f718dd5...`：
 `evidence/f17-final-v2/F-17-final-v2-run2.scorer-v2-offline.json`；候选 RAG-11 的后续
 维护者决定见下节。
 
+Run2 控制台证据中的两个临时 CSRF token 和合成 Grant 名称已以占位符脱敏，避免通用
+Secret Scanner 将其误判为凭据；原始问题结果、成本、预算和自动 FAIL 未改。Gitleaks
+只对已核验的合成历史 commit `b8d72d1` 做精确提交允许，当前完整历史扫描无泄漏。详见
+`evidence/f17-final-v2/F-17-final-v2-run2.redactions.json`。
+
 ### F-17D RAG-11 维护者候选验收决定（2026-12-14）
 
 维护者按 F-17D 候选交付指令批准关闭 RAG-11。该决定不改写任何原始记录：

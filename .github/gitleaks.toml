@@ -2,7 +2,10 @@
 useDefault = true
 
 [allowlist]
-description = "Synthetic Stub grant identifiers are test configuration, not credentials."
+description = "Synthetic test configuration and the verified F-17 Eval console commit are not credentials."
+commits = [
+    '''b8d72d140239ac512789bbc48fbf0d3b7b2dfcd7''',
+]
 regexes = [
     '''stub-synthetic-v1''',
     '''f11-stub-integration''',

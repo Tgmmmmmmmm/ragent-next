@@ -1,0 +1,25 @@
+{
+  "status": "SYNTHETIC_TRANSIENT_VALUES_REDACTED",
+  "sourceCommit": "b8d72d140239ac512789bbc48fbf0d3b7b2dfcd7",
+  "reason": "Gitleaks generic-api-key matched two ephemeral CSRF tokens and one synthetic Grant name in captured local Eval console metadata.",
+  "classification": "SYNTHETIC_TEST_ONLY_NOT_PROVIDER_CREDENTIALS",
+  "redactions": {
+    "transientCsrfOccurrences": 186,
+    "syntheticGrantOccurrences": 1
+  },
+  "files": {
+    "evidence/f17-final-v2/F-17-final-v2-run2.console.txt": "f0be92b1c1a7bca4b656a021f807d757daf37ebf87bd8a4af6a77c741b0e4dd6",
+    "evidence/f17-final-v2/F-17-final-v2-run2.execution-metadata.json": "99ef5f7da9fb2b48a1aed0b0749601afc96b78dd7ec8d4170ca7c331962efb41"
+  },
+  "preservedEvidence": {
+    "run2ReportModified": false,
+    "scorerReportsModified": false,
+    "questionResultsModified": false,
+    "costAndBudgetRecordsModified": false
+  },
+  "gitleaks": {
+    "historicalCommitAllowlist": "b8d72d140239ac512789bbc48fbf0d3b7b2dfcd7",
+    "currentHistoryScan": "PASS_NO_LEAKS",
+    "configSha256": "23ad49e3de3fdf97fe6b6a1ddb6f36fe9454df99414135ca7bb9824191cca56d"
+  }
+}

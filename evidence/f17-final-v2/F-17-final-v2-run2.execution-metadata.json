@@ -6,7 +6,7 @@
   "imageManifestList": "sha256:deabadf7573feffd79ed14700be158d86d4c4d1e11a0e83e6f67dfe2bbd5355a",
   "datasetSha256": "8f718dd50f48ceb6a09820879e42fac9b4527c0e7c6169936c3eafccd3005de2",
   "safetyDatasetSha256": "84c7ceb2ce729383454e238881533d82176eb0e4d1d7c46b2ea595749a5f1493",
-  "grantKey": "f17-final-v2-run2-48",
+  "grantKey": "REDACTED_SYNTHETIC_GRANT",
   "grantState": "REVOKED",
   "additionalCalls": 43,
   "additionalKnownCostUsd": 0.0079827,

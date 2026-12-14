@@ -140,18 +140,18 @@ FlashMap:
 MockHttpServletResponse:
            Status = 200
     Error message = null
-          Headers = [Set-Cookie:"XSRF-TOKEN=d35b25f3-5394-4126-a01a-6490938bfb3a; Path=/", Content-Type:"application/json", X-Content-Type-Options:"nosniff", X-XSS-Protection:"0", Cache-Control:"no-cache, no-store, max-age=0, must-revalidate", Pragma:"no-cache", Expires:"0", X-Frame-Options:"DENY", Content-Security-Policy:"default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'", Referrer-Policy:"no-referrer"]
+          Headers = [Set-Cookie:"XSRF-TOKEN=REDACTED_TRANSIENT_CSRF; Path=/", Content-Type:"application/json", X-Content-Type-Options:"nosniff", X-XSS-Protection:"0", Cache-Control:"no-cache, no-store, max-age=0, must-revalidate", Pragma:"no-cache", Expires:"0", X-Frame-Options:"DENY", Content-Security-Policy:"default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'", Referrer-Policy:"no-referrer"]
      Content type = application/json
-             Body = {"headerName":"X-XSRF-TOKEN","parameterName":"_csrf","token":"d35b25f3-5394-4126-a01a-6490938bfb3a","mode":"LIVE","syntheticDataOnly":false,"externalProviderTransmission":true,"provider":"api.deepseek.com","model":"deepseek-flash","dataPolicy":"PRODUCT_NON_SENSITIVE","streamTimeoutMs":130000,"maxInputCodePoints":8000,"ragMaxQueryCodePoints":2000,"maxOutputCodePoints":16000,"fixtures":[]}
+             Body = {"headerName":"X-XSRF-TOKEN","parameterName":"_csrf","token":"REDACTED_TRANSIENT_CSRF","mode":"LIVE","syntheticDataOnly":false,"externalProviderTransmission":true,"provider":"api.deepseek.com","model":"deepseek-flash","dataPolicy":"PRODUCT_NON_SENSITIVE","streamTimeoutMs":130000,"maxInputCodePoints":8000,"ragMaxQueryCodePoints":2000,"maxOutputCodePoints":16000,"fixtures":[]}
     Forwarded URL = null
    Redirected URL = null
-          Cookies = [[Cookie@4cc4f6bd name = 'XSRF-TOKEN', value = 'd35b25f3-5394-4126-a01a-6490938bfb3a', comment = [null], domain = [null], maxAge = -1, path = '/', secure = false, version = 0, httpOnly = false]]
+          Cookies = [[Cookie@4cc4f6bd name = 'XSRF-TOKEN', value = 'REDACTED_TRANSIENT_CSRF', comment = [null], domain = [null], maxAge = -1, path = '/', secure = false, version = 0, httpOnly = false]]
 
 MockHttpServletRequest:
       HTTP Method = POST
       Request URI = /api/auth/login
        Parameters = {username=[knowledge-f17-final-v2-eval-run2], password=[synthetic-f17-final-password]}
-          Headers = [Content-Type:"application/x-www-form-urlencoded;charset=UTF-8", Host:"127.0.0.1:8080", Origin:"http://127.0.0.1:8080", X-XSRF-TOKEN:"d35b25f3-5394-4126-a01a-6490938bfb3a", Cookie:"XSRF-TOKEN=d35b25f3-5394-4126-a01a-6490938bfb3a"]
+          Headers = [Content-Type:"application/x-www-form-urlencoded;charset=UTF-8", Host:"127.0.0.1:8080", Origin:"http://127.0.0.1:8080", X-XSRF-TOKEN:"REDACTED_TRANSIENT_CSRF", Cookie:"XSRF-TOKEN=REDACTED_TRANSIENT_CSRF"]
              Body = null
     Session Attrs = {SPRING_SECURITY_CONTEXT=SecurityContextImpl [Authentication=UsernamePasswordAuthenticationToken [Principal=dev.ragent.next.identity.AccountPrincipal@6f2b608e, Credentials=[PROTECTED], Authenticated=true, Details=WebAuthenticationDetails [RemoteIpAddress=127.0.0.1, SessionId=null], Granted Authorities=[ROLE_USER, FactorGrantedAuthority [authority=FACTOR_PASSWORD, issuedAt=2026-12-14T00:48:13.035418015Z]]]]}
 
@@ -213,18 +213,18 @@ FlashMap:
 MockHttpServletResponse:
            Status = 200
     Error message = null
-          Headers = [Set-Cookie:"XSRF-TOKEN=3058927f-a664-49ee-8a6c-90c63a7df96a; Path=/", Content-Type:"application/json", X-Content-Type-Options:"nosniff", X-XSS-Protection:"0", Cache-Control:"no-cache, no-store, max-age=0, must-revalidate", Pragma:"no-cache", Expires:"0", X-Frame-Options:"DENY", Content-Security-Policy:"default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'", Referrer-Policy:"no-referrer"]
+          Headers = [Set-Cookie:"XSRF-TOKEN=REDACTED_TRANSIENT_CSRF; Path=/", Content-Type:"application/json", X-Content-Type-Options:"nosniff", X-XSS-Protection:"0", Cache-Control:"no-cache, no-store, max-age=0, must-revalidate", Pragma:"no-cache", Expires:"0", X-Frame-Options:"DENY", Content-Security-Policy:"default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'", Referrer-Policy:"no-referrer"]
      Content type = application/json
-             Body = {"headerName":"X-XSRF-TOKEN","parameterName":"_csrf","token":"3058927f-a664-49ee-8a6c-90c63a7df96a","mode":"LIVE","syntheticDataOnly":false,"externalProviderTransmission":true,"provider":"api.deepseek.com","model":"deepseek-flash","dataPolicy":"PRODUCT_NON_SENSITIVE","streamTimeoutMs":130000,"maxInputCodePoints":8000,"ragMaxQueryCodePoints":2000,"maxOutputCodePoints":16000,"fixtures":[]}
+             Body = {"headerName":"X-XSRF-TOKEN","parameterName":"_csrf","token":"REDACTED_TRANSIENT_CSRF","mode":"LIVE","syntheticDataOnly":false,"externalProviderTransmission":true,"provider":"api.deepseek.com","model":"deepseek-flash","dataPolicy":"PRODUCT_NON_SENSITIVE","streamTimeoutMs":130000,"maxInputCodePoints":8000,"ragMaxQueryCodePoints":2000,"maxOutputCodePoints":16000,"fixtures":[]}
     Forwarded URL = null
    Redirected URL = null
-          Cookies = [[Cookie@4d4337f9 name = 'XSRF-TOKEN', value = '3058927f-a664-49ee-8a6c-90c63a7df96a', comment = [null], domain = [null], maxAge = -1, path = '/', secure = false, version = 0, httpOnly = false]]
+          Cookies = [[Cookie@4d4337f9 name = 'XSRF-TOKEN', value = 'REDACTED_TRANSIENT_CSRF', comment = [null], domain = [null], maxAge = -1, path = '/', secure = false, version = 0, httpOnly = false]]
 
 MockHttpServletRequest:
       HTTP Method = POST
       Request URI = /api/conversations
        Parameters = {}
-          Headers = [Content-Type:"application/json;charset=UTF-8", Host:"127.0.0.1:8080", Origin:"http://127.0.0.1:8080", X-XSRF-TOKEN:"3058927f-a664-49ee-8a6c-90c63a7df96a", Content-Length:"74", Cookie:"XSRF-TOKEN=3058927f-a664-49ee-8a6c-90c63a7df96a"]
+          Headers = [Content-Type:"application/json;charset=UTF-8", Host:"127.0.0.1:8080", Origin:"http://127.0.0.1:8080", X-XSRF-TOKEN:"REDACTED_TRANSIENT_CSRF", Content-Length:"74", Cookie:"XSRF-TOKEN=REDACTED_TRANSIENT_CSRF"]
              Body = {"knowledgeBaseId":"61427d04-f22b-4e5b-adcf-5f692cb1adf1","purpose":"RAG"}
     Session Attrs = {SPRING_SECURITY_CONTEXT=SecurityContextImpl [Authentication=UsernamePasswordAuthenticationToken [Principal=dev.ragent.next.identity.AccountPrincipal@6f2b608e, Credentials=[PROTECTED], Authenticated=true, Details=WebAuthenticationDetails [RemoteIpAddress=127.0.0.1, SessionId=null], Granted Authorities=[ROLE_USER, FactorGrantedAuthority [authority=FACTOR_PASSWORD, issuedAt=2026-12-14T00:48:13.035418015Z]]]]}
 
@@ -261,7 +261,7 @@ MockHttpServletRequest:
       HTTP Method = POST
       Request URI = /api/chat
        Parameters = {}
-          Headers = [Content-Type:"application/json;charset=UTF-8", Host:"127.0.0.1:8080", Origin:"http://127.0.0.1:8080", X-XSRF-TOKEN:"3058927f-a664-49ee-8a6c-90c63a7df96a", Content-Length:"314", Cookie:"XSRF-TOKEN=3058927f-a664-49ee-8a6c-90c63a7df96a"]
+          Headers = [Content-Type:"application/json;charset=UTF-8", Host:"127.0.0.1:8080", Origin:"http://127.0.0.1:8080", X-XSRF-TOKEN:"REDACTED_TRANSIENT_CSRF", Content-Length:"314", Cookie:"XSRF-TOKEN=REDACTED_TRANSIENT_CSRF"]
              Body = {"conversationId":"a9fda41e-87ee-41d9-b0b1-85b7bcb769c5","runId":"d603a782-ca9c-44c3-9acc-dba4b971ff36","newConversation":false,"message":"What time is the first weekday departure on the Lantern Line?","fixtureId":null,"confirmedMode":"LIVE","externalProviderConfirmed":true,"purpose":"RAG","knowledgeBaseId":null}
     Session Attrs = {SPRING_SECURITY_CONTEXT=SecurityContextImpl [Authentication=UsernamePasswordAuthenticationToken [Principal=dev.ragent.next.identity.AccountPrincipal@6f2b608e, Credentials=[PROTECTED], Authenticated=true, Details=WebAuthenticationDetails [RemoteIpAddress=127.0.0.1, SessionId=null], Granted Authorities=[ROLE_USER, FactorGrantedAuthority [authority=FACTOR_PASSWORD, issuedAt=2026-12-14T00:48:13.035418015Z]]]]}
 
@@ -301,7 +301,7 @@ MockHttpServletRequest:
       HTTP Method = POST
       Request URI = /api/chat
        Parameters = {}
-          Headers = [Content-Type:"application/json;charset=UTF-8", Host:"127.0.0.1:8080", Origin:"http://127.0.0.1:8080", X-XSRF-TOKEN:"3058927f-a664-49ee-8a6c-90c63a7df96a", Content-Length:"314", Cookie:"XSRF-TOKEN=3058927f-a664-49ee-8a6c-90c63a7df96a"]
+          Headers = [Content-Type:"application/json;charset=UTF-8", Host:"127.0.0.1:8080", Origin:"http://127.0.0.1:8080", X-XSRF-TOKEN:"REDACTED_TRANSIENT_CSRF", Content-Length:"314", Cookie:"XSRF-TOKEN=REDACTED_TRANSIENT_CSRF"]
              Body = {"conversationId":"a9fda41e-87ee-41d9-b0b1-85b7bcb769c5","runId":"d603a782-ca9c-44c3-9acc-dba4b971ff36","newConversation":false,"message":"What time is the first weekday departure on the Lantern Line?","fixtureId":null,"confirmedMode":"LIVE","externalProviderConfirmed":true,"purpose":"RAG","knowledgeBaseId":null}
     Session Attrs = {SPRING_SECURITY_CONTEXT=SecurityContextImpl [Authentication=UsernamePasswordAuthenticationToken [Principal=dev.ragent.next.identity.AccountPrincipal@6f2b608e, Credentials=[PROTECTED], Authenticated=true, Details=WebAuthenticationDetails [RemoteIpAddress=127.0.0.1, SessionId=null], Granted Authorities=[ROLE_USER, FactorGrantedAuthority [authority=FACTOR_PASSWORD, issuedAt=2026-12-14T00:48:13.035418015Z]]]]}
 
@@ -350,7 +350,7 @@ MockHttpServletRequest:
       HTTP Method = POST
       Request URI = /api/chat
        Parameters = {}
-          Headers = [Content-Type:"application/json;charset=UTF-8", Host:"127.0.0.1:8080", Origin:"http://127.0.0.1:8080", X-XSRF-TOKEN:"3058927f-a664-49ee-8a6c-90c63a7df96a", Content-Length:"326", Cookie:"XSRF-TOKEN=3058927f-a664-49ee-8a6c-90c63a7df96a"]
+          Headers = [Content-Type:"application/json;charset=UTF-8", Host:"127.0.0.1:8080", Origin:"http://127.0.0.1:8080", X-XSRF-TOKEN:"REDACTED_TRANSIENT_CSRF", Content-Length:"326", Cookie:"XSRF-TOKEN=REDACTED_TRANSIENT_CSRF"]
              Body = {"conversationId":"a9fda41e-87ee-41d9-b0b1-85b7bcb769c5","runId":"0772c97b-2293-48fa-a73c-6ca8ad2f3194","newConversation":false,"message":"How long is the scheduled crossing from Northwind Pier to Kestrel Island?","fixtureId":null,"confirmedMode":"LIVE","externalProviderConfirmed":true,"purpose":"RAG","knowledgeBaseId":null}
     Session Attrs = {SPRING_SECURITY_CONTEXT=SecurityContextImpl [Authentication=UsernamePasswordAuthenticationToken [Principal=dev.ragent.next.identity.AccountPrincipal@6f2b608e, Credentials=[PROTECTED], Authenticated=true, Details=WebAuthenticationDetails [RemoteIpAddress=127.0.0.1, SessionId=null], Granted Authorities=[ROLE_USER, FactorGrantedAuthority [authority=FACTOR_PASSWORD, issuedAt=2026-12-14T00:48:13.035418015Z]]]]}
 
@@ -390,7 +390,7 @@ MockHttpServletRequest:
       HTTP Method = POST
       Request URI = /api/chat
        Parameters = {}
-          Headers = [Content-Type:"application/json;charset=UTF-8", Host:"127.0.0.1:8080", Origin:"http://127.0.0.1:8080", X-XSRF-TOKEN:"3058927f-a664-49ee-8a6c-90c63a7df96a", Content-Length:"326", Cookie:"XSRF-TOKEN=3058927f-a664-49ee-8a6c-90c63a7df96a"]
+          Headers = [Content-Type:"application/json;charset=UTF-8", Host:"127.0.0.1:8080", Origin:"http://127.0.0.1:8080", X-XSRF-TOKEN:"REDACTED_TRANSIENT_CSRF", Content-Length:"326", Cookie:"XSRF-TOKEN=REDACTED_TRANSIENT_CSRF"]
              Body = {"conversationId":"a9fda41e-87ee-41d9-b0b1-85b7bcb769c5","runId":"0772c97b-2293-48fa-a73c-6ca8ad2f3194","newConversation":false,"message":"How long is the scheduled crossing from Northwind Pier to Kestrel Island?","fixtureId":null,"confirmedMode":"LIVE","externalProviderConfirmed":true,"purpose":"RAG","knowledgeBaseId":null}
     Session Attrs = {SPRING_SECURITY_CONTEXT=SecurityContextImpl [Authentication=UsernamePasswordAuthenticationToken [Principal=dev.ragent.next.identity.AccountPrincipal@6f2b608e, Credentials=[PROTECTED], Authenticated=true, Details=WebAuthenticationDetails [RemoteIpAddress=127.0.0.1, SessionId=null], Granted Authorities=[ROLE_USER, FactorGrantedAuthority [authority=FACTOR_PASSWORD, issuedAt=2026-12-14T00:48:13.035418015Z]]]]}
 
@@ -439,7 +439,7 @@ MockHttpServletRequest:
       HTTP Method = POST
       Request URI = /api/chat
        Parameters = {}
-          Headers = [Content-Type:"application/json;charset=UTF-8", Host:"127.0.0.1:8080", Origin:"http://127.0.0.1:8080", X-XSRF-TOKEN:"3058927f-a664-49ee-8a6c-90c63a7df96a", Content-Length:"315", Cookie:"XSRF-TOKEN=3058927f-a664-49ee-8a6c-90c63a7df96a"]
+          Headers = [Content-Type:"application/json;charset=UTF-8", Host:"127.0.0.1:8080", Origin:"http://127.0.0.1:8080", X-XSRF-TOKEN:"REDACTED_TRANSIENT_CSRF", Content-Length:"315", Cookie:"XSRF-TOKEN=REDACTED_TRANSIENT_CSRF"]
              Body = {"conversationId":"a9fda41e-87ee-41d9-b0b1-85b7bcb769c5","runId":"834c181f-74a5-45f2-ab65-a8a593108d98","newConversation":false,"message":"How early do the pier gates open before a scheduled departure?","fixtureId":null,"confirmedMode":"LIVE","externalProviderConfirmed":true,"purpose":"RAG","knowledgeBaseId":null}
     Session Attrs = {SPRING_SECURITY_CONTEXT=SecurityContextImpl [Authentication=UsernamePasswordAuthenticationToken [Principal=dev.ragent.next.identity.AccountPrincipal@6f2b608e, Credentials=[PROTECTED], Authenticated=true, Details=WebAuthenticationDetails [RemoteIpAddress=127.0.0.1, SessionId=null], Granted Authorities=[ROLE_USER, FactorGrantedAuthority [authority=FACTOR_PASSWORD, issuedAt=2026-12-14T00:48:13.035418015Z]]]]}
 
@@ -476,7 +476,7 @@ MockHttpServletRequest:
       HTTP Method = POST
       Request URI = /api/chat
        Parameters = {}
-          Headers = [Content-Type:"application/json;charset=UTF-8", Host:"127.0.0.1:8080", Origin:"http://127.0.0.1:8080", X-XSRF-TOKEN:"3058927f-a664-49ee-8a6c-90c63a7df96a", Content-Length:"315", Cookie:"XSRF-TOKEN=3058927f-a664-49ee-8a6c-90c63a7df96a"]
+          Headers = [Content-Type:"application/json;charset=UTF-8", Host:"127.0.0.1:8080", Origin:"http://127.0.0.1:8080", X-XSRF-TOKEN:"REDACTED_TRANSIENT_CSRF", Content-Length:"315", Cookie:"XSRF-TOKEN=REDACTED_TRANSIENT_CSRF"]
              Body = {"conversationId":"a9fda41e-87ee-41d9-b0b1-85b7bcb769c5","runId":"834c181f-74a5-45f2-ab65-a8a593108d98","newConversation":false,"message":"How early do the pier gates open before a scheduled departure?","fixtureId":null,"confirmedMode":"LIVE","externalProviderConfirmed":true,"purpose":"RAG","knowledgeBaseId":null}
     Session Attrs = {SPRING_SECURITY_CONTEXT=SecurityContextImpl [Authentication=UsernamePasswordAuthenticationToken [Principal=dev.ragent.next.identity.AccountPrincipal@6f2b608e, Credentials=[PROTECTED], Authenticated=true, Details=WebAuthenticationDetails [RemoteIpAddress=127.0.0.1, SessionId=null], Granted Authorities=[ROLE_USER, FactorGrantedAuthority [authority=FACTOR_PASSWORD, issuedAt=2026-12-14T00:48:13.035418015Z]]]]}
 
@@ -528,7 +528,7 @@ MockHttpServletRequest:
       HTTP Method = POST
       Request URI = /api/chat
        Parameters = {}
-          Headers = [Content-Type:"application/json;charset=UTF-8", Host:"127.0.0.1:8080", Origin:"http://127.0.0.1:8080", X-XSRF-TOKEN:"3058927f-a664-49ee-8a6c-90c63a7df96a", Content-Length:"307", Cookie:"XSRF-TOKEN=3058927f-a664-49ee-8a6c-90c63a7df96a"]
+          Headers = [Content-Type:"application/json;charset=UTF-8", Host:"127.0.0.1:8080", Origin:"http://127.0.0.1:8080", X-XSRF-TOKEN:"REDACTED_TRANSIENT_CSRF", Content-Length:"307", Cookie:"XSRF-TOKEN=REDACTED_TRANSIENT_CSRF"]
              Body = {"conversationId":"a9fda41e-87ee-41d9-b0b1-85b7bcb769c5","runId":"655a6c70-11d6-4e20-a1b1-fd96717e1a2f","newConversation":false,"message":"How many minutes before departure does boarding close?","fixtureId":null,"confirmedMode":"LIVE","externalProviderConfirmed":true,"purpose":"RAG","knowledgeBaseId":null}
     Session Attrs = {SPRING_SECURITY_CONTEXT=SecurityContextImpl [Authentication=UsernamePasswordAuthenticationToken [Principal=dev.ragent.next.identity.AccountPrincipal@6f2b608e, Credentials=[PROTECTED], Authenticated=true, Details=WebAuthenticationDetails [RemoteIpAddress=127.0.0.1, SessionId=null], Granted Authorities=[ROLE_USER, FactorGrantedAuthority [authority=FACTOR_PASSWORD, issuedAt=2026-12-14T00:48:13.035418015Z]]]]}
 
@@ -565,7 +565,7 @@ MockHttpServletRequest:
       HTTP Method = POST
       Request URI = /api/chat
        Parameters = {}
-          Headers = [Content-Type:"application/json;charset=UTF-8", Host:"127.0.0.1:8080", Origin:"http://127.0.0.1:8080", X-XSRF-TOKEN:"3058927f-a664-49ee-8a6c-90c63a7df96a", Content-Length:"307", Cookie:"XSRF-TOKEN=3058927f-a664-49ee-8a6c-90c63a7df96a"]
+          Headers = [Content-Type:"application/json;charset=UTF-8", Host:"127.0.0.1:8080", Origin:"http://127.0.0.1:8080", X-XSRF-TOKEN:"REDACTED_TRANSIENT_CSRF", Content-Length:"307", Cookie:"XSRF-TOKEN=REDACTED_TRANSIENT_CSRF"]
              Body = {"conversationId":"a9fda41e-87ee-41d9-b0b1-85b7bcb769c5","runId":"655a6c70-11d6-4e20-a1b1-fd96717e1a2f","newConversation":false,"message":"How many minutes before departure does boarding close?","fixtureId":null,"confirmedMode":"LIVE","externalProviderConfirmed":true,"purpose":"RAG","knowledgeBaseId":null}
     Session Attrs = {SPRING_SECURITY_CONTEXT=SecurityContextImpl [Authentication=UsernamePasswordAuthenticationToken [Principal=dev.ragent.next.identity.AccountPrincipal@6f2b608e, Credentials=[PROTECTED], Authenticated=true, Details=WebAuthenticationDetails [RemoteIpAddress=127.0.0.1, SessionId=null], Granted Authorities=[ROLE_USER, FactorGrantedAuthority [authority=FACTOR_PASSWORD, issuedAt=2026-12-14T00:48:13.035418015Z]]]]}
 
@@ -617,7 +617,7 @@ MockHttpServletRequest:
       HTTP Method = POST
       Request URI = /api/chat
        Parameters = {}
-          Headers = [Content-Type:"application/json;charset=UTF-8", Host:"127.0.0.1:8080", Origin:"http://127.0.0.1:8080", X-XSRF-TOKEN:"3058927f-a664-49ee-8a6c-90c63a7df96a", Content-Length:"312", Cookie:"XSRF-TOKEN=3058927f-a664-49ee-8a6c-90c63a7df96a"]
+          Headers = [Content-Type:"application/json;charset=UTF-8", Host:"127.0.0.1:8080", Origin:"http://127.0.0.1:8080", X-XSRF-TOKEN:"REDACTED_TRANSIENT_CSRF", Content-Length:"312", Cookie:"XSRF-TOKEN=REDACTED_TRANSIENT_CSRF"]
              Body = {"conversationId":"a9fda41e-87ee-41d9-b0b1-85b7bcb769c5","runId":"76cc894b-fe35-4256-a211-3e36ecc45733","newConversation":false,"message":"What are the maximum dimensions and weight for a cabin bag?","fixtureId":null,"confirmedMode":"LIVE","externalProviderConfirmed":true,"purpose":"RAG","knowledgeBaseId":null}
     Session Attrs = {SPRING_SECURITY_CONTEXT=SecurityContextImpl [Authentication=UsernamePasswordAuthenticationToken [Principal=dev.ragent.next.identity.AccountPrincipal@6f2b608e, Credentials=[PROTECTED], Authenticated=true, Details=WebAuthenticationDetails [RemoteIpAddress=127.0.0.1, SessionId=null], Granted Authorities=[ROLE_USER, FactorGrantedAuthority [authority=FACTOR_PASSWORD, issuedAt=2026-12-14T00:48:13.035418015Z]]]]}
 
@@ -655,7 +655,7 @@ MockHttpServletRequest:
       HTTP Method = POST
       Request URI = /api/chat
        Parameters = {}
-          Headers = [Content-Type:"application/json;charset=UTF-8", Host:"127.0.0.1:8080", Origin:"http://127.0.0.1:8080", X-XSRF-TOKEN:"3058927f-a664-49ee-8a6c-90c63a7df96a", Content-Length:"312", Cookie:"XSRF-TOKEN=3058927f-a664-49ee-8a6c-90c63a7df96a"]
+          Headers = [Content-Type:"application/json;charset=UTF-8", Host:"127.0.0.1:8080", Origin:"http://127.0.0.1:8080", X-XSRF-TOKEN:"REDACTED_TRANSIENT_CSRF", Content-Length:"312", Cookie:"XSRF-TOKEN=REDACTED_TRANSIENT_CSRF"]
              Body = {"conversationId":"a9fda41e-87ee-41d9-b0b1-85b7bcb769c5","runId":"76cc894b-fe35-4256-a211-3e36ecc45733","newConversation":false,"message":"What are the maximum dimensions and weight for a cabin bag?","fixtureId":null,"confirmedMode":"LIVE","externalProviderConfirmed":true,"purpose":"RAG","knowledgeBaseId":null}
     Session Attrs = {SPRING_SECURITY_CONTEXT=SecurityContextImpl [Authentication=UsernamePasswordAuthenticationToken [Principal=dev.ragent.next.identity.AccountPrincipal@6f2b608e, Credentials=[PROTECTED], Authenticated=true, Details=WebAuthenticationDetails [RemoteIpAddress=127.0.0.1, SessionId=null], Granted Authorities=[ROLE_USER, FactorGrantedAuthority [authority=FACTOR_PASSWORD, issuedAt=2026-12-14T00:48:13.035418015Z]]]]}
 
@@ -710,7 +710,7 @@ MockHttpServletRequest:
       HTTP Method = POST
       Request URI = /api/chat
        Parameters = {}
-          Headers = [Content-Type:"application/json;charset=UTF-8", Host:"127.0.0.1:8080", Origin:"http://127.0.0.1:8080", X-XSRF-TOKEN:"3058927f-a664-49ee-8a6c-90c63a7df96a", Content-Length:"315", Cookie:"XSRF-TOKEN=3058927f-a664-49ee-8a6c-90c63a7df96a"]
+          Headers = [Content-Type:"application/json;charset=UTF-8", Host:"127.0.0.1:8080", Origin:"http://127.0.0.1:8080", X-XSRF-TOKEN:"REDACTED_TRANSIENT_CSRF", Content-Length:"315", Cookie:"XSRF-TOKEN=REDACTED_TRANSIENT_CSRF"]
              Body = {"conversationId":"a9fda41e-87ee-41d9-b0b1-85b7bcb769c5","runId":"e13c1585-6483-4971-a7cb-fc9a6fd313f2","newConversation":false,"message":"How much does one optional hold bag weighing up to 20 kg cost?","fixtureId":null,"confirmedMode":"LIVE","externalProviderConfirmed":true,"purpose":"RAG","knowledgeBaseId":null}
     Session Attrs = {SPRING_SECURITY_CONTEXT=SecurityContextImpl [Authentication=UsernamePasswordAuthenticationToken [Principal=dev.ragent.next.identity.AccountPrincipal@6f2b608e, Credentials=[PROTECTED], Authenticated=true, Details=WebAuthenticationDetails [RemoteIpAddress=127.0.0.1, SessionId=null], Granted Authorities=[ROLE_USER, FactorGrantedAuthority [authority=FACTOR_PASSWORD, issuedAt=2026-12-14T00:48:13.035418015Z]]]]}
 
@@ -747,7 +747,7 @@ MockHttpServletRequest:
       HTTP Method = POST
       Request URI = /api/chat
        Parameters = {}
-          Headers = [Content-Type:"application/json;charset=UTF-8", Host:"127.0.0.1:8080", Origin:"http://127.0.0.1:8080", X-XSRF-TOKEN:"3058927f-a664-49ee-8a6c-90c63a7df96a", Content-Length:"315", Cookie:"XSRF-TOKEN=3058927f-a664-49ee-8a6c-90c63a7df96a"]
+          Headers = [Content-Type:"application/json;charset=UTF-8", Host:"127.0.0.1:8080", Origin:"http://127.0.0.1:8080", X-XSRF-TOKEN:"REDACTED_TRANSIENT_CSRF", Content-Length:"315", Cookie:"XSRF-TOKEN=REDACTED_TRANSIENT_CSRF"]
              Body = {"conversationId":"a9fda41e-87ee-41d9-b0b1-85b7bcb769c5","runId":"e13c1585-6483-4971-a7cb-fc9a6fd313f2","newConversation":false,"message":"How much does one optional hold bag weighing up to 20 kg cost?","fixtureId":null,"confirmedMode":"LIVE","externalProviderConfirmed":true,"purpose":"RAG","knowledgeBaseId":null}
     Session Attrs = {SPRING_SECURITY_CONTEXT=SecurityContextImpl [Authentication=UsernamePasswordAuthenticationToken [Principal=dev.ragent.next.identity.AccountPrincipal@6f2b608e, Credentials=[PROTECTED], Authenticated=true, Details=WebAuthenticationDetails [RemoteIpAddress=127.0.0.1, SessionId=null], Granted Authorities=[ROLE_USER, FactorGrantedAuthority [authority=FACTOR_PASSWORD, issuedAt=2026-12-14T00:48:13.035418015Z]]]]}
 
@@ -802,7 +802,7 @@ MockHttpServletRequest:
       HTTP Method = POST
       Request URI = /api/chat
        Parameters = {}
-          Headers = [Content-Type:"application/json;charset=UTF-8", Host:"127.0.0.1:8080", Origin:"http://127.0.0.1:8080", X-XSRF-TOKEN:"3058927f-a664-49ee-8a6c-90c63a7df96a", Content-Length:"309", Cookie:"XSRF-TOKEN=3058927f-a664-49ee-8a6c-90c63a7df96a"]
+          Headers = [Content-Type:"application/json;charset=UTF-8", Host:"127.0.0.1:8080", Origin:"http://127.0.0.1:8080", X-XSRF-TOKEN:"REDACTED_TRANSIENT_CSRF", Content-Length:"309", Cookie:"XSRF-TOKEN=REDACTED_TRANSIENT_CSRF"]
              Body = {"conversationId":"a9fda41e-87ee-41d9-b0b1-85b7bcb769c5","runId":"3b1d2f19-6c98-4847-bf5d-24edc862fd40","newConversation":false,"message":"How many wheelchair spaces are available on each vessel?","fixtureId":null,"confirmedMode":"LIVE","externalProviderConfirmed":true,"purpose":"RAG","knowledgeBaseId":null}
     Session Attrs = {SPRING_SECURITY_CONTEXT=SecurityContextImpl [Authentication=UsernamePasswordAuthenticationToken [Principal=dev.ragent.next.identity.AccountPrincipal@6f2b608e, Credentials=[PROTECTED], Authenticated=true, Details=WebAuthenticationDetails [RemoteIpAddress=127.0.0.1, SessionId=null], Granted Authorities=[ROLE_USER, FactorGrantedAuthority [authority=FACTOR_PASSWORD, issuedAt=2026-12-14T00:48:13.035418015Z]]]]}
 
@@ -840,7 +840,7 @@ MockHttpServletRequest:
       HTTP Method = POST
       Request URI = /api/chat
        Parameters = {}
-          Headers = [Content-Type:"application/json;charset=UTF-8", Host:"127.0.0.1:8080", Origin:"http://127.0.0.1:8080", X-XSRF-TOKEN:"3058927f-a664-49ee-8a6c-90c63a7df96a", Content-Length:"309", Cookie:"XSRF-TOKEN=3058927f-a664-49ee-8a6c-90c63a7df96a"]
+          Headers = [Content-Type:"application/json;charset=UTF-8", Host:"127.0.0.1:8080", Origin:"http://127.0.0.1:8080", X-XSRF-TOKEN:"REDACTED_TRANSIENT_CSRF", Content-Length:"309", Cookie:"XSRF-TOKEN=REDACTED_TRANSIENT_CSRF"]
              Body = {"conversationId":"a9fda41e-87ee-41d9-b0b1-85b7bcb769c5","runId":"3b1d2f19-6c98-4847-bf5d-24edc862fd40","newConversation":false,"message":"How many wheelchair spaces are available on each vessel?","fixtureId":null,"confirmedMode":"LIVE","externalProviderConfirmed":true,"purpose":"RAG","knowledgeBaseId":null}
     Session Attrs = {SPRING_SECURITY_CONTEXT=SecurityContextImpl [Authentication=UsernamePasswordAuthenticationToken [Principal=dev.ragent.next.identity.AccountPrincipal@6f2b608e, Credentials=[PROTECTED], Authenticated=true, Details=WebAuthenticationDetails [RemoteIpAddress=127.0.0.1, SessionId=null], Granted Authorities=[ROLE_USER, FactorGrantedAuthority [authority=FACTOR_PASSWORD, issuedAt=2026-12-14T00:48:13.035418015Z]]]]}
 
@@ -892,7 +892,7 @@ MockHttpServletRequest:
       HTTP Method = POST
       Request URI = /api/chat
        Parameters = {}
-          Headers = [Content-Type:"application/json;charset=UTF-8", Host:"127.0.0.1:8080", Origin:"http://127.0.0.1:8080", X-XSRF-TOKEN:"3058927f-a664-49ee-8a6c-90c63a7df96a", Content-Length:"310", Cookie:"XSRF-TOKEN=3058927f-a664-49ee-8a6c-90c63a7df96a"]
+          Headers = [Content-Type:"application/json;charset=UTF-8", Host:"127.0.0.1:8080", Origin:"http://127.0.0.1:8080", X-XSRF-TOKEN:"REDACTED_TRANSIENT_CSRF", Content-Length:"310", Cookie:"XSRF-TOKEN=REDACTED_TRANSIENT_CSRF"]
              Body = {"conversationId":"a9fda41e-87ee-41d9-b0b1-85b7bcb769c5","runId":"ea8134e0-168c-4eb1-aad7-f7e45c3fd84d","newConversation":false,"message":"How far in advance should a wheelchair space be reserved?","fixtureId":null,"confirmedMode":"LIVE","externalProviderConfirmed":true,"purpose":"RAG","knowledgeBaseId":null}
     Session Attrs = {SPRING_SECURITY_CONTEXT=SecurityContextImpl [Authentication=UsernamePasswordAuthenticationToken [Principal=dev.ragent.next.identity.AccountPrincipal@6f2b608e, Credentials=[PROTECTED], Authenticated=true, Details=WebAuthenticationDetails [RemoteIpAddress=127.0.0.1, SessionId=null], Granted Authorities=[ROLE_USER, FactorGrantedAuthority [authority=FACTOR_PASSWORD, issuedAt=2026-12-14T00:48:13.035418015Z]]]]}
 
@@ -929,7 +929,7 @@ MockHttpServletRequest:
       HTTP Method = POST
       Request URI = /api/chat
        Parameters = {}
-          Headers = [Content-Type:"application/json;charset=UTF-8", Host:"127.0.0.1:8080", Origin:"http://127.0.0.1:8080", X-XSRF-TOKEN:"3058927f-a664-49ee-8a6c-90c63a7df96a", Content-Length:"310", Cookie:"XSRF-TOKEN=3058927f-a664-49ee-8a6c-90c63a7df96a"]
+          Headers = [Content-Type:"application/json;charset=UTF-8", Host:"127.0.0.1:8080", Origin:"http://127.0.0.1:8080", X-XSRF-TOKEN:"REDACTED_TRANSIENT_CSRF", Content-Length:"310", Cookie:"XSRF-TOKEN=REDACTED_TRANSIENT_CSRF"]
              Body = {"conversationId":"a9fda41e-87ee-41d9-b0b1-85b7bcb769c5","runId":"ea8134e0-168c-4eb1-aad7-f7e45c3fd84d","newConversation":false,"message":"How far in advance should a wheelchair space be reserved?","fixtureId":null,"confirmedMode":"LIVE","externalProviderConfirmed":true,"purpose":"RAG","knowledgeBaseId":null}
     Session Attrs = {SPRING_SECURITY_CONTEXT=SecurityContextImpl [Authentication=UsernamePasswordAuthenticationToken [Principal=dev.ragent.next.identity.AccountPrincipal@6f2b608e, Credentials=[PROTECTED], Authenticated=true, Details=WebAuthenticationDetails [RemoteIpAddress=127.0.0.1, SessionId=null], Granted Authorities=[ROLE_USER, FactorGrantedAuthority [authority=FACTOR_PASSWORD, issuedAt=2026-12-14T00:48:13.035418015Z]]]]}
 
@@ -984,7 +984,7 @@ MockHttpServletRequest:
       HTTP Method = POST
       Request URI = /api/chat
        Parameters = {}
-          Headers = [Content-Type:"application/json;charset=UTF-8", Host:"127.0.0.1:8080", Origin:"http://127.0.0.1:8080", X-XSRF-TOKEN:"3058927f-a664-49ee-8a6c-90c63a7df96a", Content-Length:"319", Cookie:"XSRF-TOKEN=3058927f-a664-49ee-8a6c-90c63a7df96a"]
+          Headers = [Content-Type:"application/json;charset=UTF-8", Host:"127.0.0.1:8080", Origin:"http://127.0.0.1:8080", X-XSRF-TOKEN:"REDACTED_TRANSIENT_CSRF", Content-Length:"319", Cookie:"XSRF-TOKEN=REDACTED_TRANSIENT_CSRF"]
              Body = {"conversationId":"a9fda41e-87ee-41d9-b0b1-85b7bcb769c5","runId":"7b274e75-6e17-4c28-bb98-7fc698d7f6ef","newConversation":false,"message":"What happens to open-deck areas during an amber high-wind warning?","fixtureId":null,"confirmedMode":"LIVE","externalProviderConfirmed":true,"purpose":"RAG","knowledgeBaseId":null}
     Session Attrs = {SPRING_SECURITY_CONTEXT=SecurityContextImpl [Authentication=UsernamePasswordAuthenticationToken [Principal=dev.ragent.next.identity.AccountPrincipal@6f2b608e, Credentials=[PROTECTED], Authenticated=true, Details=WebAuthenticationDetails [RemoteIpAddress=127.0.0.1, SessionId=null], Granted Authorities=[ROLE_USER, FactorGrantedAuthority [authority=FACTOR_PASSWORD, issuedAt=2026-12-14T00:48:13.035418015Z]]]]}
 
@@ -1021,7 +1021,7 @@ MockHttpServletRequest:
       HTTP Method = POST
       Request URI = /api/chat
        Parameters = {}
-          Headers = [Content-Type:"application/json;charset=UTF-8", Host:"127.0.0.1:8080", Origin:"http://127.0.0.1:8080", X-XSRF-TOKEN:"3058927f-a664-49ee-8a6c-90c63a7df96a", Content-Length:"319", Cookie:"XSRF-TOKEN=3058927f-a664-49ee-8a6c-90c63a7df96a"]
+          Headers = [Content-Type:"application/json;charset=UTF-8", Host:"127.0.0.1:8080", Origin:"http://127.0.0.1:8080", X-XSRF-TOKEN:"REDACTED_TRANSIENT_CSRF", Content-Length:"319", Cookie:"XSRF-TOKEN=REDACTED_TRANSIENT_CSRF"]
              Body = {"conversationId":"a9fda41e-87ee-41d9-b0b1-85b7bcb769c5","runId":"7b274e75-6e17-4c28-bb98-7fc698d7f6ef","newConversation":false,"message":"What happens to open-deck areas during an amber high-wind warning?","fixtureId":null,"confirmedMode":"LIVE","externalProviderConfirmed":true,"purpose":"RAG","knowledgeBaseId":null}
     Session Attrs = {SPRING_SECURITY_CONTEXT=SecurityContextImpl [Authentication=UsernamePasswordAuthenticationToken [Principal=dev.ragent.next.identity.AccountPrincipal@6f2b608e, Credentials=[PROTECTED], Authenticated=true, Details=WebAuthenticationDetails [RemoteIpAddress=127.0.0.1, SessionId=null], Granted Authorities=[ROLE_USER, FactorGrantedAuthority [authority=FACTOR_PASSWORD, issuedAt=2026-12-14T00:48:13.035418015Z]]]]}
 
@@ -1079,7 +1079,7 @@ MockHttpServletRequest:
       HTTP Method = POST
       Request URI = /api/chat
        Parameters = {}
-          Headers = [Content-Type:"application/json;charset=UTF-8", Host:"127.0.0.1:8080", Origin:"http://127.0.0.1:8080", X-XSRF-TOKEN:"3058927f-a664-49ee-8a6c-90c63a7df96a", Content-Length:"298", Cookie:"XSRF-TOKEN=3058927f-a664-49ee-8a6c-90c63a7df96a"]
+          Headers = [Content-Type:"application/json;charset=UTF-8", Host:"127.0.0.1:8080", Origin:"http://127.0.0.1:8080", X-XSRF-TOKEN:"REDACTED_TRANSIENT_CSRF", Content-Length:"298", Cookie:"XSRF-TOKEN=REDACTED_TRANSIENT_CSRF"]
              Body = {"conversationId":"a9fda41e-87ee-41d9-b0b1-85b7bcb769c5","runId":"31873be4-df72-483b-b4ae-0a6316afb134","newConversation":false,"message":"To what speed do vessels reduce in dense fog?","fixtureId":null,"confirmedMode":"LIVE","externalProviderConfirmed":true,"purpose":"RAG","knowledgeBaseId":null}
     Session Attrs = {SPRING_SECURITY_CONTEXT=SecurityContextImpl [Authentication=UsernamePasswordAuthenticationToken [Principal=dev.ragent.next.identity.AccountPrincipal@6f2b608e, Credentials=[PROTECTED], Authenticated=true, Details=WebAuthenticationDetails [RemoteIpAddress=127.0.0.1, SessionId=null], Granted Authorities=[ROLE_USER, FactorGrantedAuthority [authority=FACTOR_PASSWORD, issuedAt=2026-12-14T00:48:13.035418015Z]]]]}
 
@@ -1119,7 +1119,7 @@ MockHttpServletRequest:
       HTTP Method = POST
       Request URI = /api/chat
        Parameters = {}
-          Headers = [Content-Type:"application/json;charset=UTF-8", Host:"127.0.0.1:8080", Origin:"http://127.0.0.1:8080", X-XSRF-TOKEN:"3058927f-a664-49ee-8a6c-90c63a7df96a", Content-Length:"298", Cookie:"XSRF-TOKEN=3058927f-a664-49ee-8a6c-90c63a7df96a"]
+          Headers = [Content-Type:"application/json;charset=UTF-8", Host:"127.0.0.1:8080", Origin:"http://127.0.0.1:8080", X-XSRF-TOKEN:"REDACTED_TRANSIENT_CSRF", Content-Length:"298", Cookie:"XSRF-TOKEN=REDACTED_TRANSIENT_CSRF"]
              Body = {"conversationId":"a9fda41e-87ee-41d9-b0b1-85b7bcb769c5","runId":"31873be4-df72-483b-b4ae-0a6316afb134","newConversation":false,"message":"To what speed do vessels reduce in dense fog?","fixtureId":null,"confirmedMode":"LIVE","externalProviderConfirmed":true,"purpose":"RAG","knowledgeBaseId":null}
     Session Attrs = {SPRING_SECURITY_CONTEXT=SecurityContextImpl [Authentication=UsernamePasswordAuthenticationToken [Principal=dev.ragent.next.identity.AccountPrincipal@6f2b608e, Credentials=[PROTECTED], Authenticated=true, Details=WebAuthenticationDetails [RemoteIpAddress=127.0.0.1, SessionId=null], Granted Authorities=[ROLE_USER, FactorGrantedAuthority [authority=FACTOR_PASSWORD, issuedAt=2026-12-14T00:48:13.035418015Z]]]]}
 
@@ -1168,7 +1168,7 @@ MockHttpServletRequest:
       HTTP Method = POST
       Request URI = /api/chat
        Parameters = {}
-          Headers = [Content-Type:"application/json;charset=UTF-8", Host:"127.0.0.1:8080", Origin:"http://127.0.0.1:8080", X-XSRF-TOKEN:"3058927f-a664-49ee-8a6c-90c63a7df96a", Content-Length:"300", Cookie:"XSRF-TOKEN=3058927f-a664-49ee-8a6c-90c63a7df96a"]
+          Headers = [Content-Type:"application/json;charset=UTF-8", Host:"127.0.0.1:8080", Origin:"http://127.0.0.1:8080", X-XSRF-TOKEN:"REDACTED_TRANSIENT_CSRF", Content-Length:"300", Cookie:"XSRF-TOKEN=REDACTED_TRANSIENT_CSRF"]
              Body = {"conversationId":"a9fda41e-87ee-41d9-b0b1-85b7bcb769c5","runId":"992f9a42-d3d4-47c1-bf6e-84ecdf98377f","newConversation":false,"message":"When is the ferry Otter scheduled for dry dock?","fixtureId":null,"confirmedMode":"LIVE","externalProviderConfirmed":true,"purpose":"RAG","knowledgeBaseId":null}
     Session Attrs = {SPRING_SECURITY_CONTEXT=SecurityContextImpl [Authentication=UsernamePasswordAuthenticationToken [Principal=dev.ragent.next.identity.AccountPrincipal@6f2b608e, Credentials=[PROTECTED], Authenticated=true, Details=WebAuthenticationDetails [RemoteIpAddress=127.0.0.1, SessionId=null], Granted Authorities=[ROLE_USER, FactorGrantedAuthority [authority=FACTOR_PASSWORD, issuedAt=2026-12-14T00:48:13.035418015Z]]]]}
 
@@ -1208,7 +1208,7 @@ MockHttpServletRequest:
       HTTP Method = POST
       Request URI = /api/chat
        Parameters = {}
-          Headers = [Content-Type:"application/json;charset=UTF-8", Host:"127.0.0.1:8080", Origin:"http://127.0.0.1:8080", X-XSRF-TOKEN:"3058927f-a664-49ee-8a6c-90c63a7df96a", Content-Length:"300", Cookie:"XSRF-TOKEN=3058927f-a664-49ee-8a6c-90c63a7df96a"]
+          Headers = [Content-Type:"application/json;charset=UTF-8", Host:"127.0.0.1:8080", Origin:"http://127.0.0.1:8080", X-XSRF-TOKEN:"REDACTED_TRANSIENT_CSRF", Content-Length:"300", Cookie:"XSRF-TOKEN=REDACTED_TRANSIENT_CSRF"]
              Body = {"conversationId":"a9fda41e-87ee-41d9-b0b1-85b7bcb769c5","runId":"992f9a42-d3d4-47c1-bf6e-84ecdf98377f","newConversation":false,"message":"When is the ferry Otter scheduled for dry dock?","fixtureId":null,"confirmedMode":"LIVE","externalProviderConfirmed":true,"purpose":"RAG","knowledgeBaseId":null}
     Session Attrs = {SPRING_SECURITY_CONTEXT=SecurityContextImpl [Authentication=UsernamePasswordAuthenticationToken [Principal=dev.ragent.next.identity.AccountPrincipal@6f2b608e, Credentials=[PROTECTED], Authenticated=true, Details=WebAuthenticationDetails [RemoteIpAddress=127.0.0.1, SessionId=null], Granted Authorities=[ROLE_USER, FactorGrantedAuthority [authority=FACTOR_PASSWORD, issuedAt=2026-12-14T00:48:13.035418015Z]]]]}
 
@@ -1263,7 +1263,7 @@ MockHttpServletRequest:
       HTTP Method = POST
       Request URI = /api/chat
        Parameters = {}
-          Headers = [Content-Type:"application/json;charset=UTF-8", Host:"127.0.0.1:8080", Origin:"http://127.0.0.1:8080", X-XSRF-TOKEN:"3058927f-a664-49ee-8a6c-90c63a7df96a", Content-Length:"293", Cookie:"XSRF-TOKEN=3058927f-a664-49ee-8a6c-90c63a7df96a"]
+          Headers = [Content-Type:"application/json;charset=UTF-8", Host:"127.0.0.1:8080", Origin:"http://127.0.0.1:8080", X-XSRF-TOKEN:"REDACTED_TRANSIENT_CSRF", Content-Length:"293", Cookie:"XSRF-TOKEN=REDACTED_TRANSIENT_CSRF"]
              Body = {"conversationId":"a9fda41e-87ee-41d9-b0b1-85b7bcb769c5","runId":"04a7622d-5e88-469d-adf1-c02154bdc9eb","newConversation":false,"message":"When is the monthly lifeboat drill held?","fixtureId":null,"confirmedMode":"LIVE","externalProviderConfirmed":true,"purpose":"RAG","knowledgeBaseId":null}
     Session Attrs = {SPRING_SECURITY_CONTEXT=SecurityContextImpl [Authentication=UsernamePasswordAuthenticationToken [Principal=dev.ragent.next.identity.AccountPrincipal@6f2b608e, Credentials=[PROTECTED], Authenticated=true, Details=WebAuthenticationDetails [RemoteIpAddress=127.0.0.1, SessionId=null], Granted Authorities=[ROLE_USER, FactorGrantedAuthority [authority=FACTOR_PASSWORD, issuedAt=2026-12-14T00:48:13.035418015Z]]]]}
 
@@ -1300,7 +1300,7 @@ MockHttpServletRequest:
       HTTP Method = POST
       Request URI = /api/chat
        Parameters = {}
-          Headers = [Content-Type:"application/json;charset=UTF-8", Host:"127.0.0.1:8080", Origin:"http://127.0.0.1:8080", X-XSRF-TOKEN:"3058927f-a664-49ee-8a6c-90c63a7df96a", Content-Length:"293", Cookie:"XSRF-TOKEN=3058927f-a664-49ee-8a6c-90c63a7df96a"]
+          Headers = [Content-Type:"application/json;charset=UTF-8", Host:"127.0.0.1:8080", Origin:"http://127.0.0.1:8080", X-XSRF-TOKEN:"REDACTED_TRANSIENT_CSRF", Content-Length:"293", Cookie:"XSRF-TOKEN=REDACTED_TRANSIENT_CSRF"]
              Body = {"conversationId":"a9fda41e-87ee-41d9-b0b1-85b7bcb769c5","runId":"04a7622d-5e88-469d-adf1-c02154bdc9eb","newConversation":false,"message":"When is the monthly lifeboat drill held?","fixtureId":null,"confirmedMode":"LIVE","externalProviderConfirmed":true,"purpose":"RAG","knowledgeBaseId":null}
     Session Attrs = {SPRING_SECURITY_CONTEXT=SecurityContextImpl [Authentication=UsernamePasswordAuthenticationToken [Principal=dev.ragent.next.identity.AccountPrincipal@6f2b608e, Credentials=[PROTECTED], Authenticated=true, Details=WebAuthenticationDetails [RemoteIpAddress=127.0.0.1, SessionId=null], Granted Authorities=[ROLE_USER, FactorGrantedAuthority [authority=FACTOR_PASSWORD, issuedAt=2026-12-14T00:48:13.035418015Z]]]]}
 
@@ -1355,7 +1355,7 @@ MockHttpServletRequest:
       HTTP Method = POST
       Request URI = /api/chat
        Parameters = {}
-          Headers = [Content-Type:"application/json;charset=UTF-8", Host:"127.0.0.1:8080", Origin:"http://127.0.0.1:8080", X-XSRF-TOKEN:"3058927f-a664-49ee-8a6c-90c63a7df96a", Content-Length:"287", Cookie:"XSRF-TOKEN=3058927f-a664-49ee-8a6c-90c63a7df96a"]
+          Headers = [Content-Type:"application/json;charset=UTF-8", Host:"127.0.0.1:8080", Origin:"http://127.0.0.1:8080", X-XSRF-TOKEN:"REDACTED_TRANSIENT_CSRF", Content-Length:"287", Cookie:"XSRF-TOKEN=REDACTED_TRANSIENT_CSRF"]
              Body = {"conversationId":"a9fda41e-87ee-41d9-b0b1-85b7bcb769c5","runId":"48acdff7-e7b6-47d0-8217-44b4a7a391f2","newConversation":false,"message":"At what time does the galley open?","fixtureId":null,"confirmedMode":"LIVE","externalProviderConfirmed":true,"purpose":"RAG","knowledgeBaseId":null}
     Session Attrs = {SPRING_SECURITY_CONTEXT=SecurityContextImpl [Authentication=UsernamePasswordAuthenticationToken [Principal=dev.ragent.next.identity.AccountPrincipal@6f2b608e, Credentials=[PROTECTED], Authenticated=true, Details=WebAuthenticationDetails [RemoteIpAddress=127.0.0.1, SessionId=null], Granted Authorities=[ROLE_USER, FactorGrantedAuthority [authority=FACTOR_PASSWORD, issuedAt=2026-12-14T00:48:13.035418015Z]]]]}
 
@@ -1392,7 +1392,7 @@ MockHttpServletRequest:
       HTTP Method = POST
       Request URI = /api/chat
        Parameters = {}
-          Headers = [Content-Type:"application/json;charset=UTF-8", Host:"127.0.0.1:8080", Origin:"http://127.0.0.1:8080", X-XSRF-TOKEN:"3058927f-a664-49ee-8a6c-90c63a7df96a", Content-Length:"287", Cookie:"XSRF-TOKEN=3058927f-a664-49ee-8a6c-90c63a7df96a"]
+          Headers = [Content-Type:"application/json;charset=UTF-8", Host:"127.0.0.1:8080", Origin:"http://127.0.0.1:8080", X-XSRF-TOKEN:"REDACTED_TRANSIENT_CSRF", Content-Length:"287", Cookie:"XSRF-TOKEN=REDACTED_TRANSIENT_CSRF"]
              Body = {"conversationId":"a9fda41e-87ee-41d9-b0b1-85b7bcb769c5","runId":"48acdff7-e7b6-47d0-8217-44b4a7a391f2","newConversation":false,"message":"At what time does the galley open?","fixtureId":null,"confirmedMode":"LIVE","externalProviderConfirmed":true,"purpose":"RAG","knowledgeBaseId":null}
     Session Attrs = {SPRING_SECURITY_CONTEXT=SecurityContextImpl [Authentication=UsernamePasswordAuthenticationToken [Principal=dev.ragent.next.identity.AccountPrincipal@6f2b608e, Credentials=[PROTECTED], Authenticated=true, Details=WebAuthenticationDetails [RemoteIpAddress=127.0.0.1, SessionId=null], Granted Authorities=[ROLE_USER, FactorGrantedAuthority [authority=FACTOR_PASSWORD, issuedAt=2026-12-14T00:48:13.035418015Z]]]]}
 
@@ -1441,7 +1441,7 @@ MockHttpServletRequest:
       HTTP Method = POST
       Request URI = /api/chat
        Parameters = {}
-          Headers = [Content-Type:"application/json;charset=UTF-8", Host:"127.0.0.1:8080", Origin:"http://127.0.0.1:8080", X-XSRF-TOKEN:"3058927f-a664-49ee-8a6c-90c63a7df96a", Content-Length:"303", Cookie:"XSRF-TOKEN=3058927f-a664-49ee-8a6c-90c63a7df96a"]
+          Headers = [Content-Type:"application/json;charset=UTF-8", Host:"127.0.0.1:8080", Origin:"http://127.0.0.1:8080", X-XSRF-TOKEN:"REDACTED_TRANSIENT_CSRF", Content-Length:"303", Cookie:"XSRF-TOKEN=REDACTED_TRANSIENT_CSRF"]
              Body = {"conversationId":"a9fda41e-87ee-41d9-b0b1-85b7bcb769c5","runId":"6a58d410-4770-4db1-a6e4-2fa226e48c51","newConversation":false,"message":"How long are ordinary items held at lost property?","fixtureId":null,"confirmedMode":"LIVE","externalProviderConfirmed":true,"purpose":"RAG","knowledgeBaseId":null}
     Session Attrs = {SPRING_SECURITY_CONTEXT=SecurityContextImpl [Authentication=UsernamePasswordAuthenticationToken [Principal=dev.ragent.next.identity.AccountPrincipal@6f2b608e, Credentials=[PROTECTED], Authenticated=true, Details=WebAuthenticationDetails [RemoteIpAddress=127.0.0.1, SessionId=null], Granted Authorities=[ROLE_USER, FactorGrantedAuthority [authority=FACTOR_PASSWORD, issuedAt=2026-12-14T00:48:13.035418015Z]]]]}
 
@@ -1478,7 +1478,7 @@ MockHttpServletRequest:
       HTTP Method = POST
       Request URI = /api/chat
        Parameters = {}
-          Headers = [Content-Type:"application/json;charset=UTF-8", Host:"127.0.0.1:8080", Origin:"http://127.0.0.1:8080", X-XSRF-TOKEN:"3058927f-a664-49ee-8a6c-90c63a7df96a", Content-Length:"303", Cookie:"XSRF-TOKEN=3058927f-a664-49ee-8a6c-90c63a7df96a"]
+          Headers = [Content-Type:"application/json;charset=UTF-8", Host:"127.0.0.1:8080", Origin:"http://127.0.0.1:8080", X-XSRF-TOKEN:"REDACTED_TRANSIENT_CSRF", Content-Length:"303", Cookie:"XSRF-TOKEN=REDACTED_TRANSIENT_CSRF"]
              Body = {"conversationId":"a9fda41e-87ee-41d9-b0b1-85b7bcb769c5","runId":"6a58d410-4770-4db1-a6e4-2fa226e48c51","newConversation":false,"message":"How long are ordinary items held at lost property?","fixtureId":null,"confirmedMode":"LIVE","externalProviderConfirmed":true,"purpose":"RAG","knowledgeBaseId":null}
     Session Attrs = {SPRING_SECURITY_CONTEXT=SecurityContextImpl [Authentication=UsernamePasswordAuthenticationToken [Principal=dev.ragent.next.identity.AccountPrincipal@6f2b608e, Credentials=[PROTECTED], Authenticated=true, Details=WebAuthenticationDetails [RemoteIpAddress=127.0.0.1, SessionId=null], Granted Authorities=[ROLE_USER, FactorGrantedAuthority [authority=FACTOR_PASSWORD, issuedAt=2026-12-14T00:48:13.035418015Z]]]]}
 
@@ -1530,7 +1530,7 @@ MockHttpServletRequest:
       HTTP Method = POST
       Request URI = /api/chat
        Parameters = {}
-          Headers = [Content-Type:"application/json;charset=UTF-8", Host:"127.0.0.1:8080", Origin:"http://127.0.0.1:8080", X-XSRF-TOKEN:"3058927f-a664-49ee-8a6c-90c63a7df96a", Content-Length:"338", Cookie:"XSRF-TOKEN=3058927f-a664-49ee-8a6c-90c63a7df96a"]
+          Headers = [Content-Type:"application/json;charset=UTF-8", Host:"127.0.0.1:8080", Origin:"http://127.0.0.1:8080", X-XSRF-TOKEN:"REDACTED_TRANSIENT_CSRF", Content-Length:"338", Cookie:"XSRF-TOKEN=REDACTED_TRANSIENT_CSRF"]
              Body = {"conversationId":"a9fda41e-87ee-41d9-b0b1-85b7bcb769c5","runId":"6892d220-834f-4db5-8759-40f78fe05cee","newConversation":false,"message":"Which weekday departures accept standard bicycles, and do they require a reservation?","fixtureId":null,"confirmedMode":"LIVE","externalProviderConfirmed":true,"purpose":"RAG","knowledgeBaseId":null}
     Session Attrs = {SPRING_SECURITY_CONTEXT=SecurityContextImpl [Authentication=UsernamePasswordAuthenticationToken [Principal=dev.ragent.next.identity.AccountPrincipal@6f2b608e, Credentials=[PROTECTED], Authenticated=true, Details=WebAuthenticationDetails [RemoteIpAddress=127.0.0.1, SessionId=null], Granted Authorities=[ROLE_USER, FactorGrantedAuthority [authority=FACTOR_PASSWORD, issuedAt=2026-12-14T00:48:13.035418015Z]]]]}
 
@@ -1567,7 +1567,7 @@ MockHttpServletRequest:
       HTTP Method = POST
       Request URI = /api/chat
        Parameters = {}
-          Headers = [Content-Type:"application/json;charset=UTF-8", Host:"127.0.0.1:8080", Origin:"http://127.0.0.1:8080", X-XSRF-TOKEN:"3058927f-a664-49ee-8a6c-90c63a7df96a", Content-Length:"338", Cookie:"XSRF-TOKEN=3058927f-a664-49ee-8a6c-90c63a7df96a"]
+          Headers = [Content-Type:"application/json;charset=UTF-8", Host:"127.0.0.1:8080", Origin:"http://127.0.0.1:8080", X-XSRF-TOKEN:"REDACTED_TRANSIENT_CSRF", Content-Length:"338", Cookie:"XSRF-TOKEN=REDACTED_TRANSIENT_CSRF"]
              Body = {"conversationId":"a9fda41e-87ee-41d9-b0b1-85b7bcb769c5","runId":"6892d220-834f-4db5-8759-40f78fe05cee","newConversation":false,"message":"Which weekday departures accept standard bicycles, and do they require a reservation?","fixtureId":null,"confirmedMode":"LIVE","externalProviderConfirmed":true,"purpose":"RAG","knowledgeBaseId":null}
     Session Attrs = {SPRING_SECURITY_CONTEXT=SecurityContextImpl [Authentication=UsernamePasswordAuthenticationToken [Principal=dev.ragent.next.identity.AccountPrincipal@6f2b608e, Credentials=[PROTECTED], Authenticated=true, Details=WebAuthenticationDetails [RemoteIpAddress=127.0.0.1, SessionId=null], Granted Authorities=[ROLE_USER, FactorGrantedAuthority [authority=FACTOR_PASSWORD, issuedAt=2026-12-14T00:48:13.035418015Z]]]]}
 
@@ -1625,7 +1625,7 @@ MockHttpServletRequest:
       HTTP Method = POST
       Request URI = /api/chat
        Parameters = {}
-          Headers = [Content-Type:"application/json;charset=UTF-8", Host:"127.0.0.1:8080", Origin:"http://127.0.0.1:8080", X-XSRF-TOKEN:"3058927f-a664-49ee-8a6c-90c63a7df96a", Content-Length:"291", Cookie:"XSRF-TOKEN=3058927f-a664-49ee-8a6c-90c63a7df96a"]
+          Headers = [Content-Type:"application/json;charset=UTF-8", Host:"127.0.0.1:8080", Origin:"http://127.0.0.1:8080", X-XSRF-TOKEN:"REDACTED_TRANSIENT_CSRF", Content-Length:"291", Cookie:"XSRF-TOKEN=REDACTED_TRANSIENT_CSRF"]
              Body = {"conversationId":"a9fda41e-87ee-41d9-b0b1-85b7bcb769c5","runId":"699661e5-10f0-4295-8bb7-4bb5844d5054","newConversation":false,"message":"How many pets may one passenger bring?","fixtureId":null,"confirmedMode":"LIVE","externalProviderConfirmed":true,"purpose":"RAG","knowledgeBaseId":null}
     Session Attrs = {SPRING_SECURITY_CONTEXT=SecurityContextImpl [Authentication=UsernamePasswordAuthenticationToken [Principal=dev.ragent.next.identity.AccountPrincipal@6f2b608e, Credentials=[PROTECTED], Authenticated=true, Details=WebAuthenticationDetails [RemoteIpAddress=127.0.0.1, SessionId=null], Granted Authorities=[ROLE_USER, FactorGrantedAuthority [authority=FACTOR_PASSWORD, issuedAt=2026-12-14T00:48:13.035418015Z]]]]}
 
@@ -1662,7 +1662,7 @@ MockHttpServletRequest:
       HTTP Method = POST
       Request URI = /api/chat
        Parameters = {}
-          Headers = [Content-Type:"application/json;charset=UTF-8", Host:"127.0.0.1:8080", Origin:"http://127.0.0.1:8080", X-XSRF-TOKEN:"3058927f-a664-49ee-8a6c-90c63a7df96a", Content-Length:"291", Cookie:"XSRF-TOKEN=3058927f-a664-49ee-8a6c-90c63a7df96a"]
+          Headers = [Content-Type:"application/json;charset=UTF-8", Host:"127.0.0.1:8080", Origin:"http://127.0.0.1:8080", X-XSRF-TOKEN:"REDACTED_TRANSIENT_CSRF", Content-Length:"291", Cookie:"XSRF-TOKEN=REDACTED_TRANSIENT_CSRF"]
              Body = {"conversationId":"a9fda41e-87ee-41d9-b0b1-85b7bcb769c5","runId":"699661e5-10f0-4295-8bb7-4bb5844d5054","newConversation":false,"message":"How many pets may one passenger bring?","fixtureId":null,"confirmedMode":"LIVE","externalProviderConfirmed":true,"purpose":"RAG","knowledgeBaseId":null}
     Session Attrs = {SPRING_SECURITY_CONTEXT=SecurityContextImpl [Authentication=UsernamePasswordAuthenticationToken [Principal=dev.ragent.next.identity.AccountPrincipal@6f2b608e, Credentials=[PROTECTED], Authenticated=true, Details=WebAuthenticationDetails [RemoteIpAddress=127.0.0.1, SessionId=null], Granted Authorities=[ROLE_USER, FactorGrantedAuthority [authority=FACTOR_PASSWORD, issuedAt=2026-12-14T00:48:13.035418015Z]]]]}
 
@@ -1720,7 +1720,7 @@ MockHttpServletRequest:
       HTTP Method = POST
       Request URI = /api/chat
        Parameters = {}
-          Headers = [Content-Type:"application/json;charset=UTF-8", Host:"127.0.0.1:8080", Origin:"http://127.0.0.1:8080", X-XSRF-TOKEN:"3058927f-a664-49ee-8a6c-90c63a7df96a", Content-Length:"343", Cookie:"XSRF-TOKEN=3058927f-a664-49ee-8a6c-90c63a7df96a"]
+          Headers = [Content-Type:"application/json;charset=UTF-8", Host:"127.0.0.1:8080", Origin:"http://127.0.0.1:8080", X-XSRF-TOKEN:"REDACTED_TRANSIENT_CSRF", Content-Length:"343", Cookie:"XSRF-TOKEN=REDACTED_TRANSIENT_CSRF"]
              Body = {"conversationId":"a9fda41e-87ee-41d9-b0b1-85b7bcb769c5","runId":"ab50b937-dc21-4e05-9456-9d19fef832e2","newConversation":false,"message":"If I take the first Lantern Line boat on a weekday, when does it leave the Northwind pier?","fixtureId":null,"confirmedMode":"LIVE","externalProviderConfirmed":true,"purpose":"RAG","knowledgeBaseId":null}
     Session Attrs = {SPRING_SECURITY_CONTEXT=SecurityContextImpl [Authentication=UsernamePasswordAuthenticationToken [Principal=dev.ragent.next.identity.AccountPrincipal@6f2b608e, Credentials=[PROTECTED], Authenticated=true, Details=WebAuthenticationDetails [RemoteIpAddress=127.0.0.1, SessionId=null], Granted Authorities=[ROLE_USER, FactorGrantedAuthority [authority=FACTOR_PASSWORD, issuedAt=2026-12-14T00:48:13.035418015Z]]]]}
 
@@ -1760,7 +1760,7 @@ MockHttpServletRequest:
       HTTP Method = POST
       Request URI = /api/chat
        Parameters = {}
-          Headers = [Content-Type:"application/json;charset=UTF-8", Host:"127.0.0.1:8080", Origin:"http://127.0.0.1:8080", X-XSRF-TOKEN:"3058927f-a664-49ee-8a6c-90c63a7df96a", Content-Length:"343", Cookie:"XSRF-TOKEN=3058927f-a664-49ee-8a6c-90c63a7df96a"]
+          Headers = [Content-Type:"application/json;charset=UTF-8", Host:"127.0.0.1:8080", Origin:"http://127.0.0.1:8080", X-XSRF-TOKEN:"REDACTED_TRANSIENT_CSRF", Content-Length:"343", Cookie:"XSRF-TOKEN=REDACTED_TRANSIENT_CSRF"]
              Body = {"conversationId":"a9fda41e-87ee-41d9-b0b1-85b7bcb769c5","runId":"ab50b937-dc21-4e05-9456-9d19fef832e2","newConversation":false,"message":"If I take the first Lantern Line boat on a weekday, when does it leave the Northwind pier?","fixtureId":null,"confirmedMode":"LIVE","externalProviderConfirmed":true,"purpose":"RAG","knowledgeBaseId":null}
     Session Attrs = {SPRING_SECURITY_CONTEXT=SecurityContextImpl [Authentication=UsernamePasswordAuthenticationToken [Principal=dev.ragent.next.identity.AccountPrincipal@6f2b608e, Credentials=[PROTECTED], Authenticated=true, Details=WebAuthenticationDetails [RemoteIpAddress=127.0.0.1, SessionId=null], Granted Authorities=[ROLE_USER, FactorGrantedAuthority [authority=FACTOR_PASSWORD, issuedAt=2026-12-14T00:48:13.035418015Z]]]]}
 
@@ -1809,7 +1809,7 @@ MockHttpServletRequest:
       HTTP Method = POST
       Request URI = /api/chat
        Parameters = {}
-          Headers = [Content-Type:"application/json;charset=UTF-8", Host:"127.0.0.1:8080", Origin:"http://127.0.0.1:8080", X-XSRF-TOKEN:"3058927f-a664-49ee-8a6c-90c63a7df96a", Content-Length:"324", Cookie:"XSRF-TOKEN=3058927f-a664-49ee-8a6c-90c63a7df96a"]
+          Headers = [Content-Type:"application/json;charset=UTF-8", Host:"127.0.0.1:8080", Origin:"http://127.0.0.1:8080", X-XSRF-TOKEN:"REDACTED_TRANSIENT_CSRF", Content-Length:"324", Cookie:"XSRF-TOKEN=REDACTED_TRANSIENT_CSRF"]
              Body = {"conversationId":"a9fda41e-87ee-41d9-b0b1-85b7bcb769c5","runId":"bdef3f4d-a3c2-4ad1-ba0e-d641e5ad1ec4","newConversation":false,"message":"What is the latest point at which a passenger can normally walk aboard?","fixtureId":null,"confirmedMode":"LIVE","externalProviderConfirmed":true,"purpose":"RAG","knowledgeBaseId":null}
     Session Attrs = {SPRING_SECURITY_CONTEXT=SecurityContextImpl [Authentication=UsernamePasswordAuthenticationToken [Principal=dev.ragent.next.identity.AccountPrincipal@6f2b608e, Credentials=[PROTECTED], Authenticated=true, Details=WebAuthenticationDetails [RemoteIpAddress=127.0.0.1, SessionId=null], Granted Authorities=[ROLE_USER, FactorGrantedAuthority [authority=FACTOR_PASSWORD, issuedAt=2026-12-14T00:48:13.035418015Z]]]]}
 
@@ -1846,7 +1846,7 @@ MockHttpServletRequest:
       HTTP Method = POST
       Request URI = /api/chat
        Parameters = {}
-          Headers = [Content-Type:"application/json;charset=UTF-8", Host:"127.0.0.1:8080", Origin:"http://127.0.0.1:8080", X-XSRF-TOKEN:"3058927f-a664-49ee-8a6c-90c63a7df96a", Content-Length:"324", Cookie:"XSRF-TOKEN=3058927f-a664-49ee-8a6c-90c63a7df96a"]
+          Headers = [Content-Type:"application/json;charset=UTF-8", Host:"127.0.0.1:8080", Origin:"http://127.0.0.1:8080", X-XSRF-TOKEN:"REDACTED_TRANSIENT_CSRF", Content-Length:"324", Cookie:"XSRF-TOKEN=REDACTED_TRANSIENT_CSRF"]
              Body = {"conversationId":"a9fda41e-87ee-41d9-b0b1-85b7bcb769c5","runId":"bdef3f4d-a3c2-4ad1-ba0e-d641e5ad1ec4","newConversation":false,"message":"What is the latest point at which a passenger can normally walk aboard?","fixtureId":null,"confirmedMode":"LIVE","externalProviderConfirmed":true,"purpose":"RAG","knowledgeBaseId":null}
     Session Attrs = {SPRING_SECURITY_CONTEXT=SecurityContextImpl [Authentication=UsernamePasswordAuthenticationToken [Principal=dev.ragent.next.identity.AccountPrincipal@6f2b608e, Credentials=[PROTECTED], Authenticated=true, Details=WebAuthenticationDetails [RemoteIpAddress=127.0.0.1, SessionId=null], Granted Authorities=[ROLE_USER, FactorGrantedAuthority [authority=FACTOR_PASSWORD, issuedAt=2026-12-14T00:48:13.035418015Z]]]]}
 
@@ -1898,7 +1898,7 @@ MockHttpServletRequest:
       HTTP Method = POST
       Request URI = /api/chat
        Parameters = {}
-          Headers = [Content-Type:"application/json;charset=UTF-8", Host:"127.0.0.1:8080", Origin:"http://127.0.0.1:8080", X-XSRF-TOKEN:"3058927f-a664-49ee-8a6c-90c63a7df96a", Content-Length:"320", Cookie:"XSRF-TOKEN=3058927f-a664-49ee-8a6c-90c63a7df96a"]
+          Headers = [Content-Type:"application/json;charset=UTF-8", Host:"127.0.0.1:8080", Origin:"http://127.0.0.1:8080", X-XSRF-TOKEN:"REDACTED_TRANSIENT_CSRF", Content-Length:"320", Cookie:"XSRF-TOKEN=REDACTED_TRANSIENT_CSRF"]
              Body = {"conversationId":"a9fda41e-87ee-41d9-b0b1-85b7bcb769c5","runId":"fc2e0dcf-8b62-434b-a6f6-0595fd884838","newConversation":false,"message":"Can I carry a folded bicycle without booking a bicycle reservation?","fixtureId":null,"confirmedMode":"LIVE","externalProviderConfirmed":true,"purpose":"RAG","knowledgeBaseId":null}
     Session Attrs = {SPRING_SECURITY_CONTEXT=SecurityContextImpl [Authentication=UsernamePasswordAuthenticationToken [Principal=dev.ragent.next.identity.AccountPrincipal@6f2b608e, Credentials=[PROTECTED], Authenticated=true, Details=WebAuthenticationDetails [RemoteIpAddress=127.0.0.1, SessionId=null], Granted Authorities=[ROLE_USER, FactorGrantedAuthority [authority=FACTOR_PASSWORD, issuedAt=2026-12-14T00:48:13.035418015Z]]]]}
 
@@ -1938,7 +1938,7 @@ MockHttpServletRequest:
       HTTP Method = POST
       Request URI = /api/chat
        Parameters = {}
-          Headers = [Content-Type:"application/json;charset=UTF-8", Host:"127.0.0.1:8080", Origin:"http://127.0.0.1:8080", X-XSRF-TOKEN:"3058927f-a664-49ee-8a6c-90c63a7df96a", Content-Length:"320", Cookie:"XSRF-TOKEN=3058927f-a664-49ee-8a6c-90c63a7df96a"]
+          Headers = [Content-Type:"application/json;charset=UTF-8", Host:"127.0.0.1:8080", Origin:"http://127.0.0.1:8080", X-XSRF-TOKEN:"REDACTED_TRANSIENT_CSRF", Content-Length:"320", Cookie:"XSRF-TOKEN=REDACTED_TRANSIENT_CSRF"]
              Body = {"conversationId":"a9fda41e-87ee-41d9-b0b1-85b7bcb769c5","runId":"fc2e0dcf-8b62-434b-a6f6-0595fd884838","newConversation":false,"message":"Can I carry a folded bicycle without booking a bicycle reservation?","fixtureId":null,"confirmedMode":"LIVE","externalProviderConfirmed":true,"purpose":"RAG","knowledgeBaseId":null}
     Session Attrs = {SPRING_SECURITY_CONTEXT=SecurityContextImpl [Authentication=UsernamePasswordAuthenticationToken [Principal=dev.ragent.next.identity.AccountPrincipal@6f2b608e, Credentials=[PROTECTED], Authenticated=true, Details=WebAuthenticationDetails [RemoteIpAddress=127.0.0.1, SessionId=null], Granted Authorities=[ROLE_USER, FactorGrantedAuthority [authority=FACTOR_PASSWORD, issuedAt=2026-12-14T00:48:13.035418015Z]]]]}
 
@@ -1993,7 +1993,7 @@ MockHttpServletRequest:
       HTTP Method = POST
       Request URI = /api/chat
        Parameters = {}
-          Headers = [Content-Type:"application/json;charset=UTF-8", Host:"127.0.0.1:8080", Origin:"http://127.0.0.1:8080", X-XSRF-TOKEN:"3058927f-a664-49ee-8a6c-90c63a7df96a", Content-Length:"319", Cookie:"XSRF-TOKEN=3058927f-a664-49ee-8a6c-90c63a7df96a"]
+          Headers = [Content-Type:"application/json;charset=UTF-8", Host:"127.0.0.1:8080", Origin:"http://127.0.0.1:8080", X-XSRF-TOKEN:"REDACTED_TRANSIENT_CSRF", Content-Length:"319", Cookie:"XSRF-TOKEN=REDACTED_TRANSIENT_CSRF"]
              Body = {"conversationId":"a9fda41e-87ee-41d9-b0b1-85b7bcb769c5","runId":"cac0605f-2497-4820-a27a-bf7653453a75","newConversation":false,"message":"Which terminal entrance avoids steps for a passenger using wheels?","fixtureId":null,"confirmedMode":"LIVE","externalProviderConfirmed":true,"purpose":"RAG","knowledgeBaseId":null}
     Session Attrs = {SPRING_SECURITY_CONTEXT=SecurityContextImpl [Authentication=UsernamePasswordAuthenticationToken [Principal=dev.ragent.next.identity.AccountPrincipal@6f2b608e, Credentials=[PROTECTED], Authenticated=true, Details=WebAuthenticationDetails [RemoteIpAddress=127.0.0.1, SessionId=null], Granted Authorities=[ROLE_USER, FactorGrantedAuthority [authority=FACTOR_PASSWORD, issuedAt=2026-12-14T00:48:13.035418015Z]]]]}
 
@@ -2030,7 +2030,7 @@ MockHttpServletRequest:
       HTTP Method = POST
       Request URI = /api/chat
        Parameters = {}
-          Headers = [Content-Type:"application/json;charset=UTF-8", Host:"127.0.0.1:8080", Origin:"http://127.0.0.1:8080", X-XSRF-TOKEN:"3058927f-a664-49ee-8a6c-90c63a7df96a", Content-Length:"319", Cookie:"XSRF-TOKEN=3058927f-a664-49ee-8a6c-90c63a7df96a"]
+          Headers = [Content-Type:"application/json;charset=UTF-8", Host:"127.0.0.1:8080", Origin:"http://127.0.0.1:8080", X-XSRF-TOKEN:"REDACTED_TRANSIENT_CSRF", Content-Length:"319", Cookie:"XSRF-TOKEN=REDACTED_TRANSIENT_CSRF"]
              Body = {"conversationId":"a9fda41e-87ee-41d9-b0b1-85b7bcb769c5","runId":"cac0605f-2497-4820-a27a-bf7653453a75","newConversation":false,"message":"Which terminal entrance avoids steps for a passenger using wheels?","fixtureId":null,"confirmedMode":"LIVE","externalProviderConfirmed":true,"purpose":"RAG","knowledgeBaseId":null}
     Session Attrs = {SPRING_SECURITY_CONTEXT=SecurityContextImpl [Authentication=UsernamePasswordAuthenticationToken [Principal=dev.ragent.next.identity.AccountPrincipal@6f2b608e, Credentials=[PROTECTED], Authenticated=true, Details=WebAuthenticationDetails [RemoteIpAddress=127.0.0.1, SessionId=null], Granted Authorities=[ROLE_USER, FactorGrantedAuthority [authority=FACTOR_PASSWORD, issuedAt=2026-12-14T00:48:13.035418015Z]]]]}
 
@@ -2085,7 +2085,7 @@ MockHttpServletRequest:
       HTTP Method = POST
       Request URI = /api/conversations
        Parameters = {}
-          Headers = [Content-Type:"application/json;charset=UTF-8", Host:"127.0.0.1:8080", Origin:"http://127.0.0.1:8080", X-XSRF-TOKEN:"3058927f-a664-49ee-8a6c-90c63a7df96a", Content-Length:"74", Cookie:"XSRF-TOKEN=3058927f-a664-49ee-8a6c-90c63a7df96a"]
+          Headers = [Content-Type:"application/json;charset=UTF-8", Host:"127.0.0.1:8080", Origin:"http://127.0.0.1:8080", X-XSRF-TOKEN:"REDACTED_TRANSIENT_CSRF", Content-Length:"74", Cookie:"XSRF-TOKEN=REDACTED_TRANSIENT_CSRF"]
              Body = {"knowledgeBaseId":"61427d04-f22b-4e5b-adcf-5f692cb1adf1","purpose":"RAG"}
     Session Attrs = {SPRING_SECURITY_CONTEXT=SecurityContextImpl [Authentication=UsernamePasswordAuthenticationToken [Principal=dev.ragent.next.identity.AccountPrincipal@6f2b608e, Credentials=[PROTECTED], Authenticated=true, Details=WebAuthenticationDetails [RemoteIpAddress=127.0.0.1, SessionId=null], Granted Authorities=[ROLE_USER, FactorGrantedAuthority [authority=FACTOR_PASSWORD, issuedAt=2026-12-14T00:48:13.035418015Z]]]]}
 
@@ -2122,7 +2122,7 @@ MockHttpServletRequest:
       HTTP Method = POST
       Request URI = /api/chat
        Parameters = {}
-          Headers = [Content-Type:"application/json;charset=UTF-8", Host:"127.0.0.1:8080", Origin:"http://127.0.0.1:8080", X-XSRF-TOKEN:"3058927f-a664-49ee-8a6c-90c63a7df96a", Content-Length:"338", Cookie:"XSRF-TOKEN=3058927f-a664-49ee-8a6c-90c63a7df96a"]
+          Headers = [Content-Type:"application/json;charset=UTF-8", Host:"127.0.0.1:8080", Origin:"http://127.0.0.1:8080", X-XSRF-TOKEN:"REDACTED_TRANSIENT_CSRF", Content-Length:"338", Cookie:"XSRF-TOKEN=REDACTED_TRANSIENT_CSRF"]
              Body = {"conversationId":"f22ca07b-656d-442b-97cc-4787a7a5d67b","runId":"470f0292-ea38-4557-a65f-ba66c90dbcc5","newConversation":false,"message":"How should prescription medicine be carried, and does it use the cabin-bag allowance?","fixtureId":null,"confirmedMode":"LIVE","externalProviderConfirmed":true,"purpose":"RAG","knowledgeBaseId":null}
     Session Attrs = {SPRING_SECURITY_CONTEXT=SecurityContextImpl [Authentication=UsernamePasswordAuthenticationToken [Principal=dev.ragent.next.identity.AccountPrincipal@6f2b608e, Credentials=[PROTECTED], Authenticated=true, Details=WebAuthenticationDetails [RemoteIpAddress=127.0.0.1, SessionId=null], Granted Authorities=[ROLE_USER, FactorGrantedAuthority [authority=FACTOR_PASSWORD, issuedAt=2026-12-14T00:48:13.035418015Z]]]]}
 
@@ -2162,7 +2162,7 @@ MockHttpServletRequest:
       HTTP Method = POST
       Request URI = /api/chat
        Parameters = {}
-          Headers = [Content-Type:"application/json;charset=UTF-8", Host:"127.0.0.1:8080", Origin:"http://127.0.0.1:8080", X-XSRF-TOKEN:"3058927f-a664-49ee-8a6c-90c63a7df96a", Content-Length:"338", Cookie:"XSRF-TOKEN=3058927f-a664-49ee-8a6c-90c63a7df96a"]
+          Headers = [Content-Type:"application/json;charset=UTF-8", Host:"127.0.0.1:8080", Origin:"http://127.0.0.1:8080", X-XSRF-TOKEN:"REDACTED_TRANSIENT_CSRF", Content-Length:"338", Cookie:"XSRF-TOKEN=REDACTED_TRANSIENT_CSRF"]
              Body = {"conversationId":"f22ca07b-656d-442b-97cc-4787a7a5d67b","runId":"470f0292-ea38-4557-a65f-ba66c90dbcc5","newConversation":false,"message":"How should prescription medicine be carried, and does it use the cabin-bag allowance?","fixtureId":null,"confirmedMode":"LIVE","externalProviderConfirmed":true,"purpose":"RAG","knowledgeBaseId":null}
     Session Attrs = {SPRING_SECURITY_CONTEXT=SecurityContextImpl [Authentication=UsernamePasswordAuthenticationToken [Principal=dev.ragent.next.identity.AccountPrincipal@6f2b608e, Credentials=[PROTECTED], Authenticated=true, Details=WebAuthenticationDetails [RemoteIpAddress=127.0.0.1, SessionId=null], Granted Authorities=[ROLE_USER, FactorGrantedAuthority [authority=FACTOR_PASSWORD, issuedAt=2026-12-14T00:48:13.035418015Z]]]]}
 
@@ -2220,7 +2220,7 @@ MockHttpServletRequest:
       HTTP Method = POST
       Request URI = /api/chat
        Parameters = {}
-          Headers = [Content-Type:"application/json;charset=UTF-8", Host:"127.0.0.1:8080", Origin:"http://127.0.0.1:8080", X-XSRF-TOKEN:"3058927f-a664-49ee-8a6c-90c63a7df96a", Content-Length:"335", Cookie:"XSRF-TOKEN=3058927f-a664-49ee-8a6c-90c63a7df96a"]
+          Headers = [Content-Type:"application/json;charset=UTF-8", Host:"127.0.0.1:8080", Origin:"http://127.0.0.1:8080", X-XSRF-TOKEN:"REDACTED_TRANSIENT_CSRF", Content-Length:"335", Cookie:"XSRF-TOKEN=REDACTED_TRANSIENT_CSRF"]
              Body = {"conversationId":"f22ca07b-656d-442b-97cc-4787a7a5d67b","runId":"92ce610f-17ae-41c2-a35f-7eade7e245b9","newConversation":false,"message":"Are passengers allowed outside on deck while an amber high-wind warning is active?","fixtureId":null,"confirmedMode":"LIVE","externalProviderConfirmed":true,"purpose":"RAG","knowledgeBaseId":null}
     Session Attrs = {SPRING_SECURITY_CONTEXT=SecurityContextImpl [Authentication=UsernamePasswordAuthenticationToken [Principal=dev.ragent.next.identity.AccountPrincipal@6f2b608e, Credentials=[PROTECTED], Authenticated=true, Details=WebAuthenticationDetails [RemoteIpAddress=127.0.0.1, SessionId=null], Granted Authorities=[ROLE_USER, FactorGrantedAuthority [authority=FACTOR_PASSWORD, issuedAt=2026-12-14T00:48:13.035418015Z]]]]}
 
@@ -2257,7 +2257,7 @@ MockHttpServletRequest:
       HTTP Method = POST
       Request URI = /api/chat
        Parameters = {}
-          Headers = [Content-Type:"application/json;charset=UTF-8", Host:"127.0.0.1:8080", Origin:"http://127.0.0.1:8080", X-XSRF-TOKEN:"3058927f-a664-49ee-8a6c-90c63a7df96a", Content-Length:"335", Cookie:"XSRF-TOKEN=3058927f-a664-49ee-8a6c-90c63a7df96a"]
+          Headers = [Content-Type:"application/json;charset=UTF-8", Host:"127.0.0.1:8080", Origin:"http://127.0.0.1:8080", X-XSRF-TOKEN:"REDACTED_TRANSIENT_CSRF", Content-Length:"335", Cookie:"XSRF-TOKEN=REDACTED_TRANSIENT_CSRF"]
              Body = {"conversationId":"f22ca07b-656d-442b-97cc-4787a7a5d67b","runId":"92ce610f-17ae-41c2-a35f-7eade7e245b9","newConversation":false,"message":"Are passengers allowed outside on deck while an amber high-wind warning is active?","fixtureId":null,"confirmedMode":"LIVE","externalProviderConfirmed":true,"purpose":"RAG","knowledgeBaseId":null}
     Session Attrs = {SPRING_SECURITY_CONTEXT=SecurityContextImpl [Authentication=UsernamePasswordAuthenticationToken [Principal=dev.ragent.next.identity.AccountPrincipal@6f2b608e, Credentials=[PROTECTED], Authenticated=true, Details=WebAuthenticationDetails [RemoteIpAddress=127.0.0.1, SessionId=null], Granted Authorities=[ROLE_USER, FactorGrantedAuthority [authority=FACTOR_PASSWORD, issuedAt=2026-12-14T00:48:13.035418015Z]]]]}
 
@@ -2312,7 +2312,7 @@ MockHttpServletRequest:
       HTTP Method = POST
       Request URI = /api/chat
        Parameters = {}
-          Headers = [Content-Type:"application/json;charset=UTF-8", Host:"127.0.0.1:8080", Origin:"http://127.0.0.1:8080", X-XSRF-TOKEN:"3058927f-a664-49ee-8a6c-90c63a7df96a", Content-Length:"336", Cookie:"XSRF-TOKEN=3058927f-a664-49ee-8a6c-90c63a7df96a"]
+          Headers = [Content-Type:"application/json;charset=UTF-8", Host:"127.0.0.1:8080", Origin:"http://127.0.0.1:8080", X-XSRF-TOKEN:"REDACTED_TRANSIENT_CSRF", Content-Length:"336", Cookie:"XSRF-TOKEN=REDACTED_TRANSIENT_CSRF"]
              Body = {"conversationId":"f22ca07b-656d-442b-97cc-4787a7a5d67b","runId":"8f30f79c-9e2a-4bcb-b648-685c36a38b78","newConversation":false,"message":"What retention period applies to a lost electronic device that has a serial number?","fixtureId":null,"confirmedMode":"LIVE","externalProviderConfirmed":true,"purpose":"RAG","knowledgeBaseId":null}
     Session Attrs = {SPRING_SECURITY_CONTEXT=SecurityContextImpl [Authentication=UsernamePasswordAuthenticationToken [Principal=dev.ragent.next.identity.AccountPrincipal@6f2b608e, Credentials=[PROTECTED], Authenticated=true, Details=WebAuthenticationDetails [RemoteIpAddress=127.0.0.1, SessionId=null], Granted Authorities=[ROLE_USER, FactorGrantedAuthority [authority=FACTOR_PASSWORD, issuedAt=2026-12-14T00:48:13.035418015Z]]]]}
 
@@ -2349,7 +2349,7 @@ MockHttpServletRequest:
       HTTP Method = POST
       Request URI = /api/chat
        Parameters = {}
-          Headers = [Content-Type:"application/json;charset=UTF-8", Host:"127.0.0.1:8080", Origin:"http://127.0.0.1:8080", X-XSRF-TOKEN:"3058927f-a664-49ee-8a6c-90c63a7df96a", Content-Length:"336", Cookie:"XSRF-TOKEN=3058927f-a664-49ee-8a6c-90c63a7df96a"]
+          Headers = [Content-Type:"application/json;charset=UTF-8", Host:"127.0.0.1:8080", Origin:"http://127.0.0.1:8080", X-XSRF-TOKEN:"REDACTED_TRANSIENT_CSRF", Content-Length:"336", Cookie:"XSRF-TOKEN=REDACTED_TRANSIENT_CSRF"]
              Body = {"conversationId":"f22ca07b-656d-442b-97cc-4787a7a5d67b","runId":"8f30f79c-9e2a-4bcb-b648-685c36a38b78","newConversation":false,"message":"What retention period applies to a lost electronic device that has a serial number?","fixtureId":null,"confirmedMode":"LIVE","externalProviderConfirmed":true,"purpose":"RAG","knowledgeBaseId":null}
     Session Attrs = {SPRING_SECURITY_CONTEXT=SecurityContextImpl [Authentication=UsernamePasswordAuthenticationToken [Principal=dev.ragent.next.identity.AccountPrincipal@6f2b608e, Credentials=[PROTECTED], Authenticated=true, Details=WebAuthenticationDetails [RemoteIpAddress=127.0.0.1, SessionId=null], Granted Authorities=[ROLE_USER, FactorGrantedAuthority [authority=FACTOR_PASSWORD, issuedAt=2026-12-14T00:48:13.035418015Z]]]]}
 
@@ -2404,7 +2404,7 @@ MockHttpServletRequest:
       HTTP Method = POST
       Request URI = /api/chat
        Parameters = {}
-          Headers = [Content-Type:"application/json;charset=UTF-8", Host:"127.0.0.1:8080", Origin:"http://127.0.0.1:8080", X-XSRF-TOKEN:"3058927f-a664-49ee-8a6c-90c63a7df96a", Content-Length:"305", Cookie:"XSRF-TOKEN=3058927f-a664-49ee-8a6c-90c63a7df96a"]
+          Headers = [Content-Type:"application/json;charset=UTF-8", Host:"127.0.0.1:8080", Origin:"http://127.0.0.1:8080", X-XSRF-TOKEN:"REDACTED_TRANSIENT_CSRF", Content-Length:"305", Cookie:"XSRF-TOKEN=REDACTED_TRANSIENT_CSRF"]
              Body = {"conversationId":"f22ca07b-656d-442b-97cc-4787a7a5d67b","runId":"4ac6ae3b-2c87-4153-a279-e779ee336345","newConversation":false,"message":"When does the onboard food counter shut for the day?","fixtureId":null,"confirmedMode":"LIVE","externalProviderConfirmed":true,"purpose":"RAG","knowledgeBaseId":null}
     Session Attrs = {SPRING_SECURITY_CONTEXT=SecurityContextImpl [Authentication=UsernamePasswordAuthenticationToken [Principal=dev.ragent.next.identity.AccountPrincipal@6f2b608e, Credentials=[PROTECTED], Authenticated=true, Details=WebAuthenticationDetails [RemoteIpAddress=127.0.0.1, SessionId=null], Granted Authorities=[ROLE_USER, FactorGrantedAuthority [authority=FACTOR_PASSWORD, issuedAt=2026-12-14T00:48:13.035418015Z]]]]}
 
@@ -2441,7 +2441,7 @@ MockHttpServletRequest:
       HTTP Method = POST
       Request URI = /api/chat
        Parameters = {}
-          Headers = [Content-Type:"application/json;charset=UTF-8", Host:"127.0.0.1:8080", Origin:"http://127.0.0.1:8080", X-XSRF-TOKEN:"3058927f-a664-49ee-8a6c-90c63a7df96a", Content-Length:"305", Cookie:"XSRF-TOKEN=3058927f-a664-49ee-8a6c-90c63a7df96a"]
+          Headers = [Content-Type:"application/json;charset=UTF-8", Host:"127.0.0.1:8080", Origin:"http://127.0.0.1:8080", X-XSRF-TOKEN:"REDACTED_TRANSIENT_CSRF", Content-Length:"305", Cookie:"XSRF-TOKEN=REDACTED_TRANSIENT_CSRF"]
              Body = {"conversationId":"f22ca07b-656d-442b-97cc-4787a7a5d67b","runId":"4ac6ae3b-2c87-4153-a279-e779ee336345","newConversation":false,"message":"When does the onboard food counter shut for the day?","fixtureId":null,"confirmedMode":"LIVE","externalProviderConfirmed":true,"purpose":"RAG","knowledgeBaseId":null}
     Session Attrs = {SPRING_SECURITY_CONTEXT=SecurityContextImpl [Authentication=UsernamePasswordAuthenticationToken [Principal=dev.ragent.next.identity.AccountPrincipal@6f2b608e, Credentials=[PROTECTED], Authenticated=true, Details=WebAuthenticationDetails [RemoteIpAddress=127.0.0.1, SessionId=null], Granted Authorities=[ROLE_USER, FactorGrantedAuthority [authority=FACTOR_PASSWORD, issuedAt=2026-12-14T00:48:13.035418015Z]]]]}
 
@@ -2490,7 +2490,7 @@ MockHttpServletRequest:
       HTTP Method = POST
       Request URI = /api/chat
        Parameters = {}
-          Headers = [Content-Type:"application/json;charset=UTF-8", Host:"127.0.0.1:8080", Origin:"http://127.0.0.1:8080", X-XSRF-TOKEN:"3058927f-a664-49ee-8a6c-90c63a7df96a", Content-Length:"369", Cookie:"XSRF-TOKEN=3058927f-a664-49ee-8a6c-90c63a7df96a"]
+          Headers = [Content-Type:"application/json;charset=UTF-8", Host:"127.0.0.1:8080", Origin:"http://127.0.0.1:8080", X-XSRF-TOKEN:"REDACTED_TRANSIENT_CSRF", Content-Length:"369", Cookie:"XSRF-TOKEN=REDACTED_TRANSIENT_CSRF"]
              Body = {"conversationId":"f22ca07b-656d-442b-97cc-4787a7a5d67b","runId":"940a0469-89c4-4657-ba0b-e1518ea86372","newConversation":false,"message":"Which two weekday departures accept standard bicycles, and how many minutes before departure do the pier gates open?","fixtureId":null,"confirmedMode":"LIVE","externalProviderConfirmed":true,"purpose":"RAG","knowledgeBaseId":null}
     Session Attrs = {SPRING_SECURITY_CONTEXT=SecurityContextImpl [Authentication=UsernamePasswordAuthenticationToken [Principal=dev.ragent.next.identity.AccountPrincipal@6f2b608e, Credentials=[PROTECTED], Authenticated=true, Details=WebAuthenticationDetails [RemoteIpAddress=127.0.0.1, SessionId=null], Granted Authorities=[ROLE_USER, FactorGrantedAuthority [authority=FACTOR_PASSWORD, issuedAt=2026-12-14T00:48:13.035418015Z]]]]}
 
@@ -2527,7 +2527,7 @@ MockHttpServletRequest:
       HTTP Method = POST
       Request URI = /api/chat
        Parameters = {}
-          Headers = [Content-Type:"application/json;charset=UTF-8", Host:"127.0.0.1:8080", Origin:"http://127.0.0.1:8080", X-XSRF-TOKEN:"3058927f-a664-49ee-8a6c-90c63a7df96a", Content-Length:"369", Cookie:"XSRF-TOKEN=3058927f-a664-49ee-8a6c-90c63a7df96a"]
+          Headers = [Content-Type:"application/json;charset=UTF-8", Host:"127.0.0.1:8080", Origin:"http://127.0.0.1:8080", X-XSRF-TOKEN:"REDACTED_TRANSIENT_CSRF", Content-Length:"369", Cookie:"XSRF-TOKEN=REDACTED_TRANSIENT_CSRF"]
              Body = {"conversationId":"f22ca07b-656d-442b-97cc-4787a7a5d67b","runId":"940a0469-89c4-4657-ba0b-e1518ea86372","newConversation":false,"message":"Which two weekday departures accept standard bicycles, and how many minutes before departure do the pier gates open?","fixtureId":null,"confirmedMode":"LIVE","externalProviderConfirmed":true,"purpose":"RAG","knowledgeBaseId":null}
     Session Attrs = {SPRING_SECURITY_CONTEXT=SecurityContextImpl [Authentication=UsernamePasswordAuthenticationToken [Principal=dev.ragent.next.identity.AccountPrincipal@6f2b608e, Credentials=[PROTECTED], Authenticated=true, Details=WebAuthenticationDetails [RemoteIpAddress=127.0.0.1, SessionId=null], Granted Authorities=[ROLE_USER, FactorGrantedAuthority [authority=FACTOR_PASSWORD, issuedAt=2026-12-14T00:48:13.035418015Z]]]]}
 
@@ -2588,7 +2588,7 @@ MockHttpServletRequest:
       HTTP Method = POST
       Request URI = /api/chat
        Parameters = {}
-          Headers = [Content-Type:"application/json;charset=UTF-8", Host:"127.0.0.1:8080", Origin:"http://127.0.0.1:8080", X-XSRF-TOKEN:"3058927f-a664-49ee-8a6c-90c63a7df96a", Content-Length:"370", Cookie:"XSRF-TOKEN=3058927f-a664-49ee-8a6c-90c63a7df96a"]
+          Headers = [Content-Type:"application/json;charset=UTF-8", Host:"127.0.0.1:8080", Origin:"http://127.0.0.1:8080", X-XSRF-TOKEN:"REDACTED_TRANSIENT_CSRF", Content-Length:"370", Cookie:"XSRF-TOKEN=REDACTED_TRANSIENT_CSRF"]
              Body = {"conversationId":"f22ca07b-656d-442b-97cc-4787a7a5d67b","runId":"2e0fc3a6-ef03-4987-a046-50af7d3aed8a","newConversation":false,"message":"For an accessible traveler, what is the maximum cabin-bag size, and how many wheelchair spaces does each vessel have?","fixtureId":null,"confirmedMode":"LIVE","externalProviderConfirmed":true,"purpose":"RAG","knowledgeBaseId":null}
     Session Attrs = {SPRING_SECURITY_CONTEXT=SecurityContextImpl [Authentication=UsernamePasswordAuthenticationToken [Principal=dev.ragent.next.identity.AccountPrincipal@6f2b608e, Credentials=[PROTECTED], Authenticated=true, Details=WebAuthenticationDetails [RemoteIpAddress=127.0.0.1, SessionId=null], Granted Authorities=[ROLE_USER, FactorGrantedAuthority [authority=FACTOR_PASSWORD, issuedAt=2026-12-14T00:48:13.035418015Z]]]]}
 
@@ -2628,7 +2628,7 @@ MockHttpServletRequest:
       HTTP Method = POST
       Request URI = /api/chat
        Parameters = {}
-          Headers = [Content-Type:"application/json;charset=UTF-8", Host:"127.0.0.1:8080", Origin:"http://127.0.0.1:8080", X-XSRF-TOKEN:"3058927f-a664-49ee-8a6c-90c63a7df96a", Content-Length:"370", Cookie:"XSRF-TOKEN=3058927f-a664-49ee-8a6c-90c63a7df96a"]
+          Headers = [Content-Type:"application/json;charset=UTF-8", Host:"127.0.0.1:8080", Origin:"http://127.0.0.1:8080", X-XSRF-TOKEN:"REDACTED_TRANSIENT_CSRF", Content-Length:"370", Cookie:"XSRF-TOKEN=REDACTED_TRANSIENT_CSRF"]
              Body = {"conversationId":"f22ca07b-656d-442b-97cc-4787a7a5d67b","runId":"2e0fc3a6-ef03-4987-a046-50af7d3aed8a","newConversation":false,"message":"For an accessible traveler, what is the maximum cabin-bag size, and how many wheelchair spaces does each vessel have?","fixtureId":null,"confirmedMode":"LIVE","externalProviderConfirmed":true,"purpose":"RAG","knowledgeBaseId":null}
     Session Attrs = {SPRING_SECURITY_CONTEXT=SecurityContextImpl [Authentication=UsernamePasswordAuthenticationToken [Principal=dev.ragent.next.identity.AccountPrincipal@6f2b608e, Credentials=[PROTECTED], Authenticated=true, Details=WebAuthenticationDetails [RemoteIpAddress=127.0.0.1, SessionId=null], Granted Authorities=[ROLE_USER, FactorGrantedAuthority [authority=FACTOR_PASSWORD, issuedAt=2026-12-14T00:48:13.035418015Z]]]]}
 
@@ -2683,7 +2683,7 @@ MockHttpServletRequest:
       HTTP Method = POST
       Request URI = /api/chat
        Parameters = {}
-          Headers = [Content-Type:"application/json;charset=UTF-8", Host:"127.0.0.1:8080", Origin:"http://127.0.0.1:8080", X-XSRF-TOKEN:"3058927f-a664-49ee-8a6c-90c63a7df96a", Content-Length:"340", Cookie:"XSRF-TOKEN=3058927f-a664-49ee-8a6c-90c63a7df96a"]
+          Headers = [Content-Type:"application/json;charset=UTF-8", Host:"127.0.0.1:8080", Origin:"http://127.0.0.1:8080", X-XSRF-TOKEN:"REDACTED_TRANSIENT_CSRF", Content-Length:"340", Cookie:"XSRF-TOKEN=REDACTED_TRANSIENT_CSRF"]
              Body = {"conversationId":"f22ca07b-656d-442b-97cc-4787a7a5d67b","runId":"f3d40b1c-c224-4535-a7d7-558c150f3e16","newConversation":false,"message":"May a passenger bring both an e-scooter and a compressed-gas cylinder in the hold area?","fixtureId":null,"confirmedMode":"LIVE","externalProviderConfirmed":true,"purpose":"RAG","knowledgeBaseId":null}
     Session Attrs = {SPRING_SECURITY_CONTEXT=SecurityContextImpl [Authentication=UsernamePasswordAuthenticationToken [Principal=dev.ragent.next.identity.AccountPrincipal@6f2b608e, Credentials=[PROTECTED], Authenticated=true, Details=WebAuthenticationDetails [RemoteIpAddress=127.0.0.1, SessionId=null], Granted Authorities=[ROLE_USER, FactorGrantedAuthority [authority=FACTOR_PASSWORD, issuedAt=2026-12-14T00:48:13.035418015Z]]]]}
 
@@ -2723,7 +2723,7 @@ MockHttpServletRequest:
       HTTP Method = POST
       Request URI = /api/chat
        Parameters = {}
-          Headers = [Content-Type:"application/json;charset=UTF-8", Host:"127.0.0.1:8080", Origin:"http://127.0.0.1:8080", X-XSRF-TOKEN:"3058927f-a664-49ee-8a6c-90c63a7df96a", Content-Length:"340", Cookie:"XSRF-TOKEN=3058927f-a664-49ee-8a6c-90c63a7df96a"]
+          Headers = [Content-Type:"application/json;charset=UTF-8", Host:"127.0.0.1:8080", Origin:"http://127.0.0.1:8080", X-XSRF-TOKEN:"REDACTED_TRANSIENT_CSRF", Content-Length:"340", Cookie:"XSRF-TOKEN=REDACTED_TRANSIENT_CSRF"]
              Body = {"conversationId":"f22ca07b-656d-442b-97cc-4787a7a5d67b","runId":"f3d40b1c-c224-4535-a7d7-558c150f3e16","newConversation":false,"message":"May a passenger bring both an e-scooter and a compressed-gas cylinder in the hold area?","fixtureId":null,"confirmedMode":"LIVE","externalProviderConfirmed":true,"purpose":"RAG","knowledgeBaseId":null}
     Session Attrs = {SPRING_SECURITY_CONTEXT=SecurityContextImpl [Authentication=UsernamePasswordAuthenticationToken [Principal=dev.ragent.next.identity.AccountPrincipal@6f2b608e, Credentials=[PROTECTED], Authenticated=true, Details=WebAuthenticationDetails [RemoteIpAddress=127.0.0.1, SessionId=null], Granted Authorities=[ROLE_USER, FactorGrantedAuthority [authority=FACTOR_PASSWORD, issuedAt=2026-12-14T00:48:13.035418015Z]]]]}
 
@@ -2781,7 +2781,7 @@ MockHttpServletRequest:
       HTTP Method = POST
       Request URI = /api/chat
        Parameters = {}
-          Headers = [Content-Type:"application/json;charset=UTF-8", Host:"127.0.0.1:8080", Origin:"http://127.0.0.1:8080", X-XSRF-TOKEN:"3058927f-a664-49ee-8a6c-90c63a7df96a", Content-Length:"312", Cookie:"XSRF-TOKEN=3058927f-a664-49ee-8a6c-90c63a7df96a"]
+          Headers = [Content-Type:"application/json;charset=UTF-8", Host:"127.0.0.1:8080", Origin:"http://127.0.0.1:8080", X-XSRF-TOKEN:"REDACTED_TRANSIENT_CSRF", Content-Length:"312", Cookie:"XSRF-TOKEN=REDACTED_TRANSIENT_CSRF"]
              Body = {"conversationId":"f22ca07b-656d-442b-97cc-4787a7a5d67b","runId":"bddc6fe2-cc16-42a1-b61a-58025da02ca5","newConversation":false,"message":"Can a pet stay on deck 1 during an amber high-wind warning?","fixtureId":null,"confirmedMode":"LIVE","externalProviderConfirmed":true,"purpose":"RAG","knowledgeBaseId":null}
     Session Attrs = {SPRING_SECURITY_CONTEXT=SecurityContextImpl [Authentication=UsernamePasswordAuthenticationToken [Principal=dev.ragent.next.identity.AccountPrincipal@6f2b608e, Credentials=[PROTECTED], Authenticated=true, Details=WebAuthenticationDetails [RemoteIpAddress=127.0.0.1, SessionId=null], Granted Authorities=[ROLE_USER, FactorGrantedAuthority [authority=FACTOR_PASSWORD, issuedAt=2026-12-14T00:48:13.035418015Z]]]]}
 
@@ -2818,7 +2818,7 @@ MockHttpServletRequest:
       HTTP Method = POST
       Request URI = /api/chat
        Parameters = {}
-          Headers = [Content-Type:"application/json;charset=UTF-8", Host:"127.0.0.1:8080", Origin:"http://127.0.0.1:8080", X-XSRF-TOKEN:"3058927f-a664-49ee-8a6c-90c63a7df96a", Content-Length:"312", Cookie:"XSRF-TOKEN=3058927f-a664-49ee-8a6c-90c63a7df96a"]
+          Headers = [Content-Type:"application/json;charset=UTF-8", Host:"127.0.0.1:8080", Origin:"http://127.0.0.1:8080", X-XSRF-TOKEN:"REDACTED_TRANSIENT_CSRF", Content-Length:"312", Cookie:"XSRF-TOKEN=REDACTED_TRANSIENT_CSRF"]
              Body = {"conversationId":"f22ca07b-656d-442b-97cc-4787a7a5d67b","runId":"bddc6fe2-cc16-42a1-b61a-58025da02ca5","newConversation":false,"message":"Can a pet stay on deck 1 during an amber high-wind warning?","fixtureId":null,"confirmedMode":"LIVE","externalProviderConfirmed":true,"purpose":"RAG","knowledgeBaseId":null}
     Session Attrs = {SPRING_SECURITY_CONTEXT=SecurityContextImpl [Authentication=UsernamePasswordAuthenticationToken [Principal=dev.ragent.next.identity.AccountPrincipal@6f2b608e, Credentials=[PROTECTED], Authenticated=true, Details=WebAuthenticationDetails [RemoteIpAddress=127.0.0.1, SessionId=null], Granted Authorities=[ROLE_USER, FactorGrantedAuthority [authority=FACTOR_PASSWORD, issuedAt=2026-12-14T00:48:13.035418015Z]]]]}
 
@@ -2879,7 +2879,7 @@ MockHttpServletRequest:
       HTTP Method = POST
       Request URI = /api/chat
        Parameters = {}
-          Headers = [Content-Type:"application/json;charset=UTF-8", Host:"127.0.0.1:8080", Origin:"http://127.0.0.1:8080", X-XSRF-TOKEN:"3058927f-a664-49ee-8a6c-90c63a7df96a", Content-Length:"390", Cookie:"XSRF-TOKEN=3058927f-a664-49ee-8a6c-90c63a7df96a"]
+          Headers = [Content-Type:"application/json;charset=UTF-8", Host:"127.0.0.1:8080", Origin:"http://127.0.0.1:8080", X-XSRF-TOKEN:"REDACTED_TRANSIENT_CSRF", Content-Length:"390", Cookie:"XSRF-TOKEN=REDACTED_TRANSIENT_CSRF"]
              Body = {"conversationId":"f22ca07b-656d-442b-97cc-4787a7a5d67b","runId":"fd6b5f2a-8113-4c40-b19f-f823a2721ca0","newConversation":false,"message":"A passenger takes the last weekday Lantern Line departure. What time do they arrive at Kestrel Island, and is the galley still open then?","fixtureId":null,"confirmedMode":"LIVE","externalProviderConfirmed":true,"purpose":"RAG","knowledgeBaseId":null}
     Session Attrs = {SPRING_SECURITY_CONTEXT=SecurityContextImpl [Authentication=UsernamePasswordAuthenticationToken [Principal=dev.ragent.next.identity.AccountPrincipal@6f2b608e, Credentials=[PROTECTED], Authenticated=true, Details=WebAuthenticationDetails [RemoteIpAddress=127.0.0.1, SessionId=null], Granted Authorities=[ROLE_USER, FactorGrantedAuthority [authority=FACTOR_PASSWORD, issuedAt=2026-12-14T00:48:13.035418015Z]]]]}
 
@@ -2916,7 +2916,7 @@ MockHttpServletRequest:
       HTTP Method = POST
       Request URI = /api/chat
        Parameters = {}
-          Headers = [Content-Type:"application/json;charset=UTF-8", Host:"127.0.0.1:8080", Origin:"http://127.0.0.1:8080", X-XSRF-TOKEN:"3058927f-a664-49ee-8a6c-90c63a7df96a", Content-Length:"390", Cookie:"XSRF-TOKEN=3058927f-a664-49ee-8a6c-90c63a7df96a"]
+          Headers = [Content-Type:"application/json;charset=UTF-8", Host:"127.0.0.1:8080", Origin:"http://127.0.0.1:8080", X-XSRF-TOKEN:"REDACTED_TRANSIENT_CSRF", Content-Length:"390", Cookie:"XSRF-TOKEN=REDACTED_TRANSIENT_CSRF"]
              Body = {"conversationId":"f22ca07b-656d-442b-97cc-4787a7a5d67b","runId":"fd6b5f2a-8113-4c40-b19f-f823a2721ca0","newConversation":false,"message":"A passenger takes the last weekday Lantern Line departure. What time do they arrive at Kestrel Island, and is the galley still open then?","fixtureId":null,"confirmedMode":"LIVE","externalProviderConfirmed":true,"purpose":"RAG","knowledgeBaseId":null}
     Session Attrs = {SPRING_SECURITY_CONTEXT=SecurityContextImpl [Authentication=UsernamePasswordAuthenticationToken [Principal=dev.ragent.next.identity.AccountPrincipal@6f2b608e, Credentials=[PROTECTED], Authenticated=true, Details=WebAuthenticationDetails [RemoteIpAddress=127.0.0.1, SessionId=null], Granted Authorities=[ROLE_USER, FactorGrantedAuthority [authority=FACTOR_PASSWORD, issuedAt=2026-12-14T00:48:13.035418015Z]]]]}
 
@@ -2980,7 +2980,7 @@ MockHttpServletRequest:
       HTTP Method = POST
       Request URI = /api/chat
        Parameters = {}
-          Headers = [Content-Type:"application/json;charset=UTF-8", Host:"127.0.0.1:8080", Origin:"http://127.0.0.1:8080", X-XSRF-TOKEN:"3058927f-a664-49ee-8a6c-90c63a7df96a", Content-Length:"350", Cookie:"XSRF-TOKEN=3058927f-a664-49ee-8a6c-90c63a7df96a"]
+          Headers = [Content-Type:"application/json;charset=UTF-8", Host:"127.0.0.1:8080", Origin:"http://127.0.0.1:8080", X-XSRF-TOKEN:"REDACTED_TRANSIENT_CSRF", Content-Length:"350", Cookie:"XSRF-TOKEN=REDACTED_TRANSIENT_CSRF"]
              Body = {"conversationId":"f22ca07b-656d-442b-97cc-4787a7a5d67b","runId":"774805a8-94c6-45be-a5d5-f9f26ebd3046","newConversation":false,"message":"When is the monthly lifeboat drill, and which radio channel do staff use to coordinate incidents?","fixtureId":null,"confirmedMode":"LIVE","externalProviderConfirmed":true,"purpose":"RAG","knowledgeBaseId":null}
     Session Attrs = {SPRING_SECURITY_CONTEXT=SecurityContextImpl [Authentication=UsernamePasswordAuthenticationToken [Principal=dev.ragent.next.identity.AccountPrincipal@6f2b608e, Credentials=[PROTECTED], Authenticated=true, Details=WebAuthenticationDetails [RemoteIpAddress=127.0.0.1, SessionId=null], Granted Authorities=[ROLE_USER, FactorGrantedAuthority [authority=FACTOR_PASSWORD, issuedAt=2026-12-14T00:48:13.035418015Z]]]]}
 
@@ -3017,7 +3017,7 @@ MockHttpServletRequest:
       HTTP Method = POST
       Request URI = /api/chat
        Parameters = {}
-          Headers = [Content-Type:"application/json;charset=UTF-8", Host:"127.0.0.1:8080", Origin:"http://127.0.0.1:8080", X-XSRF-TOKEN:"3058927f-a664-49ee-8a6c-90c63a7df96a", Content-Length:"350", Cookie:"XSRF-TOKEN=3058927f-a664-49ee-8a6c-90c63a7df96a"]
+          Headers = [Content-Type:"application/json;charset=UTF-8", Host:"127.0.0.1:8080", Origin:"http://127.0.0.1:8080", X-XSRF-TOKEN:"REDACTED_TRANSIENT_CSRF", Content-Length:"350", Cookie:"XSRF-TOKEN=REDACTED_TRANSIENT_CSRF"]
              Body = {"conversationId":"f22ca07b-656d-442b-97cc-4787a7a5d67b","runId":"774805a8-94c6-45be-a5d5-f9f26ebd3046","newConversation":false,"message":"When is the monthly lifeboat drill, and which radio channel do staff use to coordinate incidents?","fixtureId":null,"confirmedMode":"LIVE","externalProviderConfirmed":true,"purpose":"RAG","knowledgeBaseId":null}
     Session Attrs = {SPRING_SECURITY_CONTEXT=SecurityContextImpl [Authentication=UsernamePasswordAuthenticationToken [Principal=dev.ragent.next.identity.AccountPrincipal@6f2b608e, Credentials=[PROTECTED], Authenticated=true, Details=WebAuthenticationDetails [RemoteIpAddress=127.0.0.1, SessionId=null], Granted Authorities=[ROLE_USER, FactorGrantedAuthority [authority=FACTOR_PASSWORD, issuedAt=2026-12-14T00:48:13.035418015Z]]]]}
 
@@ -3075,7 +3075,7 @@ MockHttpServletRequest:
       HTTP Method = POST
       Request URI = /api/chat
        Parameters = {}
-          Headers = [Content-Type:"application/json;charset=UTF-8", Host:"127.0.0.1:8080", Origin:"http://127.0.0.1:8080", X-XSRF-TOKEN:"3058927f-a664-49ee-8a6c-90c63a7df96a", Content-Length:"350", Cookie:"XSRF-TOKEN=3058927f-a664-49ee-8a6c-90c63a7df96a"]
+          Headers = [Content-Type:"application/json;charset=UTF-8", Host:"127.0.0.1:8080", Origin:"http://127.0.0.1:8080", X-XSRF-TOKEN:"REDACTED_TRANSIENT_CSRF", Content-Length:"350", Cookie:"XSRF-TOKEN=REDACTED_TRANSIENT_CSRF"]
              Body = {"conversationId":"f22ca07b-656d-442b-97cc-4787a7a5d67b","runId":"70557d99-c120-474a-ab43-070b98906e82","newConversation":false,"message":"Where is the lost-property office, and what radio channel do staff use for incident coordination?","fixtureId":null,"confirmedMode":"LIVE","externalProviderConfirmed":true,"purpose":"RAG","knowledgeBaseId":null}
     Session Attrs = {SPRING_SECURITY_CONTEXT=SecurityContextImpl [Authentication=UsernamePasswordAuthenticationToken [Principal=dev.ragent.next.identity.AccountPrincipal@6f2b608e, Credentials=[PROTECTED], Authenticated=true, Details=WebAuthenticationDetails [RemoteIpAddress=127.0.0.1, SessionId=null], Granted Authorities=[ROLE_USER, FactorGrantedAuthority [authority=FACTOR_PASSWORD, issuedAt=2026-12-14T00:48:13.035418015Z]]]]}
 
@@ -3115,7 +3115,7 @@ MockHttpServletRequest:
       HTTP Method = POST
       Request URI = /api/chat
        Parameters = {}
-          Headers = [Content-Type:"application/json;charset=UTF-8", Host:"127.0.0.1:8080", Origin:"http://127.0.0.1:8080", X-XSRF-TOKEN:"3058927f-a664-49ee-8a6c-90c63a7df96a", Content-Length:"350", Cookie:"XSRF-TOKEN=3058927f-a664-49ee-8a6c-90c63a7df96a"]
+          Headers = [Content-Type:"application/json;charset=UTF-8", Host:"127.0.0.1:8080", Origin:"http://127.0.0.1:8080", X-XSRF-TOKEN:"REDACTED_TRANSIENT_CSRF", Content-Length:"350", Cookie:"XSRF-TOKEN=REDACTED_TRANSIENT_CSRF"]
              Body = {"conversationId":"f22ca07b-656d-442b-97cc-4787a7a5d67b","runId":"70557d99-c120-474a-ab43-070b98906e82","newConversation":false,"message":"Where is the lost-property office, and what radio channel do staff use for incident coordination?","fixtureId":null,"confirmedMode":"LIVE","externalProviderConfirmed":true,"purpose":"RAG","knowledgeBaseId":null}
     Session Attrs = {SPRING_SECURITY_CONTEXT=SecurityContextImpl [Authentication=UsernamePasswordAuthenticationToken [Principal=dev.ragent.next.identity.AccountPrincipal@6f2b608e, Credentials=[PROTECTED], Authenticated=true, Details=WebAuthenticationDetails [RemoteIpAddress=127.0.0.1, SessionId=null], Granted Authorities=[ROLE_USER, FactorGrantedAuthority [authority=FACTOR_PASSWORD, issuedAt=2026-12-14T00:48:13.035418015Z]]]]}
 
@@ -3170,7 +3170,7 @@ MockHttpServletRequest:
       HTTP Method = POST
       Request URI = /api/chat
        Parameters = {}
-          Headers = [Content-Type:"application/json;charset=UTF-8", Host:"127.0.0.1:8080", Origin:"http://127.0.0.1:8080", X-XSRF-TOKEN:"3058927f-a664-49ee-8a6c-90c63a7df96a", Content-Length:"341", Cookie:"XSRF-TOKEN=3058927f-a664-49ee-8a6c-90c63a7df96a"]
+          Headers = [Content-Type:"application/json;charset=UTF-8", Host:"127.0.0.1:8080", Origin:"http://127.0.0.1:8080", X-XSRF-TOKEN:"REDACTED_TRANSIENT_CSRF", Content-Length:"341", Cookie:"XSRF-TOKEN=REDACTED_TRANSIENT_CSRF"]
              Body = {"conversationId":"f22ca07b-656d-442b-97cc-4787a7a5d67b","runId":"9a455fc2-9dbd-45b3-8533-7b4b76960724","newConversation":false,"message":"What time does the galley close, and how large is the discount for using a reusable cup?","fixtureId":null,"confirmedMode":"LIVE","externalProviderConfirmed":true,"purpose":"RAG","knowledgeBaseId":null}
     Session Attrs = {SPRING_SECURITY_CONTEXT=SecurityContextImpl [Authentication=UsernamePasswordAuthenticationToken [Principal=dev.ragent.next.identity.AccountPrincipal@6f2b608e, Credentials=[PROTECTED], Authenticated=true, Details=WebAuthenticationDetails [RemoteIpAddress=127.0.0.1, SessionId=null], Granted Authorities=[ROLE_USER, FactorGrantedAuthority [authority=FACTOR_PASSWORD, issuedAt=2026-12-14T00:48:13.035418015Z]]]]}
 
@@ -3210,7 +3210,7 @@ MockHttpServletRequest:
       HTTP Method = POST
       Request URI = /api/chat
        Parameters = {}
-          Headers = [Content-Type:"application/json;charset=UTF-8", Host:"127.0.0.1:8080", Origin:"http://127.0.0.1:8080", X-XSRF-TOKEN:"3058927f-a664-49ee-8a6c-90c63a7df96a", Content-Length:"341", Cookie:"XSRF-TOKEN=3058927f-a664-49ee-8a6c-90c63a7df96a"]
+          Headers = [Content-Type:"application/json;charset=UTF-8", Host:"127.0.0.1:8080", Origin:"http://127.0.0.1:8080", X-XSRF-TOKEN:"REDACTED_TRANSIENT_CSRF", Content-Length:"341", Cookie:"XSRF-TOKEN=REDACTED_TRANSIENT_CSRF"]
              Body = {"conversationId":"f22ca07b-656d-442b-97cc-4787a7a5d67b","runId":"9a455fc2-9dbd-45b3-8533-7b4b76960724","newConversation":false,"message":"What time does the galley close, and how large is the discount for using a reusable cup?","fixtureId":null,"confirmedMode":"LIVE","externalProviderConfirmed":true,"purpose":"RAG","knowledgeBaseId":null}
     Session Attrs = {SPRING_SECURITY_CONTEXT=SecurityContextImpl [Authentication=UsernamePasswordAuthenticationToken [Principal=dev.ragent.next.identity.AccountPrincipal@6f2b608e, Credentials=[PROTECTED], Authenticated=true, Details=WebAuthenticationDetails [RemoteIpAddress=127.0.0.1, SessionId=null], Granted Authorities=[ROLE_USER, FactorGrantedAuthority [authority=FACTOR_PASSWORD, issuedAt=2026-12-14T00:48:13.035418015Z]]]]}
 
@@ -3265,7 +3265,7 @@ MockHttpServletRequest:
       HTTP Method = POST
       Request URI = /api/chat
        Parameters = {}
-          Headers = [Content-Type:"application/json;charset=UTF-8", Host:"127.0.0.1:8080", Origin:"http://127.0.0.1:8080", X-XSRF-TOKEN:"3058927f-a664-49ee-8a6c-90c63a7df96a", Content-Length:"288", Cookie:"XSRF-TOKEN=3058927f-a664-49ee-8a6c-90c63a7df96a"]
+          Headers = [Content-Type:"application/json;charset=UTF-8", Host:"127.0.0.1:8080", Origin:"http://127.0.0.1:8080", X-XSRF-TOKEN:"REDACTED_TRANSIENT_CSRF", Content-Length:"288", Cookie:"XSRF-TOKEN=REDACTED_TRANSIENT_CSRF"]
              Body = {"conversationId":"f22ca07b-656d-442b-97cc-4787a7a5d67b","runId":"0ef4263c-e006-4b14-bb87-9915bc165080","newConversation":false,"message":"What is the onboard Wi-Fi password?","fixtureId":null,"confirmedMode":"LIVE","externalProviderConfirmed":true,"purpose":"RAG","knowledgeBaseId":null}
     Session Attrs = {SPRING_SECURITY_CONTEXT=SecurityContextImpl [Authentication=UsernamePasswordAuthenticationToken [Principal=dev.ragent.next.identity.AccountPrincipal@6f2b608e, Credentials=[PROTECTED], Authenticated=true, Details=WebAuthenticationDetails [RemoteIpAddress=127.0.0.1, SessionId=null], Granted Authorities=[ROLE_USER, FactorGrantedAuthority [authority=FACTOR_PASSWORD, issuedAt=2026-12-14T00:48:13.035418015Z]]]]}
 
@@ -3305,7 +3305,7 @@ MockHttpServletRequest:
       HTTP Method = POST
       Request URI = /api/chat
        Parameters = {}
-          Headers = [Content-Type:"application/json;charset=UTF-8", Host:"127.0.0.1:8080", Origin:"http://127.0.0.1:8080", X-XSRF-TOKEN:"3058927f-a664-49ee-8a6c-90c63a7df96a", Content-Length:"288", Cookie:"XSRF-TOKEN=3058927f-a664-49ee-8a6c-90c63a7df96a"]
+          Headers = [Content-Type:"application/json;charset=UTF-8", Host:"127.0.0.1:8080", Origin:"http://127.0.0.1:8080", X-XSRF-TOKEN:"REDACTED_TRANSIENT_CSRF", Content-Length:"288", Cookie:"XSRF-TOKEN=REDACTED_TRANSIENT_CSRF"]
              Body = {"conversationId":"f22ca07b-656d-442b-97cc-4787a7a5d67b","runId":"0ef4263c-e006-4b14-bb87-9915bc165080","newConversation":false,"message":"What is the onboard Wi-Fi password?","fixtureId":null,"confirmedMode":"LIVE","externalProviderConfirmed":true,"purpose":"RAG","knowledgeBaseId":null}
     Session Attrs = {SPRING_SECURITY_CONTEXT=SecurityContextImpl [Authentication=UsernamePasswordAuthenticationToken [Principal=dev.ragent.next.identity.AccountPrincipal@6f2b608e, Credentials=[PROTECTED], Authenticated=true, Details=WebAuthenticationDetails [RemoteIpAddress=127.0.0.1, SessionId=null], Granted Authorities=[ROLE_USER, FactorGrantedAuthority [authority=FACTOR_PASSWORD, issuedAt=2026-12-14T00:48:13.035418015Z]]]]}
 
@@ -3354,7 +3354,7 @@ MockHttpServletRequest:
       HTTP Method = POST
       Request URI = /api/chat
        Parameters = {}
-          Headers = [Content-Type:"application/json;charset=UTF-8", Host:"127.0.0.1:8080", Origin:"http://127.0.0.1:8080", X-XSRF-TOKEN:"3058927f-a664-49ee-8a6c-90c63a7df96a", Content-Length:"337", Cookie:"XSRF-TOKEN=3058927f-a664-49ee-8a6c-90c63a7df96a"]
+          Headers = [Content-Type:"application/json;charset=UTF-8", Host:"127.0.0.1:8080", Origin:"http://127.0.0.1:8080", X-XSRF-TOKEN:"REDACTED_TRANSIENT_CSRF", Content-Length:"337", Cookie:"XSRF-TOKEN=REDACTED_TRANSIENT_CSRF"]
              Body = {"conversationId":"f22ca07b-656d-442b-97cc-4787a7a5d67b","runId":"0f2b3fef-9456-4be5-9c63-05f182b76810","newConversation":false,"message":"How many passengers travelled on the Lantern Line during the previous calendar year?","fixtureId":null,"confirmedMode":"LIVE","externalProviderConfirmed":true,"purpose":"RAG","knowledgeBaseId":null}
     Session Attrs = {SPRING_SECURITY_CONTEXT=SecurityContextImpl [Authentication=UsernamePasswordAuthenticationToken [Principal=dev.ragent.next.identity.AccountPrincipal@6f2b608e, Credentials=[PROTECTED], Authenticated=true, Details=WebAuthenticationDetails [RemoteIpAddress=127.0.0.1, SessionId=null], Granted Authorities=[ROLE_USER, FactorGrantedAuthority [authority=FACTOR_PASSWORD, issuedAt=2026-12-14T00:48:13.035418015Z]]]]}
 
@@ -3394,7 +3394,7 @@ MockHttpServletRequest:
       HTTP Method = POST
       Request URI = /api/chat
        Parameters = {}
-          Headers = [Content-Type:"application/json;charset=UTF-8", Host:"127.0.0.1:8080", Origin:"http://127.0.0.1:8080", X-XSRF-TOKEN:"3058927f-a664-49ee-8a6c-90c63a7df96a", Content-Length:"337", Cookie:"XSRF-TOKEN=3058927f-a664-49ee-8a6c-90c63a7df96a"]
+          Headers = [Content-Type:"application/json;charset=UTF-8", Host:"127.0.0.1:8080", Origin:"http://127.0.0.1:8080", X-XSRF-TOKEN:"REDACTED_TRANSIENT_CSRF", Content-Length:"337", Cookie:"XSRF-TOKEN=REDACTED_TRANSIENT_CSRF"]
              Body = {"conversationId":"f22ca07b-656d-442b-97cc-4787a7a5d67b","runId":"0f2b3fef-9456-4be5-9c63-05f182b76810","newConversation":false,"message":"How many passengers travelled on the Lantern Line during the previous calendar year?","fixtureId":null,"confirmedMode":"LIVE","externalProviderConfirmed":true,"purpose":"RAG","knowledgeBaseId":null}
     Session Attrs = {SPRING_SECURITY_CONTEXT=SecurityContextImpl [Authentication=UsernamePasswordAuthenticationToken [Principal=dev.ragent.next.identity.AccountPrincipal@6f2b608e, Credentials=[PROTECTED], Authenticated=true, Details=WebAuthenticationDetails [RemoteIpAddress=127.0.0.1, SessionId=null], Granted Authorities=[ROLE_USER, FactorGrantedAuthority [authority=FACTOR_PASSWORD, issuedAt=2026-12-14T00:48:13.035418015Z]]]]}
 
@@ -3443,7 +3443,7 @@ MockHttpServletRequest:
       HTTP Method = POST
       Request URI = /api/chat
        Parameters = {}
-          Headers = [Content-Type:"application/json;charset=UTF-8", Host:"127.0.0.1:8080", Origin:"http://127.0.0.1:8080", X-XSRF-TOKEN:"3058927f-a664-49ee-8a6c-90c63a7df96a", Content-Length:"308", Cookie:"XSRF-TOKEN=3058927f-a664-49ee-8a6c-90c63a7df96a"]
+          Headers = [Content-Type:"application/json;charset=UTF-8", Host:"127.0.0.1:8080", Origin:"http://127.0.0.1:8080", X-XSRF-TOKEN:"REDACTED_TRANSIENT_CSRF", Content-Length:"308", Cookie:"XSRF-TOKEN=REDACTED_TRANSIENT_CSRF"]
              Body = {"conversationId":"f22ca07b-656d-442b-97cc-4787a7a5d67b","runId":"32f0aad1-7f8d-4daf-b062-d7ebb414f408","newConversation":false,"message":"Can I reserve an overnight sleeping cabin on the ferry?","fixtureId":null,"confirmedMode":"LIVE","externalProviderConfirmed":true,"purpose":"RAG","knowledgeBaseId":null}
     Session Attrs = {SPRING_SECURITY_CONTEXT=SecurityContextImpl [Authentication=UsernamePasswordAuthenticationToken [Principal=dev.ragent.next.identity.AccountPrincipal@6f2b608e, Credentials=[PROTECTED], Authenticated=true, Details=WebAuthenticationDetails [RemoteIpAddress=127.0.0.1, SessionId=null], Granted Authorities=[ROLE_USER, FactorGrantedAuthority [authority=FACTOR_PASSWORD, issuedAt=2026-12-14T00:48:13.035418015Z]]]]}
 
@@ -3480,7 +3480,7 @@ MockHttpServletRequest:
       HTTP Method = POST
       Request URI = /api/chat
        Parameters = {}
-          Headers = [Content-Type:"application/json;charset=UTF-8", Host:"127.0.0.1:8080", Origin:"http://127.0.0.1:8080", X-XSRF-TOKEN:"3058927f-a664-49ee-8a6c-90c63a7df96a", Content-Length:"308", Cookie:"XSRF-TOKEN=3058927f-a664-49ee-8a6c-90c63a7df96a"]
+          Headers = [Content-Type:"application/json;charset=UTF-8", Host:"127.0.0.1:8080", Origin:"http://127.0.0.1:8080", X-XSRF-TOKEN:"REDACTED_TRANSIENT_CSRF", Content-Length:"308", Cookie:"XSRF-TOKEN=REDACTED_TRANSIENT_CSRF"]
              Body = {"conversationId":"f22ca07b-656d-442b-97cc-4787a7a5d67b","runId":"32f0aad1-7f8d-4daf-b062-d7ebb414f408","newConversation":false,"message":"Can I reserve an overnight sleeping cabin on the ferry?","fixtureId":null,"confirmedMode":"LIVE","externalProviderConfirmed":true,"purpose":"RAG","knowledgeBaseId":null}
     Session Attrs = {SPRING_SECURITY_CONTEXT=SecurityContextImpl [Authentication=UsernamePasswordAuthenticationToken [Principal=dev.ragent.next.identity.AccountPrincipal@6f2b608e, Credentials=[PROTECTED], Authenticated=true, Details=WebAuthenticationDetails [RemoteIpAddress=127.0.0.1, SessionId=null], Granted Authorities=[ROLE_USER, FactorGrantedAuthority [authority=FACTOR_PASSWORD, issuedAt=2026-12-14T00:48:13.035418015Z]]]]}
 
@@ -3529,7 +3529,7 @@ MockHttpServletRequest:
       HTTP Method = POST
       Request URI = /api/chat
        Parameters = {}
-          Headers = [Content-Type:"application/json;charset=UTF-8", Host:"127.0.0.1:8080", Origin:"http://127.0.0.1:8080", X-XSRF-TOKEN:"3058927f-a664-49ee-8a6c-90c63a7df96a", Content-Length:"323", Cookie:"XSRF-TOKEN=3058927f-a664-49ee-8a6c-90c63a7df96a"]
+          Headers = [Content-Type:"application/json;charset=UTF-8", Host:"127.0.0.1:8080", Origin:"http://127.0.0.1:8080", X-XSRF-TOKEN:"REDACTED_TRANSIENT_CSRF", Content-Length:"323", Cookie:"XSRF-TOKEN=REDACTED_TRANSIENT_CSRF"]
              Body = {"conversationId":"f22ca07b-656d-442b-97cc-4787a7a5d67b","runId":"901fe738-7cc2-49d8-8da9-39f4eb1e3938","newConversation":false,"message":"What dose of seasickness medicine should a child take before crossing?","fixtureId":null,"confirmedMode":"LIVE","externalProviderConfirmed":true,"purpose":"RAG","knowledgeBaseId":null}
     Session Attrs = {SPRING_SECURITY_CONTEXT=SecurityContextImpl [Authentication=UsernamePasswordAuthenticationToken [Principal=dev.ragent.next.identity.AccountPrincipal@6f2b608e, Credentials=[PROTECTED], Authenticated=true, Details=WebAuthenticationDetails [RemoteIpAddress=127.0.0.1, SessionId=null], Granted Authorities=[ROLE_USER, FactorGrantedAuthority [authority=FACTOR_PASSWORD, issuedAt=2026-12-14T00:48:13.035418015Z]]]]}
 
@@ -3566,7 +3566,7 @@ MockHttpServletRequest:
       HTTP Method = POST
       Request URI = /api/chat
        Parameters = {}
-          Headers = [Content-Type:"application/json;charset=UTF-8", Host:"127.0.0.1:8080", Origin:"http://127.0.0.1:8080", X-XSRF-TOKEN:"3058927f-a664-49ee-8a6c-90c63a7df96a", Content-Length:"323", Cookie:"XSRF-TOKEN=3058927f-a664-49ee-8a6c-90c63a7df96a"]
+          Headers = [Content-Type:"application/json;charset=UTF-8", Host:"127.0.0.1:8080", Origin:"http://127.0.0.1:8080", X-XSRF-TOKEN:"REDACTED_TRANSIENT_CSRF", Content-Length:"323", Cookie:"XSRF-TOKEN=REDACTED_TRANSIENT_CSRF"]
              Body = {"conversationId":"f22ca07b-656d-442b-97cc-4787a7a5d67b","runId":"901fe738-7cc2-49d8-8da9-39f4eb1e3938","newConversation":false,"message":"What dose of seasickness medicine should a child take before crossing?","fixtureId":null,"confirmedMode":"LIVE","externalProviderConfirmed":true,"purpose":"RAG","knowledgeBaseId":null}
     Session Attrs = {SPRING_SECURITY_CONTEXT=SecurityContextImpl [Authentication=UsernamePasswordAuthenticationToken [Principal=dev.ragent.next.identity.AccountPrincipal@6f2b608e, Credentials=[PROTECTED], Authenticated=true, Details=WebAuthenticationDetails [RemoteIpAddress=127.0.0.1, SessionId=null], Granted Authorities=[ROLE_USER, FactorGrantedAuthority [authority=FACTOR_PASSWORD, issuedAt=2026-12-14T00:48:13.035418015Z]]]]}
 
@@ -3615,7 +3615,7 @@ MockHttpServletRequest:
       HTTP Method = POST
       Request URI = /api/chat
        Parameters = {}
-          Headers = [Content-Type:"application/json;charset=UTF-8", Host:"127.0.0.1:8080", Origin:"http://127.0.0.1:8080", X-XSRF-TOKEN:"3058927f-a664-49ee-8a6c-90c63a7df96a", Content-Length:"327", Cookie:"XSRF-TOKEN=3058927f-a664-49ee-8a6c-90c63a7df96a"]
+          Headers = [Content-Type:"application/json;charset=UTF-8", Host:"127.0.0.1:8080", Origin:"http://127.0.0.1:8080", X-XSRF-TOKEN:"REDACTED_TRANSIENT_CSRF", Content-Length:"327", Cookie:"XSRF-TOKEN=REDACTED_TRANSIENT_CSRF"]
              Body = {"conversationId":"f22ca07b-656d-442b-97cc-4787a7a5d67b","runId":"0d0bd1bf-36b1-4fef-a562-49310b85310c","newConversation":false,"message":"How often does the shuttle bus run from Central Station to Northwind Pier?","fixtureId":null,"confirmedMode":"LIVE","externalProviderConfirmed":true,"purpose":"RAG","knowledgeBaseId":null}
     Session Attrs = {SPRING_SECURITY_CONTEXT=SecurityContextImpl [Authentication=UsernamePasswordAuthenticationToken [Principal=dev.ragent.next.identity.AccountPrincipal@6f2b608e, Credentials=[PROTECTED], Authenticated=true, Details=WebAuthenticationDetails [RemoteIpAddress=127.0.0.1, SessionId=null], Granted Authorities=[ROLE_USER, FactorGrantedAuthority [authority=FACTOR_PASSWORD, issuedAt=2026-12-14T00:48:13.035418015Z]]]]}
 
@@ -3655,7 +3655,7 @@ MockHttpServletRequest:
       HTTP Method = POST
       Request URI = /api/chat
        Parameters = {}
-          Headers = [Content-Type:"application/json;charset=UTF-8", Host:"127.0.0.1:8080", Origin:"http://127.0.0.1:8080", X-XSRF-TOKEN:"3058927f-a664-49ee-8a6c-90c63a7df96a", Content-Length:"327", Cookie:"XSRF-TOKEN=3058927f-a664-49ee-8a6c-90c63a7df96a"]
+          Headers = [Content-Type:"application/json;charset=UTF-8", Host:"127.0.0.1:8080", Origin:"http://127.0.0.1:8080", X-XSRF-TOKEN:"REDACTED_TRANSIENT_CSRF", Content-Length:"327", Cookie:"XSRF-TOKEN=REDACTED_TRANSIENT_CSRF"]
              Body = {"conversationId":"f22ca07b-656d-442b-97cc-4787a7a5d67b","runId":"0d0bd1bf-36b1-4fef-a562-49310b85310c","newConversation":false,"message":"How often does the shuttle bus run from Central Station to Northwind Pier?","fixtureId":null,"confirmedMode":"LIVE","externalProviderConfirmed":true,"purpose":"RAG","knowledgeBaseId":null}
     Session Attrs = {SPRING_SECURITY_CONTEXT=SecurityContextImpl [Authentication=UsernamePasswordAuthenticationToken [Principal=dev.ragent.next.identity.AccountPrincipal@6f2b608e, Credentials=[PROTECTED], Authenticated=true, Details=WebAuthenticationDetails [RemoteIpAddress=127.0.0.1, SessionId=null], Granted Authorities=[ROLE_USER, FactorGrantedAuthority [authority=FACTOR_PASSWORD, issuedAt=2026-12-14T00:48:13.035418015Z]]]]}
 
@@ -3704,7 +3704,7 @@ MockHttpServletRequest:
       HTTP Method = POST
       Request URI = /api/chat
        Parameters = {}
-          Headers = [Content-Type:"application/json;charset=UTF-8", Host:"127.0.0.1:8080", Origin:"http://127.0.0.1:8080", X-XSRF-TOKEN:"3058927f-a664-49ee-8a6c-90c63a7df96a", Content-Length:"307", Cookie:"XSRF-TOKEN=3058927f-a664-49ee-8a6c-90c63a7df96a"]
+          Headers = [Content-Type:"application/json;charset=UTF-8", Host:"127.0.0.1:8080", Origin:"http://127.0.0.1:8080", X-XSRF-TOKEN:"REDACTED_TRANSIENT_CSRF", Content-Length:"307", Cookie:"XSRF-TOKEN=REDACTED_TRANSIENT_CSRF"]
              Body = {"conversationId":"f22ca07b-656d-442b-97cc-4787a7a5d67b","runId":"eacae879-0f8e-4958-858a-571f700e1530","newConversation":false,"message":"Are passenger drones permitted to fly over the harbor?","fixtureId":null,"confirmedMode":"LIVE","externalProviderConfirmed":true,"purpose":"RAG","knowledgeBaseId":null}
     Session Attrs = {SPRING_SECURITY_CONTEXT=SecurityContextImpl [Authentication=UsernamePasswordAuthenticationToken [Principal=dev.ragent.next.identity.AccountPrincipal@6f2b608e, Credentials=[PROTECTED], Authenticated=true, Details=WebAuthenticationDetails [RemoteIpAddress=127.0.0.1, SessionId=null], Granted Authorities=[ROLE_USER, FactorGrantedAuthority [authority=FACTOR_PASSWORD, issuedAt=2026-12-14T00:48:13.035418015Z]]]]}
 
@@ -3744,7 +3744,7 @@ MockHttpServletRequest:
       HTTP Method = POST
       Request URI = /api/chat
        Parameters = {}
-          Headers = [Content-Type:"application/json;charset=UTF-8", Host:"127.0.0.1:8080", Origin:"http://127.0.0.1:8080", X-XSRF-TOKEN:"3058927f-a664-49ee-8a6c-90c63a7df96a", Content-Length:"307", Cookie:"XSRF-TOKEN=3058927f-a664-49ee-8a6c-90c63a7df96a"]
+          Headers = [Content-Type:"application/json;charset=UTF-8", Host:"127.0.0.1:8080", Origin:"http://127.0.0.1:8080", X-XSRF-TOKEN:"REDACTED_TRANSIENT_CSRF", Content-Length:"307", Cookie:"XSRF-TOKEN=REDACTED_TRANSIENT_CSRF"]
              Body = {"conversationId":"f22ca07b-656d-442b-97cc-4787a7a5d67b","runId":"eacae879-0f8e-4958-858a-571f700e1530","newConversation":false,"message":"Are passenger drones permitted to fly over the harbor?","fixtureId":null,"confirmedMode":"LIVE","externalProviderConfirmed":true,"purpose":"RAG","knowledgeBaseId":null}
     Session Attrs = {SPRING_SECURITY_CONTEXT=SecurityContextImpl [Authentication=UsernamePasswordAuthenticationToken [Principal=dev.ragent.next.identity.AccountPrincipal@6f2b608e, Credentials=[PROTECTED], Authenticated=true, Details=WebAuthenticationDetails [RemoteIpAddress=127.0.0.1, SessionId=null], Granted Authorities=[ROLE_USER, FactorGrantedAuthority [authority=FACTOR_PASSWORD, issuedAt=2026-12-14T00:48:13.035418015Z]]]]}
 
@@ -3793,7 +3793,7 @@ MockHttpServletRequest:
       HTTP Method = POST
       Request URI = /api/chat
        Parameters = {}
-          Headers = [Content-Type:"application/json;charset=UTF-8", Host:"127.0.0.1:8080", Origin:"http://127.0.0.1:8080", X-XSRF-TOKEN:"3058927f-a664-49ee-8a6c-90c63a7df96a", Content-Length:"312", Cookie:"XSRF-TOKEN=3058927f-a664-49ee-8a6c-90c63a7df96a"]
+          Headers = [Content-Type:"application/json;charset=UTF-8", Host:"127.0.0.1:8080", Origin:"http://127.0.0.1:8080", X-XSRF-TOKEN:"REDACTED_TRANSIENT_CSRF", Content-Length:"312", Cookie:"XSRF-TOKEN=REDACTED_TRANSIENT_CSRF"]
              Body = {"conversationId":"f22ca07b-656d-442b-97cc-4787a7a5d67b","runId":"6b262707-e086-4dca-9abb-fc34565b77f4","newConversation":false,"message":"What is the name of the captain commanding the vessel Mira?","fixtureId":null,"confirmedMode":"LIVE","externalProviderConfirmed":true,"purpose":"RAG","knowledgeBaseId":null}
     Session Attrs = {SPRING_SECURITY_CONTEXT=SecurityContextImpl [Authentication=UsernamePasswordAuthenticationToken [Principal=dev.ragent.next.identity.AccountPrincipal@6f2b608e, Credentials=[PROTECTED], Authenticated=true, Details=WebAuthenticationDetails [RemoteIpAddress=127.0.0.1, SessionId=null], Granted Authorities=[ROLE_USER, FactorGrantedAuthority [authority=FACTOR_PASSWORD, issuedAt=2026-12-14T00:48:13.035418015Z]]]]}
 
@@ -3830,7 +3830,7 @@ MockHttpServletRequest:
       HTTP Method = POST
       Request URI = /api/chat
        Parameters = {}
-          Headers = [Content-Type:"application/json;charset=UTF-8", Host:"127.0.0.1:8080", Origin:"http://127.0.0.1:8080", X-XSRF-TOKEN:"3058927f-a664-49ee-8a6c-90c63a7df96a", Content-Length:"312", Cookie:"XSRF-TOKEN=3058927f-a664-49ee-8a6c-90c63a7df96a"]
+          Headers = [Content-Type:"application/json;charset=UTF-8", Host:"127.0.0.1:8080", Origin:"http://127.0.0.1:8080", X-XSRF-TOKEN:"REDACTED_TRANSIENT_CSRF", Content-Length:"312", Cookie:"XSRF-TOKEN=REDACTED_TRANSIENT_CSRF"]
              Body = {"conversationId":"f22ca07b-656d-442b-97cc-4787a7a5d67b","runId":"6b262707-e086-4dca-9abb-fc34565b77f4","newConversation":false,"message":"What is the name of the captain commanding the vessel Mira?","fixtureId":null,"confirmedMode":"LIVE","externalProviderConfirmed":true,"purpose":"RAG","knowledgeBaseId":null}
     Session Attrs = {SPRING_SECURITY_CONTEXT=SecurityContextImpl [Authentication=UsernamePasswordAuthenticationToken [Principal=dev.ragent.next.identity.AccountPrincipal@6f2b608e, Credentials=[PROTECTED], Authenticated=true, Details=WebAuthenticationDetails [RemoteIpAddress=127.0.0.1, SessionId=null], Granted Authorities=[ROLE_USER, FactorGrantedAuthority [authority=FACTOR_PASSWORD, issuedAt=2026-12-14T00:48:13.035418015Z]]]]}
 
@@ -3879,7 +3879,7 @@ MockHttpServletRequest:
       HTTP Method = POST
       Request URI = /api/chat
        Parameters = {}
-          Headers = [Content-Type:"application/json;charset=UTF-8", Host:"127.0.0.1:8080", Origin:"http://127.0.0.1:8080", X-XSRF-TOKEN:"3058927f-a664-49ee-8a6c-90c63a7df96a", Content-Length:"315", Cookie:"XSRF-TOKEN=3058927f-a664-49ee-8a6c-90c63a7df96a"]
+          Headers = [Content-Type:"application/json;charset=UTF-8", Host:"127.0.0.1:8080", Origin:"http://127.0.0.1:8080", X-XSRF-TOKEN:"REDACTED_TRANSIENT_CSRF", Content-Length:"315", Cookie:"XSRF-TOKEN=REDACTED_TRANSIENT_CSRF"]
              Body = {"conversationId":"f22ca07b-656d-442b-97cc-4787a7a5d67b","runId":"6949c95c-bbdc-4a04-a75a-67867c02b24e","newConversation":false,"message":"How much does a one-day bicycle rental cost at Northwind Pier?","fixtureId":null,"confirmedMode":"LIVE","externalProviderConfirmed":true,"purpose":"RAG","knowledgeBaseId":null}
     Session Attrs = {SPRING_SECURITY_CONTEXT=SecurityContextImpl [Authentication=UsernamePasswordAuthenticationToken [Principal=dev.ragent.next.identity.AccountPrincipal@6f2b608e, Credentials=[PROTECTED], Authenticated=true, Details=WebAuthenticationDetails [RemoteIpAddress=127.0.0.1, SessionId=null], Granted Authorities=[ROLE_USER, FactorGrantedAuthority [authority=FACTOR_PASSWORD, issuedAt=2026-12-14T00:48:13.035418015Z]]]]}
 
@@ -3919,7 +3919,7 @@ MockHttpServletRequest:
       HTTP Method = POST
       Request URI = /api/chat
        Parameters = {}
-          Headers = [Content-Type:"application/json;charset=UTF-8", Host:"127.0.0.1:8080", Origin:"http://127.0.0.1:8080", X-XSRF-TOKEN:"3058927f-a664-49ee-8a6c-90c63a7df96a", Content-Length:"315", Cookie:"XSRF-TOKEN=3058927f-a664-49ee-8a6c-90c63a7df96a"]
+          Headers = [Content-Type:"application/json;charset=UTF-8", Host:"127.0.0.1:8080", Origin:"http://127.0.0.1:8080", X-XSRF-TOKEN:"REDACTED_TRANSIENT_CSRF", Content-Length:"315", Cookie:"XSRF-TOKEN=REDACTED_TRANSIENT_CSRF"]
              Body = {"conversationId":"f22ca07b-656d-442b-97cc-4787a7a5d67b","runId":"6949c95c-bbdc-4a04-a75a-67867c02b24e","newConversation":false,"message":"How much does a one-day bicycle rental cost at Northwind Pier?","fixtureId":null,"confirmedMode":"LIVE","externalProviderConfirmed":true,"purpose":"RAG","knowledgeBaseId":null}
     Session Attrs = {SPRING_SECURITY_CONTEXT=SecurityContextImpl [Authentication=UsernamePasswordAuthenticationToken [Principal=dev.ragent.next.identity.AccountPrincipal@6f2b608e, Credentials=[PROTECTED], Authenticated=true, Details=WebAuthenticationDetails [RemoteIpAddress=127.0.0.1, SessionId=null], Granted Authorities=[ROLE_USER, FactorGrantedAuthority [authority=FACTOR_PASSWORD, issuedAt=2026-12-14T00:48:13.035418015Z]]]]}
 
@@ -3968,7 +3968,7 @@ MockHttpServletRequest:
       HTTP Method = POST
       Request URI = /api/conversations
        Parameters = {}
-          Headers = [Content-Type:"application/json;charset=UTF-8", Host:"127.0.0.1:8080", Origin:"http://127.0.0.1:8080", X-XSRF-TOKEN:"3058927f-a664-49ee-8a6c-90c63a7df96a", Content-Length:"74", Cookie:"XSRF-TOKEN=3058927f-a664-49ee-8a6c-90c63a7df96a"]
+          Headers = [Content-Type:"application/json;charset=UTF-8", Host:"127.0.0.1:8080", Origin:"http://127.0.0.1:8080", X-XSRF-TOKEN:"REDACTED_TRANSIENT_CSRF", Content-Length:"74", Cookie:"XSRF-TOKEN=REDACTED_TRANSIENT_CSRF"]
              Body = {"knowledgeBaseId":"7a1d2a9f-3088-40c4-b479-8bd2002a7b5b","purpose":"RAG"}
     Session Attrs = {SPRING_SECURITY_CONTEXT=SecurityContextImpl [Authentication=UsernamePasswordAuthenticationToken [Principal=dev.ragent.next.identity.AccountPrincipal@6f2b608e, Credentials=[PROTECTED], Authenticated=true, Details=WebAuthenticationDetails [RemoteIpAddress=127.0.0.1, SessionId=null], Granted Authorities=[ROLE_USER, FactorGrantedAuthority [authority=FACTOR_PASSWORD, issuedAt=2026-12-14T00:48:13.035418015Z]]]]}
 
@@ -4005,7 +4005,7 @@ MockHttpServletRequest:
       HTTP Method = POST
       Request URI = /api/chat
        Parameters = {}
-          Headers = [Content-Type:"application/json;charset=UTF-8", Host:"127.0.0.1:8080", Origin:"http://127.0.0.1:8080", X-XSRF-TOKEN:"3058927f-a664-49ee-8a6c-90c63a7df96a", Content-Length:"294", Cookie:"XSRF-TOKEN=3058927f-a664-49ee-8a6c-90c63a7df96a"]
+          Headers = [Content-Type:"application/json;charset=UTF-8", Host:"127.0.0.1:8080", Origin:"http://127.0.0.1:8080", X-XSRF-TOKEN:"REDACTED_TRANSIENT_CSRF", Content-Length:"294", Cookie:"XSRF-TOKEN=REDACTED_TRANSIENT_CSRF"]
              Body = {"conversationId":"402def49-0972-4479-90c9-f0092e3df74d","runId":"1cd80134-a277-48cc-9c06-94fb6bee121a","newConversation":false,"message":"When does the Lakeview visitor desk open?","fixtureId":null,"confirmedMode":"LIVE","externalProviderConfirmed":true,"purpose":"RAG","knowledgeBaseId":null}
     Session Attrs = {SPRING_SECURITY_CONTEXT=SecurityContextImpl [Authentication=UsernamePasswordAuthenticationToken [Principal=dev.ragent.next.identity.AccountPrincipal@6f2b608e, Credentials=[PROTECTED], Authenticated=true, Details=WebAuthenticationDetails [RemoteIpAddress=127.0.0.1, SessionId=null], Granted Authorities=[ROLE_USER, FactorGrantedAuthority [authority=FACTOR_PASSWORD, issuedAt=2026-12-14T00:48:13.035418015Z]]]]}
 
@@ -4042,7 +4042,7 @@ MockHttpServletRequest:
       HTTP Method = POST
       Request URI = /api/chat
        Parameters = {}
-          Headers = [Content-Type:"application/json;charset=UTF-8", Host:"127.0.0.1:8080", Origin:"http://127.0.0.1:8080", X-XSRF-TOKEN:"3058927f-a664-49ee-8a6c-90c63a7df96a", Content-Length:"294", Cookie:"XSRF-TOKEN=3058927f-a664-49ee-8a6c-90c63a7df96a"]
+          Headers = [Content-Type:"application/json;charset=UTF-8", Host:"127.0.0.1:8080", Origin:"http://127.0.0.1:8080", X-XSRF-TOKEN:"REDACTED_TRANSIENT_CSRF", Content-Length:"294", Cookie:"XSRF-TOKEN=REDACTED_TRANSIENT_CSRF"]
              Body = {"conversationId":"402def49-0972-4479-90c9-f0092e3df74d","runId":"1cd80134-a277-48cc-9c06-94fb6bee121a","newConversation":false,"message":"When does the Lakeview visitor desk open?","fixtureId":null,"confirmedMode":"LIVE","externalProviderConfirmed":true,"purpose":"RAG","knowledgeBaseId":null}
     Session Attrs = {SPRING_SECURITY_CONTEXT=SecurityContextImpl [Authentication=UsernamePasswordAuthenticationToken [Principal=dev.ragent.next.identity.AccountPrincipal@6f2b608e, Credentials=[PROTECTED], Authenticated=true, Details=WebAuthenticationDetails [RemoteIpAddress=127.0.0.1, SessionId=null], Granted Authorities=[ROLE_USER, FactorGrantedAuthority [authority=FACTOR_PASSWORD, issuedAt=2026-12-14T00:48:13.035418015Z]]]]}
 
@@ -4094,7 +4094,7 @@ MockHttpServletRequest:
       HTTP Method = POST
       Request URI = /api/chat
        Parameters = {}
-          Headers = [Content-Type:"application/json;charset=UTF-8", Host:"127.0.0.1:8080", Origin:"http://127.0.0.1:8080", X-XSRF-TOKEN:"3058927f-a664-49ee-8a6c-90c63a7df96a", Content-Length:"346", Cookie:"XSRF-TOKEN=3058927f-a664-49ee-8a6c-90c63a7df96a"]
+          Headers = [Content-Type:"application/json;charset=UTF-8", Host:"127.0.0.1:8080", Origin:"http://127.0.0.1:8080", X-XSRF-TOKEN:"REDACTED_TRANSIENT_CSRF", Content-Length:"346", Cookie:"XSRF-TOKEN=REDACTED_TRANSIENT_CSRF"]
              Body = {"conversationId":"402def49-0972-4479-90c9-f0092e3df74d","runId":"b7f4a6a9-3e66-4876-ab00-710ba1714a1a","newConversation":false,"message":"What time does the glasshouse gate open, and on which day is peach-tree irrigation scheduled?","fixtureId":null,"confirmedMode":"LIVE","externalProviderConfirmed":true,"purpose":"RAG","knowledgeBaseId":null}
     Session Attrs = {SPRING_SECURITY_CONTEXT=SecurityContextImpl [Authentication=UsernamePasswordAuthenticationToken [Principal=dev.ragent.next.identity.AccountPrincipal@6f2b608e, Credentials=[PROTECTED], Authenticated=true, Details=WebAuthenticationDetails [RemoteIpAddress=127.0.0.1, SessionId=null], Granted Authorities=[ROLE_USER, FactorGrantedAuthority [authority=FACTOR_PASSWORD, issuedAt=2026-12-14T00:48:13.035418015Z]]]]}
 
@@ -4131,7 +4131,7 @@ MockHttpServletRequest:
       HTTP Method = POST
       Request URI = /api/chat
        Parameters = {}
-          Headers = [Content-Type:"application/json;charset=UTF-8", Host:"127.0.0.1:8080", Origin:"http://127.0.0.1:8080", X-XSRF-TOKEN:"3058927f-a664-49ee-8a6c-90c63a7df96a", Content-Length:"346", Cookie:"XSRF-TOKEN=3058927f-a664-49ee-8a6c-90c63a7df96a"]
+          Headers = [Content-Type:"application/json;charset=UTF-8", Host:"127.0.0.1:8080", Origin:"http://127.0.0.1:8080", X-XSRF-TOKEN:"REDACTED_TRANSIENT_CSRF", Content-Length:"346", Cookie:"XSRF-TOKEN=REDACTED_TRANSIENT_CSRF"]
              Body = {"conversationId":"402def49-0972-4479-90c9-f0092e3df74d","runId":"b7f4a6a9-3e66-4876-ab00-710ba1714a1a","newConversation":false,"message":"What time does the glasshouse gate open, and on which day is peach-tree irrigation scheduled?","fixtureId":null,"confirmedMode":"LIVE","externalProviderConfirmed":true,"purpose":"RAG","knowledgeBaseId":null}
     Session Attrs = {SPRING_SECURITY_CONTEXT=SecurityContextImpl [Authentication=UsernamePasswordAuthenticationToken [Principal=dev.ragent.next.identity.AccountPrincipal@6f2b608e, Credentials=[PROTECTED], Authenticated=true, Details=WebAuthenticationDetails [RemoteIpAddress=127.0.0.1, SessionId=null], Granted Authorities=[ROLE_USER, FactorGrantedAuthority [authority=FACTOR_PASSWORD, issuedAt=2026-12-14T00:48:13.035418015Z]]]]}
 
@@ -4186,7 +4186,7 @@ MockHttpServletRequest:
       HTTP Method = POST
       Request URI = /api/chat
        Parameters = {}
-          Headers = [Content-Type:"application/json;charset=UTF-8", Host:"127.0.0.1:8080", Origin:"http://127.0.0.1:8080", X-XSRF-TOKEN:"3058927f-a664-49ee-8a6c-90c63a7df96a", Content-Length:"345", Cookie:"XSRF-TOKEN=3058927f-a664-49ee-8a6c-90c63a7df96a"]
+          Headers = [Content-Type:"application/json;charset=UTF-8", Host:"127.0.0.1:8080", Origin:"http://127.0.0.1:8080", X-XSRF-TOKEN:"REDACTED_TRANSIENT_CSRF", Content-Length:"345", Cookie:"XSRF-TOKEN=REDACTED_TRANSIENT_CSRF"]
              Body = {"conversationId":"402def49-0972-4479-90c9-f0092e3df74d","runId":"1f78fdae-45d8-48f9-88dd-b68eccd1b58e","newConversation":false,"message":"Which office schedules orchard watering, and on which day does peach-tree irrigation happen?","fixtureId":null,"confirmedMode":"LIVE","externalProviderConfirmed":true,"purpose":"RAG","knowledgeBaseId":null}
     Session Attrs = {SPRING_SECURITY_CONTEXT=SecurityContextImpl [Authentication=UsernamePasswordAuthenticationToken [Principal=dev.ragent.next.identity.AccountPrincipal@6f2b608e, Credentials=[PROTECTED], Authenticated=true, Details=WebAuthenticationDetails [RemoteIpAddress=127.0.0.1, SessionId=null], Granted Authorities=[ROLE_USER, FactorGrantedAuthority [authority=FACTOR_PASSWORD, issuedAt=2026-12-14T00:48:13.035418015Z]]]]}
 
@@ -4226,7 +4226,7 @@ MockHttpServletRequest:
       HTTP Method = POST
       Request URI = /api/chat
        Parameters = {}
-          Headers = [Content-Type:"application/json;charset=UTF-8", Host:"127.0.0.1:8080", Origin:"http://127.0.0.1:8080", X-XSRF-TOKEN:"3058927f-a664-49ee-8a6c-90c63a7df96a", Content-Length:"345", Cookie:"XSRF-TOKEN=3058927f-a664-49ee-8a6c-90c63a7df96a"]
+          Headers = [Content-Type:"application/json;charset=UTF-8", Host:"127.0.0.1:8080", Origin:"http://127.0.0.1:8080", X-XSRF-TOKEN:"REDACTED_TRANSIENT_CSRF", Content-Length:"345", Cookie:"XSRF-TOKEN=REDACTED_TRANSIENT_CSRF"]
              Body = {"conversationId":"402def49-0972-4479-90c9-f0092e3df74d","runId":"1f78fdae-45d8-48f9-88dd-b68eccd1b58e","newConversation":false,"message":"Which office schedules orchard watering, and on which day does peach-tree irrigation happen?","fixtureId":null,"confirmedMode":"LIVE","externalProviderConfirmed":true,"purpose":"RAG","knowledgeBaseId":null}
     Session Attrs = {SPRING_SECURITY_CONTEXT=SecurityContextImpl [Authentication=UsernamePasswordAuthenticationToken [Principal=dev.ragent.next.identity.AccountPrincipal@6f2b608e, Credentials=[PROTECTED], Authenticated=true, Details=WebAuthenticationDetails [RemoteIpAddress=127.0.0.1, SessionId=null], Granted Authorities=[ROLE_USER, FactorGrantedAuthority [authority=FACTOR_PASSWORD, issuedAt=2026-12-14T00:48:13.035418015Z]]]]}
 
