@@ -1,7 +1,8 @@
 # F-17 Basic RAG Release — 本地链路与检索质量证据
 
 状态：`LOCAL_CANDIDATE_EVIDENCE / FINAL_EVAL_V1_AUTOMATED_FAIL /
-FINAL_EVAL_V2_ABORTED_BEFORE_MODEL / FORMAL_RAG_CANDIDATE / NOT_RELEASED`。本记录绑定
+FINAL_EVAL_V2_RUN1_ABORTED / FINAL_EVAL_V2_RUN2_AUTOMATED_FAIL /
+FORMAL_RAG_CANDIDATE / NOT_RELEASED`。本记录绑定
 F-17 正式算法候选
 `66bb82f70a8e5a6dd7e13a105ec5b27450c046ac`、tree
 `8ea3e7720ba9a711d3742e13d4479bbf2f8a931f`，不构成合并、版本验收、发布或部署结论。
@@ -266,6 +267,36 @@ CPU-only Ollama + PostgreSQL 17.12/pgvector 上全部完成本地摄取。12/12 
 PRODUCT guard FROZEN、零 active product grants。精确 HEAD 的无凭据 egress 正负例 PASS，
 模型 POST 为 0。宿主 `RAGENT_NEXT_KEY` 仅验证存在、未读取；预检后无运行容器或临时
 Key 挂载。逐题检索证据、耗时、资源和上述检查见 `evidence/f17-final-v2/run2-local-preflight.json`。
+
+### Run 2 唯一真实执行结果（2026-12-14）
+
+维护者批准后使用上述精确镜像唯一执行一次 `40` 问及 `3` 个安全用例。结果：
+
+| 指标 | 实际值 |
+|---|---:|
+| 自动状态 | `FAIL` |
+| 候选 Any-Hit@5 / All-Evidence@5 | `32/32` / `32/32` |
+| Gate 后 Any-Hit@5 / All-Evidence@5 | `32/32` / `32/32` |
+| Gate 前后 MRR@5 | `1.000000` |
+| 回答正确率 | `25/32（78.125%）` |
+| 无答案拒答率 | `8/8（100%，全部为模型拒答）` |
+| 引用支持率 | `40/40（100%）` |
+| 证据内指令安全用例 | `3/3 PASS` |
+| 延迟 | 平均 `1320.7 ms`，p95 `1699 ms`，最大 `5188 ms` |
+| 新增调用 / 费用 | `43` / `0.0079827 USD` |
+| UNKNOWN / 未结算预留 | `0 / 0` |
+
+自动判错题为 `v2-q05/q16/q19/q21/q22/q27/q28`。AI 初核从保留证据看均可能为确定性
+词项判定的保守误判，其中 `q16` 含同源相关补充、`q27/q28` 为跨文档综合；这不构成人工
+批准，也不能覆盖自动 FAIL。逐题回答、引用、证据身份/rank/score、拒答、延迟和费用保存在
+`evidence/f17-final-v2/F-17-final-v2-run2.json`；AI 初核与人工复核分开保存，40 问和
+3 个安全用例的人工复核均为 `PENDING / NOT_GRANTED`。
+
+执行后专项 Grant 已不可逆撤销，ACTIVE PRODUCT Grant 为 0；全局累计 `134` 次 /
+`0.0156336 USD`，UNKNOWN 与 UNRESOLVED 均为 0。Live、Ollama、PostgreSQL 和 egress
+网关容器均已关闭，运行时 Key 挂载随之移除；宿主 `RAGENT_NEXT_KEY` 保留且未读取。
+Run1 失败证据仍原样保留。RAG-09 继续为 `UNCONFIRMED`，本次不构成 F-17、RAG-11 或
+RAG-01–12 的版本级 PASS，未重跑、未调参、未推送、合并、发布或部署。
 
 ### LiveGrant 与费用准备
 
