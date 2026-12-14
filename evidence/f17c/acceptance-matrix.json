@@ -1,7 +1,7 @@
 {
   "status": "CANDIDATE_EVIDENCE_ONLY_VERSION_ACCEPTANCE_NOT_PASS",
-  "candidateSha": "1dcb177c488977fa447470f766e1250a9b26f946",
-  "candidateTree": "d621b6287c9fad1ba3022a6236802795ba7f6a18",
+  "currentCandidateSha": "1dcb177c488977fa447470f766e1250a9b26f946",
+  "currentCandidateTree": "d621b6287c9fad1ba3022a6236802795ba7f6a18",
   "imageManifestList": "sha256:ad2ec3371589ddc305c4390ec5d2a3e151020338ae34d9e656db5a7407c53fdc",
   "frozenDatasetSha256": "8f718dd50f48ceb6a09820879e42fac9b4527c0e7c6169936c3eafccd3005de2",
   "frozenSafetyDatasetSha256": "84c7ceb2ce729383454e238881533d82176eb0e4d1d7c46b2ea595749a5f1493",
@@ -11,7 +11,8 @@
       "tests": 281,
       "failures": 0,
       "errors": 0,
-      "skipped": 12
+      "skipped": 12,
+      "skippedNote": "Explicit environment/report-path gates; applicable tests were exercised separately."
     },
     "frontendVitest": {
       "passed": 49,
@@ -47,6 +48,12 @@
       "total": 3
     }
   },
+  "run2Candidate": {
+    "candidateSha": "aa6331e30b80f674e3f787ee4617b1171e0c8e8b",
+    "candidateTree": "6c13da159351880220a302bf98982fca940ee50a",
+    "codeCandidateSha": "905bd7834066df004fe0063a4477919bab581e2c",
+    "productionAlgorithmSha": "66bb82f70a8e5a6dd7e13a105ec5b27450c046ac"
+  },
   "run2": {
     "automatedStatus": "FAIL",
     "candidateAnyHitAt5": "32/32",
@@ -74,8 +81,10 @@
     "newAnswerCorrect": "32/32",
     "newNoAnswerCorrect": "8/8",
     "modelCalls": 0,
-    "humanReviewPending": 1,
-    "q28": "HUMAN_REVIEW_REQUIRED"
+    "q28": "HUMAN_REVIEW_REQUIRED",
+    "manualFactReviewsPending": 40,
+    "manualSafetyReviewsPending": 3,
+    "manualApproval": "NOT_GRANTED"
   },
   "rag": {
     "RAG-01": "PASS",
@@ -88,7 +97,7 @@
     "RAG-08": "PASS",
     "RAG-09": "UNCONFIRMED",
     "RAG-10": "PASS",
-    "RAG-11": "BLOCKED_HUMAN_REVIEW",
+    "RAG-11": "BLOCKED_AUTOMATED_FAIL_HUMAN_REVIEW",
     "RAG-12": "BLOCKED"
   }
 }

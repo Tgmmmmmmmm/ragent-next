@@ -2,19 +2,21 @@
 
 Status: `CANDIDATE_EVIDENCE_ONLY / VERSION_ACCEPTANCE_NOT_PASS`
 
-This evidence is bound to branch `f-17/basic-rag-release`, commit
-`1dcb177c488977fa447470f766e1250a9b26f946`, tree
+The current regression evidence is bound to branch `f-17/basic-rag-release`,
+commit `1dcb177c488977fa447470f766e1250a9b26f946`, tree
 `d621b6287c9fad1ba3022a6236802795ba7f6a18`, and the locally built
 `ragent-next:dev` image manifest list
 `sha256:ad2ec3371589ddc305c4390ec5d2a3e151020338ae34d9e656db5a7407c53fdc`.
-It does not change the frozen RAG algorithm, Prompt, datasets, thresholds, or
-historical failures.
+The historical V2 evaluation report remains bound to candidate `aa6331e`,
+code candidate `905bd783`, and production algorithm `66bb82f`. The current
+commit changes evidence/docs only relative to `1dcb177`; it does not change the
+frozen RAG algorithm, Prompt, datasets, thresholds, or historical failures.
 
 ## Executed checks
 
 - Backend full suite in the identity-bound test image:
   `281` tests, `0` failures, `0` errors, `12` skipped. The skips are explicit
-  Live/real-environment gates also exercised separately where applicable.
+  environment/report-path gates; applicable tests were exercised separately.
 - Frontend lint, Vitest, typecheck, and production build passed; Vitest was
   `49/49`.
 - Exact-candidate browser knowledge tests passed `2/2`; the Stub browser path
@@ -79,7 +81,7 @@ Dataset hashes remain:
 | RAG-08 | `PASS` | Grounded answer/citation/history, empty-evidence program refusal, cross-account rejection, query length, SSE/Stop, deadline, and browser Fake RAG paths passed. |
 | RAG-09 | `UNCONFIRMED` | After warm in-flight client cancellation, Ollama logged task cancellation but showed no slot release or idle state for `112 s`; a follow-up probe did not complete. Capacity recovered only after controlled process restart. Client cancellation is not physical inference exit. |
 | RAG-10 | `PASS` | CPU-only fixed Ollama identity, internal network, exact-HEAD egress positive/negative checks, Grant/budget bounds, UNKNOWN retention, and no-retry evidence passed. No cloud call was made. |
-| RAG-11 | `BLOCKED_HUMAN_REVIEW` | Original V2 Run 2 automated gate remains `FAIL`; offline Scorer V2 is `32/32` with zero model calls, but `q28` and all 40 fact reviews plus 3 safety reviews remain pending. |
+| RAG-11 | `BLOCKED_AUTOMATED_FAIL_HUMAN_REVIEW` | Original V2 Run 2 automated gate remains `FAIL`; offline Scorer V2 is `32/32` with zero model calls, but `q28` and all 40 fact reviews plus 3 safety reviews remain pending. |
 | RAG-12 | `BLOCKED` | Real migration, `pg_dump/pg_restore`, restore integrity, and historical isolation passed, but the full browser regression remains `8/9` due to the Composer test race and formal release artifact/version review has not been performed. |
 
 Overall F-17 status remains `IN_PROGRESS`; RAG-01-RAG-12 is not a version-level

@@ -1,0 +1,16 @@
+{
+  "branch": "f-17/basic-rag-release",
+  "currentCandidateSha": "1dcb177c488977fa447470f766e1250a9b26f946",
+  "currentCandidateTree": "d621b6287c9fad1ba3022a6236802795ba7f6a18",
+  "reviewedEvidenceCommit": "c5c0bbe876b972a81963b2398520b5d2444de9ea",
+  "reviewedEvidenceTree": "6911eb9304556bf5630f3b8fb266db57519a53ac",
+  "productionCodeDiffFromCurrentCandidate": "EMPTY",
+  "imageManifestList": "sha256:ad2ec3371589ddc305c4390ec5d2a3e151020338ae34d9e656db5a7407c53fdc",
+  "egressSourceCommitObserved": "1dcb177c488977fa447470f766e1250a9b26f946",
+  "run2CandidateSha": "aa6331e30b80f674e3f787ee4617b1171e0c8e8b",
+  "run2CandidateTree": "6c13da159351880220a302bf98982fca940ee50a",
+  "run2CodeCandidateSha": "905bd7834066df004fe0063a4477919bab581e2c",
+  "run2ReportSha256": "91e24ccad10bd838de62e285b6467f9dfbf93ef457f38859c9c0e762a415d17c",
+  "frozenDatasetSha256": "8f718dd50f48ceb6a09820879e42fac9b4527c0e7c6169936c3eafccd3005de2",
+  "frozenSafetyDatasetSha256": "84c7ceb2ce729383454e238881533d82176eb0e4d1d7c46b2ea595749a5f1493"
+}

@@ -372,12 +372,14 @@ Ollama 超时/中断仍按 fail-closed 处理；实际 Ollama 进程退出继续
 数据集或验收阈值。精确测试镜像 manifest-list 为
 `sha256:ad2ec3371589ddc305c4390ec5d2a3e151020338ae34d9e656db5a7407c53fdc`。
 完整证据和逐项矩阵见 `evidence/f17c/README.md` 与
-`evidence/f17c/acceptance-matrix.json`。
+`evidence/f17c/acceptance-matrix.json`。当前证据提交只相对 `1dcb177` 修改文档并新增
+证据，生产代码 diff 为空；V2 Run2 历史报告仍绑定候选 `aa6331e`、代码候选
+`905bd783` 和生产算法 `66bb82f`，不得混写为当前候选的新执行。
 
 已执行的适用回归：
 
-- 后端完整套件 `281` 项，`0` failure、`0` error、`12` skipped；skip 仅为需要显式
-  Live/真实环境门禁的测试；
+- 后端完整套件 `281` 项，`0` failure、`0` error、`12` skipped；skip 为显式环境或
+  独立报告路径门禁，适用项已另行执行；
 - 前端 lint、Vitest `49/49`、typecheck 和生产构建 PASS；
 - 精确候选浏览器知识管理及带引用 RAG 路径 `2/2` PASS，Stub 路径 `1/1` PASS；
 - Fake 浏览器完整套件 `8/9` PASS。Composer 锚定用例在第二次点击 Stop 前已结束流式
@@ -416,7 +418,7 @@ All-Evidence@5 Gate 前 `32/32`、Gate 后 `32/32`，MRR@5 `1.000000`，回答�
 | RAG-08 | PASS | 引用/历史/程序拒答/模型拒答、跨账户、取消、deadline、浏览器 RAG 路径 PASS |
 | RAG-09 | UNCONFIRMED | 在途推理取消未观察到 slot release/idle；重启后恢复，不能用客户端取消冒充实际退出 |
 | RAG-10 | PASS | CPU-only 固定模型、internal 网络、精确 HEAD egress 正负例、Grant/预算/UNKNOWN/无重试 PASS；无云调用 |
-| RAG-11 | BLOCKED_HUMAN_REVIEW | 原始 V2 Run2 仍为自动 `FAIL`；Scorer V2 离线 `32/32` 不覆盖历史；`q28` 和人工复核待批 |
+| RAG-11 | BLOCKED_AUTOMATED_FAIL_HUMAN_REVIEW | 原始 V2 Run2 仍为自动 `FAIL`；Scorer V2 离线 `32/32` 不覆盖历史；`q28`、40 题事实和 3 个安全用例人工复核待批 |
 | RAG-12 | BLOCKED | 迁移、真实备份恢复和历史隔离 PASS；Fake 浏览器完整套件 `8/9`，Composer 时序竞争待修，正式制品/版本审查未完成 |
 
 RAG-01–08 与 RAG-10 在精确候选上的分项证据可闭合，但整体 F-17 仍为
