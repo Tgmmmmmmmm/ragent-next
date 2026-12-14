@@ -1,0 +1,116 @@
+name: ragent-f18-b
+
+services:
+  postgres:
+    image: pgvector/pgvector:pg17@sha256:5b07d56d9dff59b4dcfa6bb385f1870c9c4a2f30389bab4444e8d361e0739061
+    pull_policy: never
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: synthetic-f18-bootstrap-password
+      POSTGRES_DB: postgres
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./scripts/f18-b-initdb.sql:/docker-entrypoint-initdb.d/10-f18-init.sql:ro
+    read_only: true
+    tmpfs:
+      - /run/postgresql:size=16m,mode=1777
+      - /tmp:size=16m,mode=1777
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 512m
+    memswap_limit: 512m
+    cpus: 2.0
+    pids_limit: 128
+    restart: "no"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ragent_f18 -d ragent_f18"]
+      interval: 3s
+      timeout: 3s
+      retries: 40
+    networks:
+      - f18-internal
+
+  ollama:
+    image: ollama/ollama:0.40.22@sha256:d7edb5650ebf7affccf385e66c64dd65c73bb4d49b8d56f9d1250f5873ffcc06
+    pull_policy: never
+    environment:
+      OLLAMA_HOST: 0.0.0.0:11434
+      OLLAMA_KEEP_ALIVE: 5m
+      CUDA_VISIBLE_DEVICES: ""
+      HIP_VISIBLE_DEVICES: ""
+    volumes:
+      - ollama-data:/root/.ollama
+    read_only: true
+    tmpfs:
+      - /tmp:size=256m,mode=1777
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 2048m
+    memswap_limit: 2048m
+    cpus: 2.0
+    pids_limit: 256
+    restart: "no"
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 5s
+      timeout: 5s
+      retries: 40
+    networks:
+      - f18-internal
+
+  backend-test:
+    image: ragent-f18-b-backend-test:local
+    pull_policy: never
+    command:
+      - ./mvnw
+      - --offline
+      - --batch-mode
+      - --no-transfer-progress
+      - -Dtest=AdvancedRagLocalEmbeddingTests
+      - test
+    environment:
+      RAGENT_F18_B_ENABLED: "true"
+      RAGENT_F18_B_MODE: "REAL_LOCAL"
+      RAGENT_TEST_DB_URL: jdbc:postgresql://postgres:5432/ragent_f18
+      RAGENT_TEST_DB_USER: ragent_f18
+      RAGENT_TEST_DB_PASSWORD: synthetic-f18-b-password
+      RAGENT_OLLAMA_EVAL_URL: http://ollama:11434
+      RAGENT_F18_B_REPORT: /workspace/evidence/f18-checkpoint-b/local-embedding-report.json
+      RAGENT_F18_SOURCE_COMMIT: ${RAGENT_F18_SOURCE_COMMIT:-unknown}
+      RAGENT_F18_SOURCE_TREE: ${RAGENT_F18_SOURCE_TREE:-unknown}
+      RAGENT_F18_COMMAND: ./mvnw --offline --batch-mode --no-transfer-progress -Dtest=AdvancedRagLocalEmbeddingTests test
+    volumes:
+      - ./evidence/f18-checkpoint-b:/workspace/evidence/f18-checkpoint-b
+    depends_on:
+      postgres:
+        condition: service_healthy
+      ollama:
+        condition: service_healthy
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 768m
+    memswap_limit: 768m
+    cpus: 2.0
+    pids_limit: 256
+    restart: "no"
+    networks:
+      - f18-internal
+
+networks:
+  f18-internal:
+    internal: true
+    driver_opts:
+      com.docker.network.bridge.enable_ip_masquerade: "false"
+    ipam:
+      config:
+        - subnet: 172.33.0.0/24
+
+volumes:
+  postgres-data:
+  ollama-data:
