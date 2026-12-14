@@ -3,6 +3,7 @@
   "scorerVersion" : 2,
   "sourceRun2ReportSha256" : "91e24ccad10bd838de62e285b6467f9dfbf93ef457f38859c9c0e762a415d17c",
   "frozenDatasetSha256" : "8f718dd50f48ceb6a09820879e42fac9b4527c0e7c6169936c3eafccd3005de2",
+  "scoringRulesSha256" : "2bdbd2e5682aaa2f40afaf6249238ac90858decc8a69e9422945f3f5b7ff0b14",
   "oldCorrect" : 25,
   "oldAnswerable" : 32,
   "oldAnswerAccuracy" : 0.78125,

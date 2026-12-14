@@ -35,7 +35,8 @@ class FinalRagEvaluationScorerV2OfflineTests {
 		JsonNode run2 = objectMapper.readTree(reportBytes);
 		byte[] datasetBytes = resource(FinalRagEvaluationV2DatasetTests.DATASET_RESOURCE);
 		JsonNode dataset = objectMapper.readTree(datasetBytes);
-		JsonNode scoringRules = objectMapper.readTree(resource(SCORING_RULES_RESOURCE));
+		byte[] scoringRulesBytes = resource(SCORING_RULES_RESOURCE);
+		JsonNode scoringRules = objectMapper.readTree(scoringRulesBytes);
 
 		int oldCorrect = 0;
 		int newCorrect = 0;
@@ -120,6 +121,7 @@ class FinalRagEvaluationScorerV2OfflineTests {
 		report.put("scorerVersion", 2);
 		report.put("sourceRun2ReportSha256", sha256(reportBytes));
 		report.put("frozenDatasetSha256", sha256(datasetBytes));
+		report.put("scoringRulesSha256", sha256(scoringRulesBytes));
 		report.put("oldCorrect", oldCorrect);
 		report.put("oldAnswerable", 32);
 		report.put("oldAnswerAccuracy", (double) oldCorrect / 32);

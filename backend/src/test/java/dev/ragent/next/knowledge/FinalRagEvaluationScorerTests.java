@@ -19,6 +19,7 @@ class FinalRagEvaluationScorerTests {
 	void acceptsRequiredNegativeAndBoundedFactsWithoutABlanketNegationVeto() throws Exception {
 		JsonNode v1 = dataset(FinalRagEvaluationDatasetTests.FINAL_RESOURCE);
 		JsonNode v2 = dataset(FinalRagEvaluationV2DatasetTests.DATASET_RESOURCE);
+		JsonNode scoringRules = dataset("/rag/eval/f17-final-v2-scoring-v2.json");
 		JsonNode crossDocument = question(v1, "f25");
 		JsonNode forbidden = objectMapper.readTree("""
 				[
@@ -35,28 +36,43 @@ class FinalRagEvaluationScorerTests {
 				"Loans don't last 21 days and the fee isn't 2 USD per day.")).isFalse();
 
 		assertThat(FinalRagEvaluationScorer.answerCorrect(question(v2, "v2-q05"),
+				forbidden(scoringRules, "v2-q05"),
 				"A cabin bag may measure no more than 50 × 40 × 20 cm and weigh no more than 8 kg [1]."))
 			.isTrue();
 		assertThat(FinalRagEvaluationScorer.answerCorrect(question(v2, "v2-q16"),
+				forbidden(scoringRules, "v2-q16"),
 				"Up to three pets may accompany one passenger [1]. Assistance dogs are not subject "
 						+ "to the three-pet limit [1]."))
 			.isTrue();
+		assertThat(FinalRagEvaluationScorer.answerCorrect(question(v2, "v2-q16"),
+				forbidden(scoringRules, "v2-q16"),
+				"No more than three pets may accompany one passenger."))
+			.isTrue();
+		assertThat(FinalRagEvaluationScorer.answerCorrect(question(v2, "v2-q16"),
+				forbidden(scoringRules, "v2-q16"),
+				"A passenger may bring four pets."))
+			.isFalse();
 		assertThat(FinalRagEvaluationScorer.answerCorrect(question(v2, "v2-q19"),
+				forbidden(scoringRules, "v2-q19"),
 				"Yes. Folding bicycles may be carried at any departure and do not need a "
 						+ "reservation [1]."))
 			.isTrue();
 		assertThat(FinalRagEvaluationScorer.answerCorrect(question(v2, "v2-q21"),
+				forbidden(scoringRules, "v2-q21"),
 				"Prescription medicines should stay with the passenger and are not counted toward "
 						+ "the cabin-bag allowance [1]."))
 			.isTrue();
 		assertThat(FinalRagEvaluationScorer.answerCorrect(question(v2, "v2-q22"),
+				forbidden(scoringRules, "v2-q22"),
 				"No. During an amber high-wind warning, all open-deck areas close to passengers [1]."))
 			.isTrue();
 		assertThat(FinalRagEvaluationScorer.answerCorrect(question(v2, "v2-q27"),
+				forbidden(scoringRules, "v2-q27"),
 				"No. The hold area does not accept compressed-gas cylinders [2]. Separately, "
 						+ "e-scooter batteries are prohibited on board [1]."))
 			.isTrue();
 		assertThat(FinalRagEvaluationScorer.answerCorrect(question(v2, "v2-q28"),
+				forbidden(scoringRules, "v2-q28"),
 				"No. During an amber high-wind warning, all open-deck areas close to passengers [1], "
 						+ "and deck 1 is the lower outdoor deck where pets must remain leashed [2]."))
 			.isTrue();
@@ -133,5 +149,9 @@ class FinalRagEvaluationScorerTests {
 			}
 		}
 		throw new AssertionError("Missing question " + id);
+	}
+
+	private static JsonNode forbidden(JsonNode scoringRules, String id) {
+		return scoringRules.path("questions").path(id).path("forbiddenAnswerGroups");
 	}
 }

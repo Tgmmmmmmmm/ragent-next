@@ -10,7 +10,7 @@
     },
     "v2-q16": {
       "forbiddenAnswerGroups": [
-        ["four pets", "more than three pets"]
+        ["four pets", "five pets"]
       ]
     },
     "v2-q19": {
