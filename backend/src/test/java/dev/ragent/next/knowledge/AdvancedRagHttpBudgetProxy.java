@@ -15,14 +15,18 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 final class AdvancedRagHttpBudgetProxy implements AutoCloseable {
 
 	private static final int MAX_BODY_BYTES = 2 * 1024 * 1024;
+	private static final ObjectMapper MAPPER = new ObjectMapper();
 
 	private final URI target;
 	private final int maxEmbedRequests;
 	private final int maxTagsRequests;
+	private final String expectedModel;
 	private final HttpClient client;
 	private final HttpServer server;
 	private final ExecutorService executor;
@@ -35,11 +39,19 @@ final class AdvancedRagHttpBudgetProxy implements AutoCloseable {
 	private final AtomicInteger unexpectedRequests = new AtomicInteger();
 	private volatile boolean embedBeforeVerifiedTags;
 	private volatile boolean firstEmbedAfterVerifiedTags;
+	private volatile String observedModelName;
+	private volatile String observedModelDigest;
 
 	AdvancedRagHttpBudgetProxy(URI target, int maxEmbedRequests, int maxTagsRequests) {
+		this(target, maxEmbedRequests, maxTagsRequests, null);
+	}
+
+	AdvancedRagHttpBudgetProxy(URI target, int maxEmbedRequests, int maxTagsRequests,
+			String expectedModel) {
 		this.target = target;
 		this.maxEmbedRequests = maxEmbedRequests;
 		this.maxTagsRequests = maxTagsRequests;
+		this.expectedModel = expectedModel;
 		try {
 			this.server = HttpServer.create(new InetSocketAddress(
 					InetAddress.getLoopbackAddress(), 0), 0);
@@ -69,7 +81,7 @@ final class AdvancedRagHttpBudgetProxy implements AutoCloseable {
 		return new Snapshot(embedAttempts.get(), embedForwarded.get(), embedRejected.get(),
 				tagsAttempts.get(), tagsForwarded.get(), tagsSucceeded.get(),
 				unexpectedRequests.get(), embedBeforeVerifiedTags,
-				firstEmbedAfterVerifiedTags);
+				firstEmbedAfterVerifiedTags, observedModelName, observedModelDigest);
 	}
 
 	private void handle(HttpExchange exchange) throws IOException {
@@ -96,6 +108,7 @@ final class AdvancedRagHttpBudgetProxy implements AutoCloseable {
 		ForwardResult result = forward("GET", "/api/tags", null, Duration.ofSeconds(30));
 		if (result.status() == 200) {
 			tagsSucceeded.incrementAndGet();
+			captureObservedModel(result.body());
 		}
 		write(exchange, result.status(), result.body());
 	}
@@ -151,6 +164,38 @@ final class AdvancedRagHttpBudgetProxy implements AutoCloseable {
 		}
 	}
 
+	private void captureObservedModel(byte[] body) {
+		try {
+			JsonNode models = MAPPER.readTree(body).path("models");
+			if (!models.isArray()) {
+				return;
+			}
+			JsonNode fallback = null;
+			for (JsonNode candidate : models) {
+				String name = candidate.path("name").asText();
+				String model = candidate.path("model").asText();
+				if (expectedModel == null || expectedModel.equals(name)
+						|| expectedModel.equals(model)) {
+					observedModelName = model.isBlank() ? name : model;
+					observedModelDigest = candidate.path("digest").asText()
+						.replaceFirst("^sha256:", "");
+					return;
+				}
+				if (fallback == null && !name.isBlank()) {
+					fallback = candidate;
+				}
+			}
+			if (fallback != null) {
+				observedModelName = fallback.path("name").asText();
+				observedModelDigest = fallback.path("digest").asText()
+					.replaceFirst("^sha256:", "");
+			}
+		}
+		catch (RuntimeException ignored) {
+			// The production client validates the actual tags response independently.
+		}
+	}
+
 	private static void write(HttpExchange exchange, int status, byte[] body)
 			throws IOException {
 		exchange.getResponseHeaders().set("Content-Type", "application/json");
@@ -175,7 +220,8 @@ final class AdvancedRagHttpBudgetProxy implements AutoCloseable {
 	record Snapshot(int embedAttempts, int embedForwarded, int embedRejected,
 			int tagsAttempts, int tagsForwarded, int tagsSucceeded,
 			int unexpectedRequests, boolean embedBeforeVerifiedTags,
-			boolean firstEmbedAfterVerifiedTags) {
+			boolean firstEmbedAfterVerifiedTags, String observedModelName,
+			String observedModelDigest) {
 	}
 
 	private record ForwardResult(int status, byte[] body) {

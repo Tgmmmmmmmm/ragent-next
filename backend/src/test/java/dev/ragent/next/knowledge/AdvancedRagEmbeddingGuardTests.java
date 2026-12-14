@@ -47,6 +47,8 @@ class AdvancedRagEmbeddingGuardTests {
 			assertThat(proxy.snapshot().tagsAttempts()).isEqualTo(1);
 			assertThat(proxy.snapshot().tagsSucceeded()).isEqualTo(1);
 			assertThat(proxy.snapshot().firstEmbedAfterVerifiedTags()).isTrue();
+			assertThat(proxy.snapshot().observedModelName()).isEqualTo(MODEL);
+			assertThat(proxy.snapshot().observedModelDigest()).isEqualTo(DIGEST);
 			assertThat(target.embedRequests()).isEqualTo(3);
 
 			assertThatThrownBy(() -> client.embed(List.of("g")))

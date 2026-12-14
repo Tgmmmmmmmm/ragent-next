@@ -380,6 +380,8 @@ class AdvancedRagLocalEmbeddingTests {
 		assertThat(calls.unexpectedRequests()).isZero();
 		assertThat(calls.embedBeforeVerifiedTags()).isFalse();
 		assertThat(calls.firstEmbedAfterVerifiedTags()).isTrue();
+		assertThat(calls.observedModelName()).isEqualTo(MODEL);
+		assertThat(calls.observedModelDigest()).isEqualTo(DIGEST);
 		assertThat(logical.queryPhysicalEmbeds()).isEqualTo(24);
 		assertThat(logical.queryCacheHits()).isEqualTo(24);
 		assertThat(logical.directProbes()).isEqualTo(2);
@@ -405,6 +407,15 @@ class AdvancedRagLocalEmbeddingTests {
 		accounting.put("coldHotProbes", 2);
 		accounting.put("calibrationQueries", 24);
 		accounting.put("reconciliation", "EXACT");
+
+		ObjectNode modelIdentity = report.putObject("modelIdentity");
+		modelIdentity.put("configuredProvider", study.identity().provider());
+		modelIdentity.put("configuredModel", study.identity().model());
+		modelIdentity.put("configuredDigest", study.identity().digest());
+		modelIdentity.put("configuredDimension", study.identity().dimension());
+		modelIdentity.put("configuredInputStrategy", study.identity().inputStrategy());
+		modelIdentity.put("observedTagsModelName", calls.observedModelName());
+		modelIdentity.put("observedTagsDigest", calls.observedModelDigest());
 
 		ObjectNode latency = report.putObject("latency");
 		latency.put("coldProbeMs", coldMs);
@@ -690,7 +701,7 @@ class AdvancedRagLocalEmbeddingTests {
 				if (proxy == null) {
 					proxy = new AdvancedRagHttpBudgetProxy(
 							URI.create(requiredEnvironment("RAGENT_OLLAMA_EVAL_URL")),
-							MAX_EMBED_REQUESTS, MAX_TAGS_REQUESTS);
+							MAX_EMBED_REQUESTS, MAX_TAGS_REQUESTS, MODEL);
 				}
 			}
 		}

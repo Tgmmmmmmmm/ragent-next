@@ -8,17 +8,21 @@ $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $true
 
 $root = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
+. (Join-Path $PSScriptRoot 'f18-resource-monitor.ps1')
+. (Join-Path $PSScriptRoot 'f18-reconciliation.ps1')
 $evidence = [IO.Path]::GetFullPath((Join-Path $root $EvidenceDirectory))
 $standardOutput = Join-Path $evidence 'test-console.out.log'
 $standardError = Join-Path $evidence 'test-console.err.log'
 $environmentReport = Join-Path $evidence 'environment-report.json'
+$ollamaServerLog = Join-Path $evidence 'ollama-server.log'
+$ollamaListLog = Join-Path $evidence 'ollama-list.txt'
 $hostPreRunMinBytes = 3GB
 $hostRuntimeMinBytes = 1GB
 $dockerRuntimeMinBytes = 256MB
 $memoryCapsMib = 512 + 2048 + 768
 $dockerCapacityMinBytes = ($memoryCapsMib + 256) * 1MB
 $pagefileSustainedDeltaMb = 512
-$pagefileSamplesRequired = 3
+$pagefileSustainedSeconds = 15
 $pgImage = 'pgvector/pgvector:pg17@sha256:5b07d56d9dff59b4dcfa6bb385f1870c9c4a2f30389bab4444e8d361e0739061'
 $ollamaImage = 'ollama/ollama:0.40.22@sha256:d7edb5650ebf7affccf385e66c64dd65c73bb4d49b8d56f9d1250f5873ffcc06'
 $busyboxImage = 'busybox:1.37.0@sha256:a7dbc319b1438115a207e11930dc4bb3e643dcb3ec0bdd694bb36cd8fad289ec'
@@ -123,6 +127,23 @@ function Get-ProjectInspections {
                 }
             }
         }
+        $gpuNamedDevices = if ($null -eq $inspect.HostConfig.Devices) {
+            0
+        }
+        else {
+            @($inspect.HostConfig.Devices).Count
+        }
+        $gpuDeviceRequests = if ($null -eq $inspect.HostConfig.DeviceRequests) {
+            0
+        }
+        else {
+            @($inspect.HostConfig.DeviceRequests).Count
+        }
+        $envNames = @($inspect.Config.Env | ForEach-Object { ($_ -split '=', 2)[0] })
+        $liveSecretNames = @($envNames | Where-Object {
+            $_ -in @('RAGENT_NEXT_KEY', 'RAGENT_LIVE_GRANT_KEY',
+                'RAGENT_FINAL_RAG_EVAL_GRANT_KEY')
+        })
         $items += [ordered]@{
             id = $id
             name = $inspect.Name.TrimStart('/')
@@ -136,14 +157,17 @@ function Get-ProjectInspections {
             nanoCpus = [int64]$inspect.HostConfig.NanoCpus
             pidsLimit = if ($null -eq $inspect.HostConfig.PidsLimit) { 0 } else { [int64]$inspect.HostConfig.PidsLimit }
             publishedPorts = $publishedPorts
-            envNames = @($inspect.Config.Env | ForEach-Object { ($_ -split '=', 2)[0] })
+            gpuNamedDevices = $gpuNamedDevices
+            gpuDeviceRequests = $gpuDeviceRequests
+            liveSecretEnvironmentNames = $liveSecretNames
+            envNames = $envNames
         }
     }
     return $items
 }
 
 function Get-RuntimeSample {
-    param([int64]$DockerMemTotalBytes)
+    param([int64]$DockerMemTotalBytes, [double]$MonotonicSeconds)
     $dockerUsed = Get-DockerUsedBytes
     $oom = $false
     foreach ($item in Get-ProjectInspections) {
@@ -153,11 +177,13 @@ function Get-RuntimeSample {
     }
     return [ordered]@{
         at = [DateTime]::UtcNow.ToString('o')
+        monotonicSeconds = $MonotonicSeconds
         hostFreeRamBytes = Get-HostFreeRamBytes
         pagefileCurrentUsageMb = Get-PagefileUsageMb
         dockerUsedBytes = $dockerUsed
         dockerAvailableBytes = $DockerMemTotalBytes - $dockerUsed
         oomKilled = $oom
+        pagefileOverThresholdSeconds = 0.0
     }
 }
 
@@ -171,17 +197,26 @@ $sourceVolumeCopied = $false
 $volumeCreated = $false
 $composeStarted = $false
 $cleanup = 'NOT_RUN'
+$networkInternal = $null
+$serverLogCapture = 'NOT_RUN'
+$ollamaListCapture = 'NOT_RUN'
+$serverLogAudit = $null
+$serverReconciliation = $null
+$modelIdentity = $null
 $samples = @()
 $observedLimits = @()
 $containerOom = $false
 $hostMayRun = $false
 $preflight = [ordered]@{}
 $resourceSampling = [ordered]@{
-    intervalsSeconds = 2
+    sleepSeconds = 2
+    actualSamplePeriodSeconds = $null
+    clock = 'System.Diagnostics.Stopwatch monotonic'
     hostMinimumFreeRamBytes = $hostRuntimeMinBytes
     dockerMinimumAvailableBytes = $dockerRuntimeMinBytes
     pagefileSustainedDeltaMb = $pagefileSustainedDeltaMb
-    pagefileSamplesRequired = $pagefileSamplesRequired
+    pagefileSustainedSeconds = $pagefileSustainedSeconds
+    kernelHardLimits = 'Container mem_limit/memswap_limit are enforced continuously by Docker; sampled thresholds can stop only at the next completed sample'
 }
 $composeArgs = @(
     'compose', '-p', $ProjectName, '--project-directory', $root,
@@ -284,6 +319,7 @@ try {
     if ($internal -ne 'true') {
         throw "F-18 network is not internal: $internal"
     }
+    $networkInternal = $true
 
     $runArgs = $composeArgs + @(
         'run', '--rm', '--no-deps', '--pull', 'never', 'backend-test'
@@ -291,36 +327,33 @@ try {
     $testProcess = Start-Process -FilePath 'docker' -ArgumentList $runArgs `
         -PassThru -WindowStyle Hidden `
         -RedirectStandardOutput $standardOutput -RedirectStandardError $standardError
-    $pagefileHighSamples = 0
+    $samplingClock = [Diagnostics.Stopwatch]::StartNew()
+    $monitorState = New-F18ResourceMonitorState
+    $monitorThresholds = @{
+        HostMinimumBytes = $hostRuntimeMinBytes
+        DockerMinimumBytes = $dockerRuntimeMinBytes
+        PagefileBaselineUsageMb = $pagefileBaseline
+        PagefileSustainedDeltaMb = $pagefileSustainedDeltaMb
+        PagefileSustainedSeconds = $pagefileSustainedSeconds
+    }
     while (-not $testProcess.HasExited) {
-        $sample = Get-RuntimeSample $dockerMemTotal
+        $sample = Get-RuntimeSample $dockerMemTotal $samplingClock.Elapsed.TotalSeconds
+        $monitorState = Update-F18ResourceMonitorState `
+            -State $monitorState -Sample $sample -Thresholds $monitorThresholds
+        $sample.pagefileOverThresholdSeconds = $monitorState.PagefileOverSeconds
         $samples += $sample
         $currentInspections = @(Get-ProjectInspections)
         if ($currentInspections.Count -ge $observedLimits.Count) {
             $observedLimits = $currentInspections
         }
-        if ($sample.hostFreeRamBytes -lt $hostRuntimeMinBytes) {
-            $stopReason = 'HOST_FREE_RAM_BELOW_1GIB'
-            break
+        if ($monitorState.StopReason) {
+            $stopReason = $monitorState.StopReason
         }
-        if ($sample.dockerAvailableBytes -lt $dockerRuntimeMinBytes) {
-            $stopReason = 'DOCKER_AVAILABLE_MEMORY_BELOW_256MIB'
-            break
-        }
-        if ($sample.oomKilled) {
+        if ($stopReason -eq 'CONTAINER_OOM_KILLED') {
             $containerOom = $true
-            $stopReason = 'CONTAINER_OOM_KILLED'
+        }
+        if ($null -ne $stopReason) {
             break
-        }
-        if (($sample.pagefileCurrentUsageMb - $pagefileBaseline) -ge $pagefileSustainedDeltaMb) {
-            $pagefileHighSamples++
-            if ($pagefileHighSamples -ge $pagefileSamplesRequired) {
-                $stopReason = 'SUSTAINED_PAGEFILE_GROWTH'
-                break
-            }
-        }
-        else {
-            $pagefileHighSamples = 0
         }
         Start-Sleep -Seconds 2
     }
@@ -345,7 +378,8 @@ try {
             $containerOom = $true
         }
     }
-    $finalSample = Get-RuntimeSample $dockerMemTotal
+    $finalSample = Get-RuntimeSample $dockerMemTotal $samplingClock.Elapsed.TotalSeconds
+    $finalSample.pagefileOverThresholdSeconds = $monitorState.PagefileOverSeconds
     $samples += $finalSample
     if ($samples.Count -gt 0) {
         $minHostFree = ($samples | ForEach-Object { $_.hostFreeRamBytes } |
@@ -357,6 +391,30 @@ try {
         $resourceSampling['minimumHostFreeRamBytes'] = $minHostFree
         $resourceSampling['maximumPagefileUsageMb'] = $maxPagefile
         $resourceSampling['minimumDockerAvailableBytes'] = $minDockerAvailable
+        $periods = @()
+        for ($index = 1; $index -lt $samples.Count; $index++) {
+            $periods += ([double]$samples[$index].monotonicSeconds -
+                [double]$samples[$index - 1].monotonicSeconds)
+        }
+        if ($periods.Count -gt 0) {
+            $periodsSorted = @($periods | Sort-Object)
+            $middle = [int][Math]::Floor($periodsSorted.Count / 2)
+            $median = if ($periodsSorted.Count % 2 -eq 1) {
+                $periodsSorted[$middle]
+            }
+            else {
+                ($periodsSorted[$middle - 1] + $periodsSorted[$middle]) / 2
+            }
+            $resourceSampling['actualSamplePeriodSeconds'] = [ordered]@{
+                count = $periods.Count
+                min = [Math]::Round(($periods | Measure-Object -Minimum).Minimum, 3)
+                median = [Math]::Round($median, 3)
+                max = [Math]::Round(($periods | Measure-Object -Maximum).Maximum, 3)
+            }
+        }
+        $resourceSampling['maximumPagefileOverThresholdSeconds'] =
+            ($samples | ForEach-Object { $_.pagefileOverThresholdSeconds } |
+                Measure-Object -Maximum).Maximum
     }
 }
 catch {
@@ -365,6 +423,30 @@ catch {
 finally {
     try {
         if ($composeStarted) {
+            $ollamaIds = @(& docker @composeArgs ps -q ollama)
+            if ($ollamaIds.Count -gt 0 -and -not [string]::IsNullOrWhiteSpace($ollamaIds[0])) {
+                $ollamaId = $ollamaIds[0].Trim()
+                try {
+                    & docker logs --timestamps $ollamaId *> $ollamaServerLog
+                    if ($LASTEXITCODE -ne 0) {
+                        throw "docker logs failed with exit code $LASTEXITCODE"
+                    }
+                    $serverLogCapture = 'PASS'
+                }
+                catch {
+                    $serverLogCapture = "FAILED: $($_.Exception.Message)"
+                }
+                try {
+                    & docker exec $ollamaId ollama list *> $ollamaListLog
+                    if ($LASTEXITCODE -ne 0) {
+                        throw "ollama list failed with exit code $LASTEXITCODE"
+                    }
+                    $ollamaListCapture = 'PASS'
+                }
+                catch {
+                    $ollamaListCapture = "FAILED: $($_.Exception.Message)"
+                }
+            }
             & docker @composeArgs down --volumes --remove-orphans *> (Join-Path $evidence 'cleanup.log')
             if ($LASTEXITCODE -ne 0) {
                 throw "Compose cleanup failed with exit code $LASTEXITCODE"
@@ -392,12 +474,41 @@ finally {
     }
 }
 
+if ($serverLogCapture -eq 'PASS' -and
+        (Test-Path -LiteralPath (Join-Path $evidence 'local-embedding-report.json'))) {
+    $embeddingReport = Get-Content -LiteralPath (Join-Path $evidence 'local-embedding-report.json') `
+        -Raw -Encoding UTF8 | ConvertFrom-Json
+    $modelIdentity = $embeddingReport.modelIdentity
+    $serverLines = Get-Content -LiteralPath $ollamaServerLog -Encoding UTF8
+    $serverLogAudit = Get-F18OllamaServerLogAudit -Lines $serverLines
+    $serverReconciliation = Get-F18ThreeWayReconciliation `
+        -EmbeddingReport $embeddingReport -ServerAudit $serverLogAudit
+}
+if ($null -eq $failure -and $serverLogCapture -ne 'PASS') {
+    $failure = "Server log capture did not complete: $serverLogCapture"
+}
+elseif ($null -eq $failure -and $null -eq $serverReconciliation) {
+    $failure = 'Server-side three-way reconciliation was not produced'
+}
+elseif ($null -eq $failure -and $serverReconciliation.status -ne 'PASS') {
+    $failure = 'Server-side three-way reconciliation failed'
+}
 if ($null -eq $failure -and $cleanup -notin @('PASS', 'NOT_CREATED')) {
     $failure = "Cleanup did not complete: $cleanup"
 }
 $completed = ($null -eq $failure) -and ($null -eq $stopReason) -and
     ($testExitCode -eq 0) -and ($cleanup -eq 'PASS') -and
+    ($serverLogCapture -eq 'PASS') -and ($serverReconciliation.status -eq 'PASS') -and
     (Test-Path -LiteralPath (Join-Path $evidence 'local-embedding-report.json'))
+$publishedPorts = @($observedLimits | ForEach-Object { $_.publishedPorts } |
+    Where-Object { $_ })
+$liveSecretNames = @($observedLimits | ForEach-Object {
+    $_.liveSecretEnvironmentNames
+} | Where-Object { $_ } | Select-Object -Unique)
+$gpuNamedDevices = ($observedLimits | ForEach-Object { $_.gpuNamedDevices } |
+    Measure-Object -Maximum).Maximum
+$gpuDeviceRequests = ($observedLimits | ForEach-Object { $_.gpuDeviceRequests } |
+    Measure-Object -Maximum).Maximum
 $environment = [ordered]@{
     schemaVersion = 1
     study = 'F-18 checkpoint B environment'
@@ -418,6 +529,18 @@ $environment = [ordered]@{
     failure = $failure
     containerOomKilled = $containerOom
     cleanup = $cleanup
+    networkChecks = [ordered]@{
+        internal = $networkInternal
+        publishedPorts = $publishedPorts
+        gpuNamedDevices = $gpuNamedDevices
+        gpuDeviceRequests = $gpuDeviceRequests
+        liveSecretEnvironmentNames = $liveSecretNames
+    }
+    serverLogCapture = $serverLogCapture
+    ollamaListCapture = $ollamaListCapture
+    modelIdentity = $modelIdentity
+    serverLogAudit = $serverLogAudit
+    serverReconciliation = $serverReconciliation
     resourceSampling = $resourceSampling
     observedContainerLimits = $observedLimits
     samples = $samples
