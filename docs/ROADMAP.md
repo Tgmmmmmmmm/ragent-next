@@ -11,7 +11,7 @@
 | v0.1.0 Minimal Chat | 一个受控真实 Provider 的本地合成聊天 | 基于真实 Chat 契约做框架准入、网络/费用边界 | Stub 契约及实际有界 Live 证据，完整本地 Chat 回归；无 Live 仅明确 Fake RC，不宣称正式 v0.1.0 |
 | v0.2.0 Reliable Chat | 认证、私有会话、持久化、预算、恢复、备份 | 第五轮 Rev.1 已批准：D1–D11、F-10–F-13、REL-01–12、参数验证机制 | REL-01–12 全部适用 PASS、适用历史回归、实际运行制品与有界专项真实 Live；未就绪不开放真实产品调用 |
 | v0.3.0 Basic RAG | 上传 TXT/Markdown、摄取、向量检索、带引用问答 | 第六轮 Rev.1 已批准：D1–D10、F-14–F-17、RAG-01–12、技术准入与候选参数 | 授权过滤、原子激活、失败清理、更新/删除/撤权、可定位引用、拒答、真实 PG 与实际授权实验 |
-| v0.4.0 Advanced RAG | 策略对照与检索优化 | 固定数据集、指标、预算及对照条件 | Recall/MRR/NDCG、引用/拒答、延迟/费用；报告负结果，不为达标降低 ACL |
+| v0.4.0 Advanced RAG | 策略对照与检索优化 | 第七轮 Rev.1 已批准（`ROUND_7_DESIGN_APPROVED`，方案 B）：AR-D1–D10、评估/晋级、候选参数、F-18–F-21、ARAG-01–10 | Recall/MRR/NDCG、引用/拒答、延迟/费用；报告负结果，不为达标降低 ACL |
 | v0.5.0 Basic Agent | 单 Agent、只读知识和模拟订单工具 | 框架试验、限步预算、工具参数与授权、任务集 | 有界执行、拒绝越权、取消和失败、任务成功以实际事实评估 |
 | v0.6.0 Reliable Agent | MCP、审批、沙箱写操作、恢复、记忆 | 副作用、信任边界、审批绑定、checkpoint/记忆 | 一次性审批、未知写结果不盲重试、恢复重新授权、隔离/更正/删除、Eval |
 | v1.0.0 Integrated Platform | RAG/Agent 在统一平台协同 | 综合演示、部署、回归及研究评价 | 综合权限/预算/Eval、可重复交付与实际恢复，不承诺 HA/SLA |
@@ -55,6 +55,14 @@ v0.3.0 Basic RAG 第六轮最终设计审批稿 Rev.1 已获维护者整体批�
 `041e8584f237e4e80b5b8995a27efa1d161b21f2`，源分支保留供回退；F-17 已通过 Issue #41
 完成，PR #42 已合并，`v0.3.0` Tag 和 GitHub Release 已发布。实际任务状态以 Issue/PR
 和发布资产为准。详细合同见 [RAG](design/RAG.md)。
+
+v0.4.0 Advanced RAG（2026-12-14）：第七轮设计审批稿 Rev.1 已获维护者批准
+（`ROUND_7_DESIGN_APPROVED`，方案 B）。设计批准时 F-18–F-21 为候选任务
+`NOT_STARTED`（未创建 Issue/PR/分支），ARAG-01–10 全部 `NOT_RUN`，v0.4.0 未开始
+实施；全部新增算法、数值与参数均为候选，未核定不冻结。v0.3.0 保持
+`RELEASED / NOT_DEPLOYED`；F-17 历史证据（Run2 原始自动 `FAIL`、Scorer V2 离线复核
+与维护者人工决定）原样保留，不继承为本期 PASS。详细合同见
+[ADVANCED-RAG](design/ADVANCED-RAG.md)。
 
 | ID | 状态 / 前置 | 任务与退出条件 |
 |---|---|---|
@@ -169,6 +177,31 @@ F-01 是短准备工作，不是 Bootstrap 版本。初始仓库尚未存在时�
   审查；技术准入嵌入实际任务，不额外建设平台。版本级 RAG-01–12 以实际验收证据为准
   （设计批准时全部 NOT_RUN）；候选参数未核定不冻结，现有 Chat 已批准参数不随意扩大；
   合并、发布、部署、真实外部模型调用分别单独批准。
+
+### v0.4.0 已批准合同基线（第七轮 Rev.1 / 方案 B；设计批准时 F-18–F-21 NOT_STARTED、ARAG-01–10 NOT_RUN）
+
+- 目标：保留 v0.3.0 完整产品体验，提高相似实体、同义改述、跨片段/跨文档互补事实和
+  长条款的知识回答质量；固定 RAG 独立于未来 Agent。方案 A（最简）为研究对照，方案 B
+  （有界 BM25 + Dense + RRF，按错误归因选用分块/轻量重排/证据组织）已批准，方案 C
+  （全量扩展）延后。
+- 增量合同 AR-D1–D10 仅对 v0.3.0 RAG D1–D10 做明确获批的检索策略增量修订，不覆盖其
+  安全、资源及可靠性要求。正式产品仍每轮独立检索、单次查询 Embedding、无额外模型、
+  最终 Evidence 上限 5、公开 limit 1–5，无新增常驻服务/模型、无 ANN/ES。
+- 候选参数未核定：BM25 `k1=1.2`、`b=0.75`、正值 IDF（以当前合法单库 Chunk 集合计算
+  DF/N/avgdl）；RRF `k=20`、权重 `1:1`；Dense 与词法候选 Top-10/20 → Chunk 身份去重 →
+  RRF → 最终 Top-5；EXP-07 精确 cosine Top-5 为不变对照。简单词法与 BM25 使用相同
+  分词，文件名加权仅作独立消融变量。
+- 评估与晋级（AR-D9）：历史集回归；建议新校准 24 问、独立 holdout 40 问（32 可答 /
+  8 无答案）、独立安全 6 例；holdout 由维护者另行生成和封存，实施者校准时不可读。
+  候选晋级规则：校准集至少恢复一项真实遗漏且不牺牲关键互补事实；独立 holdout 至少
+  恢复 2 道基线未完整覆盖的可答题，且 All-Evidence 总数不下降、无新关键事实漏失。
+  小样本只报告观测差异，不宣称统计显著性。
+- 候选任务顺序 F-18 → F-21（未创建 Issue/PR）：F-18 Advanced RAG Research & Eval
+  （不接生产，真实本地 Embedding 另批）；F-19 Hybrid Retrieval（仅实施被选中且批准的
+  策略）；F-20 Evidence Quality Optimization（条件任务，无收益取消）；F-21 Acceptance
+  & Release（发布/部署独立审批）。每个任务一个 Issue、一个分支、一个聚焦 PR。
+- 设计批准与文档同步不构成 F-18 实施、Git 写入、Issue/PR、真实模型、Live、合并、
+  发布或部署授权；详细合同与 ARAG-01–10 见 [ADVANCED-RAG](design/ADVANCED-RAG.md)。
 
 ## 3. 引入时间表（阶段，不是日历工期）
 
