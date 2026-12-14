@@ -258,12 +258,17 @@ services:
     build:
       context: .
       dockerfile: Dockerfile.backend-test
+      args:
+        SOURCE_SHA: ${RAGENT_FINAL_RAG_EVAL_CANDIDATE_SHA:-unknown}
+        SOURCE_TREE: ${RAGENT_FINAL_RAG_EVAL_CANDIDATE_TREE:-unknown}
     environment:
       RAGENT_CANARY_URL: http://172.29.0.10:8080
       RAGENT_APP_URL: http://172.28.0.2:8080
       RAGENT_TEST_DB_URL: jdbc:postgresql://postgres:5432/ragent
       RAGENT_TEST_DB_USER: ragent
       RAGENT_TEST_DB_PASSWORD: ragent
+      RAGENT_FINAL_RAG_EVAL_CANDIDATE_SHA: ${RAGENT_FINAL_RAG_EVAL_CANDIDATE_SHA:-}
+      RAGENT_FINAL_RAG_EVAL_CANDIDATE_TREE: ${RAGENT_FINAL_RAG_EVAL_CANDIDATE_TREE:-}
     depends_on:
       app:
         condition: service_healthy

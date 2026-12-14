@@ -1,0 +1,7 @@
+"strategy","hitAt5Numerator","answerable","hitAt5","mrrAt5","crossDocumentFullRecallNumerator","crossDocument","crossDocumentFullRecall","noAnswerFilteredNumerator","noAnswer","noAnswerFilterRate"
+"current_gate","38","45","0.844444","0.888889","0","4","0","15","15","1"
+"no_gate","45","45","1","0.974074","4","4","1","0","15","0"
+"similarity_0_3","45","45","1","0.974074","4","4","1","0","15","0"
+"similarity_0_5","43","45","0.955556","0.951852","3","4","0.75","9","15","0.6"
+"similarity_0_7","17","45","0.377778","0.4","1","4","0.25","15","15","1"
+"similarity_0_9","0","45","0","0","0","4","0","15","15","1"

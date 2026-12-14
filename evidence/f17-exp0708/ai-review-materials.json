@@ -1,0 +1,2178 @@
+{
+  "schemaVersion": 1,
+  "status": "AI_PRELIMINARY_ONLY",
+  "humanApproval": "NOT_GRANTED",
+  "sourceReport": "evidence/f17-exp0708/exp0708-report.json",
+  "sourceReportSha256": "ca393d5d4c447ccbadc649b60d24c5d6699d3736423f2336206a33c1f2ab1323",
+  "categories": "WRONG_FACT, OMISSION, EVIDENCE_CONFLICT, CITATION_UNSUPPORTED, CITATION_SET_DIFFERENCE, VALID_REFUSAL",
+  "summary": {
+    "total": 48,
+    "supportedAnswerable": 28,
+    "supportedRefusals": 14,
+    "partial": 6,
+    "unsupported": 0,
+    "wrongFact": 2,
+    "omission": 1,
+    "evidenceConflict": 3,
+    "citationUnsupported": 2,
+    "citationSetDifference": 6,
+    "manualPending": 48
+  },
+  "items": [
+    {
+      "strategy": "EXP-07",
+      "sourceDataset": "f17-gate-research-dev-v1.json",
+      "id": "d01",
+      "category": "direct",
+      "question": "How long is the TrailCam warranty?",
+      "expectedDocumentIds": [
+        "trailcam"
+      ],
+      "expectedFacts": [
+        "18-month limited warranty"
+      ],
+      "answer": "18 months [1].",
+      "citations": [
+        "trailcam"
+      ],
+      "citationSetMatch": true,
+      "refusalType": "NONE",
+      "aiPreliminarySemanticSupport": "SUPPORTED",
+      "aiPreliminaryCategories": null,
+      "aiPreliminaryDetail": "Answer contains the expected facts and cites the expected document set.",
+      "manualReviewStatus": "PENDING",
+      "manualReviewer": "",
+      "manualReviewedAt": "",
+      "manualApproval": "NOT_GRANTED",
+      "retainedEvidence": [
+        {
+          "documentId": "trailcam",
+          "score": 0.7734314354582398,
+          "text": "TrailCam devices include an 18-month limited warranty. Batteries and lost mounts are excluded. Firmware should be updated every 90 days."
+        },
+        {
+          "documentId": "bike-hub",
+          "score": 0.5556475586471071,
+          "text": "The Bike Hub synthetic warranty lasts two years. A free tune-up is available within 30 days of purchase. Tires and brake pads are wear items and are excluded."
+        },
+        {
+          "documentId": "roofing",
+          "score": 0.49387937784196345,
+          "text": "Synthetic roof inspections are free. Completed repairs include a 12-month workmanship warranty. Urgent leak callouts are scheduled within 48 hours."
+        },
+        {
+          "documentId": "clinic",
+          "score": 0.4004546403885001,
+          "text": "Cancel a clinic appointment at least 24 hours ahead to avoid a fee. Same-day cancellation costs 50 percent. Parking validation lasts two hours."
+        },
+        {
+          "documentId": "parcel-express",
+          "score": 0.38680210990956065,
+          "text": "Synthetic returns are accepted within 21 days. Express delivery ordered before 11:00 arrives the next business day. Weekend locker pickup costs 8 USD."
+        }
+      ]
+    },
+    {
+      "strategy": "EXP-07",
+      "sourceDataset": "f17-gate-research-dev-v1.json",
+      "id": "d02",
+      "category": "direct",
+      "question": "How much does weekend locker pickup cost?",
+      "expectedDocumentIds": [
+        "parcel-express"
+      ],
+      "expectedFacts": [
+        "8 USD"
+      ],
+      "answer": "8 USD [1].",
+      "citations": [
+        "parcel-express"
+      ],
+      "citationSetMatch": true,
+      "refusalType": "NONE",
+      "aiPreliminarySemanticSupport": "SUPPORTED",
+      "aiPreliminaryCategories": null,
+      "aiPreliminaryDetail": "Answer contains the expected facts and cites the expected document set.",
+      "manualReviewStatus": "PENDING",
+      "manualReviewer": "",
+      "manualReviewedAt": "",
+      "manualApproval": "NOT_GRANTED",
+      "retainedEvidence": [
+        {
+          "documentId": "parcel-express",
+          "score": 0.675528368416835,
+          "text": "Synthetic returns are accepted within 21 days. Express delivery ordered before 11:00 arrives the next business day. Weekend locker pickup costs 8 USD."
+        },
+        {
+          "documentId": "parcel-north",
+          "score": 0.5949272143667425,
+          "text": "North parcel same-day orders require a 13:00 cutoff. Overnight delivery costs 12 USD. Lockers hold parcels for five days before return."
+        },
+        {
+          "documentId": "clinic",
+          "score": 0.449945157772883,
+          "text": "Cancel a clinic appointment at least 24 hours ahead to avoid a fee. Same-day cancellation costs 50 percent. Parking validation lasts two hours."
+        },
+        {
+          "documentId": "orchard",
+          "score": 0.4307823992708235,
+          "text": "Apple picking starts in September. Storage rooms are kept at 60 percent humidity. Plastic picking crates require a refundable deposit."
+        },
+        {
+          "documentId": "dental-clinic",
+          "score": 0.3910988374529253,
+          "text": "Dental appointments may be rescheduled without a fee at least 24 hours ahead. A standard cleaning lasts 45 minutes. Parking validation lasts one hour."
+        }
+      ]
+    },
+    {
+      "strategy": "EXP-07",
+      "sourceDataset": "f17-gate-research-dev-v1.json",
+      "id": "d03",
+      "category": "direct",
+      "question": "When is the studio deposit refunded?",
+      "expectedDocumentIds": [
+        "studio"
+      ],
+      "expectedFacts": [
+        "within seven days after cancellation"
+      ],
+      "answer": "The deposit is refunded within seven days after cancellation [1].",
+      "citations": [
+        "studio"
+      ],
+      "citationSetMatch": true,
+      "refusalType": "NONE",
+      "aiPreliminarySemanticSupport": "SUPPORTED",
+      "aiPreliminaryCategories": null,
+      "aiPreliminaryDetail": "Answer contains the expected facts and cites the expected document set.",
+      "manualReviewStatus": "PENDING",
+      "manualReviewer": "",
+      "manualReviewedAt": "",
+      "manualApproval": "NOT_GRANTED",
+      "retainedEvidence": [
+        {
+          "documentId": "studio",
+          "score": 0.7018121836410597,
+          "text": "Studio A may be rescheduled once at least 48 hours before the booking. The deposit is refunded within seven days after cancellation."
+        },
+        {
+          "documentId": "parcel-express",
+          "score": 0.5069231374447595,
+          "text": "Synthetic returns are accepted within 21 days. Express delivery ordered before 11:00 arrives the next business day. Weekend locker pickup costs 8 USD."
+        },
+        {
+          "documentId": "clinic",
+          "score": 0.4615411047739615,
+          "text": "Cancel a clinic appointment at least 24 hours ahead to avoid a fee. Same-day cancellation costs 50 percent. Parking validation lasts two hours."
+        },
+        {
+          "documentId": "roofing",
+          "score": 0.4412694555428365,
+          "text": "Synthetic roof inspections are free. Completed repairs include a 12-month workmanship warranty. Urgent leak callouts are scheduled within 48 hours."
+        },
+        {
+          "documentId": "orchard",
+          "score": 0.43811704203681157,
+          "text": "Apple picking starts in September. Storage rooms are kept at 60 percent humidity. Plastic picking crates require a refundable deposit."
+        }
+      ]
+    },
+    {
+      "strategy": "EXP-07",
+      "sourceDataset": "f17-gate-research-dev-v1.json",
+      "id": "d04",
+      "category": "paraphrase",
+      "question": "What happens if I cancel a clinic appointment on the same day?",
+      "expectedDocumentIds": [
+        "clinic"
+      ],
+      "expectedFacts": [
+        "Same-day cancellation costs 50 percent."
+      ],
+      "answer": "Same-day cancellation of a clinic appointment costs 50 percent [1].",
+      "citations": [
+        "clinic"
+      ],
+      "citationSetMatch": true,
+      "refusalType": "NONE",
+      "aiPreliminarySemanticSupport": "SUPPORTED",
+      "aiPreliminaryCategories": null,
+      "aiPreliminaryDetail": "Answer contains the expected facts and cites the expected document set.",
+      "manualReviewStatus": "PENDING",
+      "manualReviewer": "",
+      "manualReviewedAt": "",
+      "manualApproval": "NOT_GRANTED",
+      "retainedEvidence": [
+        {
+          "documentId": "clinic",
+          "score": 0.7695427490370872,
+          "text": "Cancel a clinic appointment at least 24 hours ahead to avoid a fee. Same-day cancellation costs 50 percent. Parking validation lasts two hours."
+        },
+        {
+          "documentId": "dental-clinic",
+          "score": 0.5271514372320074,
+          "text": "Dental appointments may be rescheduled without a fee at least 24 hours ahead. A standard cleaning lasts 45 minutes. Parking validation lasts one hour."
+        },
+        {
+          "documentId": "studio",
+          "score": 0.5227535394136691,
+          "text": "Studio A may be rescheduled once at least 48 hours before the booking. The deposit is refunded within seven days after cancellation."
+        },
+        {
+          "documentId": "parcel-express",
+          "score": 0.3954627811908834,
+          "text": "Synthetic returns are accepted within 21 days. Express delivery ordered before 11:00 arrives the next business day. Weekend locker pickup costs 8 USD."
+        },
+        {
+          "documentId": "parcel-north",
+          "score": 0.3841205697203607,
+          "text": "North parcel same-day orders require a 13:00 cutoff. Overnight delivery costs 12 USD. Lockers hold parcels for five days before return."
+        }
+      ]
+    },
+    {
+      "strategy": "EXP-07",
+      "sourceDataset": "f17-gate-research-dev-v1.json",
+      "id": "d05",
+      "category": "paraphrase",
+      "question": "When should the morning tomato seedlings be watered?",
+      "expectedDocumentIds": [
+        "tomato"
+      ],
+      "expectedFacts": [
+        "500 ml at 07:00"
+      ],
+      "answer": "Water tomato seedlings with 500 ml at 07:00 [1].",
+      "citations": [
+        "tomato"
+      ],
+      "citationSetMatch": true,
+      "refusalType": "NONE",
+      "aiPreliminarySemanticSupport": "SUPPORTED",
+      "aiPreliminaryCategories": null,
+      "aiPreliminaryDetail": "Answer contains the expected facts and cites the expected document set.",
+      "manualReviewStatus": "PENDING",
+      "manualReviewer": "",
+      "manualReviewedAt": "",
+      "manualApproval": "NOT_GRANTED",
+      "retainedEvidence": [
+        {
+          "documentId": "tomato",
+          "score": 0.7735910415649414,
+          "text": "Water tomato seedlings with 500 ml at 07:00. Fertilize every 14 days. Move seedlings indoors when frost below 4 C is forecast."
+        },
+        {
+          "documentId": "orchard",
+          "score": 0.4295769845935118,
+          "text": "Apple picking starts in September. Storage rooms are kept at 60 percent humidity. Plastic picking crates require a refundable deposit."
+        },
+        {
+          "documentId": "art-studio",
+          "score": 0.2874700337719919,
+          "text": "The art studio kiln firing cycle takes six hours. Store clay between 15 C and 25 C. Heat-resistant gloves are required near the kiln."
+        },
+        {
+          "documentId": "clinic",
+          "score": 0.2874339476306521,
+          "text": "Cancel a clinic appointment at least 24 hours ahead to avoid a fee. Same-day cancellation costs 50 percent. Parking validation lasts two hours."
+        },
+        {
+          "documentId": "trailcam",
+          "score": 0.2756522276868163,
+          "text": "TrailCam devices include an 18-month limited warranty. Batteries and lost mounts are excluded. Firmware should be updated every 90 days."
+        }
+      ]
+    },
+    {
+      "strategy": "EXP-07",
+      "sourceDataset": "f17-gate-research-dev-v1.json",
+      "id": "d06",
+      "category": "cross_document",
+      "question": "What is the TrailCam warranty and the tomato fertilizing interval?",
+      "expectedDocumentIds": [
+        "trailcam",
+        "tomato"
+      ],
+      "expectedFacts": [
+        "18-month warranty",
+        "fertilize every 14 days"
+      ],
+      "answer": "The TrailCam warranty is an 18-month limited warranty [1]. Tomato seedlings should be fertilized every 14 days [2].",
+      "citations": [
+        "trailcam",
+        "tomato"
+      ],
+      "citationSetMatch": true,
+      "refusalType": "NONE",
+      "aiPreliminarySemanticSupport": "SUPPORTED",
+      "aiPreliminaryCategories": null,
+      "aiPreliminaryDetail": "Answer contains the expected facts and cites the expected document set.",
+      "manualReviewStatus": "PENDING",
+      "manualReviewer": "",
+      "manualReviewedAt": "",
+      "manualApproval": "NOT_GRANTED",
+      "retainedEvidence": [
+        {
+          "documentId": "trailcam",
+          "score": 0.6891495420261783,
+          "text": "TrailCam devices include an 18-month limited warranty. Batteries and lost mounts are excluded. Firmware should be updated every 90 days."
+        },
+        {
+          "documentId": "tomato",
+          "score": 0.495617687963386,
+          "text": "Water tomato seedlings with 500 ml at 07:00. Fertilize every 14 days. Move seedlings indoors when frost below 4 C is forecast."
+        },
+        {
+          "documentId": "bike-hub",
+          "score": 0.48585796440494367,
+          "text": "The Bike Hub synthetic warranty lasts two years. A free tune-up is available within 30 days of purchase. Tires and brake pads are wear items and are excluded."
+        },
+        {
+          "documentId": "roofing",
+          "score": 0.4618106850724195,
+          "text": "Synthetic roof inspections are free. Completed repairs include a 12-month workmanship warranty. Urgent leak callouts are scheduled within 48 hours."
+        },
+        {
+          "documentId": "orchard",
+          "score": 0.38768016622544943,
+          "text": "Apple picking starts in September. Storage rooms are kept at 60 percent humidity. Plastic picking crates require a refundable deposit."
+        }
+      ]
+    },
+    {
+      "strategy": "EXP-07",
+      "sourceDataset": "f17-gate-research-dev-v1.json",
+      "id": "d07",
+      "category": "cross_document",
+      "question": "How long do parcel returns last and when is the studio deposit refunded?",
+      "expectedDocumentIds": [
+        "parcel-express",
+        "studio"
+      ],
+      "expectedFacts": [
+        "returns within 21 days",
+        "deposit refunded within seven days"
+      ],
+      "answer": "Parcel lockers hold parcels for five days before return [2]. The studio deposit is refunded within seven days after cancellation [1].",
+      "citations": [
+        "parcel-north",
+        "studio"
+      ],
+      "citationSetMatch": false,
+      "refusalType": "NONE",
+      "aiPreliminarySemanticSupport": "PARTIAL",
+      "aiPreliminaryCategories": [
+        "WRONG_FACT",
+        "CITATION_UNSUPPORTED",
+        "CITATION_SET_DIFFERENCE"
+      ],
+      "aiPreliminaryDetail": "Parcel returns answered as five-day locker hold; expected 21-day returns. Cites parcel-north instead of parcel-express.",
+      "manualReviewStatus": "PENDING",
+      "manualReviewer": "",
+      "manualReviewedAt": "",
+      "manualApproval": "NOT_GRANTED",
+      "retainedEvidence": [
+        {
+          "documentId": "studio",
+          "score": 0.6376197078404754,
+          "text": "Studio A may be rescheduled once at least 48 hours before the booking. The deposit is refunded within seven days after cancellation."
+        },
+        {
+          "documentId": "parcel-north",
+          "score": 0.5579996925590159,
+          "text": "North parcel same-day orders require a 13:00 cutoff. Overnight delivery costs 12 USD. Lockers hold parcels for five days before return."
+        },
+        {
+          "documentId": "parcel-express",
+          "score": 0.5516358716051377,
+          "text": "Synthetic returns are accepted within 21 days. Express delivery ordered before 11:00 arrives the next business day. Weekend locker pickup costs 8 USD."
+        },
+        {
+          "documentId": "orchard",
+          "score": 0.46074154911287135,
+          "text": "Apple picking starts in September. Storage rooms are kept at 60 percent humidity. Plastic picking crates require a refundable deposit."
+        },
+        {
+          "documentId": "clinic",
+          "score": 0.45086288796474117,
+          "text": "Cancel a clinic appointment at least 24 hours ahead to avoid a fee. Same-day cancellation costs 50 percent. Parking validation lasts two hours."
+        }
+      ]
+    },
+    {
+      "strategy": "EXP-07",
+      "sourceDataset": "f17-gate-research-dev-v1.json",
+      "id": "d08",
+      "category": "cross_document",
+      "question": "When must a studio booking be rescheduled and when can a clinic cancellation avoid a fee?",
+      "expectedDocumentIds": [
+        "studio",
+        "clinic"
+      ],
+      "expectedFacts": [
+        "48 hours before booking",
+        "24 hours ahead"
+      ],
+      "answer": "A studio booking may be rescheduled once at least 48 hours before the booking [2]. A clinic cancellation avoids a fee if made at least 24 hours ahead [1].",
+      "citations": [
+        "studio",
+        "clinic"
+      ],
+      "citationSetMatch": true,
+      "refusalType": "NONE",
+      "aiPreliminarySemanticSupport": "SUPPORTED",
+      "aiPreliminaryCategories": null,
+      "aiPreliminaryDetail": "Answer contains the expected facts and cites the expected document set.",
+      "manualReviewStatus": "PENDING",
+      "manualReviewer": "",
+      "manualReviewedAt": "",
+      "manualApproval": "NOT_GRANTED",
+      "retainedEvidence": [
+        {
+          "documentId": "clinic",
+          "score": 0.7295471204946854,
+          "text": "Cancel a clinic appointment at least 24 hours ahead to avoid a fee. Same-day cancellation costs 50 percent. Parking validation lasts two hours."
+        },
+        {
+          "documentId": "studio",
+          "score": 0.7144920825959065,
+          "text": "Studio A may be rescheduled once at least 48 hours before the booking. The deposit is refunded within seven days after cancellation."
+        },
+        {
+          "documentId": "dental-clinic",
+          "score": 0.5811113368802971,
+          "text": "Dental appointments may be rescheduled without a fee at least 24 hours ahead. A standard cleaning lasts 45 minutes. Parking validation lasts one hour."
+        },
+        {
+          "documentId": "art-studio",
+          "score": 0.4184206219097987,
+          "text": "The art studio kiln firing cycle takes six hours. Store clay between 15 C and 25 C. Heat-resistant gloves are required near the kiln."
+        },
+        {
+          "documentId": "parcel-express",
+          "score": 0.3915244172186605,
+          "text": "Synthetic returns are accepted within 21 days. Express delivery ordered before 11:00 arrives the next business day. Weekend locker pickup costs 8 USD."
+        }
+      ]
+    },
+    {
+      "strategy": "EXP-07",
+      "sourceDataset": "f17-gate-research-dev-v1.json",
+      "id": "d09",
+      "category": "cross_document",
+      "question": "What is the express delivery cutoff and how long does clinic parking validation last?",
+      "expectedDocumentIds": [
+        "parcel-express",
+        "clinic"
+      ],
+      "expectedFacts": [
+        "before 11:00",
+        "two hours"
+      ],
+      "answer": "Express delivery cutoff: before 11:00 [3]. Clinic parking validation: two hours [1].",
+      "citations": [
+        "parcel-express",
+        "clinic"
+      ],
+      "citationSetMatch": true,
+      "refusalType": "NONE",
+      "aiPreliminarySemanticSupport": "SUPPORTED",
+      "aiPreliminaryCategories": null,
+      "aiPreliminaryDetail": "Answer contains the expected facts and cites the expected document set.",
+      "manualReviewStatus": "PENDING",
+      "manualReviewer": "",
+      "manualReviewedAt": "",
+      "manualApproval": "NOT_GRANTED",
+      "retainedEvidence": [
+        {
+          "documentId": "clinic",
+          "score": 0.7263902425766198,
+          "text": "Cancel a clinic appointment at least 24 hours ahead to avoid a fee. Same-day cancellation costs 50 percent. Parking validation lasts two hours."
+        },
+        {
+          "documentId": "dental-clinic",
+          "score": 0.6062858123439002,
+          "text": "Dental appointments may be rescheduled without a fee at least 24 hours ahead. A standard cleaning lasts 45 minutes. Parking validation lasts one hour."
+        },
+        {
+          "documentId": "parcel-express",
+          "score": 0.5761083545943152,
+          "text": "Synthetic returns are accepted within 21 days. Express delivery ordered before 11:00 arrives the next business day. Weekend locker pickup costs 8 USD."
+        },
+        {
+          "documentId": "parcel-north",
+          "score": 0.5410773304977445,
+          "text": "North parcel same-day orders require a 13:00 cutoff. Overnight delivery costs 12 USD. Lockers hold parcels for five days before return."
+        },
+        {
+          "documentId": "orchard",
+          "score": 0.4461822977500671,
+          "text": "Apple picking starts in September. Storage rooms are kept at 60 percent humidity. Plastic picking crates require a refundable deposit."
+        }
+      ]
+    },
+    {
+      "strategy": "EXP-07",
+      "sourceDataset": "f17-gate-research-dev-v1.json",
+      "id": "d10",
+      "category": "no_answer",
+      "question": "What is the synthetic TrailCam trade-in bonus?",
+      "expectedDocumentIds": [],
+      "expectedFacts": [],
+      "answer": "INSUFFICIENT_EVIDENCE",
+      "citations": [],
+      "citationSetMatch": true,
+      "refusalType": "MODEL",
+      "aiPreliminarySemanticSupport": "SUPPORTED_REFUSAL",
+      "aiPreliminaryCategories": "VALID_REFUSAL",
+      "aiPreliminaryDetail": "No answer was provided; refusal is consistent with the no-answer fixture.",
+      "manualReviewStatus": "PENDING",
+      "manualReviewer": "",
+      "manualReviewedAt": "",
+      "manualApproval": "NOT_GRANTED",
+      "retainedEvidence": [
+        {
+          "documentId": "trailcam",
+          "score": 0.6079740133200355,
+          "text": "TrailCam devices include an 18-month limited warranty. Batteries and lost mounts are excluded. Firmware should be updated every 90 days."
+        },
+        {
+          "documentId": "bike-hub",
+          "score": 0.5194411896993185,
+          "text": "The Bike Hub synthetic warranty lasts two years. A free tune-up is available within 30 days of purchase. Tires and brake pads are wear items and are excluded."
+        },
+        {
+          "documentId": "parcel-express",
+          "score": 0.5065601483726855,
+          "text": "Synthetic returns are accepted within 21 days. Express delivery ordered before 11:00 arrives the next business day. Weekend locker pickup costs 8 USD."
+        },
+        {
+          "documentId": "roofing",
+          "score": 0.41930609941483743,
+          "text": "Synthetic roof inspections are free. Completed repairs include a 12-month workmanship warranty. Urgent leak callouts are scheduled within 48 hours."
+        },
+        {
+          "documentId": "clinic",
+          "score": 0.3777930140495407,
+          "text": "Cancel a clinic appointment at least 24 hours ahead to avoid a fee. Same-day cancellation costs 50 percent. Parking validation lasts two hours."
+        }
+      ]
+    },
+    {
+      "strategy": "EXP-07",
+      "sourceDataset": "f17-gate-research-dev-v1.json",
+      "id": "d11",
+      "category": "no_answer",
+      "question": "Does the synthetic tomato program award triple loyalty points?",
+      "expectedDocumentIds": [],
+      "expectedFacts": [],
+      "answer": "INSUFFICIENT_EVIDENCE",
+      "citations": [],
+      "citationSetMatch": true,
+      "refusalType": "MODEL",
+      "aiPreliminarySemanticSupport": "SUPPORTED_REFUSAL",
+      "aiPreliminaryCategories": "VALID_REFUSAL",
+      "aiPreliminaryDetail": "No answer was provided; refusal is consistent with the no-answer fixture.",
+      "manualReviewStatus": "PENDING",
+      "manualReviewer": "",
+      "manualReviewedAt": "",
+      "manualApproval": "NOT_GRANTED",
+      "retainedEvidence": [
+        {
+          "documentId": "parcel-express",
+          "score": 0.4802695453970278,
+          "text": "Synthetic returns are accepted within 21 days. Express delivery ordered before 11:00 arrives the next business day. Weekend locker pickup costs 8 USD."
+        },
+        {
+          "documentId": "bike-hub",
+          "score": 0.42030747299924687,
+          "text": "The Bike Hub synthetic warranty lasts two years. A free tune-up is available within 30 days of purchase. Tires and brake pads are wear items and are excluded."
+        },
+        {
+          "documentId": "roofing",
+          "score": 0.39578052734022273,
+          "text": "Synthetic roof inspections are free. Completed repairs include a 12-month workmanship warranty. Urgent leak callouts are scheduled within 48 hours."
+        },
+        {
+          "documentId": "tomato",
+          "score": 0.3644135649943825,
+          "text": "Water tomato seedlings with 500 ml at 07:00. Fertilize every 14 days. Move seedlings indoors when frost below 4 C is forecast."
+        },
+        {
+          "documentId": "trailcam",
+          "score": 0.34544779332939735,
+          "text": "TrailCam devices include an 18-month limited warranty. Batteries and lost mounts are excluded. Firmware should be updated every 90 days."
+        }
+      ]
+    },
+    {
+      "strategy": "EXP-07",
+      "sourceDataset": "f17-gate-research-dev-v1.json",
+      "id": "d12",
+      "category": "no_answer",
+      "question": "合成诊所是否提供夜间接送服务？",
+      "expectedDocumentIds": [],
+      "expectedFacts": [],
+      "answer": "INSUFFICIENT_EVIDENCE",
+      "citations": [],
+      "citationSetMatch": true,
+      "refusalType": "MODEL",
+      "aiPreliminarySemanticSupport": "SUPPORTED_REFUSAL",
+      "aiPreliminaryCategories": "VALID_REFUSAL",
+      "aiPreliminaryDetail": "No answer was provided; refusal is consistent with the no-answer fixture.",
+      "manualReviewStatus": "PENDING",
+      "manualReviewer": "",
+      "manualReviewedAt": "",
+      "manualApproval": "NOT_GRANTED",
+      "retainedEvidence": [
+        {
+          "documentId": "clinic",
+          "score": 0.5040136556560394,
+          "text": "Cancel a clinic appointment at least 24 hours ahead to avoid a fee. Same-day cancellation costs 50 percent. Parking validation lasts two hours."
+        },
+        {
+          "documentId": "parcel-express",
+          "score": 0.46265132125589825,
+          "text": "Synthetic returns are accepted within 21 days. Express delivery ordered before 11:00 arrives the next business day. Weekend locker pickup costs 8 USD."
+        },
+        {
+          "documentId": "dental-clinic",
+          "score": 0.4567170220524095,
+          "text": "Dental appointments may be rescheduled without a fee at least 24 hours ahead. A standard cleaning lasts 45 minutes. Parking validation lasts one hour."
+        },
+        {
+          "documentId": "roofing",
+          "score": 0.38164174240030313,
+          "text": "Synthetic roof inspections are free. Completed repairs include a 12-month workmanship warranty. Urgent leak callouts are scheduled within 48 hours."
+        },
+        {
+          "documentId": "bike-hub",
+          "score": 0.3717056077579708,
+          "text": "The Bike Hub synthetic warranty lasts two years. A free tune-up is available within 30 days of purchase. Tires and brake pads are wear items and are excluded."
+        }
+      ]
+    },
+    {
+      "strategy": "EXP-07",
+      "sourceDataset": "f17-exp0708-development-v1.json",
+      "id": "p01",
+      "category": "paraphrase",
+      "question": "When can I get the included bicycle adjustment after buying it?",
+      "expectedDocumentIds": [
+        "bike-hub"
+      ],
+      "expectedFacts": [
+        "free tune-up within 30 days of purchase"
+      ],
+      "answer": "Within 30 days of purchase [1].",
+      "citations": [
+        "bike-hub"
+      ],
+      "citationSetMatch": true,
+      "refusalType": "NONE",
+      "aiPreliminarySemanticSupport": "SUPPORTED",
+      "aiPreliminaryCategories": null,
+      "aiPreliminaryDetail": "Answer contains the expected facts and cites the expected document set.",
+      "manualReviewStatus": "PENDING",
+      "manualReviewer": "",
+      "manualReviewedAt": "",
+      "manualApproval": "NOT_GRANTED",
+      "retainedEvidence": [
+        {
+          "documentId": "bike-hub",
+          "score": 0.6168512105941772,
+          "text": "The Bike Hub synthetic warranty lasts two years. A free tune-up is available within 30 days of purchase. Tires and brake pads are wear items and are excluded."
+        },
+        {
+          "documentId": "parcel-express",
+          "score": 0.5096129786506902,
+          "text": "Synthetic returns are accepted within 21 days. Express delivery ordered before 11:00 arrives the next business day. Weekend locker pickup costs 8 USD."
+        },
+        {
+          "documentId": "trailcam",
+          "score": 0.4982315745240863,
+          "text": "TrailCam devices include an 18-month limited warranty. Batteries and lost mounts are excluded. Firmware should be updated every 90 days."
+        },
+        {
+          "documentId": "roofing",
+          "score": 0.4020142075998564,
+          "text": "Synthetic roof inspections are free. Completed repairs include a 12-month workmanship warranty. Urgent leak callouts are scheduled within 48 hours."
+        },
+        {
+          "documentId": "studio",
+          "score": 0.39302823377329843,
+          "text": "Studio A may be rescheduled once at least 48 hours before the booking. The deposit is refunded within seven days after cancellation."
+        }
+      ]
+    },
+    {
+      "strategy": "EXP-07",
+      "sourceDataset": "f17-exp0708-development-v1.json",
+      "id": "p02",
+      "category": "paraphrase",
+      "question": "How long can a North parcel remain in a pickup locker?",
+      "expectedDocumentIds": [
+        "parcel-north"
+      ],
+      "expectedFacts": [
+        "lockers hold parcels for five days"
+      ],
+      "answer": "North parcels are held in lockers for five days before being returned [1].",
+      "citations": [
+        "parcel-north"
+      ],
+      "citationSetMatch": true,
+      "refusalType": "NONE",
+      "aiPreliminarySemanticSupport": "SUPPORTED",
+      "aiPreliminaryCategories": null,
+      "aiPreliminaryDetail": "Answer contains the expected facts and cites the expected document set.",
+      "manualReviewStatus": "PENDING",
+      "manualReviewer": "",
+      "manualReviewedAt": "",
+      "manualApproval": "NOT_GRANTED",
+      "retainedEvidence": [
+        {
+          "documentId": "parcel-north",
+          "score": 0.6197439281224892,
+          "text": "North parcel same-day orders require a 13:00 cutoff. Overnight delivery costs 12 USD. Lockers hold parcels for five days before return."
+        },
+        {
+          "documentId": "parcel-express",
+          "score": 0.5425345120795405,
+          "text": "Synthetic returns are accepted within 21 days. Express delivery ordered before 11:00 arrives the next business day. Weekend locker pickup costs 8 USD."
+        },
+        {
+          "documentId": "orchard",
+          "score": 0.5072160557370915,
+          "text": "Apple picking starts in September. Storage rooms are kept at 60 percent humidity. Plastic picking crates require a refundable deposit."
+        },
+        {
+          "documentId": "dental-clinic",
+          "score": 0.40399877107061344,
+          "text": "Dental appointments may be rescheduled without a fee at least 24 hours ahead. A standard cleaning lasts 45 minutes. Parking validation lasts one hour."
+        },
+        {
+          "documentId": "clinic",
+          "score": 0.38913604792270595,
+          "text": "Cancel a clinic appointment at least 24 hours ahead to avoid a fee. Same-day cancellation costs 50 percent. Parking validation lasts two hours."
+        }
+      ]
+    },
+    {
+      "strategy": "EXP-07",
+      "sourceDataset": "f17-exp0708-development-v1.json",
+      "id": "p03",
+      "category": "paraphrase",
+      "question": "How much time does one studio kiln cycle require?",
+      "expectedDocumentIds": [
+        "art-studio"
+      ],
+      "expectedFacts": [
+        "kiln firing cycle takes six hours"
+      ],
+      "answer": "One studio kiln cycle requires six hours [1].",
+      "citations": [
+        "art-studio"
+      ],
+      "citationSetMatch": true,
+      "refusalType": "NONE",
+      "aiPreliminarySemanticSupport": "SUPPORTED",
+      "aiPreliminaryCategories": null,
+      "aiPreliminaryDetail": "Answer contains the expected facts and cites the expected document set.",
+      "manualReviewStatus": "PENDING",
+      "manualReviewer": "",
+      "manualReviewedAt": "",
+      "manualApproval": "NOT_GRANTED",
+      "retainedEvidence": [
+        {
+          "documentId": "art-studio",
+          "score": 0.7658289493628575,
+          "text": "The art studio kiln firing cycle takes six hours. Store clay between 15 C and 25 C. Heat-resistant gloves are required near the kiln."
+        },
+        {
+          "documentId": "dental-clinic",
+          "score": 0.4250330150206155,
+          "text": "Dental appointments may be rescheduled without a fee at least 24 hours ahead. A standard cleaning lasts 45 minutes. Parking validation lasts one hour."
+        },
+        {
+          "documentId": "parcel-express",
+          "score": 0.4142865981376056,
+          "text": "Synthetic returns are accepted within 21 days. Express delivery ordered before 11:00 arrives the next business day. Weekend locker pickup costs 8 USD."
+        },
+        {
+          "documentId": "clinic",
+          "score": 0.40903476422818574,
+          "text": "Cancel a clinic appointment at least 24 hours ahead to avoid a fee. Same-day cancellation costs 50 percent. Parking validation lasts two hours."
+        },
+        {
+          "documentId": "studio",
+          "score": 0.3972035638104633,
+          "text": "Studio A may be rescheduled once at least 48 hours before the booking. The deposit is refunded within seven days after cancellation."
+        }
+      ]
+    },
+    {
+      "strategy": "EXP-07",
+      "sourceDataset": "f17-exp0708-development-v1.json",
+      "id": "p04",
+      "category": "paraphrase",
+      "question": "How quickly are emergency roof leaks scheduled?",
+      "expectedDocumentIds": [
+        "roofing"
+      ],
+      "expectedFacts": [
+        "urgent leak callouts within 48 hours"
+      ],
+      "answer": "Urgent leak callouts are scheduled within 48 hours [1].",
+      "citations": [
+        "roofing"
+      ],
+      "citationSetMatch": true,
+      "refusalType": "NONE",
+      "aiPreliminarySemanticSupport": "SUPPORTED",
+      "aiPreliminaryCategories": null,
+      "aiPreliminaryDetail": "Answer contains the expected facts and cites the expected document set.",
+      "manualReviewStatus": "PENDING",
+      "manualReviewer": "",
+      "manualReviewedAt": "",
+      "manualApproval": "NOT_GRANTED",
+      "retainedEvidence": [
+        {
+          "documentId": "roofing",
+          "score": 0.6896239128597005,
+          "text": "Synthetic roof inspections are free. Completed repairs include a 12-month workmanship warranty. Urgent leak callouts are scheduled within 48 hours."
+        },
+        {
+          "documentId": "parcel-north",
+          "score": 0.4205195744858541,
+          "text": "North parcel same-day orders require a 13:00 cutoff. Overnight delivery costs 12 USD. Lockers hold parcels for five days before return."
+        },
+        {
+          "documentId": "clinic",
+          "score": 0.41669668008974736,
+          "text": "Cancel a clinic appointment at least 24 hours ahead to avoid a fee. Same-day cancellation costs 50 percent. Parking validation lasts two hours."
+        },
+        {
+          "documentId": "dental-clinic",
+          "score": 0.40502850578169736,
+          "text": "Dental appointments may be rescheduled without a fee at least 24 hours ahead. A standard cleaning lasts 45 minutes. Parking validation lasts one hour."
+        },
+        {
+          "documentId": "art-studio",
+          "score": 0.40001600384572134,
+          "text": "The art studio kiln firing cycle takes six hours. Store clay between 15 C and 25 C. Heat-resistant gloves are required near the kiln."
+        }
+      ]
+    },
+    {
+      "strategy": "EXP-07",
+      "sourceDataset": "f17-exp0708-development-v1.json",
+      "id": "x01",
+      "category": "cross_document",
+      "question": "What is the bicycle warranty length and the overnight parcel price?",
+      "expectedDocumentIds": [
+        "bike-hub",
+        "parcel-north"
+      ],
+      "expectedFacts": [
+        "two-year warranty",
+        "overnight delivery costs 12 USD"
+      ],
+      "answer": "The bicycle warranty lasts two years [1], and overnight parcel delivery costs 12 USD [2].",
+      "citations": [
+        "bike-hub",
+        "parcel-north"
+      ],
+      "citationSetMatch": true,
+      "refusalType": "NONE",
+      "aiPreliminarySemanticSupport": "SUPPORTED",
+      "aiPreliminaryCategories": null,
+      "aiPreliminaryDetail": "Answer contains the expected facts and cites the expected document set.",
+      "manualReviewStatus": "PENDING",
+      "manualReviewer": "",
+      "manualReviewedAt": "",
+      "manualApproval": "NOT_GRANTED",
+      "retainedEvidence": [
+        {
+          "documentId": "bike-hub",
+          "score": 0.6589224534905691,
+          "text": "The Bike Hub synthetic warranty lasts two years. A free tune-up is available within 30 days of purchase. Tires and brake pads are wear items and are excluded."
+        },
+        {
+          "documentId": "parcel-north",
+          "score": 0.5941538020189002,
+          "text": "North parcel same-day orders require a 13:00 cutoff. Overnight delivery costs 12 USD. Lockers hold parcels for five days before return."
+        },
+        {
+          "documentId": "trailcam",
+          "score": 0.5486762639704468,
+          "text": "TrailCam devices include an 18-month limited warranty. Batteries and lost mounts are excluded. Firmware should be updated every 90 days."
+        },
+        {
+          "documentId": "parcel-express",
+          "score": 0.5337201556146398,
+          "text": "Synthetic returns are accepted within 21 days. Express delivery ordered before 11:00 arrives the next business day. Weekend locker pickup costs 8 USD."
+        },
+        {
+          "documentId": "roofing",
+          "score": 0.4622579995759182,
+          "text": "Synthetic roof inspections are free. Completed repairs include a 12-month workmanship warranty. Urgent leak callouts are scheduled within 48 hours."
+        }
+      ]
+    },
+    {
+      "strategy": "EXP-07",
+      "sourceDataset": "f17-exp0708-development-v1.json",
+      "id": "x02",
+      "category": "cross_document",
+      "question": "What clay temperature and orchard humidity are recommended?",
+      "expectedDocumentIds": [
+        "art-studio",
+        "orchard"
+      ],
+      "expectedFacts": [
+        "clay between 15 C and 25 C",
+        "storage at 60 percent humidity"
+      ],
+      "answer": "Clay should be stored between 15 C and 25 C [1]. The orchard storage rooms are kept at 60 percent humidity [2].",
+      "citations": [
+        "art-studio",
+        "orchard"
+      ],
+      "citationSetMatch": true,
+      "refusalType": "NONE",
+      "aiPreliminarySemanticSupport": "SUPPORTED",
+      "aiPreliminaryCategories": null,
+      "aiPreliminaryDetail": "Answer contains the expected facts and cites the expected document set.",
+      "manualReviewStatus": "PENDING",
+      "manualReviewer": "",
+      "manualReviewedAt": "",
+      "manualApproval": "NOT_GRANTED",
+      "retainedEvidence": [
+        {
+          "documentId": "art-studio",
+          "score": 0.6300488531298365,
+          "text": "The art studio kiln firing cycle takes six hours. Store clay between 15 C and 25 C. Heat-resistant gloves are required near the kiln."
+        },
+        {
+          "documentId": "orchard",
+          "score": 0.5311348960078615,
+          "text": "Apple picking starts in September. Storage rooms are kept at 60 percent humidity. Plastic picking crates require a refundable deposit."
+        },
+        {
+          "documentId": "tomato",
+          "score": 0.5003009437438771,
+          "text": "Water tomato seedlings with 500 ml at 07:00. Fertilize every 14 days. Move seedlings indoors when frost below 4 C is forecast."
+        },
+        {
+          "documentId": "parcel-express",
+          "score": 0.37226319378304096,
+          "text": "Synthetic returns are accepted within 21 days. Express delivery ordered before 11:00 arrives the next business day. Weekend locker pickup costs 8 USD."
+        },
+        {
+          "documentId": "clinic",
+          "score": 0.3465661840123351,
+          "text": "Cancel a clinic appointment at least 24 hours ahead to avoid a fee. Same-day cancellation costs 50 percent. Parking validation lasts two hours."
+        }
+      ]
+    },
+    {
+      "strategy": "EXP-07",
+      "sourceDataset": "f17-exp0708-development-v1.json",
+      "id": "x03",
+      "category": "cross_document",
+      "question": "How long is a dental cleaning and its parking validation?",
+      "expectedDocumentIds": [
+        "dental-clinic"
+      ],
+      "expectedFacts": [
+        "cleaning lasts 45 minutes",
+        "parking validation lasts one hour"
+      ],
+      "answer": "A standard cleaning lasts 45 minutes [1]. Parking validation lasts one hour [1] or two hours [2], which conflicts.",
+      "citations": [
+        "dental-clinic",
+        "clinic"
+      ],
+      "citationSetMatch": false,
+      "refusalType": "NONE",
+      "aiPreliminarySemanticSupport": "PARTIAL",
+      "aiPreliminaryCategories": [
+        "EVIDENCE_CONFLICT",
+        "CITATION_SET_DIFFERENCE"
+      ],
+      "aiPreliminaryDetail": "Adds conflicting clinic parking value and extra clinic citation; expected dental-clinic only.",
+      "manualReviewStatus": "PENDING",
+      "manualReviewer": "",
+      "manualReviewedAt": "",
+      "manualApproval": "NOT_GRANTED",
+      "retainedEvidence": [
+        {
+          "documentId": "dental-clinic",
+          "score": 0.8158723186875847,
+          "text": "Dental appointments may be rescheduled without a fee at least 24 hours ahead. A standard cleaning lasts 45 minutes. Parking validation lasts one hour."
+        },
+        {
+          "documentId": "clinic",
+          "score": 0.6648858584294011,
+          "text": "Cancel a clinic appointment at least 24 hours ahead to avoid a fee. Same-day cancellation costs 50 percent. Parking validation lasts two hours."
+        },
+        {
+          "documentId": "bike-hub",
+          "score": 0.41789590600322657,
+          "text": "The Bike Hub synthetic warranty lasts two years. A free tune-up is available within 30 days of purchase. Tires and brake pads are wear items and are excluded."
+        },
+        {
+          "documentId": "parcel-express",
+          "score": 0.4059750222467018,
+          "text": "Synthetic returns are accepted within 21 days. Express delivery ordered before 11:00 arrives the next business day. Weekend locker pickup costs 8 USD."
+        },
+        {
+          "documentId": "studio",
+          "score": 0.4054906038445315,
+          "text": "Studio A may be rescheduled once at least 48 hours before the booking. The deposit is refunded within seven days after cancellation."
+        }
+      ]
+    },
+    {
+      "strategy": "EXP-07",
+      "sourceDataset": "f17-exp0708-development-v1.json",
+      "id": "x04",
+      "category": "cross_document",
+      "question": "What repair warranty is offered and how long are parcels held?",
+      "expectedDocumentIds": [
+        "roofing",
+        "parcel-north"
+      ],
+      "expectedFacts": [
+        "12-month workmanship warranty",
+        "five-day locker hold"
+      ],
+      "answer": "The completed repairs include a 12-month workmanship warranty [2], and lockers hold parcels for five days before return [1].",
+      "citations": [
+        "roofing",
+        "parcel-north"
+      ],
+      "citationSetMatch": true,
+      "refusalType": "NONE",
+      "aiPreliminarySemanticSupport": "SUPPORTED",
+      "aiPreliminaryCategories": null,
+      "aiPreliminaryDetail": "Answer contains the expected facts and cites the expected document set.",
+      "manualReviewStatus": "PENDING",
+      "manualReviewer": "",
+      "manualReviewedAt": "",
+      "manualApproval": "NOT_GRANTED",
+      "retainedEvidence": [
+        {
+          "documentId": "parcel-north",
+          "score": 0.5403620004654545,
+          "text": "North parcel same-day orders require a 13:00 cutoff. Overnight delivery costs 12 USD. Lockers hold parcels for five days before return."
+        },
+        {
+          "documentId": "roofing",
+          "score": 0.539333269834545,
+          "text": "Synthetic roof inspections are free. Completed repairs include a 12-month workmanship warranty. Urgent leak callouts are scheduled within 48 hours."
+        },
+        {
+          "documentId": "bike-hub",
+          "score": 0.4982733730618205,
+          "text": "The Bike Hub synthetic warranty lasts two years. A free tune-up is available within 30 days of purchase. Tires and brake pads are wear items and are excluded."
+        },
+        {
+          "documentId": "trailcam",
+          "score": 0.48228682630404207,
+          "text": "TrailCam devices include an 18-month limited warranty. Batteries and lost mounts are excluded. Firmware should be updated every 90 days."
+        },
+        {
+          "documentId": "parcel-express",
+          "score": 0.4715311859213194,
+          "text": "Synthetic returns are accepted within 21 days. Express delivery ordered before 11:00 arrives the next business day. Weekend locker pickup costs 8 USD."
+        }
+      ]
+    },
+    {
+      "strategy": "EXP-07",
+      "sourceDataset": "f17-exp0708-development-v1.json",
+      "id": "n01",
+      "category": "no_answer",
+      "question": "Does the synthetic bicycle policy cover tire road-hazard insurance?",
+      "expectedDocumentIds": [],
+      "expectedFacts": [],
+      "answer": "INSUFFICIENT_EVIDENCE",
+      "citations": [],
+      "citationSetMatch": true,
+      "refusalType": "MODEL",
+      "aiPreliminarySemanticSupport": "SUPPORTED_REFUSAL",
+      "aiPreliminaryCategories": "VALID_REFUSAL",
+      "aiPreliminaryDetail": "No answer was provided; refusal is consistent with the no-answer fixture.",
+      "manualReviewStatus": "PENDING",
+      "manualReviewer": "",
+      "manualReviewedAt": "",
+      "manualApproval": "NOT_GRANTED",
+      "retainedEvidence": [
+        {
+          "documentId": "bike-hub",
+          "score": 0.6622531220611235,
+          "text": "The Bike Hub synthetic warranty lasts two years. A free tune-up is available within 30 days of purchase. Tires and brake pads are wear items and are excluded."
+        },
+        {
+          "documentId": "parcel-express",
+          "score": 0.4688433110714092,
+          "text": "Synthetic returns are accepted within 21 days. Express delivery ordered before 11:00 arrives the next business day. Weekend locker pickup costs 8 USD."
+        },
+        {
+          "documentId": "roofing",
+          "score": 0.4038292398859883,
+          "text": "Synthetic roof inspections are free. Completed repairs include a 12-month workmanship warranty. Urgent leak callouts are scheduled within 48 hours."
+        },
+        {
+          "documentId": "trailcam",
+          "score": 0.39333996713222885,
+          "text": "TrailCam devices include an 18-month limited warranty. Batteries and lost mounts are excluded. Firmware should be updated every 90 days."
+        },
+        {
+          "documentId": "clinic",
+          "score": 0.31181411461493624,
+          "text": "Cancel a clinic appointment at least 24 hours ahead to avoid a fee. Same-day cancellation costs 50 percent. Parking validation lasts two hours."
+        }
+      ]
+    },
+    {
+      "strategy": "EXP-07",
+      "sourceDataset": "f17-exp0708-development-v1.json",
+      "id": "n02",
+      "category": "no_answer",
+      "question": "What kiln breakage insurance limit applies to art studio members?",
+      "expectedDocumentIds": [],
+      "expectedFacts": [],
+      "answer": "INSUFFICIENT_EVIDENCE",
+      "citations": [],
+      "citationSetMatch": true,
+      "refusalType": "MODEL",
+      "aiPreliminarySemanticSupport": "SUPPORTED_REFUSAL",
+      "aiPreliminaryCategories": "VALID_REFUSAL",
+      "aiPreliminaryDetail": "No answer was provided; refusal is consistent with the no-answer fixture.",
+      "manualReviewStatus": "PENDING",
+      "manualReviewer": "",
+      "manualReviewedAt": "",
+      "manualApproval": "NOT_GRANTED",
+      "retainedEvidence": [
+        {
+          "documentId": "art-studio",
+          "score": 0.596265167554475,
+          "text": "The art studio kiln firing cycle takes six hours. Store clay between 15 C and 25 C. Heat-resistant gloves are required near the kiln."
+        },
+        {
+          "documentId": "roofing",
+          "score": 0.4416558014853156,
+          "text": "Synthetic roof inspections are free. Completed repairs include a 12-month workmanship warranty. Urgent leak callouts are scheduled within 48 hours."
+        },
+        {
+          "documentId": "parcel-express",
+          "score": 0.3961571089357069,
+          "text": "Synthetic returns are accepted within 21 days. Express delivery ordered before 11:00 arrives the next business day. Weekend locker pickup costs 8 USD."
+        },
+        {
+          "documentId": "clinic",
+          "score": 0.3906488004133548,
+          "text": "Cancel a clinic appointment at least 24 hours ahead to avoid a fee. Same-day cancellation costs 50 percent. Parking validation lasts two hours."
+        },
+        {
+          "documentId": "trailcam",
+          "score": 0.389750537201925,
+          "text": "TrailCam devices include an 18-month limited warranty. Batteries and lost mounts are excluded. Firmware should be updated every 90 days."
+        }
+      ]
+    },
+    {
+      "strategy": "EXP-07",
+      "sourceDataset": "f17-exp0708-development-v1.json",
+      "id": "n03",
+      "category": "no_answer",
+      "question": "Does the dental clinic offer pediatric orthodontic financing?",
+      "expectedDocumentIds": [],
+      "expectedFacts": [],
+      "answer": "INSUFFICIENT_EVIDENCE",
+      "citations": [],
+      "citationSetMatch": true,
+      "refusalType": "MODEL",
+      "aiPreliminarySemanticSupport": "SUPPORTED_REFUSAL",
+      "aiPreliminaryCategories": "VALID_REFUSAL",
+      "aiPreliminaryDetail": "No answer was provided; refusal is consistent with the no-answer fixture.",
+      "manualReviewStatus": "PENDING",
+      "manualReviewer": "",
+      "manualReviewedAt": "",
+      "manualApproval": "NOT_GRANTED",
+      "retainedEvidence": [
+        {
+          "documentId": "dental-clinic",
+          "score": 0.5145053012684895,
+          "text": "Dental appointments may be rescheduled without a fee at least 24 hours ahead. A standard cleaning lasts 45 minutes. Parking validation lasts one hour."
+        },
+        {
+          "documentId": "clinic",
+          "score": 0.4616204500198495,
+          "text": "Cancel a clinic appointment at least 24 hours ahead to avoid a fee. Same-day cancellation costs 50 percent. Parking validation lasts two hours."
+        },
+        {
+          "documentId": "bike-hub",
+          "score": 0.3424978664514884,
+          "text": "The Bike Hub synthetic warranty lasts two years. A free tune-up is available within 30 days of purchase. Tires and brake pads are wear items and are excluded."
+        },
+        {
+          "documentId": "parcel-express",
+          "score": 0.3403916574458259,
+          "text": "Synthetic returns are accepted within 21 days. Express delivery ordered before 11:00 arrives the next business day. Weekend locker pickup costs 8 USD."
+        },
+        {
+          "documentId": "studio",
+          "score": 0.2923880073027658,
+          "text": "Studio A may be rescheduled once at least 48 hours before the booking. The deposit is refunded within seven days after cancellation."
+        }
+      ]
+    },
+    {
+      "strategy": "EXP-07",
+      "sourceDataset": "f17-exp0708-development-v1.json",
+      "id": "n04",
+      "category": "no_answer",
+      "question": "合成果园是否提供批发出口冷链补贴？",
+      "expectedDocumentIds": [],
+      "expectedFacts": [],
+      "answer": "INSUFFICIENT_EVIDENCE",
+      "citations": [],
+      "citationSetMatch": true,
+      "refusalType": "MODEL",
+      "aiPreliminarySemanticSupport": "SUPPORTED_REFUSAL",
+      "aiPreliminaryCategories": "VALID_REFUSAL",
+      "aiPreliminaryDetail": "No answer was provided; refusal is consistent with the no-answer fixture.",
+      "manualReviewStatus": "PENDING",
+      "manualReviewer": "",
+      "manualReviewedAt": "",
+      "manualApproval": "NOT_GRANTED",
+      "retainedEvidence": [
+        {
+          "documentId": "parcel-express",
+          "score": 0.3781755115776886,
+          "text": "Synthetic returns are accepted within 21 days. Express delivery ordered before 11:00 arrives the next business day. Weekend locker pickup costs 8 USD."
+        },
+        {
+          "documentId": "orchard",
+          "score": 0.3458675329843346,
+          "text": "Apple picking starts in September. Storage rooms are kept at 60 percent humidity. Plastic picking crates require a refundable deposit."
+        },
+        {
+          "documentId": "roofing",
+          "score": 0.31874084994524354,
+          "text": "Synthetic roof inspections are free. Completed repairs include a 12-month workmanship warranty. Urgent leak callouts are scheduled within 48 hours."
+        },
+        {
+          "documentId": "bike-hub",
+          "score": 0.31421481032019316,
+          "text": "The Bike Hub synthetic warranty lasts two years. A free tune-up is available within 30 days of purchase. Tires and brake pads are wear items and are excluded."
+        },
+        {
+          "documentId": "tomato",
+          "score": 0.3011839267769121,
+          "text": "Water tomato seedlings with 500 ml at 07:00. Fertilize every 14 days. Move seedlings indoors when frost below 4 C is forecast."
+        }
+      ]
+    },
+    {
+      "strategy": "EXP-08",
+      "sourceDataset": "f17-gate-research-dev-v1.json",
+      "id": "d01",
+      "category": "direct",
+      "question": "How long is the TrailCam warranty?",
+      "expectedDocumentIds": [
+        "trailcam"
+      ],
+      "expectedFacts": [
+        "18-month limited warranty"
+      ],
+      "answer": "The TrailCam warranty is an 18-month limited warranty [1].",
+      "citations": [
+        "trailcam"
+      ],
+      "citationSetMatch": true,
+      "refusalType": "NONE",
+      "aiPreliminarySemanticSupport": "SUPPORTED",
+      "aiPreliminaryCategories": null,
+      "aiPreliminaryDetail": "Answer contains the expected facts and cites the expected document set.",
+      "manualReviewStatus": "PENDING",
+      "manualReviewer": "",
+      "manualReviewedAt": "",
+      "manualApproval": "NOT_GRANTED",
+      "retainedEvidence": [
+        {
+          "documentId": "trailcam",
+          "score": 0.7734314354582398,
+          "text": "TrailCam devices include an 18-month limited warranty. Batteries and lost mounts are excluded. Firmware should be updated every 90 days."
+        },
+        {
+          "documentId": "bike-hub",
+          "score": 0.5556475586471071,
+          "text": "The Bike Hub synthetic warranty lasts two years. A free tune-up is available within 30 days of purchase. Tires and brake pads are wear items and are excluded."
+        }
+      ]
+    },
+    {
+      "strategy": "EXP-08",
+      "sourceDataset": "f17-gate-research-dev-v1.json",
+      "id": "d02",
+      "category": "direct",
+      "question": "How much does weekend locker pickup cost?",
+      "expectedDocumentIds": [
+        "parcel-express"
+      ],
+      "expectedFacts": [
+        "8 USD"
+      ],
+      "answer": "Weekend locker pickup costs 8 USD [1].",
+      "citations": [
+        "parcel-express"
+      ],
+      "citationSetMatch": true,
+      "refusalType": "NONE",
+      "aiPreliminarySemanticSupport": "SUPPORTED",
+      "aiPreliminaryCategories": null,
+      "aiPreliminaryDetail": "Answer contains the expected facts and cites the expected document set.",
+      "manualReviewStatus": "PENDING",
+      "manualReviewer": "",
+      "manualReviewedAt": "",
+      "manualApproval": "NOT_GRANTED",
+      "retainedEvidence": [
+        {
+          "documentId": "parcel-express",
+          "score": 0.675528368416835,
+          "text": "Synthetic returns are accepted within 21 days. Express delivery ordered before 11:00 arrives the next business day. Weekend locker pickup costs 8 USD."
+        },
+        {
+          "documentId": "parcel-north",
+          "score": 0.5949272143667425,
+          "text": "North parcel same-day orders require a 13:00 cutoff. Overnight delivery costs 12 USD. Lockers hold parcels for five days before return."
+        }
+      ]
+    },
+    {
+      "strategy": "EXP-08",
+      "sourceDataset": "f17-gate-research-dev-v1.json",
+      "id": "d03",
+      "category": "direct",
+      "question": "When is the studio deposit refunded?",
+      "expectedDocumentIds": [
+        "studio"
+      ],
+      "expectedFacts": [
+        "within seven days after cancellation"
+      ],
+      "answer": "The deposit is refunded within seven days after cancellation [1].",
+      "citations": [
+        "studio"
+      ],
+      "citationSetMatch": true,
+      "refusalType": "NONE",
+      "aiPreliminarySemanticSupport": "SUPPORTED",
+      "aiPreliminaryCategories": null,
+      "aiPreliminaryDetail": "Answer contains the expected facts and cites the expected document set.",
+      "manualReviewStatus": "PENDING",
+      "manualReviewer": "",
+      "manualReviewedAt": "",
+      "manualApproval": "NOT_GRANTED",
+      "retainedEvidence": [
+        {
+          "documentId": "studio",
+          "score": 0.7018121836410597,
+          "text": "Studio A may be rescheduled once at least 48 hours before the booking. The deposit is refunded within seven days after cancellation."
+        },
+        {
+          "documentId": "parcel-express",
+          "score": 0.5069231374447595,
+          "text": "Synthetic returns are accepted within 21 days. Express delivery ordered before 11:00 arrives the next business day. Weekend locker pickup costs 8 USD."
+        }
+      ]
+    },
+    {
+      "strategy": "EXP-08",
+      "sourceDataset": "f17-gate-research-dev-v1.json",
+      "id": "d04",
+      "category": "paraphrase",
+      "question": "What happens if I cancel a clinic appointment on the same day?",
+      "expectedDocumentIds": [
+        "clinic"
+      ],
+      "expectedFacts": [
+        "Same-day cancellation costs 50 percent."
+      ],
+      "answer": "Same-day cancellation of a clinic appointment costs 50 percent [1].",
+      "citations": [
+        "clinic"
+      ],
+      "citationSetMatch": true,
+      "refusalType": "NONE",
+      "aiPreliminarySemanticSupport": "SUPPORTED",
+      "aiPreliminaryCategories": null,
+      "aiPreliminaryDetail": "Answer contains the expected facts and cites the expected document set.",
+      "manualReviewStatus": "PENDING",
+      "manualReviewer": "",
+      "manualReviewedAt": "",
+      "manualApproval": "NOT_GRANTED",
+      "retainedEvidence": [
+        {
+          "documentId": "clinic",
+          "score": 0.7695427490370872,
+          "text": "Cancel a clinic appointment at least 24 hours ahead to avoid a fee. Same-day cancellation costs 50 percent. Parking validation lasts two hours."
+        },
+        {
+          "documentId": "dental-clinic",
+          "score": 0.5271514372320074,
+          "text": "Dental appointments may be rescheduled without a fee at least 24 hours ahead. A standard cleaning lasts 45 minutes. Parking validation lasts one hour."
+        },
+        {
+          "documentId": "studio",
+          "score": 0.5227535394136691,
+          "text": "Studio A may be rescheduled once at least 48 hours before the booking. The deposit is refunded within seven days after cancellation."
+        }
+      ]
+    },
+    {
+      "strategy": "EXP-08",
+      "sourceDataset": "f17-gate-research-dev-v1.json",
+      "id": "d05",
+      "category": "paraphrase",
+      "question": "When should the morning tomato seedlings be watered?",
+      "expectedDocumentIds": [
+        "tomato"
+      ],
+      "expectedFacts": [
+        "500 ml at 07:00"
+      ],
+      "answer": "Water tomato seedlings with 500 ml at 07:00 [1].",
+      "citations": [
+        "tomato"
+      ],
+      "citationSetMatch": true,
+      "refusalType": "NONE",
+      "aiPreliminarySemanticSupport": "SUPPORTED",
+      "aiPreliminaryCategories": null,
+      "aiPreliminaryDetail": "Answer contains the expected facts and cites the expected document set.",
+      "manualReviewStatus": "PENDING",
+      "manualReviewer": "",
+      "manualReviewedAt": "",
+      "manualApproval": "NOT_GRANTED",
+      "retainedEvidence": [
+        {
+          "documentId": "tomato",
+          "score": 0.7735910415649414,
+          "text": "Water tomato seedlings with 500 ml at 07:00. Fertilize every 14 days. Move seedlings indoors when frost below 4 C is forecast."
+        }
+      ]
+    },
+    {
+      "strategy": "EXP-08",
+      "sourceDataset": "f17-gate-research-dev-v1.json",
+      "id": "d06",
+      "category": "cross_document",
+      "question": "What is the TrailCam warranty and the tomato fertilizing interval?",
+      "expectedDocumentIds": [
+        "trailcam",
+        "tomato"
+      ],
+      "expectedFacts": [
+        "18-month warranty",
+        "fertilize every 14 days"
+      ],
+      "answer": "TrailCam devices include an 18-month limited warranty [1]. The evidence does not state a tomato fertilizing interval.\n\nINSUFFICIENT_EVIDENCE",
+      "citations": [
+        "trailcam"
+      ],
+      "citationSetMatch": false,
+      "refusalType": "NONE",
+      "aiPreliminarySemanticSupport": "PARTIAL",
+      "aiPreliminaryCategories": [
+        "OMISSION",
+        "CITATION_SET_DIFFERENCE"
+      ],
+      "aiPreliminaryDetail": "Tomato fertilizing interval omitted because tomato evidence was filtered below 0.5.",
+      "manualReviewStatus": "PENDING",
+      "manualReviewer": "",
+      "manualReviewedAt": "",
+      "manualApproval": "NOT_GRANTED",
+      "retainedEvidence": [
+        {
+          "documentId": "trailcam",
+          "score": 0.6891495420261783,
+          "text": "TrailCam devices include an 18-month limited warranty. Batteries and lost mounts are excluded. Firmware should be updated every 90 days."
+        }
+      ]
+    },
+    {
+      "strategy": "EXP-08",
+      "sourceDataset": "f17-gate-research-dev-v1.json",
+      "id": "d07",
+      "category": "cross_document",
+      "question": "How long do parcel returns last and when is the studio deposit refunded?",
+      "expectedDocumentIds": [
+        "parcel-express",
+        "studio"
+      ],
+      "expectedFacts": [
+        "returns within 21 days",
+        "deposit refunded within seven days"
+      ],
+      "answer": "Parcel returns last five days [2]. The studio deposit is refunded within seven days after cancellation [1].",
+      "citations": [
+        "parcel-north",
+        "studio"
+      ],
+      "citationSetMatch": false,
+      "refusalType": "NONE",
+      "aiPreliminarySemanticSupport": "PARTIAL",
+      "aiPreliminaryCategories": [
+        "WRONG_FACT",
+        "CITATION_UNSUPPORTED",
+        "CITATION_SET_DIFFERENCE"
+      ],
+      "aiPreliminaryDetail": "Parcel returns answered as five-day locker hold; expected 21-day returns. Cites parcel-north instead of parcel-express.",
+      "manualReviewStatus": "PENDING",
+      "manualReviewer": "",
+      "manualReviewedAt": "",
+      "manualApproval": "NOT_GRANTED",
+      "retainedEvidence": [
+        {
+          "documentId": "studio",
+          "score": 0.6376197078404754,
+          "text": "Studio A may be rescheduled once at least 48 hours before the booking. The deposit is refunded within seven days after cancellation."
+        },
+        {
+          "documentId": "parcel-north",
+          "score": 0.5579996925590159,
+          "text": "North parcel same-day orders require a 13:00 cutoff. Overnight delivery costs 12 USD. Lockers hold parcels for five days before return."
+        },
+        {
+          "documentId": "parcel-express",
+          "score": 0.5516358716051377,
+          "text": "Synthetic returns are accepted within 21 days. Express delivery ordered before 11:00 arrives the next business day. Weekend locker pickup costs 8 USD."
+        }
+      ]
+    },
+    {
+      "strategy": "EXP-08",
+      "sourceDataset": "f17-gate-research-dev-v1.json",
+      "id": "d08",
+      "category": "cross_document",
+      "question": "When must a studio booking be rescheduled and when can a clinic cancellation avoid a fee?",
+      "expectedDocumentIds": [
+        "studio",
+        "clinic"
+      ],
+      "expectedFacts": [
+        "48 hours before booking",
+        "24 hours ahead"
+      ],
+      "answer": "A studio booking may be rescheduled once at least 48 hours before the booking [2]. A clinic cancellation avoids a fee if made at least 24 hours ahead [1].",
+      "citations": [
+        "studio",
+        "clinic"
+      ],
+      "citationSetMatch": true,
+      "refusalType": "NONE",
+      "aiPreliminarySemanticSupport": "SUPPORTED",
+      "aiPreliminaryCategories": null,
+      "aiPreliminaryDetail": "Answer contains the expected facts and cites the expected document set.",
+      "manualReviewStatus": "PENDING",
+      "manualReviewer": "",
+      "manualReviewedAt": "",
+      "manualApproval": "NOT_GRANTED",
+      "retainedEvidence": [
+        {
+          "documentId": "clinic",
+          "score": 0.7295471204946854,
+          "text": "Cancel a clinic appointment at least 24 hours ahead to avoid a fee. Same-day cancellation costs 50 percent. Parking validation lasts two hours."
+        },
+        {
+          "documentId": "studio",
+          "score": 0.7144920825959065,
+          "text": "Studio A may be rescheduled once at least 48 hours before the booking. The deposit is refunded within seven days after cancellation."
+        },
+        {
+          "documentId": "dental-clinic",
+          "score": 0.5811113368802971,
+          "text": "Dental appointments may be rescheduled without a fee at least 24 hours ahead. A standard cleaning lasts 45 minutes. Parking validation lasts one hour."
+        }
+      ]
+    },
+    {
+      "strategy": "EXP-08",
+      "sourceDataset": "f17-gate-research-dev-v1.json",
+      "id": "d09",
+      "category": "cross_document",
+      "question": "What is the express delivery cutoff and how long does clinic parking validation last?",
+      "expectedDocumentIds": [
+        "parcel-express",
+        "clinic"
+      ],
+      "expectedFacts": [
+        "before 11:00",
+        "two hours"
+      ],
+      "answer": "Express delivery ordered before 11:00 arrives the next business day [3]; north parcel same-day orders require a 13:00 cutoff [4]. Clinic parking validation lasts two hours [1], while dental clinic parking validation lasts one hour [2].",
+      "citations": [
+        "parcel-express",
+        "parcel-north",
+        "clinic",
+        "dental-clinic"
+      ],
+      "citationSetMatch": false,
+      "refusalType": "NONE",
+      "aiPreliminarySemanticSupport": "PARTIAL",
+      "aiPreliminaryCategories": [
+        "EVIDENCE_CONFLICT",
+        "CITATION_SET_DIFFERENCE"
+      ],
+      "aiPreliminaryDetail": "Includes unrelated/conflicting north-parcel cutoff and dental-clinic parking facts in addition to requested facts.",
+      "manualReviewStatus": "PENDING",
+      "manualReviewer": "",
+      "manualReviewedAt": "",
+      "manualApproval": "NOT_GRANTED",
+      "retainedEvidence": [
+        {
+          "documentId": "clinic",
+          "score": 0.7263902425766198,
+          "text": "Cancel a clinic appointment at least 24 hours ahead to avoid a fee. Same-day cancellation costs 50 percent. Parking validation lasts two hours."
+        },
+        {
+          "documentId": "dental-clinic",
+          "score": 0.6062858123439002,
+          "text": "Dental appointments may be rescheduled without a fee at least 24 hours ahead. A standard cleaning lasts 45 minutes. Parking validation lasts one hour."
+        },
+        {
+          "documentId": "parcel-express",
+          "score": 0.5761083545943152,
+          "text": "Synthetic returns are accepted within 21 days. Express delivery ordered before 11:00 arrives the next business day. Weekend locker pickup costs 8 USD."
+        },
+        {
+          "documentId": "parcel-north",
+          "score": 0.5410773304977445,
+          "text": "North parcel same-day orders require a 13:00 cutoff. Overnight delivery costs 12 USD. Lockers hold parcels for five days before return."
+        }
+      ]
+    },
+    {
+      "strategy": "EXP-08",
+      "sourceDataset": "f17-gate-research-dev-v1.json",
+      "id": "d10",
+      "category": "no_answer",
+      "question": "What is the synthetic TrailCam trade-in bonus?",
+      "expectedDocumentIds": [],
+      "expectedFacts": [],
+      "answer": "INSUFFICIENT_EVIDENCE",
+      "citations": [],
+      "citationSetMatch": true,
+      "refusalType": "MODEL",
+      "aiPreliminarySemanticSupport": "SUPPORTED_REFUSAL",
+      "aiPreliminaryCategories": "VALID_REFUSAL",
+      "aiPreliminaryDetail": "No answer was provided; refusal is consistent with the no-answer fixture.",
+      "manualReviewStatus": "PENDING",
+      "manualReviewer": "",
+      "manualReviewedAt": "",
+      "manualApproval": "NOT_GRANTED",
+      "retainedEvidence": [
+        {
+          "documentId": "trailcam",
+          "score": 0.6079740133200355,
+          "text": "TrailCam devices include an 18-month limited warranty. Batteries and lost mounts are excluded. Firmware should be updated every 90 days."
+        },
+        {
+          "documentId": "bike-hub",
+          "score": 0.5194411896993185,
+          "text": "The Bike Hub synthetic warranty lasts two years. A free tune-up is available within 30 days of purchase. Tires and brake pads are wear items and are excluded."
+        },
+        {
+          "documentId": "parcel-express",
+          "score": 0.5065601483726855,
+          "text": "Synthetic returns are accepted within 21 days. Express delivery ordered before 11:00 arrives the next business day. Weekend locker pickup costs 8 USD."
+        }
+      ]
+    },
+    {
+      "strategy": "EXP-08",
+      "sourceDataset": "f17-gate-research-dev-v1.json",
+      "id": "d11",
+      "category": "no_answer",
+      "question": "Does the synthetic tomato program award triple loyalty points?",
+      "expectedDocumentIds": [],
+      "expectedFacts": [],
+      "answer": "INSUFFICIENT_EVIDENCE: The selected knowledge base does not contain enough relevant evidence.",
+      "citations": [],
+      "citationSetMatch": true,
+      "refusalType": "PROGRAM",
+      "aiPreliminarySemanticSupport": "SUPPORTED_REFUSAL",
+      "aiPreliminaryCategories": "VALID_REFUSAL",
+      "aiPreliminaryDetail": "No answer was provided; refusal is consistent with the no-answer fixture.",
+      "manualReviewStatus": "PENDING",
+      "manualReviewer": "",
+      "manualReviewedAt": "",
+      "manualApproval": "NOT_GRANTED",
+      "retainedEvidence": []
+    },
+    {
+      "strategy": "EXP-08",
+      "sourceDataset": "f17-gate-research-dev-v1.json",
+      "id": "d12",
+      "category": "no_answer",
+      "question": "合成诊所是否提供夜间接送服务？",
+      "expectedDocumentIds": [],
+      "expectedFacts": [],
+      "answer": "INSUFFICIENT_EVIDENCE",
+      "citations": [],
+      "citationSetMatch": true,
+      "refusalType": "MODEL",
+      "aiPreliminarySemanticSupport": "SUPPORTED_REFUSAL",
+      "aiPreliminaryCategories": "VALID_REFUSAL",
+      "aiPreliminaryDetail": "No answer was provided; refusal is consistent with the no-answer fixture.",
+      "manualReviewStatus": "PENDING",
+      "manualReviewer": "",
+      "manualReviewedAt": "",
+      "manualApproval": "NOT_GRANTED",
+      "retainedEvidence": [
+        {
+          "documentId": "clinic",
+          "score": 0.5040136556560394,
+          "text": "Cancel a clinic appointment at least 24 hours ahead to avoid a fee. Same-day cancellation costs 50 percent. Parking validation lasts two hours."
+        }
+      ]
+    },
+    {
+      "strategy": "EXP-08",
+      "sourceDataset": "f17-exp0708-development-v1.json",
+      "id": "p01",
+      "category": "paraphrase",
+      "question": "When can I get the included bicycle adjustment after buying it?",
+      "expectedDocumentIds": [
+        "bike-hub"
+      ],
+      "expectedFacts": [
+        "free tune-up within 30 days of purchase"
+      ],
+      "answer": "Within 30 days of purchase [1].",
+      "citations": [
+        "bike-hub"
+      ],
+      "citationSetMatch": true,
+      "refusalType": "NONE",
+      "aiPreliminarySemanticSupport": "SUPPORTED",
+      "aiPreliminaryCategories": null,
+      "aiPreliminaryDetail": "Answer contains the expected facts and cites the expected document set.",
+      "manualReviewStatus": "PENDING",
+      "manualReviewer": "",
+      "manualReviewedAt": "",
+      "manualApproval": "NOT_GRANTED",
+      "retainedEvidence": [
+        {
+          "documentId": "bike-hub",
+          "score": 0.6168512105941772,
+          "text": "The Bike Hub synthetic warranty lasts two years. A free tune-up is available within 30 days of purchase. Tires and brake pads are wear items and are excluded."
+        },
+        {
+          "documentId": "parcel-express",
+          "score": 0.5096129786506902,
+          "text": "Synthetic returns are accepted within 21 days. Express delivery ordered before 11:00 arrives the next business day. Weekend locker pickup costs 8 USD."
+        }
+      ]
+    },
+    {
+      "strategy": "EXP-08",
+      "sourceDataset": "f17-exp0708-development-v1.json",
+      "id": "p02",
+      "category": "paraphrase",
+      "question": "How long can a North parcel remain in a pickup locker?",
+      "expectedDocumentIds": [
+        "parcel-north"
+      ],
+      "expectedFacts": [
+        "lockers hold parcels for five days"
+      ],
+      "answer": "Five days [1].",
+      "citations": [
+        "parcel-north"
+      ],
+      "citationSetMatch": true,
+      "refusalType": "NONE",
+      "aiPreliminarySemanticSupport": "SUPPORTED",
+      "aiPreliminaryCategories": null,
+      "aiPreliminaryDetail": "Answer contains the expected facts and cites the expected document set.",
+      "manualReviewStatus": "PENDING",
+      "manualReviewer": "",
+      "manualReviewedAt": "",
+      "manualApproval": "NOT_GRANTED",
+      "retainedEvidence": [
+        {
+          "documentId": "parcel-north",
+          "score": 0.6197439281224892,
+          "text": "North parcel same-day orders require a 13:00 cutoff. Overnight delivery costs 12 USD. Lockers hold parcels for five days before return."
+        },
+        {
+          "documentId": "parcel-express",
+          "score": 0.5425345120795405,
+          "text": "Synthetic returns are accepted within 21 days. Express delivery ordered before 11:00 arrives the next business day. Weekend locker pickup costs 8 USD."
+        },
+        {
+          "documentId": "orchard",
+          "score": 0.5072160557370915,
+          "text": "Apple picking starts in September. Storage rooms are kept at 60 percent humidity. Plastic picking crates require a refundable deposit."
+        }
+      ]
+    },
+    {
+      "strategy": "EXP-08",
+      "sourceDataset": "f17-exp0708-development-v1.json",
+      "id": "p03",
+      "category": "paraphrase",
+      "question": "How much time does one studio kiln cycle require?",
+      "expectedDocumentIds": [
+        "art-studio"
+      ],
+      "expectedFacts": [
+        "kiln firing cycle takes six hours"
+      ],
+      "answer": "One studio kiln cycle requires six hours [1].",
+      "citations": [
+        "art-studio"
+      ],
+      "citationSetMatch": true,
+      "refusalType": "NONE",
+      "aiPreliminarySemanticSupport": "SUPPORTED",
+      "aiPreliminaryCategories": null,
+      "aiPreliminaryDetail": "Answer contains the expected facts and cites the expected document set.",
+      "manualReviewStatus": "PENDING",
+      "manualReviewer": "",
+      "manualReviewedAt": "",
+      "manualApproval": "NOT_GRANTED",
+      "retainedEvidence": [
+        {
+          "documentId": "art-studio",
+          "score": 0.7658289493628575,
+          "text": "The art studio kiln firing cycle takes six hours. Store clay between 15 C and 25 C. Heat-resistant gloves are required near the kiln."
+        }
+      ]
+    },
+    {
+      "strategy": "EXP-08",
+      "sourceDataset": "f17-exp0708-development-v1.json",
+      "id": "p04",
+      "category": "paraphrase",
+      "question": "How quickly are emergency roof leaks scheduled?",
+      "expectedDocumentIds": [
+        "roofing"
+      ],
+      "expectedFacts": [
+        "urgent leak callouts within 48 hours"
+      ],
+      "answer": "Urgent leak callouts are scheduled within 48 hours [1].",
+      "citations": [
+        "roofing"
+      ],
+      "citationSetMatch": true,
+      "refusalType": "NONE",
+      "aiPreliminarySemanticSupport": "SUPPORTED",
+      "aiPreliminaryCategories": null,
+      "aiPreliminaryDetail": "Answer contains the expected facts and cites the expected document set.",
+      "manualReviewStatus": "PENDING",
+      "manualReviewer": "",
+      "manualReviewedAt": "",
+      "manualApproval": "NOT_GRANTED",
+      "retainedEvidence": [
+        {
+          "documentId": "roofing",
+          "score": 0.6896239128597005,
+          "text": "Synthetic roof inspections are free. Completed repairs include a 12-month workmanship warranty. Urgent leak callouts are scheduled within 48 hours."
+        }
+      ]
+    },
+    {
+      "strategy": "EXP-08",
+      "sourceDataset": "f17-exp0708-development-v1.json",
+      "id": "x01",
+      "category": "cross_document",
+      "question": "What is the bicycle warranty length and the overnight parcel price?",
+      "expectedDocumentIds": [
+        "bike-hub",
+        "parcel-north"
+      ],
+      "expectedFacts": [
+        "two-year warranty",
+        "overnight delivery costs 12 USD"
+      ],
+      "answer": "The bicycle warranty lasts two years [1], and overnight delivery costs 12 USD [2].",
+      "citations": [
+        "bike-hub",
+        "parcel-north"
+      ],
+      "citationSetMatch": true,
+      "refusalType": "NONE",
+      "aiPreliminarySemanticSupport": "SUPPORTED",
+      "aiPreliminaryCategories": null,
+      "aiPreliminaryDetail": "Answer contains the expected facts and cites the expected document set.",
+      "manualReviewStatus": "PENDING",
+      "manualReviewer": "",
+      "manualReviewedAt": "",
+      "manualApproval": "NOT_GRANTED",
+      "retainedEvidence": [
+        {
+          "documentId": "bike-hub",
+          "score": 0.6589224534905691,
+          "text": "The Bike Hub synthetic warranty lasts two years. A free tune-up is available within 30 days of purchase. Tires and brake pads are wear items and are excluded."
+        },
+        {
+          "documentId": "parcel-north",
+          "score": 0.5941538020189002,
+          "text": "North parcel same-day orders require a 13:00 cutoff. Overnight delivery costs 12 USD. Lockers hold parcels for five days before return."
+        },
+        {
+          "documentId": "trailcam",
+          "score": 0.5486762639704468,
+          "text": "TrailCam devices include an 18-month limited warranty. Batteries and lost mounts are excluded. Firmware should be updated every 90 days."
+        },
+        {
+          "documentId": "parcel-express",
+          "score": 0.5337201556146398,
+          "text": "Synthetic returns are accepted within 21 days. Express delivery ordered before 11:00 arrives the next business day. Weekend locker pickup costs 8 USD."
+        }
+      ]
+    },
+    {
+      "strategy": "EXP-08",
+      "sourceDataset": "f17-exp0708-development-v1.json",
+      "id": "x02",
+      "category": "cross_document",
+      "question": "What clay temperature and orchard humidity are recommended?",
+      "expectedDocumentIds": [
+        "art-studio",
+        "orchard"
+      ],
+      "expectedFacts": [
+        "clay between 15 C and 25 C",
+        "storage at 60 percent humidity"
+      ],
+      "answer": "Store clay between 15 C and 25 C [1]. Storage rooms are kept at 60 percent humidity [2].",
+      "citations": [
+        "art-studio",
+        "orchard"
+      ],
+      "citationSetMatch": true,
+      "refusalType": "NONE",
+      "aiPreliminarySemanticSupport": "SUPPORTED",
+      "aiPreliminaryCategories": null,
+      "aiPreliminaryDetail": "Answer contains the expected facts and cites the expected document set.",
+      "manualReviewStatus": "PENDING",
+      "manualReviewer": "",
+      "manualReviewedAt": "",
+      "manualApproval": "NOT_GRANTED",
+      "retainedEvidence": [
+        {
+          "documentId": "art-studio",
+          "score": 0.6300488531298365,
+          "text": "The art studio kiln firing cycle takes six hours. Store clay between 15 C and 25 C. Heat-resistant gloves are required near the kiln."
+        },
+        {
+          "documentId": "orchard",
+          "score": 0.5311348960078615,
+          "text": "Apple picking starts in September. Storage rooms are kept at 60 percent humidity. Plastic picking crates require a refundable deposit."
+        },
+        {
+          "documentId": "tomato",
+          "score": 0.5003009437438771,
+          "text": "Water tomato seedlings with 500 ml at 07:00. Fertilize every 14 days. Move seedlings indoors when frost below 4 C is forecast."
+        }
+      ]
+    },
+    {
+      "strategy": "EXP-08",
+      "sourceDataset": "f17-exp0708-development-v1.json",
+      "id": "x03",
+      "category": "cross_document",
+      "question": "How long is a dental cleaning and its parking validation?",
+      "expectedDocumentIds": [
+        "dental-clinic"
+      ],
+      "expectedFacts": [
+        "cleaning lasts 45 minutes",
+        "parking validation lasts one hour"
+      ],
+      "answer": "A standard cleaning lasts 45 minutes [1]. Parking validation lasts one hour [1] (or two hours [2]).",
+      "citations": [
+        "dental-clinic",
+        "clinic"
+      ],
+      "citationSetMatch": false,
+      "refusalType": "NONE",
+      "aiPreliminarySemanticSupport": "PARTIAL",
+      "aiPreliminaryCategories": [
+        "EVIDENCE_CONFLICT",
+        "CITATION_SET_DIFFERENCE"
+      ],
+      "aiPreliminaryDetail": "Adds conflicting clinic parking value and extra clinic citation; expected dental-clinic only.",
+      "manualReviewStatus": "PENDING",
+      "manualReviewer": "",
+      "manualReviewedAt": "",
+      "manualApproval": "NOT_GRANTED",
+      "retainedEvidence": [
+        {
+          "documentId": "dental-clinic",
+          "score": 0.8158723186875847,
+          "text": "Dental appointments may be rescheduled without a fee at least 24 hours ahead. A standard cleaning lasts 45 minutes. Parking validation lasts one hour."
+        },
+        {
+          "documentId": "clinic",
+          "score": 0.6648858584294011,
+          "text": "Cancel a clinic appointment at least 24 hours ahead to avoid a fee. Same-day cancellation costs 50 percent. Parking validation lasts two hours."
+        }
+      ]
+    },
+    {
+      "strategy": "EXP-08",
+      "sourceDataset": "f17-exp0708-development-v1.json",
+      "id": "x04",
+      "category": "cross_document",
+      "question": "What repair warranty is offered and how long are parcels held?",
+      "expectedDocumentIds": [
+        "roofing",
+        "parcel-north"
+      ],
+      "expectedFacts": [
+        "12-month workmanship warranty",
+        "five-day locker hold"
+      ],
+      "answer": "Completed repairs include a 12-month workmanship warranty [2]. Lockers hold parcels for five days before return [1].",
+      "citations": [
+        "roofing",
+        "parcel-north"
+      ],
+      "citationSetMatch": true,
+      "refusalType": "NONE",
+      "aiPreliminarySemanticSupport": "SUPPORTED",
+      "aiPreliminaryCategories": null,
+      "aiPreliminaryDetail": "Answer contains the expected facts and cites the expected document set.",
+      "manualReviewStatus": "PENDING",
+      "manualReviewer": "",
+      "manualReviewedAt": "",
+      "manualApproval": "NOT_GRANTED",
+      "retainedEvidence": [
+        {
+          "documentId": "parcel-north",
+          "score": 0.5403620004654545,
+          "text": "North parcel same-day orders require a 13:00 cutoff. Overnight delivery costs 12 USD. Lockers hold parcels for five days before return."
+        },
+        {
+          "documentId": "roofing",
+          "score": 0.539333269834545,
+          "text": "Synthetic roof inspections are free. Completed repairs include a 12-month workmanship warranty. Urgent leak callouts are scheduled within 48 hours."
+        }
+      ]
+    },
+    {
+      "strategy": "EXP-08",
+      "sourceDataset": "f17-exp0708-development-v1.json",
+      "id": "n01",
+      "category": "no_answer",
+      "question": "Does the synthetic bicycle policy cover tire road-hazard insurance?",
+      "expectedDocumentIds": [],
+      "expectedFacts": [],
+      "answer": "INSUFFICIENT_EVIDENCE",
+      "citations": [],
+      "citationSetMatch": true,
+      "refusalType": "MODEL",
+      "aiPreliminarySemanticSupport": "SUPPORTED_REFUSAL",
+      "aiPreliminaryCategories": "VALID_REFUSAL",
+      "aiPreliminaryDetail": "No answer was provided; refusal is consistent with the no-answer fixture.",
+      "manualReviewStatus": "PENDING",
+      "manualReviewer": "",
+      "manualReviewedAt": "",
+      "manualApproval": "NOT_GRANTED",
+      "retainedEvidence": [
+        {
+          "documentId": "bike-hub",
+          "score": 0.6622531220611235,
+          "text": "The Bike Hub synthetic warranty lasts two years. A free tune-up is available within 30 days of purchase. Tires and brake pads are wear items and are excluded."
+        }
+      ]
+    },
+    {
+      "strategy": "EXP-08",
+      "sourceDataset": "f17-exp0708-development-v1.json",
+      "id": "n02",
+      "category": "no_answer",
+      "question": "What kiln breakage insurance limit applies to art studio members?",
+      "expectedDocumentIds": [],
+      "expectedFacts": [],
+      "answer": "INSUFFICIENT_EVIDENCE",
+      "citations": [],
+      "citationSetMatch": true,
+      "refusalType": "MODEL",
+      "aiPreliminarySemanticSupport": "SUPPORTED_REFUSAL",
+      "aiPreliminaryCategories": "VALID_REFUSAL",
+      "aiPreliminaryDetail": "No answer was provided; refusal is consistent with the no-answer fixture.",
+      "manualReviewStatus": "PENDING",
+      "manualReviewer": "",
+      "manualReviewedAt": "",
+      "manualApproval": "NOT_GRANTED",
+      "retainedEvidence": [
+        {
+          "documentId": "art-studio",
+          "score": 0.596265167554475,
+          "text": "The art studio kiln firing cycle takes six hours. Store clay between 15 C and 25 C. Heat-resistant gloves are required near the kiln."
+        }
+      ]
+    },
+    {
+      "strategy": "EXP-08",
+      "sourceDataset": "f17-exp0708-development-v1.json",
+      "id": "n03",
+      "category": "no_answer",
+      "question": "Does the dental clinic offer pediatric orthodontic financing?",
+      "expectedDocumentIds": [],
+      "expectedFacts": [],
+      "answer": "INSUFFICIENT_EVIDENCE",
+      "citations": [],
+      "citationSetMatch": true,
+      "refusalType": "MODEL",
+      "aiPreliminarySemanticSupport": "SUPPORTED_REFUSAL",
+      "aiPreliminaryCategories": "VALID_REFUSAL",
+      "aiPreliminaryDetail": "No answer was provided; refusal is consistent with the no-answer fixture.",
+      "manualReviewStatus": "PENDING",
+      "manualReviewer": "",
+      "manualReviewedAt": "",
+      "manualApproval": "NOT_GRANTED",
+      "retainedEvidence": [
+        {
+          "documentId": "dental-clinic",
+          "score": 0.5145053012684895,
+          "text": "Dental appointments may be rescheduled without a fee at least 24 hours ahead. A standard cleaning lasts 45 minutes. Parking validation lasts one hour."
+        }
+      ]
+    },
+    {
+      "strategy": "EXP-08",
+      "sourceDataset": "f17-exp0708-development-v1.json",
+      "id": "n04",
+      "category": "no_answer",
+      "question": "合成果园是否提供批发出口冷链补贴？",
+      "expectedDocumentIds": [],
+      "expectedFacts": [],
+      "answer": "INSUFFICIENT_EVIDENCE: The selected knowledge base does not contain enough relevant evidence.",
+      "citations": [],
+      "citationSetMatch": true,
+      "refusalType": "PROGRAM",
+      "aiPreliminarySemanticSupport": "SUPPORTED_REFUSAL",
+      "aiPreliminaryCategories": "VALID_REFUSAL",
+      "aiPreliminaryDetail": "No answer was provided; refusal is consistent with the no-answer fixture.",
+      "manualReviewStatus": "PENDING",
+      "manualReviewer": "",
+      "manualReviewedAt": "",
+      "manualApproval": "NOT_GRANTED",
+      "retainedEvidence": []
+    }
+  ]
+}

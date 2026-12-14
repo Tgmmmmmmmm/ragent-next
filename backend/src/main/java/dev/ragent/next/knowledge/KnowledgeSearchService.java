@@ -13,14 +13,17 @@ public class KnowledgeSearchService {
 
 	private static final int DEFAULT_LIMIT = 5;
 	private static final int MAX_LIMIT = 5;
-	private static final int MAX_QUERY_CODE_POINTS = 2000;
+	public static final int MAX_QUERY_CODE_POINTS = 2000;
 
 	private final JdbcClient jdbc;
 	private final KnowledgeEmbeddingClient embeddings;
+	private final KnowledgeEmbeddingProperties properties;
 
-	KnowledgeSearchService(JdbcClient jdbc, KnowledgeEmbeddingClient embeddings) {
+	KnowledgeSearchService(JdbcClient jdbc, KnowledgeEmbeddingClient embeddings,
+			KnowledgeEmbeddingProperties properties) {
 		this.jdbc = jdbc;
 		this.embeddings = embeddings;
+		this.properties = properties;
 	}
 
 	public List<KnowledgeSearchHit> search(UUID accountId, UUID knowledgeBaseId,
@@ -37,9 +40,10 @@ public class KnowledgeSearchService {
 					"Search limit must be between 1 and 5.");
 		}
 		requireAuthorizedBase(accountId, knowledgeBaseId);
-		KnowledgeEmbeddingClient.EmbeddingResult result = timeout == null
+		Duration queryTimeout = boundedQueryTimeout(timeout, properties.timeout());
+		KnowledgeEmbeddingClient.EmbeddingResult result = queryTimeout == null
 				? embeddings.embed(List.of(query))
-				: embeddings.embed(List.of(query), Instant.now().plus(timeout));
+				: embeddings.embed(List.of(query), Instant.now().plus(queryTimeout));
 		requireAuthorizedBase(accountId, knowledgeBaseId);
 		if (result.vectors().size() != 1) {
 			throw new IllegalStateException("Embedding count did not match the search query");
@@ -117,5 +121,12 @@ public class KnowledgeSearchService {
 					"Search query must be at most 2000 Unicode characters.");
 		}
 		return query;
+	}
+
+	static Duration boundedQueryTimeout(Duration timeout, Duration embeddingTimeout) {
+		if (timeout == null || timeout.compareTo(embeddingTimeout) <= 0) {
+			return timeout;
+		}
+		return embeddingTimeout;
 	}
 }

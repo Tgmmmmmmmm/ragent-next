@@ -22,15 +22,17 @@ public class ChatController {
 	private final ChatUiProperties uiProperties;
 	private final ChatProperties chatProperties;
 	private final ProductAuthorizationService authorization;
+	private final RagRetriever ragRetriever;
 
 	public ChatController(ChatService chatService, ChatModelClient modelClient,
 			ChatUiProperties uiProperties, ChatProperties chatProperties,
-			ProductAuthorizationService authorization) {
+			ProductAuthorizationService authorization, RagRetriever ragRetriever) {
 		this.chatService = chatService;
 		this.modelClient = modelClient;
 		this.uiProperties = uiProperties;
 		this.chatProperties = chatProperties;
 		this.authorization = authorization;
+		this.ragRetriever = ragRetriever;
 	}
 
 	@GetMapping(path = "/nonce", produces = MediaType.APPLICATION_JSON_VALUE)
@@ -40,7 +42,8 @@ public class ChatController {
 		return new ChatNonce(token.getHeaderName(), token.getParameterName(), token.getToken(),
 				modelClient.mode().name(), !live, live, profile.provider(), profile.model(),
 				profile.dataPolicy(), uiProperties.streamTimeout().toMillis(),
-				chatProperties.maxInputCodePoints(), chatProperties.maxOutputCodePoints(),
+				chatProperties.maxInputCodePoints(), ragRetriever.maxQueryCodePoints(),
+				chatProperties.maxOutputCodePoints(),
 				modelClient.fixtures());
 	}
 

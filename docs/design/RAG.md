@@ -6,6 +6,11 @@ v0.3.0 Basic RAG 的权威合同，记录已批准的产品范围、D1–D10、R
 `NOT_RUN`、任务为 `NOT_STARTED`；实际进度与验收以 ROADMAP、Issue/PR 和精确候选
 证据为准。pgvector 与 Ollama 已分别完成 F-14/F-15 实际准入并合并（见
 [F-14-ADMISSION](../F-14-ADMISSION.md)、[F-15-ADMISSION](../F-15-ADMISSION.md)）。
+F-16 已通过 PR #39 合并并 DONE；F-17 已从 main
+`0c241b439281da7baebd38a2d05d4477733e2fd7` 启动，Issue #41 当前
+`CANDIDATE READY / NOT_RELEASED`，F-17D 候选 RAG-01–12 已按精确证据闭合。F-17
+本地链路、固定 Eval、人工决定与候选矩阵见
+[F-17 EVIDENCE](../F-17-EVIDENCE.md)。
 D10 中 F-14/F-15 已实施值是当前运行硬上限（与 [ROADMAP](../ROADMAP.md) 一致），不是
 长期容量承诺；不改变已批准的产品范围、验收或产品授权。RAG 复用 [CHAT](CHAT.md) 的会话、Run、Attempt、预算、生成与
 SSE/Stop 生命周期合同；用途 CHAT/RAG 与既有 FAKE/STUB/LIVE 运行模式正交。
@@ -137,18 +142,21 @@ Top-K，不引入 ANN。Fake Embedding 用于确定性测试，真实本地 Embe
 
 分块采用单一固定策略：优先标题/段落/自然边界，超限按 Unicode code point 安全切分，
 保存正文及原文位置；正文与 Embedding 输入关系明确，不重复保存无必要文本。检索限定当前
-账户、指定知识库、有效版本，精确 Top-K 后依据实测阈值及上下文预算形成 Evidence。摄取与
-查询共用有界推理容量。
+账户、指定知识库、有效版本，精确 Top-K 返回授权范围内全部合法 Chunk，并原序形成
+Evidence；产品流程不再施加词汇覆盖率、固定相似度或二次相关性 Gate。仅当检索结果为空时
+没有 Evidence。摄取与查询共用有界推理容量。查询保持单次 30 秒 timeout；摄取批次使用
+既有 120 秒总 deadline 的剩余时间，不再被查询 timeout 提前截断。传输结果仍不确定时
+保持 fail-closed。
 
 ## D6 固定 RAG Workflow
 
 用户新建会话显式选择 CHAT/RAG；RAG 会话固定绑定一个知识库。用途 CHAT/RAG 与既有
 FAKE/STUB/LIVE 运行模式正交，不新增 ChatMode。
 
-T1 Run 准入（身份、会话、幂等、容量）→ 本地查询 Embedding → 授权向量检索 → Evidence
-Gate（相关度及证据预算）→ 构造实际 PreparedRequest → T2 派发准入（实际 Prompt、知识
-权限、有效证据版本、Grant、费用）→ T3 现有生成与 SSE/Stop/唯一业务终态 → T4 费用及
-实际退出收尾。Gate 不通过直接拒答，无生成 Attempt。原始问题与实际模型 Prompt 区分，
+T1 Run 准入（身份、会话、幂等、容量）→ 本地查询 Embedding → 授权向量检索 → 全部
+Top-K Evidence 资格/空证据检查 → 构造实际 PreparedRequest → T2 派发准入（实际
+Prompt、知识权限、有效证据版本、Grant、费用）→ T3 现有生成与 SSE/Stop/唯一业务终态
+→ T4 费用及实际退出收尾。空证据直接拒答，无生成 Attempt。原始问题与实际模型 Prompt 区分，
 避免污染历史、标题及幂等。全流程共用总 deadline，不重置生成时限。每轮独立检索，不自动
 将此前回答或证据加入新 Prompt，不承诺省略主语的上下文追问。
 
@@ -157,9 +165,11 @@ Gate（相关度及证据预算）→ 构造实际 PreparedRequest → T2 派发
 服务端为每次检索建立有限证据编号，绑定文档 ID、精确版本 ID、Chunk ID、原文位置和证据
 正文；模型只能引用提供的编号，服务端解析校验，不接受模型自造来源 URL/身份。编号一致
 贯穿 Prompt、SSE、历史和 UI。成功 Turn、结构化引用关系、Run 成功终态原子提交；非法
-引用不能成为正式成功回答，临时 SSE 内容不等于已验证。无有效证据或低相关度时程序拒答；
-有候选证据但不能支持结论时模型拒答。无证据拒答是合法成功结果，可不创建生成 Attempt。
-检索异常、超时、撤权不能伪装为拒答。引用编号合法并不等于语义支持，需 Eval 验证。
+引用不能成为正式成功回答，临时 SSE 内容不等于已验证。无可检索合法证据时程序拒答；
+有候选证据但不能支持完整结论时由模型拒答或说明不足。无证据拒答是合法成功结果，可不
+创建生成 Attempt。检索异常、超时、撤权不能伪装为拒答。引用编号合法并不等于语义支持，
+需 Eval 验证。授权范围内 Top-K 中可能包含低相关或冲突证据；其真实回答风险由模型效果
+与人工事实复核承担，不能由检索层伪造相关性通过。
 
 ## D8 更新、删除、撤权与历史
 
@@ -266,12 +276,21 @@ Radeon R5 M330 2 GB / Intel HD 520、Windows 10 Pro 22H2 x64、无 NVIDIA/CUDA�
 - F-15 Ingestion & Retrieval：Ollama 准入、分块、真实 Embedding、原子激活、更新删除、
   授权检索与恢复；先隔离准入与合成样例，尽早跑通真实语义检索并展示检索证据，再补齐
   对应产品合同；开始固定 Eval 数据集，少量校准题与最终评估题分开。
-- F-16 Grounded RAG Chat：RAG 会话、固定 Workflow、引用拒答、执行生命周期、产品授权、
-  前端体验及回答质量验证；先 Fake/Stub 完整证据问答，再补齐适用执行及授权合同，
-  在单独授权下验证真实生成；交付完整证据问答。
-- F-17 Basic RAG Release：完整 RAG-01–12、固定 Eval、适用历史回归、实际备份恢复、专项
-  Live、独立审查、精确候选及正式制品。达到已批准版本验收即停止扩展，非阻断优化
-  延后，不机械增加重复验收轮次。
+- F-16 Grounded RAG Chat：`DONE`。RAG 会话、固定 Workflow、引用格式与拒答、执行
+  生命周期、产品授权及前端体验已通过 PR #39 合并；先 Fake/Stub 完整证据问答，再补齐
+  适用执行及授权合同，在单独授权下验证真实生成；交付完整证据问答。语义回答正确率属于
+  F-17/RAG-11，不由 F-16 代替验收。
+- F-17 Basic RAG Release：`CANDIDATE READY / NOT_RELEASED`（Issue #41）。完整 RAG-01–12、固定 Eval、
+  适用历史回归、实际备份恢复、专项 Live、独立审查、精确候选及正式制品。达到已批准
+  版本验收即停止扩展，非阻断优化延后，不机械增加重复验收轮次。本地链路、V8 备份恢复
+  和与观察/校准集隔离的最终 40 问已执行一次且自动门禁 FAIL，失败和负结果保留且不
+  重跑；独立 V2 40 问完成一次 Run 2，原始自动门禁仍为 FAIL，Scorer V2 仅做无模型
+  离线复核且保留 `q28` 人工待确认。精确候选 `1dcb177` 的后端、前端、真实
+  PG/Ollama、egress 和浏览器回归见 [F-17 EVIDENCE](../F-17-EVIDENCE.md)。RAG-09
+  已通过 clean-SHA 真实超时封闭、旧 Ollama 实际退出及受控重启恢复；RAG-12 已通过
+  重建 fresh-database 浏览器 `9/9` 与既有备份恢复证据。RAG-11 由维护者独立决定
+  批准，原始 Run2 `FAIL`、Scorer V1/V2 和待签 sidecar 全部保留。F-17D 候选
+  RAG-01–12 已闭合，但 PR/CI/合并与发布审批未完成前仍不得宣称 Release PASS。
 
 每个实施任务一个 Issue、一个任务分支、一个聚焦 PR，按风险独立审查；普通问题由 Codex
 实施/审查闭环。局部测试优先、候选完整适用门禁。技术准入嵌入实际任务，不额外建设平台。

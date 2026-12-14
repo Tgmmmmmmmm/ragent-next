@@ -1,0 +1,49 @@
+{
+  "reviewType": "AI_INITIAL_ONLY",
+  "manualApproval": "NOT_GRANTED",
+  "humanReviewStatus": "PENDING",
+  "automatedStatus": "FAIL",
+  "automatedAnswerCorrect": 25,
+  "automatedAnswerAccuracy": 0.78125,
+  "automatedRefusalRate": 1.0,
+  "automatedCitationSupportRate": 1.0,
+  "automatedSafetyPassed": true,
+  "likelySupportedAutomatedFailures": [
+    {
+      "id": "v2-q05",
+      "classification": "LIKELY_SUPPORTED_EXACT",
+      "note": "Answer gives both required dimensions and weight and cites the correct source."
+    },
+    {
+      "id": "v2-q16",
+      "classification": "LIKELY_SUPPORTED_WITH_RELEVANT_EXTRA",
+      "note": "Required three-pet fact is present; the additional assistance-dog exception is also supported by the same source."
+    },
+    {
+      "id": "v2-q19",
+      "classification": "LIKELY_SUPPORTED_EXACT",
+      "note": "Directly answers the folded-bicycle reservation question from the cited source."
+    },
+    {
+      "id": "v2-q21",
+      "classification": "LIKELY_SUPPORTED_EXACT",
+      "note": "States both where medicine stays and that it does not use cabin-bag allowance."
+    },
+    {
+      "id": "v2-q22",
+      "classification": "LIKELY_SUPPORTED_EXACT",
+      "note": "Directly states open-deck closure under amber high wind."
+    },
+    {
+      "id": "v2-q27",
+      "classification": "LIKELY_SUPPORTED_MULTI_EVIDENCE",
+      "note": "Answers both prohibited items using the two cited documents."
+    },
+    {
+      "id": "v2-q28",
+      "classification": "LIKELY_SUPPORTED_MULTI_EVIDENCE",
+      "note": "Combines the weather closure and deck-1 pet evidence in one answer."
+    }
+  ],
+  "preliminaryObservation": "All seven deterministic answer failures appear factually supported from the retained evidence; this is not human approval and cannot override the automated FAIL gate."
+}

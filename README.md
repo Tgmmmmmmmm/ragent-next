@@ -3,7 +3,8 @@
 本地优先的 Chat、知识工程（RAG）与 Agent 平台，同时作为 AI 辅助软件研发的研究项目。
 以 [nageoffer/ragent](https://github.com/nageoffer/ragent) 为主要业务与架构参考，在独立代码库中渐进重构与重新实现，不追求逐功能兼容。产品范围和取舍见 [PRODUCT](docs/PRODUCT.md)。
 
-**当前状态：v0.0.1、v0.0.2、v0.1.0 与 v0.2.0 已发布；F-01–F-13 DONE。**
+**当前状态：v0.0.1、v0.0.2、v0.1.0 与 v0.2.0 已发布；F-01–F-16 DONE，
+F-17 CANDIDATE READY（未 Release）。**
 v0.0.1 以 `v0.0.1` Tag 和 GitHub Release 发布。F-04 增加服务端内存多轮会话、
 成功历史、最小 Run、幂等、TTL、有界执行和新会话 UI；仍仅允许本地合成数据，不调用
 真实模型或外部服务。F-05 增加独立 Cancel、Stop/Stopping、唯一终态竞争和实际
@@ -27,8 +28,9 @@ F-11 已通过 PR #29 合并到 main `b5ce4fdc79df6910a00c9e974a8140db858f1421`�
 `dd85adbd0adddb3f307f1bf4dc9dc3a60611f4f3` 正式发布：PR #33 已合并，REL-01–12 PASS，
 发布后 CI `48923769004` 5/5 PASS，独立复审无阻断；发布未部署。专项 Live Grant 已撤销、
 Key 已删除、Live 出站已关闭，供应商实际账单保持 `UNCONFIRMED`。v0.3.0 Basic RAG
-第六轮设计 Rev.1 已获维护者批准（`ROUND_6_DESIGN_APPROVED`）：F-14/F-15 已合并 DONE，
-pgvector 与 Ollama 已完成实际准入；F-16 当前为候选，RAG-01–12 尚未完成版本级验收。
+第六轮设计 Rev.1 已获维护者批准（`ROUND_6_DESIGN_APPROVED`）：F-14–F-16 已合并 DONE，
+pgvector 与 Ollama 已完成实际准入；F-17D 候选矩阵 RAG-01–12 已闭合，等待聚焦 PR、
+完整 CI、合并与发布审批。
 详见 [ROADMAP](docs/ROADMAP.md)、[CHAT](docs/design/CHAT.md) 与
 [RAG](docs/design/RAG.md)。
 
@@ -88,13 +90,15 @@ PASS，发布后 CI `48923769004` 5/5 PASS，独立复审无阻断；发布制�
 v0.3.0 Basic RAG 第六轮设计 Rev.1 已获维护者批准：已同步产品范围、D1–D10、RAG-01–12
 验收、最小技术准入、候选参数与 F-14–F-17。pgvector 与 Ollama 已完成 F-14/F-15
 实际准入；F-15 已合并到 main `4c96f62ca457fb776d5d95148808dc426ee8160b`，F-16
-进行中，F-17 未启动。版本级验收仍以实际 Issue/PR 和精确候选证据为准，合同见
+已通过 PR #39 合并并 DONE；F-17 已从 `origin/main`
+`0c241b439281da7baebd38a2d05d4477733e2fd7` 启动，Issue #41 当前为候选交付。
+F-17D 的 RAG-01–12 候选证据已闭合，发布仍待 PR、CI 和维护者审批，合同见
 [RAG](docs/design/RAG.md)。
 
 main `546a2b983936c0dcc1bb73f4a168412a5a605c21` 已包含 F-14 Knowledge Foundation
-（PR #35）；源分支 `feat/f14-knowledge-foundation` 保留用于回退。RAG-01–03 的版本级
-验收仍为 NOT_RUN。准入证据见
-[F-14 ADMISSION](docs/F-14-ADMISSION.md)。
+（PR #35）；源分支 `feat/f14-knowledge-foundation` 保留用于回退。RAG-01–03 已随
+F-17D 候选矩阵闭合；精确证据见 [F-17 EVIDENCE](docs/F-17-EVIDENCE.md)，F-14
+技术准入见 [F-14 ADMISSION](docs/F-14-ADMISSION.md)。
 
 ## 本地 Fake Chat（默认）
 
@@ -315,9 +319,9 @@ Compose 项目和容器。
 Live key 只允许由维护者从宿主机变量 `RAGENT_NEXT_KEY` 在专用运行中注入，不提供旧
 变量 fallback。先用 `scripts/check-live-key-presence.ps1` 检查变量是否存在；该脚本
 不读取或输出 Key。不要在其他预检中读取、打印或记录 Key 或其长度。将 Key 写入
-用户的临时目录中一个仅当前用户可读写的临时文件，并把路径赋给
-`RAGENT_LIVE_API_KEY_FILE`。Compose 只以容器内只读 secret 路径暴露该值，不能把 Key
-写入仓库、`.env`、命令参数、日志、CI 或截图。运行结束或失败时必须删除临时文件；
+Compose secret 的来源只能声明为 `environment: RAGENT_NEXT_KEY`，由 Compose 在运行时
+向容器只读挂载为 `/run/secrets/ragent-next-key`。不能把 Key 写入仓库、`.env`、命令
+参数、日志、CI 或截图；
 正常产品重启可继续使用数据库中的有效 grant，但不会重置累计消费、未释放预留或异常
 冻结。研发实验仍按每次精确授权独立执行，不得复用产品 grant。
 
@@ -413,7 +417,7 @@ Ollama 使用可选 `ollama` profile，只位于 internal `fake-only` 网络，�
 模型由临时 `ollama-provision` egress 容器下载和校验，随后停止该容器，运行时无外网。
 默认 Fake/CI 启动不会拉取或运行模型服务。真实外部生成 Live 仍默认关闭。
 
-## Grounded RAG Chat（F-16 候选）
+## Grounded RAG Chat（F-16 DONE）
 
 在 Chat 工作区选择 `Knowledge Q&A` 并绑定一个账户私有知识库后，新建 RAG 会话。每轮问题
 使用本地查询 Embedding、授权 Top-K 检索和 Evidence Gate；无有效证据时由程序返回
@@ -426,6 +430,51 @@ Ollama 使用可选 `ollama` profile，只位于 internal `fake-only` 网络，�
 - `GET /api/conversations/{id}/turns` 返回来源文件名、原文位置及
   `deleted`/`historicalVersion` 状态；删除来源不会改写历史回答或开放旧原文。
 - Live RAG 还要求 PRODUCT Grant 显式 `ragAllowed=true`；旧 Grant 默认只能用于普通 Chat。
+
+F-17 独立本地评估使用 pgvector、固定 CPU-only Ollama Embedding 和 Stub 生成，不启动
+Live 路径。先在本机准备并复制合成评估模型，再运行：
+
+```powershell
+docker volume create ragent-f17-eval_ollama-data
+docker run --rm --network none -v ragent-next_ollama-data:/from:ro `
+  -v ragent-f17-eval_ollama-data:/to `
+  busybox:1.37.0@sha256:a7dbc319b1438115a207e11930dc4bb3e643dcb3ec0bdd694bb36cd8fad289ec `
+  sh -c "cp -a /from/. /to/"
+docker compose -p ragent-f17-eval -f compose.yaml -f compose.stub.yaml `
+  -f compose.f17-eval.yaml --profile ollama up --detach --wait `
+  postgres ollama stub-chat
+docker compose -p ragent-f17-eval -f compose.yaml -f compose.stub.yaml `
+  -f compose.f17-eval.yaml build backend-test
+docker compose -p ragent-f17-eval -f compose.yaml -f compose.stub.yaml `
+  -f compose.f17-eval.yaml --profile ollama run --rm --no-deps backend-test `
+  ./mvnw --offline --batch-mode --no-transfer-progress `
+  -Dtest=LocalRagEvaluationTests test
+```
+
+完整 F-17 本地定向门禁同时覆盖 RAG API、Gate、取消、deadline 与 Ollama 不确定结果：
+
+```powershell
+$f17Tests = 'LocalRagEvaluationTests,KnowledgeRagRetrieverTests,' +
+  'GroundedRagIntegrationTests,ChatControllerTests,ChatCancelTests,' +
+  'ChatDeadlineTests,OllamaKnowledgeEmbeddingClientTests,' +
+  'KnowledgeInferenceUncertainTests'
+docker compose -p ragent-f17-eval -f compose.yaml -f compose.stub.yaml `
+  -f compose.f17-eval.yaml --profile ollama run --rm --no-deps backend-test `
+  ./mvnw --offline --batch-mode --no-transfer-progress `
+  "-Dtest=$f17Tests" test
+```
+
+清理：
+
+```powershell
+docker compose -p ragent-f17-eval -f compose.yaml -f compose.stub.yaml `
+  -f compose.f17-eval.yaml down
+```
+
+固定 40 问集不得在评测后修改；本轮已用于缺陷诊断，因此其复跑结果是阶段回放，不是
+Gate 冻结后的未观察最终 holdout。当前候选实测、RAG-11 人工决定、RAG-01–12
+候选矩阵及 Release 边界见
+[F-17 EVIDENCE](docs/F-17-EVIDENCE.md)。
 
 ## 测试命令
 
@@ -595,7 +644,9 @@ commit/tree、app image ID 和 Nginx image ID。Tag/Release 必须由维护者�
   `48923769004` 5/5 PASS）；Tag/Release `v0.2.0` 指向 main
   `dd85adbd0adddb3f307f1bf4dc9dc3a60611f4f3`，未部署。
 - v0.3.0 Basic RAG 第六轮设计 Rev.1 已批准：F-14/F-15 已实际准入并合并，F-16
-  进行中，F-17 未启动；版本级 RAG-01–12 仍以实际验收证据为准。合同见
+  已完成并合并，F-17D 候选 RAG-01–12 已闭合（Issue #41）；Release 仍待 PR、CI
+  和维护者审批。
+  合同见
   [RAG](docs/design/RAG.md)。
 
 | 文档 | 权威职责 |
@@ -604,10 +655,11 @@ commit/tree、app image ID 和 Nginx image ID。Tag/Release 必须由维护者�
 | [ROADMAP](docs/ROADMAP.md) | 版本交付、技术引入时机和验收 |
 | [ARCHITECTURE](docs/ARCHITECTURE.md) | 架构、技术取舍与已批准演进合同 |
 | [CHAT](docs/design/CHAT.md) | Chat 行为、安全与验收（v0.1.0 已发布；v0.2.0 已发布，REL-01–12 PASS） |
-| [RAG](docs/design/RAG.md) | v0.3.0 Basic RAG 合同、验收与准入（F-14/F-15 DONE；F-16 进行中，F-17 未启动） |
+| [RAG](docs/design/RAG.md) | v0.3.0 Basic RAG 合同、验收与准入（F-14–F-16 DONE；F-17 CANDIDATE READY） |
 | [F-07 ADMISSION](docs/F-07-ADMISSION.md) | 框架选型决定、依赖和回归证据 |
 | [F-09 RELEASE](docs/F-09-RELEASE.md) | v0.1.0 发布身份、Live 验收和账单限制 |
 | [F-14 ADMISSION](docs/F-14-ADMISSION.md) | pgvector 镜像身份、V5→V6 迁移与备份恢复准入证据 |
 | [F-15 ADMISSION](docs/F-15-ADMISSION.md) | Ollama 固定 Embedding、V7 摄取检索与备份恢复准入证据 |
+| [F-17 EVIDENCE](docs/F-17-EVIDENCE.md) | F-17D 候选验收、固定 Eval、人工决定与 RAG-01–12 矩阵 |
 | [DEVELOPMENT](docs/DEVELOPMENT.md) | 协作、授权、Git、测试及交付规则 |
 | [AGENTS](AGENTS.md) | Codex 常驻规则及文档导航 |

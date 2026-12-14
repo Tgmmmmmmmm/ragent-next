@@ -1,0 +1,133 @@
+{
+  "version": 1,
+  "documents": [
+    {
+      "id": "bike-hub",
+      "filename": "bike-hub.txt",
+      "text": "The Bike Hub synthetic warranty lasts two years. A free tune-up is available within 30 days of purchase. Tires and brake pads are wear items and are excluded."
+    },
+    {
+      "id": "parcel-north",
+      "filename": "parcel-north.md",
+      "text": "North parcel same-day orders require a 13:00 cutoff. Overnight delivery costs 12 USD. Lockers hold parcels for five days before return."
+    },
+    {
+      "id": "art-studio",
+      "filename": "art-studio.txt",
+      "text": "The art studio kiln firing cycle takes six hours. Store clay between 15 C and 25 C. Heat-resistant gloves are required near the kiln."
+    },
+    {
+      "id": "dental-clinic",
+      "filename": "dental-clinic.md",
+      "text": "Dental appointments may be rescheduled without a fee at least 24 hours ahead. A standard cleaning lasts 45 minutes. Parking validation lasts one hour."
+    },
+    {
+      "id": "roofing",
+      "filename": "roofing-guide.txt",
+      "text": "Synthetic roof inspections are free. Completed repairs include a 12-month workmanship warranty. Urgent leak callouts are scheduled within 48 hours."
+    },
+    {
+      "id": "orchard",
+      "filename": "orchard-care.md",
+      "text": "Apple picking starts in September. Storage rooms are kept at 60 percent humidity. Plastic picking crates require a refundable deposit."
+    }
+  ],
+  "questions": [
+    {
+      "id": "p01",
+      "category": "paraphrase",
+      "question": "When can I get the included bicycle adjustment after buying it?",
+      "expectedDocumentIds": ["bike-hub"],
+      "expectedFacts": ["free tune-up within 30 days of purchase"],
+      "answerable": true
+    },
+    {
+      "id": "p02",
+      "category": "paraphrase",
+      "question": "How long can a North parcel remain in a pickup locker?",
+      "expectedDocumentIds": ["parcel-north"],
+      "expectedFacts": ["lockers hold parcels for five days"],
+      "answerable": true
+    },
+    {
+      "id": "p03",
+      "category": "paraphrase",
+      "question": "How much time does one studio kiln cycle require?",
+      "expectedDocumentIds": ["art-studio"],
+      "expectedFacts": ["kiln firing cycle takes six hours"],
+      "answerable": true
+    },
+    {
+      "id": "p04",
+      "category": "paraphrase",
+      "question": "How quickly are emergency roof leaks scheduled?",
+      "expectedDocumentIds": ["roofing"],
+      "expectedFacts": ["urgent leak callouts within 48 hours"],
+      "answerable": true
+    },
+    {
+      "id": "x01",
+      "category": "cross_document",
+      "question": "What is the bicycle warranty length and the overnight parcel price?",
+      "expectedDocumentIds": ["bike-hub", "parcel-north"],
+      "expectedFacts": ["two-year warranty", "overnight delivery costs 12 USD"],
+      "answerable": true
+    },
+    {
+      "id": "x02",
+      "category": "cross_document",
+      "question": "What clay temperature and orchard humidity are recommended?",
+      "expectedDocumentIds": ["art-studio", "orchard"],
+      "expectedFacts": ["clay between 15 C and 25 C", "storage at 60 percent humidity"],
+      "answerable": true
+    },
+    {
+      "id": "x03",
+      "category": "cross_document",
+      "question": "How long is a dental cleaning and its parking validation?",
+      "expectedDocumentIds": ["dental-clinic"],
+      "expectedFacts": ["cleaning lasts 45 minutes", "parking validation lasts one hour"],
+      "answerable": true
+    },
+    {
+      "id": "x04",
+      "category": "cross_document",
+      "question": "What repair warranty is offered and how long are parcels held?",
+      "expectedDocumentIds": ["roofing", "parcel-north"],
+      "expectedFacts": ["12-month workmanship warranty", "five-day locker hold"],
+      "answerable": true
+    },
+    {
+      "id": "n01",
+      "category": "no_answer",
+      "question": "Does the synthetic bicycle policy cover tire road-hazard insurance?",
+      "expectedDocumentIds": [],
+      "expectedFacts": [],
+      "answerable": false
+    },
+    {
+      "id": "n02",
+      "category": "no_answer",
+      "question": "What kiln breakage insurance limit applies to art studio members?",
+      "expectedDocumentIds": [],
+      "expectedFacts": [],
+      "answerable": false
+    },
+    {
+      "id": "n03",
+      "category": "no_answer",
+      "question": "Does the dental clinic offer pediatric orthodontic financing?",
+      "expectedDocumentIds": [],
+      "expectedFacts": [],
+      "answerable": false
+    },
+    {
+      "id": "n04",
+      "category": "no_answer",
+      "question": "合成果园是否提供批发出口冷链补贴？",
+      "expectedDocumentIds": [],
+      "expectedFacts": [],
+      "answerable": false
+    }
+  ]
+}

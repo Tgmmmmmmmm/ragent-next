@@ -52,8 +52,10 @@ v0.3.0 Basic RAG 第六轮最终设计审批稿 Rev.1 已获维护者整体批�
 （见 [F-14-ADMISSION](F-14-ADMISSION.md)）；Ollama 已随 F-15 合并到 main
 `4c96f62ca457fb776d5d95148808dc426ee8160b` 并完成实际准入
 （见 [F-15-ADMISSION](F-15-ADMISSION.md)）。F-16 已通过 PR #39 squash merge 到 main
-`041e8584f237e4e80b5b8995a27efa1d161b21f2`，源分支保留供回退；F-17 尚未启动。实际任务
-状态以 Issue/PR 为准。详细合同见 [RAG](design/RAG.md)。
+`041e8584f237e4e80b5b8995a27efa1d161b21f2`，源分支保留供回退；F-17 已通过 Issue #41
+从 main `0c241b439281da7baebd38a2d05d4477733e2fd7` 启动，当前
+`CANDIDATE READY / NOT_RELEASED`。实际任务状态以 Issue/PR 为准。详细合同见
+[RAG](design/RAG.md)。
 
 | ID | 状态 / 前置 | 任务与退出条件 |
 |---|---|---|
@@ -72,8 +74,8 @@ v0.3.0 Basic RAG 第六轮最终设计审批稿 Rev.1 已获维护者整体批�
 | F-13 | DONE / v0.2.0 RELEASED | 正式验收与发布：完整 REL、适用历史回归、独立审查、专项 Live、精确 Main 与实际制品。REL-01–11 非 Live PASS；REL-12 Live 场景 PASS；PR #33 已合并到 main `dd85adbd0adddb3f307f1bf4dc9dc3a60611f4f3`，发布后 CI `48923769004` 5/5 PASS；v0.2.0 Tag/Release 已发布，未部署。 |
 | F-14 | DONE | Knowledge Foundation：pgvector 准入、Knowledge 数据模型、知识库、文件上传/原文查看及权限隔离；PR #35 已合并到 main `546a2b983936c0dcc1bb73f4a168412a5a605c21`，源分支保留供回退。 |
 | F-15 | DONE | Ingestion & Retrieval：PR #37 已合并到 main `4c96f62ca457fb776d5d95148808dc426ee8160b`；Ollama 准入、分块、Embedding、原子激活、更新删除、授权检索与恢复完成，源分支 `f-15/ingestion-retrieval` 保留。 |
-| F-16 | DONE | Grounded RAG Chat：Issue #38 已关闭；PR #39 已合并到 main `041e8584f237e4e80b5b8995a27efa1d161b21f2`。RAG 会话、固定 Workflow、引用拒答、执行生命周期、产品授权、账户切换隔离、前端体验和独立增量审查完成；源分支 `f-16/grounded-rag-chat` 保留供回退。 |
-| F-17 | NOT_STARTED | Basic RAG Release：完整 RAG-01–12、固定 Eval、适用历史回归、实际备份恢复、专项 Live、独立审查、精确候选及正式制品。 |
+| F-16 | DONE | Grounded RAG Chat：Issue #38 已关闭；PR #39 已合并到 main `041e8584f237e4e80b5b8995a27efa1d161b21f2`。RAG 会话、固定 Workflow、引用格式与拒答、执行生命周期、产品授权、账户切换隔离、前端体验和独立增量审查完成；语义回答正确率留给 F-17/RAG-11；源分支 `f-16/grounded-rag-chat` 保留供回退。 |
+| F-17 | CANDIDATE READY / NOT_RELEASED | Basic RAG Release：Issue #41；F-17D 候选 RAG-01–12 已闭合。RAG-09 clean-SHA 退出恢复、RAG-12 备份/浏览器 `9/9`、RAG-10 egress 均有精确证据；RAG-11 保留原始 Run2 `FAIL` 与 V1/V2，并由独立维护者决定批准人工候选关闭。尚待聚焦 PR、完整 CI、合并与发布审批。 |
 
 F-14–F-17 与 RAG-01–12 的状态随 Issue/PR 与验收证据更新；上表为最近一次文档同步时的
 实际状态，不构成实施或操作授权。
@@ -147,9 +149,10 @@ F-01 是短准备工作，不是 Bootstrap 版本。初始仓库尚未存在时�
   （固定解析→分块→Embedding→原子激活，全局一个摄取槽，重启不自动重发，纳入实例
   生命周期）；D5 Embedding 与向量检索（Ollama CPU-only 候选、原生 `/api/embed`、
   pgvector 精确 cosine Top-K、模型身份绑定、固定 internal 服务）；D6 固定 RAG Workflow
-  （显式 CHAT/RAG 用途与 FAKE/STUB/LIVE 正交，T1→本地 Embedding→授权检索→Evidence
-  Gate→T2→T3→T4，Gate 不通过直接拒答）；D7 引用与拒答（服务端有限证据编号、模型只
-  能引用给定编号、非法引用不得成为正式成功回答、无证据拒答是合法成功）；D8 更新删除
+  （显式 CHAT/RAG 用途与 FAKE/STUB/LIVE 正交，T1→本地 Embedding→授权检索→保留全部
+  Top-K 合法证据→T2→T3→T4；无词汇、固定相似度或二次相关性 Gate，空证据直接拒答）；
+  D7 引用与拒答（服务端有限证据编号、模型只能引用给定编号、非法引用不得成为正式成功
+  回答、无证据拒答是合法成功，有候选但不足由模型拒答或说明）；D8 更新删除
   撤权与历史（历史引用保留旧版本、删除不开放旧原文、撤权竞争语义、迟到摄取不得复活）；
   D9 Live 授权与费用（复用 T1–T4/UNKNOWN/冻结/不可逆撤销，单一 ACTIVE Grant 增加明确
   RAG 用途，继续共用 `product-global`）；D10 资源边界（资源必须有界；F-14 已实施限制

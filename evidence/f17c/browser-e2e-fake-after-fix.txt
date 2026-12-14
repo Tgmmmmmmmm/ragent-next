@@ -1,0 +1,26 @@
+F-17C Composer regression evidence
+productionAppSourceSha=1dcb177c488977fa447470f766e1250a9b26f946
+productionAppImageManifestList=sha256:ad2ec3371589ddc305c4390ec5d2a3e151020338ae34d9e656db5a7407c53fdc
+e2eTestFileSha256=e3cb4379851f27bd09c2741902e8d436b719449dcb1fd8b99027deddd3229bba
+e2eImageManifestList=sha256:49b3bcf2506c61778d661da07d16edcdd18e0bc5e9ffadf6788a414040a3b97c
+isolatedDatabase=f17c_final_1797218723461
+timeout=60000ms
+retries=0
+
+✓ streams a synthetic answer through the real Fake Chat app (9.9s)
+✓ keeps Composer anchored and the message viewport independently scrollable (4.4s)
+✓ rejects a state-changing request without a nonce (835ms)
+✓ stops visible output, returns to capacity, and continues from prior successes (8.1s)
+✓ rejects a request body above the ingress limit (13.0s)
+✓ renders safe markdown, copies code, and renames a conversation (18.2s)
+✓ isolated Playwright runner and browser cannot reach the control canary (5.2s)
+✓ manages a private knowledge base and plain-text source through Nginx (34.5s)
+✓ grounds a RAG answer with a persisted source citation (38.1s)
+
+9 passed (2.3m)
+
+The Composer test keeps a 4,000-code-point synthetic stream active, sets the
+viewport to the top with a real DOM scroll event, waits for a new chunk, and
+then verifies both that follow is disabled and that Stop remains available.
+It uses no retry and no fixed sleep. The failed 8/9 run remains preserved in
+browser-e2e-fake-60s-full.txt.

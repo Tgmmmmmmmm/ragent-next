@@ -1,0 +1,10 @@
+{
+  "candidateSha": "66bb82f70a8e5a6dd7e13a105ec5b27450c046ac",
+  "baseSha": "46c4a0d4bac457d1fb5a5a630f0905a90ec45a29",
+  "testImageSourceSha": "64f6bc12bc14501b55baeb4788bb7294bdf5f8e0",
+  "unitCommand": "docker run --rm ragent-f17-eval-backend-test:latest ./mvnw --offline --batch-mode --no-transfer-progress -Dtest=KnowledgeRagRetrieverTests,RagRetrievalMetricsTests,WebClientChatModelClientTests,RagCitationPolicyTests test",
+  "integrationCommand": "docker compose -p ragent-f17-eval -f compose.yaml -f compose.stub.yaml -f compose.live.yaml -f compose.f17-eval.yaml -f compose.f17-live-eval.yaml --profile verify --profile egress-verify run --rm --no-deps -v evidence/f17-formal-candidate:/workspace/backend/target/formal-evidence -e RAGENT_TEST_DB_URL=jdbc:postgresql://postgres:5432/ragent_formal_test -e RAGENT_OLLAMA_EVAL_URL=http://ollama:11434 -e RAGENT_RAG_STUB_URL=http://stub-chat:8081 -e RAGENT_LOCAL_RAG_EVAL_REPORT_DIR=/workspace/backend/target/formal-evidence backend-test ./mvnw --offline --batch-mode --no-transfer-progress -Dtest=GroundedRagIntegrationTests,KnowledgeSearchDisableRaceTests,LocalRagEvaluationTests,ProductGrantPersistenceTests test",
+  "retrieval": "REAL_LOCAL_OLLAMA_PGVECTOR",
+  "generation": "STUB",
+  "cloudCalls": 0
+}

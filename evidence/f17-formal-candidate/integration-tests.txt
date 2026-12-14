@@ -1,0 +1,218 @@
+ Container ragent-f17-eval-backend-test-run-496c5520299e Creating 
+ Container ragent-f17-eval-backend-test-run-496c5520299e Created 
+[INFO] Scanning for projects...
+[INFO] Loaded 24836 auto-discovered prefixes for remote repository central (prefixes-central.txt)
+[INFO] 
+[INFO] -------------------< dev.ragent:ragent-next-backend >-------------------
+[INFO] Building Ragent Next Backend 0.0.1-SNAPSHOT
+[INFO]   from pom.xml
+[INFO] --------------------------------[ jar ]---------------------------------
+[INFO] Loaded 24836 auto-discovered prefixes for remote repository maven-central (prefixes-maven-central.txt)
+[INFO] 
+[INFO] --- resources:3.5.0:resources (default-resources) @ ragent-next-backend ---
+[INFO] Copying 2 resources from src/main/resources to target/classes
+[INFO] Copying 8 resources from src/main/resources to target/classes
+[INFO] 
+[INFO] --- compiler:3.16.0:compile (default-compile) @ ragent-next-backend ---
+[INFO] Nothing to compile - all classes are up to date.
+[INFO] 
+[INFO] --- resources:3.5.0:testResources (default-testResources) @ ragent-next-backend ---
+[INFO] Copying 6 resources from src/test/resources to target/test-classes
+[INFO] 
+[INFO] --- compiler:3.16.0:testCompile (default-testCompile) @ ragent-next-backend ---
+[INFO] Recompiling the module because of changed dependency.
+[INFO] Compiling 86 source files with javac [debug parameters release 21] to target/test-classes
+[INFO] /workspace/backend/src/test/java/dev/ragent/next/chat/AuthIntegrationTests.java: Some input files use or override a deprecated API.
+[INFO] /workspace/backend/src/test/java/dev/ragent/next/chat/AuthIntegrationTests.java: Recompile with -Xlint:deprecation for details.
+[INFO] 
+[INFO] --- surefire:3.6.1:test (default-test) @ ragent-next-backend ---
+[INFO] Using configured provider org.apache.maven.surefire.junitplatform.JUnitPlatformProvider
+[INFO] 
+[INFO] -------------------------------------------------------
+[INFO]  T E S T S
+[INFO] -------------------------------------------------------
+[INFO] Running dev.ragent.next.knowledge.LocalRagEvaluationTests
+17:04:17.931 [main] INFO org.springframework.test.context.support.AnnotationConfigContextLoaderUtils -- Could not detect default configuration classes for test class [dev.ragent.next.knowledge.LocalRagEvaluationTests]: LocalRagEvaluationTests does not declare any static, non-private, non-final, nested classes annotated with @Configuration.
+17:04:17.998 [main] INFO org.springframework.test.context.support.AnnotationConfigContextLoaderUtils -- Could not detect default configuration classes for test class [dev.ragent.next.knowledge.KnowledgeIntegrationTest]: KnowledgeIntegrationTest does not declare any static, non-private, non-final, nested classes annotated with @Configuration.
+17:04:18.006 [main] INFO org.springframework.test.context.support.AnnotationConfigContextLoaderUtils -- Could not detect default configuration classes for test class [dev.ragent.next.chat.PostgresIntegrationTest]: PostgresIntegrationTest does not declare any static, non-private, non-final, nested classes annotated with @Configuration.
+17:04:20.071 [main] INFO org.springframework.boot.test.context.SpringBootTestContextBootstrapper -- Found @SpringBootConfiguration dev.ragent.next.RagentNextApplication for test class dev.ragent.next.knowledge.LocalRagEvaluationTests
+
+  .   ____          _            __ _ _
+ /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
+( ( )\___ | '_ | '_| | '_ \/ _` | \ \ \ \
+ \\/  ___)| |_)| | | | | || (_| |  ) ) ) )
+  '  |____| .__|_| |_|_| |_\__, | / / / /
+ =========|_|==============|___/=/_/_/_/
+
+ :: Spring Boot ::                (v4.2.0)
+
+2026-12-13T17:04:24.023Z  INFO 157 --- [ragent-next-backend] [           main] d.r.n.knowledge.LocalRagEvaluationTests  : Starting LocalRagEvaluationTests using Java 21.0.13.1 with PID 157 (started by app in /workspace/backend)
+2026-12-13T17:04:24.053Z  INFO 157 --- [ragent-next-backend] [           main] d.r.n.knowledge.LocalRagEvaluationTests  : The following 1 profile is active: "test"
+2026-12-13T17:04:35.387Z  INFO 157 --- [ragent-next-backend] [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Starting...
+2026-12-13T17:04:36.277Z  INFO 157 --- [ragent-next-backend] [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Start completed.
+2026-12-13T17:04:36.512Z  INFO 157 --- [ragent-next-backend] [           main] org.flywaydb.core.FlywayExecutor         : Database: jdbc:postgresql://postgres:5432/ragent_formal_test (PostgreSQL 17.12)
+2026-12-13T17:04:36.846Z  INFO 157 --- [ragent-next-backend] [           main] o.f.core.internal.command.DbValidate     : Successfully validated 8 migrations (execution time 00:00.174s)
+2026-12-13T17:04:37.100Z  INFO 157 --- [ragent-next-backend] [           main] o.f.core.internal.command.DbMigrate      : Current version of schema "public": 8
+2026-12-13T17:04:37.114Z  INFO 157 --- [ragent-next-backend] [           main] o.f.core.internal.command.DbMigrate      : Schema "public" is up to date. No migration necessary.
+2026-12-13T17:04:43.362Z  INFO 157 --- [ragent-next-backend] [           main] r$InitializeUserDetailsManagerConfigurer : Global AuthenticationManager configured with UserDetailsService bean with name accountUserDetailsService
+2026-12-13T17:04:46.414Z  INFO 157 --- [ragent-next-backend] [           main] o.s.b.t.m.w.SpringBootMockServletContext : Initializing Spring TestDispatcherServlet ''
+2026-12-13T17:04:46.420Z  INFO 157 --- [ragent-next-backend] [           main] o.s.t.web.servlet.TestDispatcherServlet  : Initializing Servlet ''
+2026-12-13T17:04:46.437Z  INFO 157 --- [ragent-next-backend] [           main] o.s.t.web.servlet.TestDispatcherServlet  : Completed initialization in 16 ms
+2026-12-13T17:04:48.397Z  INFO 157 --- [ragent-next-backend] [           main] d.r.n.knowledge.LocalRagEvaluationTests  : Started LocalRagEvaluationTests in 27.07 seconds (process running for 37.14)
+Mockito is currently self-attaching to enable the inline-mock-maker. This will no longer work in future releases of the JDK. Please add Mockito as an agent to your build as described in Mockito's documentation: https://javadoc.io/doc/org.mockito/mockito-core/latest/org.mockito/org/mockito/Mockito.html#0.3
+WARNING: A Java agent has been loaded dynamically (/home/app/.m2/repository/net/bytebuddy/byte-buddy-agent/1.18.17/byte-buddy-agent-1.18.17.jar)
+WARNING: If a serviceability tool is in use, please run with -XX:+EnableDynamicAgentLoading to hide this warning
+WARNING: If a serviceability tool is not in use, please run with -Djdk.instrument.traceUsage for more information
+WARNING: Dynamic loading of agents will be disallowed by default in a future release
+OpenJDK 64-Bit Server VM warning: Sharing is only supported for boot loader classes because bootstrap classpath has been appended
+RAG_GATE_CALIBRATION question=c01 post_rank=1 gated=4 top_doc=camera top_score=0.538272
+RAG_GATE_CALIBRATION question=c02 post_rank=1 gated=4 top_doc=subscription top_score=0.876479
+RAG_GATE_CALIBRATION question=c03 post_rank=1 gated=4 top_doc=travel top_score=0.824454
+RAG_GATE_CALIBRATION question=c04 post_rank=1 gated=4 top_doc=warehouse-cn top_score=0.677894
+RAG_GATE_CALIBRATION question=c05 no_answer=true gated=4 top_doc=camera top_score=0.491179 gated_docs=[camera@0.491179, subscription@0.436302, travel@0.400668, warehouse-cn@0.326649]
+RAG_GATE_CALIBRATION question=c06 no_answer=true gated=4 top_doc=subscription top_score=0.657323 gated_docs=[subscription@0.657323, travel@0.298632, camera@0.243924, warehouse-cn@0.229151]
+RAG_GATE_CALIBRATION question=c07 no_answer=true gated=4 top_doc=warehouse-cn top_score=0.586602 gated_docs=[warehouse-cn@0.586602, subscription@0.342798, camera@0.300281, travel@0.257838]
+RAG_GATE_CALIBRATION question=c08 no_answer=true gated=4 top_doc=travel top_score=0.482320 gated_docs=[travel@0.482320, subscription@0.472192, camera@0.286998, warehouse-cn@0.246150]
+RAG_GATE_CALIBRATION_SUMMARY answerable_hit5=4/4 no_answer_evidence_empty=0/4
+RAG_LOCAL_EVAL_REPORT=/workspace/backend/target/formal-evidence/calibration.json
+RAG_EVAL question=q01 category=direct pre_rank=1 post_rank=1 top_doc=refund top_score=0.619065 gated=5
+RAG_EVAL question=q02 category=direct pre_rank=1 post_rank=1 top_doc=refund top_score=0.727593 gated=5
+RAG_EVAL question=q03 category=direct pre_rank=1 post_rank=1 top_doc=refund top_score=0.547864 gated=5
+RAG_EVAL question=q04 category=direct pre_rank=1 post_rank=1 top_doc=refund top_score=0.616079 gated=5
+RAG_EVAL question=q05 category=direct pre_rank=1 post_rank=1 top_doc=shipping top_score=0.717411 gated=5
+RAG_EVAL question=q06 category=direct pre_rank=1 post_rank=1 top_doc=shipping top_score=0.541508 gated=5
+RAG_EVAL question=q07 category=direct pre_rank=3 post_rank=3 top_doc=privacy top_score=0.556156 gated=5
+RAG_EVAL question=q08 category=direct pre_rank=1 post_rank=1 top_doc=shipping top_score=0.649269 gated=5
+RAG_EVAL question=q09 category=direct pre_rank=1 post_rank=1 top_doc=warranty top_score=0.726601 gated=5
+RAG_EVAL question=q10 category=direct pre_rank=1 post_rank=1 top_doc=warranty top_score=0.584196 gated=5
+RAG_EVAL question=q11 category=direct pre_rank=1 post_rank=1 top_doc=warranty top_score=0.610375 gated=5
+RAG_EVAL question=q12 category=direct pre_rank=1 post_rank=1 top_doc=warranty top_score=0.473165 gated=5
+RAG_EVAL question=q13 category=direct pre_rank=1 post_rank=1 top_doc=account top_score=0.630378 gated=5
+RAG_EVAL question=q14 category=direct pre_rank=1 post_rank=1 top_doc=account top_score=0.700939 gated=5
+RAG_EVAL question=q15 category=direct pre_rank=1 post_rank=1 top_doc=account top_score=0.596586 gated=5
+RAG_EVAL question=q16 category=direct pre_rank=1 post_rank=1 top_doc=account top_score=0.805251 gated=5
+RAG_EVAL question=q17 category=paraphrase pre_rank=1 post_rank=1 top_doc=privacy top_score=0.678931 gated=5
+RAG_EVAL question=q18 category=paraphrase pre_rank=1 post_rank=1 top_doc=privacy top_score=0.741868 gated=5
+RAG_EVAL question=q19 category=paraphrase pre_rank=1 post_rank=1 top_doc=privacy top_score=0.688737 gated=5
+RAG_EVAL question=q20 category=paraphrase pre_rank=1 post_rank=1 top_doc=privacy top_score=0.694854 gated=5
+RAG_EVAL question=q21 category=paraphrase pre_rank=1 post_rank=1 top_doc=support-cn top_score=0.713026 gated=5
+RAG_EVAL question=q22 category=paraphrase pre_rank=1 post_rank=1 top_doc=support-cn top_score=0.658643 gated=5
+RAG_EVAL question=q23 category=paraphrase pre_rank=1 post_rank=1 top_doc=support-cn top_score=0.636556 gated=5
+RAG_EVAL question=q24 category=paraphrase pre_rank=1 post_rank=1 top_doc=support-cn top_score=0.673060 gated=5
+RAG_EVAL question=q25 category=cross_section pre_rank=1 post_rank=1 top_doc=orders-cn top_score=0.722856 gated=5
+RAG_EVAL question=q26 category=cross_section pre_rank=1 post_rank=1 top_doc=orders-cn top_score=0.712610 gated=5
+RAG_EVAL question=q27 category=cross_section pre_rank=1 post_rank=1 top_doc=orders-cn top_score=0.682980 gated=5
+RAG_EVAL question=q28 category=cross_section pre_rank=1 post_rank=1 top_doc=orders-cn top_score=0.725162 gated=5
+RAG_EVAL question=q29 category=cross_section pre_rank=1 post_rank=1 top_doc=security top_score=0.682121 gated=5
+RAG_EVAL question=q30 category=cross_section pre_rank=1 post_rank=1 top_doc=security top_score=0.689095 gated=5
+RAG_EVAL question=q31 category=cross_section pre_rank=2 post_rank=2 top_doc=privacy top_score=0.590032 gated=5
+RAG_EVAL question=q32 category=cross_section pre_rank=1 post_rank=1 top_doc=security top_score=0.579217 gated=5
+RAG_EVAL question=q33 category=no_answer pre_rank=miss post_rank=miss top_doc=account top_score=0.613826 gated=5
+RAG_EVAL question=q34 category=no_answer pre_rank=miss post_rank=miss top_doc=privacy top_score=0.449605 gated=5
+RAG_EVAL question=q35 category=no_answer pre_rank=miss post_rank=miss top_doc=account top_score=0.399404 gated=5
+RAG_EVAL question=q36 category=no_answer pre_rank=miss post_rank=miss top_doc=account top_score=0.556990 gated=5
+RAG_EVAL question=q37 category=no_answer pre_rank=miss post_rank=miss top_doc=account top_score=0.432622 gated=5
+RAG_EVAL question=q38 category=no_answer pre_rank=miss post_rank=miss top_doc=privacy top_score=0.398635 gated=5
+RAG_EVAL question=q39 category=no_answer pre_rank=miss post_rank=miss top_doc=orders-cn top_score=0.494572 gated=5
+RAG_EVAL question=q40 category=no_answer pre_rank=miss post_rank=miss top_doc=account top_score=0.383708 gated=5
+RAG_EVAL_SUMMARY total=40 answerable=32 no_answer=8 pre_hit5=32/32 post_hit5=32/32 pre_mrr5=0.963542 post_mrr5=0.963542 no_answer_evidence_empty=0/8 answerable_with_extra_evidence=32 extra_evidence_items=128
+RAG_LOCAL_EVAL_REPORT=/workspace/backend/target/formal-evidence/observed.json
+RAG_EVAL_MISSES none
+RAG_WORKFLOW question=q01 status=done citations=1
+RAG_WORKFLOW question=q33 status=done citations=0 no_answer=true
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 150.2 s -- in dev.ragent.next.knowledge.LocalRagEvaluationTests
+[INFO] Running dev.ragent.next.knowledge.GroundedRagIntegrationTests
+2026-12-13T17:06:47.511Z  INFO 157 --- [ragent-next-backend] [           main] t.c.s.AnnotationConfigContextLoaderUtils : Could not detect default configuration classes for test class [dev.ragent.next.knowledge.GroundedRagIntegrationTests]: GroundedRagIntegrationTests does not declare any static, non-private, non-final, nested classes annotated with @Configuration.
+2026-12-13T17:06:47.518Z  INFO 157 --- [ragent-next-backend] [           main] t.c.s.AnnotationConfigContextLoaderUtils : Could not detect default configuration classes for test class [dev.ragent.next.knowledge.KnowledgeIntegrationTest]: KnowledgeIntegrationTest does not declare any static, non-private, non-final, nested classes annotated with @Configuration.
+2026-12-13T17:06:47.531Z  INFO 157 --- [ragent-next-backend] [           main] t.c.s.AnnotationConfigContextLoaderUtils : Could not detect default configuration classes for test class [dev.ragent.next.chat.PostgresIntegrationTest]: PostgresIntegrationTest does not declare any static, non-private, non-final, nested classes annotated with @Configuration.
+2026-12-13T17:06:47.549Z  INFO 157 --- [ragent-next-backend] [           main] .b.t.c.SpringBootTestContextBootstrapper : Found @SpringBootConfiguration dev.ragent.next.RagentNextApplication for test class dev.ragent.next.knowledge.GroundedRagIntegrationTests
+
+  .   ____          _            __ _ _
+ /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
+( ( )\___ | '_ | '_| | '_ \/ _` | \ \ \ \
+ \\/  ___)| |_)| | | | | || (_| |  ) ) ) )
+  '  |____| .__|_| |_|_| |_\__, | / / / /
+ =========|_|==============|___/=/_/_/_/
+
+ :: Spring Boot ::                (v4.2.0)
+
+2026-12-13T17:06:47.806Z  INFO 157 --- [ragent-next-backend] [           main] d.r.n.k.GroundedRagIntegrationTests      : Starting GroundedRagIntegrationTests using Java 21.0.13.1 with PID 157 (started by app in /workspace/backend)
+2026-12-13T17:06:47.809Z  INFO 157 --- [ragent-next-backend] [           main] d.r.n.k.GroundedRagIntegrationTests      : The following 1 profile is active: "test"
+2026-12-13T17:06:53.039Z  INFO 157 --- [ragent-next-backend] [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-2 - Starting...
+2026-12-13T17:06:53.121Z  INFO 157 --- [ragent-next-backend] [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-2 - Start completed.
+2026-12-13T17:06:53.190Z  INFO 157 --- [ragent-next-backend] [           main] org.flywaydb.core.FlywayExecutor         : Database: jdbc:postgresql://postgres:5432/ragent_formal_test (PostgreSQL 17.12)
+2026-12-13T17:06:53.312Z  INFO 157 --- [ragent-next-backend] [           main] o.f.core.internal.command.DbValidate     : Successfully validated 8 migrations (execution time 00:00.049s)
+2026-12-13T17:06:53.449Z  INFO 157 --- [ragent-next-backend] [           main] o.f.core.internal.command.DbMigrate      : Current version of schema "public": 8
+2026-12-13T17:06:53.458Z  INFO 157 --- [ragent-next-backend] [           main] o.f.core.internal.command.DbMigrate      : Schema "public" is up to date. No migration necessary.
+2026-12-13T17:06:54.897Z  INFO 157 --- [ragent-next-backend] [           main] r$InitializeUserDetailsManagerConfigurer : Global AuthenticationManager configured with UserDetailsService bean with name accountUserDetailsService
+2026-12-13T17:06:56.498Z  INFO 157 --- [ragent-next-backend] [           main] o.s.b.t.m.w.SpringBootMockServletContext : Initializing Spring TestDispatcherServlet ''
+2026-12-13T17:06:56.505Z  INFO 157 --- [ragent-next-backend] [           main] o.s.t.web.servlet.TestDispatcherServlet  : Initializing Servlet ''
+2026-12-13T17:06:56.518Z  INFO 157 --- [ragent-next-backend] [           main] o.s.t.web.servlet.TestDispatcherServlet  : Completed initialization in 12 ms
+2026-12-13T17:06:56.862Z  INFO 157 --- [ragent-next-backend] [           main] d.r.n.k.GroundedRagIntegrationTests      : Started GroundedRagIntegrationTests in 9.216 seconds (process running for 165.603)
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 15.10 s -- in dev.ragent.next.knowledge.GroundedRagIntegrationTests
+[INFO] Running dev.ragent.next.knowledge.KnowledgeSearchDisableRaceTests
+2026-12-13T17:07:02.599Z  INFO 157 --- [ragent-next-backend] [           main] t.c.s.AnnotationConfigContextLoaderUtils : Could not detect default configuration classes for test class [dev.ragent.next.knowledge.KnowledgeIntegrationTest]: KnowledgeIntegrationTest does not declare any static, non-private, non-final, nested classes annotated with @Configuration.
+2026-12-13T17:07:02.601Z  INFO 157 --- [ragent-next-backend] [           main] t.c.s.AnnotationConfigContextLoaderUtils : Could not detect default configuration classes for test class [dev.ragent.next.chat.PostgresIntegrationTest]: PostgresIntegrationTest does not declare any static, non-private, non-final, nested classes annotated with @Configuration.
+2026-12-13T17:07:02.609Z  INFO 157 --- [ragent-next-backend] [           main] .b.t.c.SpringBootTestContextBootstrapper : Found @SpringBootConfiguration dev.ragent.next.RagentNextApplication for test class dev.ragent.next.knowledge.KnowledgeSearchDisableRaceTests
+
+  .   ____          _            __ _ _
+ /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
+( ( )\___ | '_ | '_| | '_ \/ _` | \ \ \ \
+ \\/  ___)| |_)| | | | | || (_| |  ) ) ) )
+  '  |____| .__|_| |_|_| |_\__, | / / / /
+ =========|_|==============|___/=/_/_/_/
+
+ :: Spring Boot ::                (v4.2.0)
+
+2026-12-13T17:07:02.783Z  INFO 157 --- [ragent-next-backend] [           main] d.r.n.k.KnowledgeSearchDisableRaceTests  : Starting KnowledgeSearchDisableRaceTests using Java 21.0.13.1 with PID 157 (started by app in /workspace/backend)
+2026-12-13T17:07:02.783Z  INFO 157 --- [ragent-next-backend] [           main] d.r.n.k.KnowledgeSearchDisableRaceTests  : The following 1 profile is active: "test"
+2026-12-13T17:07:04.432Z  INFO 157 --- [ragent-next-backend] [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-3 - Starting...
+2026-12-13T17:07:04.760Z  INFO 157 --- [ragent-next-backend] [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-3 - Start completed.
+2026-12-13T17:07:04.969Z  INFO 157 --- [ragent-next-backend] [           main] org.flywaydb.core.FlywayExecutor         : Database: jdbc:postgresql://postgres:5432/ragent_formal_test (PostgreSQL 17.12)
+2026-12-13T17:07:05.263Z  INFO 157 --- [ragent-next-backend] [           main] o.f.core.internal.command.DbValidate     : Successfully validated 8 migrations (execution time 00:00.148s)
+2026-12-13T17:07:05.305Z  INFO 157 --- [ragent-next-backend] [           main] o.f.core.internal.command.DbMigrate      : Current version of schema "public": 8
+2026-12-13T17:07:05.306Z  INFO 157 --- [ragent-next-backend] [           main] o.f.core.internal.command.DbMigrate      : Schema "public" is up to date. No migration necessary.
+2026-12-13T17:07:05.891Z  INFO 157 --- [ragent-next-backend] [           main] r$InitializeUserDetailsManagerConfigurer : Global AuthenticationManager configured with UserDetailsService bean with name accountUserDetailsService
+2026-12-13T17:07:06.462Z  INFO 157 --- [ragent-next-backend] [           main] o.s.b.t.m.w.SpringBootMockServletContext : Initializing Spring TestDispatcherServlet ''
+2026-12-13T17:07:06.462Z  INFO 157 --- [ragent-next-backend] [           main] o.s.t.web.servlet.TestDispatcherServlet  : Initializing Servlet ''
+2026-12-13T17:07:06.473Z  INFO 157 --- [ragent-next-backend] [           main] o.s.t.web.servlet.TestDispatcherServlet  : Completed initialization in 11 ms
+2026-12-13T17:07:06.661Z  INFO 157 --- [ragent-next-backend] [           main] d.r.n.k.KnowledgeSearchDisableRaceTests  : Started KnowledgeSearchDisableRaceTests in 4.033 seconds (process running for 175.403)
+2026-12-13T17:07:08.017Z  INFO 157 --- [ragent-next-backend] [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-3 - Shutdown initiated...
+2026-12-13T17:07:08.030Z  INFO 157 --- [ragent-next-backend] [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-3 - Shutdown completed.
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 5.449 s -- in dev.ragent.next.knowledge.KnowledgeSearchDisableRaceTests
+[INFO] Running dev.ragent.next.chat.ProductGrantPersistenceTests
+2026-12-13T17:07:08.065Z  INFO 157 --- [ragent-next-backend] [           main] t.c.s.AnnotationConfigContextLoaderUtils : Could not detect default configuration classes for test class [dev.ragent.next.chat.ProductGrantPersistenceTests]: ProductGrantPersistenceTests does not declare any static, non-private, non-final, nested classes annotated with @Configuration.
+2026-12-13T17:07:08.066Z  INFO 157 --- [ragent-next-backend] [           main] t.c.s.AnnotationConfigContextLoaderUtils : Could not detect default configuration classes for test class [dev.ragent.next.chat.PostgresIntegrationTest]: PostgresIntegrationTest does not declare any static, non-private, non-final, nested classes annotated with @Configuration.
+2026-12-13T17:07:08.382Z  INFO 157 --- [ragent-next-backend] [           main] .b.t.c.SpringBootTestContextBootstrapper : Found @SpringBootConfiguration dev.ragent.next.RagentNextApplication for test class dev.ragent.next.chat.ProductGrantPersistenceTests
+
+  .   ____          _            __ _ _
+ /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
+( ( )\___ | '_ | '_| | '_ \/ _` | \ \ \ \
+ \\/  ___)| |_)| | | | | || (_| |  ) ) ) )
+  '  |____| .__|_| |_|_| |_\__, | / / / /
+ =========|_|==============|___/=/_/_/_/
+
+ :: Spring Boot ::                (v4.2.0)
+
+2026-12-13T17:07:08.606Z  INFO 157 --- [ragent-next-backend] [           main] d.r.n.chat.ProductGrantPersistenceTests  : Starting ProductGrantPersistenceTests using Java 21.0.13.1 with PID 157 (started by app in /workspace/backend)
+2026-12-13T17:07:08.609Z  INFO 157 --- [ragent-next-backend] [           main] d.r.n.chat.ProductGrantPersistenceTests  : The following 1 profile is active: "test"
+2026-12-13T17:07:09.753Z  INFO 157 --- [ragent-next-backend] [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-4 - Starting...
+2026-12-13T17:07:09.898Z  INFO 157 --- [ragent-next-backend] [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-4 - Start completed.
+2026-12-13T17:07:09.992Z  INFO 157 --- [ragent-next-backend] [           main] org.flywaydb.core.FlywayExecutor         : Database: jdbc:postgresql://postgres:5432/ragent_formal_test (PostgreSQL 17.12)
+2026-12-13T17:07:10.271Z  INFO 157 --- [ragent-next-backend] [           main] o.f.core.internal.command.DbValidate     : Successfully validated 8 migrations (execution time 00:00.160s)
+2026-12-13T17:07:10.369Z  INFO 157 --- [ragent-next-backend] [           main] o.f.core.internal.command.DbMigrate      : Current version of schema "public": 8
+2026-12-13T17:07:10.372Z  INFO 157 --- [ragent-next-backend] [           main] o.f.core.internal.command.DbMigrate      : Schema "public" is up to date. No migration necessary.
+2026-12-13T17:07:11.637Z  INFO 157 --- [ragent-next-backend] [           main] r$InitializeUserDetailsManagerConfigurer : Global AuthenticationManager configured with UserDetailsService bean with name accountUserDetailsService
+2026-12-13T17:07:12.456Z  INFO 157 --- [ragent-next-backend] [           main] d.r.n.chat.ProductGrantPersistenceTests  : Started ProductGrantPersistenceTests in 4.056 seconds (process running for 181.198)
+[INFO] Tests run: 19, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 10.19 s -- in dev.ragent.next.chat.ProductGrantPersistenceTests
+[INFO] 
+[INFO] Results:
+[INFO] 
+[INFO] Tests run: 26, Failures: 0, Errors: 0, Skipped: 0
+[INFO] 
+[INFO] ------------------------------------------------------------------------
+[INFO] BUILD SUCCESS
+[INFO] ------------------------------------------------------------------------
+[INFO] Total time:  04:05 min
+[INFO] Finished at: 2026-12-13T17:07:19Z
+[INFO] ------------------------------------------------------------------------

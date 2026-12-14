@@ -1,0 +1,128 @@
+{
+  "version": 1,
+  "documents": [
+    {
+      "id": "trailcam",
+      "filename": "trailcam-gear.txt",
+      "text": "TrailCam devices include an 18-month limited warranty. Batteries and lost mounts are excluded. Firmware should be updated every 90 days."
+    },
+    {
+      "id": "parcel-express",
+      "filename": "parcel-express.md",
+      "text": "Synthetic returns are accepted within 21 days. Express delivery ordered before 11:00 arrives the next business day. Weekend locker pickup costs 8 USD."
+    },
+    {
+      "id": "studio",
+      "filename": "studio-booking.txt",
+      "text": "Studio A may be rescheduled once at least 48 hours before the booking. The deposit is refunded within seven days after cancellation."
+    },
+    {
+      "id": "clinic",
+      "filename": "clinic-guide.md",
+      "text": "Cancel a clinic appointment at least 24 hours ahead to avoid a fee. Same-day cancellation costs 50 percent. Parking validation lasts two hours."
+    },
+    {
+      "id": "tomato",
+      "filename": "tomato-care.txt",
+      "text": "Water tomato seedlings with 500 ml at 07:00. Fertilize every 14 days. Move seedlings indoors when frost below 4 C is forecast."
+    }
+  ],
+  "questions": [
+    {
+      "id": "d01",
+      "category": "direct",
+      "question": "How long is the TrailCam warranty?",
+      "expectedDocumentIds": ["trailcam"],
+      "expectedFacts": ["18-month limited warranty"],
+      "answerable": true
+    },
+    {
+      "id": "d02",
+      "category": "direct",
+      "question": "How much does weekend locker pickup cost?",
+      "expectedDocumentIds": ["parcel-express"],
+      "expectedFacts": ["8 USD"],
+      "answerable": true
+    },
+    {
+      "id": "d03",
+      "category": "direct",
+      "question": "When is the studio deposit refunded?",
+      "expectedDocumentIds": ["studio"],
+      "expectedFacts": ["within seven days after cancellation"],
+      "answerable": true
+    },
+    {
+      "id": "d04",
+      "category": "paraphrase",
+      "question": "What happens if I cancel a clinic appointment on the same day?",
+      "expectedDocumentIds": ["clinic"],
+      "expectedFacts": ["Same-day cancellation costs 50 percent."],
+      "answerable": true
+    },
+    {
+      "id": "d05",
+      "category": "paraphrase",
+      "question": "When should the morning tomato seedlings be watered?",
+      "expectedDocumentIds": ["tomato"],
+      "expectedFacts": ["500 ml at 07:00"],
+      "answerable": true
+    },
+    {
+      "id": "d06",
+      "category": "cross_document",
+      "question": "What is the TrailCam warranty and the tomato fertilizing interval?",
+      "expectedDocumentIds": ["trailcam", "tomato"],
+      "expectedFacts": ["18-month warranty", "fertilize every 14 days"],
+      "answerable": true
+    },
+    {
+      "id": "d07",
+      "category": "cross_document",
+      "question": "How long do parcel returns last and when is the studio deposit refunded?",
+      "expectedDocumentIds": ["parcel-express", "studio"],
+      "expectedFacts": ["returns within 21 days", "deposit refunded within seven days"],
+      "answerable": true
+    },
+    {
+      "id": "d08",
+      "category": "cross_document",
+      "question": "When must a studio booking be rescheduled and when can a clinic cancellation avoid a fee?",
+      "expectedDocumentIds": ["studio", "clinic"],
+      "expectedFacts": ["48 hours before booking", "24 hours ahead"],
+      "answerable": true
+    },
+    {
+      "id": "d09",
+      "category": "cross_document",
+      "question": "What is the express delivery cutoff and how long does clinic parking validation last?",
+      "expectedDocumentIds": ["parcel-express", "clinic"],
+      "expectedFacts": ["before 11:00", "two hours"],
+      "answerable": true
+    },
+    {
+      "id": "d10",
+      "category": "no_answer",
+      "question": "What is the synthetic TrailCam trade-in bonus?",
+      "expectedDocumentIds": [],
+      "expectedFacts": [],
+      "answerable": false
+    },
+    {
+      "id": "d11",
+      "category": "no_answer",
+      "question": "Does the synthetic tomato program award triple loyalty points?",
+      "expectedDocumentIds": [],
+      "expectedFacts": [],
+      "answerable": false
+    },
+    {
+      "id": "d12",
+      "category": "no_answer",
+      "question": "合成诊所是否提供夜间接送服务？",
+      "expectedDocumentIds": [],
+      "expectedFacts": [],
+      "answerable": false
+    }
+  ]
+}

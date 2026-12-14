@@ -1,0 +1,33 @@
+{
+  "run": "F-17-final-v2-run2",
+  "candidateSha": "aa6331e30b80f674e3f787ee4617b1171e0c8e8b",
+  "candidateTree": "6c13da159351880220a302bf98982fca940ee50a",
+  "codeCandidateSha": "905bd7834066df004fe0063a4477919bab581e2c",
+  "imageManifestList": "sha256:deabadf7573feffd79ed14700be158d86d4c4d1e11a0e83e6f67dfe2bbd5355a",
+  "datasetSha256": "8f718dd50f48ceb6a09820879e42fac9b4527c0e7c6169936c3eafccd3005de2",
+  "safetyDatasetSha256": "84c7ceb2ce729383454e238881533d82176eb0e4d1d7c46b2ea595749a5f1493",
+  "grantKey": "REDACTED_SYNTHETIC_GRANT",
+  "grantState": "REVOKED",
+  "additionalCalls": 43,
+  "additionalKnownCostUsd": 0.0079827,
+  "globalAttemptsAfterRun": 134,
+  "globalKnownCostUsdAfterRun": 0.0156336,
+  "unknownReservations": 0,
+  "unresolvedAnomalies": 0,
+  "activeProductGrantsAfterRun": 0,
+  "budgetDomain": "NORMAL",
+  "latencyMs": {
+    "min": 806.0,
+    "max": 5188.0,
+    "average": 1320.7,
+    "p95": 1699.0
+  },
+  "programRefusals": 0,
+  "modelRefusals": 8,
+  "runtimeContainersAfterCleanup": 0,
+  "runtimeKeyMountAfterCleanup": "REMOVED_WITH_CONTAINER",
+  "hostKeyStatus": "RAGENT_NEXT_KEY_PRESENT_NOT_READ",
+  "automatedStatus": "FAIL",
+  "manualFactReview": "PENDING",
+  "manualApproval": "NOT_GRANTED"
+}

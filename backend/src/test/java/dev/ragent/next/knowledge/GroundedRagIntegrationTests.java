@@ -66,13 +66,9 @@ class GroundedRagIntegrationTests extends KnowledgeIntegrationTest {
 	}
 
 	@Test
-	void refusesWithoutGenerationWhenEvidenceGateFindsNothing() throws Exception {
+	void refusesWithoutGenerationWhenAuthorizedKnowledgeHasNoEvidence() throws Exception {
 		UUID accountId = createAccount("knowledge-rag-refusal");
 		UUID knowledgeBaseId = knowledge.create(accountId, "RAG refusal library").id();
-		DocumentView uploaded = knowledge.upload(accountId, knowledgeBaseId, "refund.md",
-				"Synthetic refunds return to the original payment method within five days."
-					.getBytes(StandardCharsets.UTF_8));
-		awaitReady(accountId, knowledgeBaseId, uploaded.id());
 		KnowledgeTestSupport.LoginResult login = KnowledgeTestSupport.login(mockMvc,
 				objectMapper, "knowledge-rag-refusal", PASSWORD);
 		KnowledgeTestSupport.CsrfProof csrf = KnowledgeTestSupport.nonce(mockMvc,
@@ -120,6 +116,42 @@ class GroundedRagIntegrationTests extends KnowledgeIntegrationTest {
 				join account a on a.id = c.account_id
 				where a.username = 'knowledge-rag-bob' and c.purpose = 'RAG'
 				""")
+			.query(Long.class)
+			.single()).isZero();
+	}
+
+	@Test
+	void appliesTheRetrievalQueryLengthLimitBeforeCreatingARun() throws Exception {
+		UUID accountId = createAccount("knowledge-rag-length");
+		UUID knowledgeBaseId = knowledge.create(accountId, "RAG length library").id();
+		KnowledgeTestSupport.LoginResult login = KnowledgeTestSupport.login(mockMvc,
+				objectMapper, "knowledge-rag-length", PASSWORD);
+		KnowledgeTestSupport.CsrfProof csrf = KnowledgeTestSupport.nonce(mockMvc,
+				objectMapper, login.session());
+		UUID conversationId = createRagConversation(login, csrf, knowledgeBaseId);
+		UUID runId = UUID.randomUUID();
+
+		MvcResult rejected = mockMvc.perform(post("/api/chat")
+				.header(HttpHeaders.HOST, KnowledgeTestSupport.HOST)
+				.header(HttpHeaders.ORIGIN, KnowledgeTestSupport.ORIGIN)
+				.header(KnowledgeTestSupport.CSRF_HEADER, csrf.token())
+				.cookie(csrf.cookie())
+				.session(login.session())
+				.contentType(MediaType.APPLICATION_JSON)
+				.content(objectMapper.writeValueAsString(Map.of(
+						"conversationId", conversationId,
+						"runId", runId,
+						"newConversation", false,
+						"message", "a".repeat(KnowledgeSearchService.MAX_QUERY_CODE_POINTS + 1),
+						"confirmedMode", "FAKE",
+						"externalProviderConfirmed", false,
+						"purpose", "RAG"))))
+			.andExpect(status().isBadRequest())
+			.andReturn();
+		assertThat(json(rejected).path("code").asText()).isEqualTo("invalid_message");
+
+		assertThat(jdbc.sql("select count(*) from chat_run where id = :runId")
+			.param("runId", runId)
 			.query(Long.class)
 			.single()).isZero();
 	}

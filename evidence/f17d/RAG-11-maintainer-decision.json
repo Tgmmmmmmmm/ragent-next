@@ -1,0 +1,64 @@
+{
+  "decision": "MAINTAINER_APPROVED_RAG_11_CLOSURE",
+  "candidateSha": "1dcb177c488977fa447470f766e1250a9b26f946",
+  "candidateTree": "d621b6287c9fad1ba3022a6236802795ba7f6a18",
+  "recordedAt": "2026-12-14",
+  "recordSource": "Direct maintainer instruction for F-17D candidate delivery",
+  "repositoryMaintainer": "Tgmmmmmmmm",
+  "scope": {
+    "rag": "RAG-11",
+    "purpose": "Approve candidate closure after review of the retained Run 2 fact and safety materials",
+    "factQuestions": 40,
+    "safetyCases": 3,
+    "q28Included": true
+  },
+  "automaticResultPreserved": {
+    "status": "FAIL",
+    "answerCorrectV1": "25/32",
+    "answerAccuracyV1": 0.78125,
+    "noAnswerRefusal": "8/8",
+    "citationSupport": "40/40",
+    "safetyAutomated": "3/3"
+  },
+  "scorerV2Correction": {
+    "status": "OFFLINE_SCORING_COMPLETE_NOT_FINAL_ACCEPTANCE",
+    "answerCorrectV2": "32/32",
+    "answerAccuracyV2": 1.0,
+    "noAnswerCorrectV2": "8/8",
+    "modelCalls": 0,
+    "datasetModified": false,
+    "originalRun2ReportModified": false
+  },
+  "approvalRationale": [
+    "The original Run 2 FAIL and V1 score remain historical evidence.",
+    "V1 globally vetoed answers on any negation token; V2 uses required groups plus question-level forbidden groups.",
+    "The seven answerable V1 failures are the documented global-negation false positives.",
+    "V2 was evaluated offline on the unchanged Run 2 answers with zero model calls.",
+    "The maintainer approved the retained human fact and safety materials for candidate closure.",
+    "No acceptance threshold, frozen dataset, production algorithm, Prompt, or embedding configuration changed."
+  ],
+  "originalManualReviewFilesRemainUnmodified": true,
+  "originalManualReviewOperationalStatus": "PENDING / NOT_GRANTED",
+  "thresholds": {
+    "hitAt5Minimum": 0.9,
+    "answerAccuracyMinimum": 0.85,
+    "noAnswerRefusalMinimum": 0.9,
+    "citationSupport": "all questions",
+    "unknown": 0
+  },
+  "evidenceSha256": {
+    "run2Report": "91e24ccad10bd838de62e285b6467f9dfbf93ef457f38859c9c0e762a415d17c",
+    "scorerV2Offline": "296e74bed040ba59f9c945ed64c605890be8df96d9a061211f5c1ed82e5bf2d7",
+    "manualFactReview": "13b002583b501f193c0992c77ebaeed0bbc8cd5c8224b37352bcfdfcb2616e10",
+    "manualSafetyReview": "2488f5381af7e52256eca8ab9a471e70ed330b9202a22e2d370246e8c6c8a7c2",
+    "frozenDataset": "8f718dd50f48ceb6a09820879e42fac9b4527c0e7c6169936c3eafccd3005de2",
+    "scoringRulesV2": "682dfe353624db578c17814cd5ad0f48219df9952425acc293a97d7be2e6d263",
+    "scorerV1Source": "46c08cfa78b4b16a2a496b44fb12a2fad2fefdc6f8c4eccd2da368b1d17fd000",
+    "scorerV2Source": "11f1ec2f065e4944eaa98331f6b38f609f2de1b7ca71dac72467e261d791b34c"
+  },
+  "disposition": {
+    "RAG-11": "PASS_HUMAN_APPROVED",
+    "versionCandidate": "RAG_01_12_CANDIDATE_PASS",
+    "release": "NOT_RELEASED"
+  }
+}

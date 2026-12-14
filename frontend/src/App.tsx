@@ -200,7 +200,6 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
   const mountedRef = useRef(true)
   const isBusy = status === 'streaming' || status === 'stopping'
   const messageLength = Array.from(message).length
-  const maxInputCodePoints = runtime?.maxInputCodePoints ?? 8000
   const mode = runtime?.mode ?? null
   const modeLabel =
     mode === 'FAKE'
@@ -217,6 +216,10 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
       ? 'RAG'
       : 'CHAT'
     : newPurpose
+  const maxInputCodePoints =
+    selectedPurpose === 'RAG'
+      ? (runtime?.ragMaxQueryCodePoints ?? 2000)
+      : (runtime?.maxInputCodePoints ?? 8000)
   const selectedKnowledgeBaseId = activeConversation
     ? activeConversation.purpose === 'RAG'
       ? (activeConversation.knowledgeBaseId ?? '')
@@ -658,6 +661,7 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
       activeRunRef.current !== null ||
       runtimeState !== 'ready' ||
       mode === null ||
+      messageLength > maxInputCodePoints ||
       !liveReady
     ) {
       return
@@ -1536,6 +1540,7 @@ function App({ streamTimeoutMs = 15_000 }: AppProps) {
                   creatingConversation ||
                   loadingHistory ||
                   message.trim() === '' ||
+                  messageLength > maxInputCodePoints ||
                   !liveReady
                 }
               >

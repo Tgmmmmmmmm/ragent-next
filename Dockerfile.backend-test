@@ -27,4 +27,11 @@ RUN chmod +x mvnw \
 COPY --chown=app:app backend/src ./src
 RUN ./mvnw --offline --batch-mode --no-transfer-progress -DskipTests test
 
+USER root
+ARG SOURCE_SHA=unknown
+ARG SOURCE_TREE=unknown
+RUN mkdir -p /workspace \
+    && printf '%s\n%s\n' "$SOURCE_SHA" "$SOURCE_TREE" > /workspace/source-identity
+USER app
+
 CMD ["./mvnw", "--offline", "--batch-mode", "--no-transfer-progress", "test"]

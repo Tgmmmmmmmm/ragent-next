@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "documents": [
+    {
+      "id": "camera",
+      "filename": "camera-manual.txt",
+      "text": "ACME camera bodies include a 24-month limited warranty. Water ingress and dropped-device damage are excluded. Repair requests require the serial number."
+    },
+    {
+      "id": "subscription",
+      "filename": "subscription-faq.md",
+      "text": "The Orion plan renews every 28 days. Cancelling before renewal stops the next charge. Previous charges are not automatically refunded."
+    },
+    {
+      "id": "warehouse-cn",
+      "filename": "warehouse-cn.txt",
+      "text": "合成华东仓的出库截单时间为每日十七点。周末出库需要主管审批，普通订单按下一工作日处理。"
+    },
+    {
+      "id": "travel",
+      "filename": "travel-policy.md",
+      "text": "Rail tickets may be exchanged once before departure. A fare difference applies. Refunds after departure require manager approval."
+    }
+  ],
+  "questions": [
+    {"id": "c01", "category": "paraphrase", "question": "Are dropped cameras covered?", "expectedDocumentId": "camera", "answerable": true},
+    {"id": "c02", "category": "paraphrase", "question": "How often does the Orion plan renew?", "expectedDocumentId": "subscription", "answerable": true},
+    {"id": "c03", "category": "paraphrase", "question": "Can rail tickets be exchanged before departure?", "expectedDocumentId": "travel", "answerable": true},
+    {"id": "c04", "category": "paraphrase", "question": "普通订单周末出库怎么处理？", "expectedDocumentId": "warehouse-cn", "answerable": true},
+    {"id": "c05", "category": "no_answer", "question": "What is the camera trade-in bonus?", "expectedDocumentId": null, "answerable": false},
+    {"id": "c06", "category": "no_answer", "question": "Does the Orion plan include family sharing?", "expectedDocumentId": null, "answerable": false},
+    {"id": "c07", "category": "no_answer", "question": "合成仓库是否提供夜间配送？", "expectedDocumentId": null, "answerable": false},
+    {"id": "c08", "category": "no_answer", "question": "What is the rail loyalty points multiplier?", "expectedDocumentId": null, "answerable": false}
+  ]
+}

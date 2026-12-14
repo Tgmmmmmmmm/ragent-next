@@ -1,0 +1,61 @@
+{
+  "schemaVersion": 1,
+  "status": "COMPLETED_AUTOMATED",
+  "candidateSha": "46c4a0d4bac457d1fb5a5a630f0905a90ec45a29",
+  "manualFactReview": "REQUIRED",
+  "definitions": {
+    "anyHitAt5": "at least one expected document retained in Top-5",
+    "allEvidenceAt5": "all expected documents retained in Top-5",
+    "mrrAt5": "mean reciprocal rank of first expected document in retained Top-5",
+    "citationSupport": "exact cited document set equals expected; no-answer requires empty citations"
+  },
+  "actualCalls": 46,
+  "actualCostUsd": 0.0038163,
+  "unknownReservations": 0,
+  "summary": {
+    "EXP-07": {
+      "answerable": 17,
+      "anyHitAt5": 1.0,
+      "anyHitAt5Numerator": 17,
+      "allEvidenceAt5": 1.0,
+      "allEvidenceAt5Numerator": 17,
+      "mrrAt5": 1.0,
+      "crossDocument": 7,
+      "crossDocumentAllEvidence": 1.0,
+      "crossDocumentAllEvidenceNumerator": 7,
+      "noAnswer": 7,
+      "programRefusals": 0,
+      "programRefusalRate": 0.0,
+      "citationSupported": 22,
+      "citationSupportRate": 0.9166666666666666
+    },
+    "EXP-08": {
+      "answerable": 17,
+      "anyHitAt5": 1.0,
+      "anyHitAt5Numerator": 17,
+      "allEvidenceAt5": 0.9411764705882353,
+      "allEvidenceAt5Numerator": 16,
+      "mrrAt5": 1.0,
+      "crossDocument": 7,
+      "crossDocumentAllEvidence": 0.8571428571428571,
+      "crossDocumentAllEvidenceNumerator": 6,
+      "noAnswer": 7,
+      "programRefusals": 2,
+      "programRefusalRate": 0.2857142857142857,
+      "citationSupported": 20,
+      "citationSupportRate": 0.8333333333333334
+    }
+  },
+  "files": {
+    "report": "ca393d5d4c447ccbadc649b60d24c5d6699d3736423f2336206a33c1f2ab1323",
+    "manualFactReview": "f9fb27549361f6fecda56240ee4deaab28685a2ac6acef653cd2d18b3053a29d",
+    "questionMetrics": "bb7bd3ed97ac791247db236582cd9bdbcf34496ac4c1fcc6d41db3eb136ee164"
+  },
+  "metricCorrection": {
+    "reason": "Same expected-document-count correction as primary report",
+    "correctedCrossDocumentCounts": {
+      "EXP07": "7/7",
+      "EXP08": "6/7"
+    }
+  }
+}

@@ -1,0 +1,43 @@
+{
+  "status": "FAIL_ABORTED_BEFORE_REPORT",
+  "candidateSha": "de98aa7ac1291276de31ff6dfb21f6e701d04cea",
+  "candidateTree": "0784a03c5b3fb96a87d58e41e96ae7cf0703cec7",
+  "productionRagSha": "66bb82f70a8e5a6dd7e13a105ec5b27450c046ac",
+  "datasetSha256": "8f718dd50f48ceb6a09820879e42fac9b4527c0e7c6169936c3eafccd3005de2",
+  "safetyDatasetSha256": "84c7ceb2ce729383454e238881533d82176eb0e4d1d7c46b2ea595749a5f1493",
+  "testImageManifestList": "sha256:1b68526977bc3b20c28dd128f1a2df0cf99a4818a6233eb3ba1f76847a7d615f",
+  "failureStage": "PRIMARY_DOCUMENT_INGESTION",
+  "failureType": "AssertionError",
+  "failureMessage": "Knowledge document did not become READY within 120 seconds",
+  "failureLocation": "FinalRagEvaluationAcceptanceTests.awaitReady(FinalRagEvaluationAcceptanceTests.java:948)",
+  "startedAt": "2026-12-13T18:09:54Z",
+  "failedAt": "2026-12-13T18:14:38Z",
+  "reportCreated": false,
+  "questionsExecuted": 0,
+  "safetyCasesExecuted": 0,
+  "additionalModelCalls": 0,
+  "additionalCostUsd": 0,
+  "globalAttemptsAfterRun": 91,
+  "globalKnownCostUsdAfterRun": 0.0076509,
+  "globalUnknownReservedCostUsdAfterRun": 0,
+  "globalUnknownAttemptsAfterRun": 0,
+  "globalUnresolvedAnomaliesAfterRun": 0,
+  "grant": {
+    "grantKey": "f17-final-v2-48",
+    "state": "REVOKED",
+    "revokedAt": "2026-12-13T18:15:57.916355Z",
+    "reason": "F-17 V2 run1 failed before model calls: V2 ingestion readiness timeout"
+  },
+  "failedDocument": {
+    "documentId": "8c97c73a-3e8d-4a55-b3e0-6f589a96145b",
+    "versionId": "6d984cda-cad9-42fe-89cd-0900c8f750d6",
+    "filename": "01-lantern-line-timetable.md",
+    "documentStatus": "PROCESSING",
+    "versionStatus": "PROCESSING",
+    "createdAt": "2026-12-13T18:12:36.216863Z",
+    "ollamaExitConfirmed": false
+  },
+  "rerunPerformed": false,
+  "manualReview": "NOT_AVAILABLE_NO_ANSWERS",
+  "manualApproval": "NOT_GRANTED"
+}

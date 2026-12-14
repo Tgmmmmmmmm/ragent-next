@@ -1,0 +1,18 @@
+{
+  "candidateSha": "de98aa7ac1291276de31ff6dfb21f6e701d04cea",
+  "candidateTree": "0784a03c5b3fb96a87d58e41e96ae7cf0703cec7",
+  "productionRagSha": "66bb82f70a8e5a6dd7e13a105ec5b27450c046ac",
+  "testImageManifestList": "sha256:1b68526977bc3b20c28dd128f1a2df0cf99a4818a6233eb3ba1f76847a7d615f",
+  "postgresImage": "pgvector/pgvector:pg17@sha256:5b07d56d9dff59b4dcfa6bb385f1870c9c4a2f30389bab4444e8d361e0739061",
+  "ollamaImage": "ollama/ollama:0.40.22@sha256:d7edb5650ebf7affccf385e66c64dd65c73bb4d49b8d56f9d1250f5873ffcc06",
+  "embeddingModel": "qwen3-embedding:0.6b",
+  "embeddingDigest": "ac6da0dfba84a81fdbfbaf330198c33cd77c4cdfc53e8bc50eb581914a15621d",
+  "datasetSha256": "8f718dd50f48ceb6a09820879e42fac9b4527c0e7c6169936c3eafccd3005de2",
+  "safetyDatasetSha256": "84c7ceb2ce729383454e238881533d82176eb0e4d1d7c46b2ea595749a5f1493",
+  "grantKey": "f17-final-v2-48",
+  "grantStateAfterRun": "REVOKED",
+  "activeProductGrantsAfterRun": 0,
+  "liveContainersAfterCleanup": 0,
+  "runtimeKeyMountAfterCleanup": "REMOVED_WITH_CONTAINER",
+  "hostKeyStatus": "RAGENT_NEXT_KEY_PRESENT_NOT_READ"
+}

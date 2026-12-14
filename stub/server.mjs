@@ -83,8 +83,12 @@ const server = createServer((request, response) => {
       const question = users.at(-1).content
       const historyCount = Math.max(0, users.length - 1)
       const promptTokens = 7 + historyCount * 4
-      const answer =
-        historyCount === 0
+      const ragRequest = question.startsWith(
+        'Answer using only the supplied evidence.',
+      )
+      const answer = ragRequest
+        ? 'Grounded synthetic Stub answer [1].'
+        : historyCount === 0
           ? `Stub response to: ${question}`
           : `Stub response to: ${question} | history=${historyCount}`
       const shouldHoldForCancellation = question.startsWith(

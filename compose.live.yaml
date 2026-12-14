@@ -11,14 +11,13 @@ services:
       SPRING_MVC_ASYNC_REQUEST_TIMEOUT: 125s
       APP_CHAT_LIVE_GRANT_KEY: ${RAGENT_LIVE_GRANT_KEY:?RAGENT_LIVE_GRANT_KEY is required}
       APP_CHAT_LIVE_EGRESS_MODE: compose-restricted-tls
-      APP_CHAT_LIVE_API_KEY_FILE: /run/secrets/deepseek-api-key
     depends_on:
       egress-gateway:
         condition: service_healthy
     extra_hosts:
-      - "api.deepseek.com:172.28.0.10"
+      - "api.deepseek.com:${RAGENT_LIVE_EGRESS_IP:-172.28.0.10}"
     secrets:
-      - deepseek-api-key
+      - ragent-next-key
     networks:
       fake-only:
         ipv4_address: 172.28.0.2
@@ -75,8 +74,8 @@ services:
         ipv4_address: 172.28.0.11
 
 secrets:
-  deepseek-api-key:
-    file: ${RAGENT_LIVE_API_KEY_FILE:?RAGENT_LIVE_API_KEY_FILE is required}
+  ragent-next-key:
+    environment: RAGENT_NEXT_KEY
 
 networks:
   provider-egress:

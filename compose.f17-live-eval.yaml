@@ -1,0 +1,15 @@
+# Live-only same-network addressing for the restricted provider gateway.
+services:
+  app:
+    networks:
+      fake-only:
+        ipv4_address: 172.31.0.2
+
+  egress-gateway:
+    networks:
+      fake-only:
+        ipv4_address: 172.31.0.10
+
+  backend-test:
+    secrets:
+      - ragent-next-key

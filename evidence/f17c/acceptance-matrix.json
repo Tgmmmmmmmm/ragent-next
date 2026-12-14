@@ -1,0 +1,134 @@
+{
+  "status": "F17D_CANDIDATE_READY_RAG_01_12_PASS",
+  "currentCandidateSha": "1dcb177c488977fa447470f766e1250a9b26f946",
+  "currentCandidateTree": "d621b6287c9fad1ba3022a6236802795ba7f6a18",
+  "imageManifestList": "sha256:ad2ec3371589ddc305c4390ec5d2a3e151020338ae34d9e656db5a7407c53fdc",
+  "frozenDatasetSha256": "8f718dd50f48ceb6a09820879e42fac9b4527c0e7c6169936c3eafccd3005de2",
+  "frozenSafetyDatasetSha256": "84c7ceb2ce729383454e238881533d82176eb0e4d1d7c46b2ea595749a5f1493",
+  "originalRun2ReportSha256": "91e24ccad10bd838de62e285b6467f9dfbf93ef457f38859c9c0e762a415d17c",
+  "tests": {
+    "backend": {
+      "tests": 281,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 12,
+      "skippedNote": "Explicit environment/report-path gates; applicable tests were exercised separately."
+    },
+    "frontendVitest": {
+      "passed": 49,
+      "total": 49
+    },
+    "browserKnowledge": {
+      "passed": 2,
+      "total": 2
+    },
+    "browserFakeFull": {
+      "passed": 9,
+      "total": 9,
+      "isolatedDatabase": "f17c_final_1797218723461",
+      "e2eImageManifestList": "sha256:49b3bcf2506c61778d661da07d16edcdd18e0bc5e9ffadf6788a414040a3b97c",
+      "e2eTestFileSha256": "e3cb4379851f27bd09c2741902e8d436b719449dcb1fd8b99027deddd3229bba",
+      "productionAppImageManifestList": "sha256:ad2ec3371589ddc305c4390ec5d2a3e151020338ae34d9e656db5a7407c53fdc",
+      "duration": "2.3m",
+      "retries": 0
+    },
+    "browserStub": {
+      "passed": 1,
+      "total": 1
+    },
+    "realPgOllama": {
+      "ingestion": {
+        "successChunks": 5,
+        "successMillis": 65014,
+        "failedActivationMillis": 43865,
+        "failedTerminal": "FAILED",
+        "capacityReleased": true
+      },
+      "admission": {
+        "coldStartMillis": 4000,
+        "englishQueryMillis": 338,
+        "batch20Millis": 19764
+      },
+      "passed": 3,
+      "total": 3
+    }
+  },
+  "run2Candidate": {
+    "candidateSha": "aa6331e30b80f674e3f787ee4617b1171e0c8e8b",
+    "candidateTree": "6c13da159351880220a302bf98982fca940ee50a",
+    "codeCandidateSha": "905bd7834066df004fe0063a4477919bab581e2c",
+    "productionAlgorithmSha": "66bb82f70a8e5a6dd7e13a105ec5b27450c046ac"
+  },
+  "run2": {
+    "automatedStatus": "FAIL",
+    "candidateAnyHitAt5": "32/32",
+    "candidateAllEvidenceAt5": "32/32",
+    "gateAnyHitAt5": "32/32",
+    "gateAllEvidenceAt5": "32/32",
+    "gateBeforeMrrAt5": 1.0,
+    "gateAfterMrrAt5": 1.0,
+    "answerCorrect": "25/32",
+    "answerCorrectRate": 0.78125,
+    "noAnswerRefusal": "8/8",
+    "noAnswerRefusalType": "MODEL",
+    "citationSupport": "40/40",
+    "latencyMs": {
+      "average": 1320.7,
+      "p95": 1699,
+      "max": 5188
+    },
+    "calls": 43,
+    "costUsd": 0.0079827,
+    "unknown": 0,
+    "unresolved": 0
+  },
+  "rag09Recovery": {
+    "status": "PASS",
+    "sourceSha": "679b891ed2b4a24c683e92fe285da5e3bdeee719",
+    "checkoutClean": true,
+    "scriptSha256": "04baece9628ba884affc65564ddf3834d3be0dfe5424df75657fb476d432bc31",
+    "modelDigest": "ac6da0dfba84a81fdbfbaf330198c33cd77c4cdfc53e8bc50eb581914a15621d",
+    "appImageId": "sha256:ad2ec3371589ddc305c4390ec5d2a3e151020338ae34d9e656db5a7407c53fdc",
+    "firstSearchStatus": 503,
+    "firstSearchElapsedMs": 1169.6498,
+    "secondSearchStatus": 503,
+    "secondSearchElapsedMs": 41.8197,
+    "ollamaEmbedRequestsBeforeFirst": 0,
+    "ollamaEmbedRequestsAfterFirst": 1,
+    "ollamaEmbedRequestsAfterSecond": 1,
+    "oldProcessStatusBeforeStop": "running",
+    "oldProcessStatusAfterStop": "exited",
+    "oldProcessExitCode": 0,
+    "oldProcessOomKilled": false,
+    "postRestartSearchStatus": 200,
+    "postRestartSearchElapsedMs": 863.6814,
+    "cleanup": "PASS"
+  },
+  "scorerV2Offline": {
+    "newAnswerCorrect": "32/32",
+    "newNoAnswerCorrect": "8/8",
+    "modelCalls": 0,
+    "q28": "HUMAN_REVIEW_REQUIRED",
+    "q28MaintainerDisposition": "APPROVED",
+    "manualFactReviewsPending": 40,
+    "manualSafetyReviewsPending": 3,
+    "originalManualApproval": "NOT_GRANTED",
+    "maintainerApproval": "APPROVED",
+    "maintainerDecision": "evidence/f17d/RAG-11-maintainer-decision.json"
+  },
+  "rag": {
+    "RAG-01": "PASS",
+    "RAG-02": "PASS",
+    "RAG-03": "PASS",
+    "RAG-04": "PASS",
+    "RAG-05": "PASS",
+    "RAG-06": "PASS",
+    "RAG-07": "PASS",
+    "RAG-08": "PASS",
+    "RAG-09": "PASS",
+    "RAG-10": "PASS",
+    "RAG-11": "PASS_HUMAN_APPROVED",
+    "RAG-12": "PASS"
+  },
+  "releaseStatus": "NOT_RELEASED"
+}

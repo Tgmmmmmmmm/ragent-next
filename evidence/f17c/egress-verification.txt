@@ -1,0 +1,62 @@
+COMPOSE_TOPOLOGY=PASS
+ Network ragent-next-egress-verify_edge Creating 
+ Network ragent-next-egress-verify_provider-egress Creating 
+ Network ragent-next-egress-verify_fake-only Creating 
+ Network ragent-next-egress-verify_provider-egress Created 
+ Network ragent-next-egress-verify_fake-only Created 
+ Container ragent-next-egress-verify-egress-probe-1 Creating 
+ Container ragent-next-egress-verify-egress-gateway-1 Creating 
+ Network ragent-next-egress-verify_edge Created 
+ Container ragent-next-egress-verify-canary-target-1 Creating 
+ Container ragent-next-egress-verify-egress-gateway-1 Created 
+ Container ragent-next-egress-verify-egress-probe-1 Created 
+ Container ragent-next-egress-verify-canary-target-1 Created 
+ Container ragent-next-egress-verify-egress-probe-1 Starting 
+ Container ragent-next-egress-verify-canary-target-1 Starting 
+ Container ragent-next-egress-verify-egress-gateway-1 Starting 
+ Container ragent-next-egress-verify-egress-probe-1 Started 
+ Container ragent-next-egress-verify-canary-target-1 Started 
+ Container ragent-next-egress-verify-egress-gateway-1 Started 
+ Container ragent-next-egress-verify-egress-probe-1 Waiting 
+ Container ragent-next-egress-verify-canary-target-1 Waiting 
+ Container ragent-next-egress-verify-egress-gateway-1 Waiting 
+ Container ragent-next-egress-verify-canary-target-1 Healthy 
+ Container ragent-next-egress-verify-egress-probe-1 Healthy 
+ Container ragent-next-egress-verify-egress-gateway-1 Healthy 
+ Container ragent-next-egress-verify-canary-target-1 Running 
+ Container ragent-next-egress-verify-canary-target-1 Waiting 
+ Container ragent-next-egress-verify-canary-target-1 Healthy 
+ Container ragent-next-egress-verify-canary-control-run-1a16a37326ff Creating 
+ Container ragent-next-egress-verify-canary-control-run-1a16a37326ff Created 
+control-canary-reachable
+CONTROL_CANARY=PASS
+GATEWAY_POLICY_CONFIG=PASS
+DNS_SELF_LOOP=DENIED
+wget: can't connect to remote host (172.29.0.10): Network unreachable
+CANARY_DENY=PASS_DENIED
+EXTERNAL_DIRECT_DENY=PASS_DENIED
+GATEWAY_PORT_DENY=PASS_DENIED
+ALLOWED_TLS=PASS
+curl: (35) Recv failure: Connection reset by peer
+OTHER_SNI_DENY=PASS_DENIED
+curl: (35) TLS connect error: error:0A000126:SSL routines::unexpected eof while reading
+MISSING_SNI_DENY=PASS_DENIED
+{"status":"PASS","sourceCommit":"1dcb177c488977fa447470f766e1250a9b26f946","appNetworks":["fake-only"],"gatewayNetworks":["fake-only","provider-egress"],"probeNetworks":["fake-only"],"appResolvesProviderToGateway":true,"gatewayResolvedProviderAddresses":["171.214.25.232","182.140.248.155"],"dnsSelfLoop":false,"allowedTls":true,"otherSniDenied":true,"missingSniDenied":true,"canaryDenied":true,"directExternalDenied":true,"otherPortDenied":true,"gatewayConnections":{"allowedSniDelta":1,"otherSniDelta":1,"missingSniDelta":1,"meaning":"Accepted gateway network connections; not provider model POST count."},"modelPostCount":0,"modelPostCountMethod":"This verification sends no app request, Authorization header, or HTTP POST. Future Live POST evidence must use the app dispatch count separately.","upstreamRetryPolicy":"off"}
+ Container ragent-next-egress-verify-egress-probe-1 Stopping 
+ Container ragent-next-egress-verify-canary-target-1 Stopping 
+ Container ragent-next-egress-verify-egress-gateway-1 Stopping 
+ Container ragent-next-egress-verify-egress-gateway-1 Stopped 
+ Container ragent-next-egress-verify-egress-gateway-1 Removing 
+ Container ragent-next-egress-verify-egress-gateway-1 Removed 
+ Container ragent-next-egress-verify-egress-probe-1 Stopped 
+ Container ragent-next-egress-verify-egress-probe-1 Removing 
+ Container ragent-next-egress-verify-canary-target-1 Stopped 
+ Container ragent-next-egress-verify-canary-target-1 Removing 
+ Container ragent-next-egress-verify-egress-probe-1 Removed 
+ Container ragent-next-egress-verify-canary-target-1 Removed 
+ Network ragent-next-egress-verify_edge Removing 
+ Network ragent-next-egress-verify_fake-only Removing 
+ Network ragent-next-egress-verify_provider-egress Removing 
+ Network ragent-next-egress-verify_fake-only Removed 
+ Network ragent-next-egress-verify_provider-egress Removed 
+ Network ragent-next-egress-verify_edge Removed 

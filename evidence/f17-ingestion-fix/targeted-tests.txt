@@ -1,0 +1,32 @@
+Run 1:
+Tests run: 8, Failures: 0, Errors: 0, Skipped: 0
+Class: OllamaKnowledgeEmbeddingClientTests
+
+Run 2 (real CPU-only Ollama + PostgreSQL 17.12/pgvector):
+Tests run: 2, Failures: 0, Errors: 0, Skipped: 0
+Class: RealOllamaIngestionIntegrationTests
+
+Run 3:
+Tests run: 17, Failures: 0, Errors: 0, Skipped: 0
+Classes: OllamaKnowledgeEmbeddingClientTests, KnowledgeInferenceGateTests,
+KnowledgeInferenceUncertainTests, KnowledgeIngestionIntegrationTests,
+KnowledgeCapacityReservationTests, KnowledgeIngestionExecutorCapacityTests
+
+Run 4 (query timeout boundary):
+Tests run: 9, Failures: 0, Errors: 0, Skipped: 0
+Classes: OllamaKnowledgeEmbeddingClientTests, KnowledgeSearchServiceTimeoutTests
+
+Run 5 (Spring/PG search deadline and ingestion context):
+Tests run: 8, Failures: 0, Errors: 0, Skipped: 0
+Classes: KnowledgeIngestionIntegrationTests, KnowledgeRagRetrieverTests,
+KnowledgeSearchServiceTimeoutTests
+
+Coverage:
+- explicit ingestion deadline longer than query timeout
+- explicit query deadlines above 30s are bounded to the embedding timeout
+- default query timeout remains uncertain/fail-closed
+- real cold Ollama full READY ingestion
+- real Ollama + PostgreSQL activation failure reaches FAILED
+- worker and shared ingestion capacity release
+- uncertain transport remains PROCESSING and closes inference Gate
+- startup recovery marks interrupted work as ingestion_interrupted

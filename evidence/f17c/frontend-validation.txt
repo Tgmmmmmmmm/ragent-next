@@ -1,0 +1,39 @@
+
+> ragent-next-frontend@0.0.1 lint
+> oxlint
+
+
+> ragent-next-frontend@0.0.1 test
+> vitest run
+
+
+ RUN  v5.1.2 H:/workspace/ragent-next/frontend
+
+
+ Test Files  4 passed (4)
+      Tests  49 passed (49)
+   Start at  09:56:48
+   Duration  85.85s (environment 72%, setup 14%, import 11%, tests 3%, transform 1%)
+
+Environment  jsdom was created 4 times · 167.02s total, 72% of tracked time
+             create it once per worker with pool: 'vmThreads' (keeps per-file isolation) or isolate: false (shares it across files)
+             learn more: https://vitest.dev/guide/improving-performance#test-environments
+
+
+> ragent-next-frontend@0.0.1 build
+> npm run typecheck && vite build
+
+
+> ragent-next-frontend@0.0.1 typecheck
+> tsc -b
+
+vite v8.4.1 building client environment for production...
+transforming...
+✓ 178 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                   0.53 kB │ gzip:   0.33 kB
+dist/assets/index-DOk_lCQv.css   10.80 kB │ gzip:   3.02 kB
+dist/assets/index-D9_9iD2_.js   391.28 kB │ gzip: 118.21 kB
+
+✓ built in 4.39s

@@ -1,0 +1,21 @@
+{
+  "baseSha": "ac68928ba9c50099f20676e2be041f819e637deb",
+  "fixCandidateSha": "905bd7834066df004fe0063a4477919bab581e2c",
+  "fixCandidateTree": "0ea99a84a90a350a6d036933c882f39770bb1afd",
+  "productionRagSha": "66bb82f70a8e5a6dd7e13a105ec5b27450c046ac",
+  "postgres": "PostgreSQL 17.12 / pgvector 1.0.0",
+  "ollamaImage": "ollama/ollama:0.40.22@sha256:d7edb5650ebf7affccf385e66c64dd65c73bb4d49b8d56f9d1250f5873ffcc06",
+  "embeddingModel": "qwen3-embedding:0.6b",
+  "embeddingDigest": "ac6da0dfba84a81fdbfbaf330198c33cd77c4cdfc53e8bc50eb581914a15621d",
+  "embeddingTimeout": "30s",
+  "ingestionDeadline": "120s",
+  "chunkTarget": 600,
+  "chunkMax": 800,
+  "chunkOverlap": 80,
+  "topK": 5,
+  "retrievalCandidate": "EXP-07",
+  "cloudModelCalls": 0,
+  "v2QuestionsExecuted": 0,
+  "budgetAdjusted": false,
+  "frozenDatasetModified": false
+}

@@ -38,6 +38,7 @@ function nonceResponse() {
     dataPolicy: 'NONE',
     streamTimeoutMs: 15000,
     maxInputCodePoints: 8000,
+    ragMaxQueryCodePoints: 2000,
     maxOutputCodePoints: 16000,
     fixtures: [],
   })
@@ -591,6 +592,7 @@ describe('App', () => {
       dataPolicy: 'PRODUCT_NON_SENSITIVE',
       streamTimeoutMs: 130000,
       maxInputCodePoints: 8000,
+      ragMaxQueryCodePoints: 2000,
       maxOutputCodePoints: 16000,
       fixtures: [],
     }
@@ -700,6 +702,7 @@ describe('App', () => {
       dataPolicy: 'PRODUCT_NON_SENSITIVE',
       streamTimeoutMs: 130000,
       maxInputCodePoints: 8000,
+      ragMaxQueryCodePoints: 2000,
       maxOutputCodePoints: 16000,
       fixtures: [],
     }
@@ -1766,6 +1769,7 @@ describe('App', () => {
     fireEvent.change(await screen.findByLabelText('New conversation type'), {
       target: { value: 'RAG' },
     })
+    await screen.findByText('0 / 2000')
     await screen.findByRole('option', { name: 'Policies' })
     fireEvent.change(screen.getByLabelText('Knowledge base'), {
       target: { value: 'knowledge-1' },
@@ -1773,6 +1777,12 @@ describe('App', () => {
     fireEvent.change(screen.getByLabelText('Message'), {
       target: { value: 'When do synthetic refunds arrive?' },
     })
+    fireEvent.change(screen.getByLabelText('Message'), {
+      target: { value: 'x'.repeat(2001) },
+    })
+    expect(screen.getByLabelText('Message')).toHaveValue(
+      'When do synthetic refunds arrive?',
+    )
     fireEvent.click(screen.getByRole('button', { name: 'Send' }))
 
     await waitFor(() =>

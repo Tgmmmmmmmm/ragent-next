@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "sourceReport": "original-live-report.json",
+  "sourceReportSha256": "ae626c069afc1a206b0560d6aff01ba865ab466f17db1f76b9022106be2f7b4b",
+  "metricDefinitions": {
+    "hitAt5": "answerable questions whose complete expected document set appears in retained Top-5",
+    "mrrAt5": "mean reciprocal rank of the first expected document in retained Top-5",
+    "citationSupportRate": "all 40 questions, exact document set equality; no-answer requires empty citation set",
+    "crossDocumentFullRecall": "cross-document questions whose complete expected document set is retained"
+  },
+  "historicalReport": {
+    "preGateHitAt5": 1.0,
+    "preGateMrrAt5": 1.0,
+    "storedGateAfterMetrics": "NOT_CAPTURED",
+    "storedGateEvidence": "count only",
+    "derivedPostGateHitDiagnostic": "17/32",
+    "derivedPostGateMrr": "NOT_CAPTURED",
+    "contradictionConclusion": "No contradiction: 1.0 is Gate-before; 17/32 is a post-hoc diagnostic from citations/refusals, not a stored rank metric."
+  },
+  "codeReferences": {
+    "preGateMetrics": "backend/src/test/java/dev/ragent/next/knowledge/FinalRagEvaluationAcceptanceTests.java:190-196",
+    "reportFields": "backend/src/test/java/dev/ragent/next/knowledge/FinalRagEvaluationAcceptanceTests.java:372-375",
+    "gatedCountOnly": "backend/src/test/java/dev/ragent/next/knowledge/FinalRagEvaluationAcceptanceTests.java:246",
+    "gateSource": "evidence/f17-research/KnowledgeRagRetriever.java"
+  }
+}

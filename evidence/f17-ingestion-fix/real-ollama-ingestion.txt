@@ -1,0 +1,14 @@
+REAL_OLLAMA_INGESTION successMillis=44200 chunks=5 capacityReleased=true
+Ollama llama-server started in 6.64 seconds
+POST /api/embed 200 36.22s (first cold batch, 4 chunks)
+POST /api/embed 200 7.50s (second batch, 1 chunk)
+POST /api/embed 200 527.17ms (capacity probe)
+all slots are idle
+REAL_OLLAMA_INGESTION failedActivationMillis=36775 terminal=FAILED capacityReleased=true
+POST /api/embed 200 29.41s (first cold batch, 4 chunks)
+POST /api/embed 200 7.01s (second batch, 1 chunk)
+POST /api/embed 200 890.06ms (capacity probe after terminal failure)
+all slots are idle
+Ollama container exit: Status=exited Running=false OOMKilled=false ExitCode=0
+StartedAt=2026-12-13T18:27:39.075010735Z
+FinishedAt=2026-12-13T18:33:00.585701493Z

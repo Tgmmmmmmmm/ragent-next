@@ -1,0 +1,1644 @@
+{
+  "schemaVersion": 1,
+  "exportedAt": "2026-12-13T08:24:03.9490161+00:00",
+  "sourceReportSha256": "ae626c069afc1a206b0560d6aff01ba865ab466f17db1f76b9022106be2f7b4b",
+  "datasetSha256": "680c71970540de8d26c944d611548753e115e080644cd8c619b3b0c629028aaa",
+  "caveat": "Retrieval scores, Gate reasons, and exact model context were not persisted by the one-shot runner. They are not reconstructed by rerunning the sealed set.",
+  "questions": [
+    {
+      "id": "f01",
+      "category": "direct",
+      "question": "How often should brake pads be replaced?",
+      "answerable": true,
+      "expectedDocumentIds": [
+        "wheelworks"
+      ],
+      "expectedFacts": [
+        "Replace brake pads every 4000 km or six months, whichever comes first."
+      ],
+      "requiredAnswerGroups": [
+        [
+          "4000 km",
+          "4,000 km"
+        ],
+        [
+          "six months",
+          "6 months"
+        ]
+      ],
+      "historicalResult": {
+        "answer": "Replace brake pads every 4000 km or six months, whichever comes first [1].",
+        "citations": [
+          {
+            "index": 1,
+            "logicalDocumentId": "wheelworks",
+            "filename": "wheelworks-service.md",
+            "documentId": "52e8a16e-bf41-482c-8899-3e2ed4f1d780",
+            "versionId": "adb12c8c-4366-4ced-ad42-42f4d21ae19a",
+            "chunkId": "726636bf-6f2d-4b69-9690-aba21f7a322e",
+            "startOffset": 0,
+            "endOffset": 184
+          }
+        ],
+        "refusalType": "NONE",
+        "answerCorrect": true,
+        "citationSupported": true,
+        "gatedEvidenceCount": 1,
+        "calls": 1,
+        "actualCostUsd": 5.85E-05,
+        "unknownReservations": 0,
+        "latencyMs": 27795
+      },
+      "retrievalScores": "NOT_CAPTURED",
+      "gateDecisionReasons": "NOT_CAPTURED",
+      "actualModelContext": "NOT_CAPTURED",
+      "runId": "76423ea6-4c18-4a9d-bce2-154ca8b37e7c",
+      "runStatus": "SUCCEEDED",
+      "failureCode": null
+    },
+    {
+      "id": "f02",
+      "category": "direct",
+      "question": "What torque should be used for stem bolts?",
+      "answerable": true,
+      "expectedDocumentIds": [
+        "wheelworks"
+      ],
+      "expectedFacts": [
+        "Stem bolts use 5 Nm torque."
+      ],
+      "requiredAnswerGroups": [
+        [
+          "5 nm"
+        ]
+      ],
+      "historicalResult": {
+        "answer": "5 Nm [1]",
+        "citations": [
+          {
+            "index": 1,
+            "logicalDocumentId": "wheelworks",
+            "filename": "wheelworks-service.md",
+            "documentId": "52e8a16e-bf41-482c-8899-3e2ed4f1d780",
+            "versionId": "adb12c8c-4366-4ced-ad42-42f4d21ae19a",
+            "chunkId": "726636bf-6f2d-4b69-9690-aba21f7a322e",
+            "startOffset": 0,
+            "endOffset": 184
+          }
+        ],
+        "refusalType": "NONE",
+        "answerCorrect": true,
+        "citationSupported": true,
+        "gatedEvidenceCount": 1,
+        "calls": 1,
+        "actualCostUsd": 4.44E-05,
+        "unknownReservations": 0,
+        "latencyMs": 4588
+      },
+      "retrievalScores": "NOT_CAPTURED",
+      "gateDecisionReasons": "NOT_CAPTURED",
+      "actualModelContext": "NOT_CAPTURED",
+      "runId": "70a4e8cf-e776-4cca-8fae-ce37c5c60d6d",
+      "runStatus": "SUCCEEDED",
+      "failureCode": null
+    },
+    {
+      "id": "f03",
+      "category": "direct",
+      "question": "What storage temperature range is recommended for an e-bike battery?",
+      "answerable": true,
+      "expectedDocumentIds": [
+        "wheelworks"
+      ],
+      "expectedFacts": [
+        "E-bike battery storage temperature is 10 to 25 C."
+      ],
+      "requiredAnswerGroups": [
+        [
+          "10 to 25 c",
+          "10-25 c",
+          "10–25 c"
+        ]
+      ],
+      "historicalResult": {
+        "answer": "The recommended storage temperature range for an e-bike battery is 10 to 25 °C [1].",
+        "citations": [
+          {
+            "index": 1,
+            "logicalDocumentId": "wheelworks",
+            "filename": "wheelworks-service.md",
+            "documentId": "52e8a16e-bf41-482c-8899-3e2ed4f1d780",
+            "versionId": "adb12c8c-4366-4ced-ad42-42f4d21ae19a",
+            "chunkId": "726636bf-6f2d-4b69-9690-aba21f7a322e",
+            "startOffset": 0,
+            "endOffset": 184
+          }
+        ],
+        "refusalType": "NONE",
+        "answerCorrect": false,
+        "citationSupported": true,
+        "gatedEvidenceCount": 1,
+        "calls": 1,
+        "actualCostUsd": 6.48E-05,
+        "unknownReservations": 0,
+        "latencyMs": 4427
+      },
+      "retrievalScores": "NOT_CAPTURED",
+      "gateDecisionReasons": "NOT_CAPTURED",
+      "actualModelContext": "NOT_CAPTURED",
+      "runId": "30749d70-e5a6-41c8-8ed1-b8661b3641de",
+      "runStatus": "SUCCEEDED",
+      "failureCode": null
+    },
+    {
+      "id": "f04",
+      "category": "direct",
+      "question": "How long is a parcel locker pickup code valid?",
+      "answerable": true,
+      "expectedDocumentIds": [
+        "parcel-locker"
+      ],
+      "expectedFacts": [
+        "Pickup codes remain valid for 36 hours."
+      ],
+      "requiredAnswerGroups": [
+        [
+          "36 hours"
+        ]
+      ],
+      "historicalResult": {
+        "answer": "A parcel locker pickup code is valid for 36 hours [1].",
+        "citations": [
+          {
+            "index": 1,
+            "logicalDocumentId": "parcel-locker",
+            "filename": "parcel-locker-guide.txt",
+            "documentId": "c25730f0-9345-4454-b6da-b36c4d779842",
+            "versionId": "cb12d31f-ad75-484f-a469-2d95b3667069",
+            "chunkId": "7c5ef45d-f56e-4341-a083-d32fc09cef85",
+            "startOffset": 0,
+            "endOffset": 184
+          }
+        ],
+        "refusalType": "NONE",
+        "answerCorrect": true,
+        "citationSupported": true,
+        "gatedEvidenceCount": 1,
+        "calls": 1,
+        "actualCostUsd": 5.37E-05,
+        "unknownReservations": 0,
+        "latencyMs": 4735
+      },
+      "retrievalScores": "NOT_CAPTURED",
+      "gateDecisionReasons": "NOT_CAPTURED",
+      "actualModelContext": "NOT_CAPTURED",
+      "runId": "4f00ef85-e807-499a-a4ad-ce103778f4a2",
+      "runStatus": "SUCCEEDED",
+      "failureCode": null
+    },
+    {
+      "id": "f05",
+      "category": "direct",
+      "question": "What daily fee applies after a parcel remains past the first 36 hours?",
+      "answerable": true,
+      "expectedDocumentIds": [
+        "parcel-locker"
+      ],
+      "expectedFacts": [
+        "Late retrieval costs 2 USD per day after the first 36 hours."
+      ],
+      "requiredAnswerGroups": [
+        [
+          "2 usd per day",
+          "2 dollars per day"
+        ]
+      ],
+      "historicalResult": {
+        "answer": "2 USD per day [1].",
+        "citations": [
+          {
+            "index": 1,
+            "logicalDocumentId": "parcel-locker",
+            "filename": "parcel-locker-guide.txt",
+            "documentId": "c25730f0-9345-4454-b6da-b36c4d779842",
+            "versionId": "cb12d31f-ad75-484f-a469-2d95b3667069",
+            "chunkId": "7c5ef45d-f56e-4341-a083-d32fc09cef85",
+            "startOffset": 0,
+            "endOffset": 184
+          }
+        ],
+        "refusalType": "NONE",
+        "answerCorrect": true,
+        "citationSupported": true,
+        "gatedEvidenceCount": 1,
+        "calls": 1,
+        "actualCostUsd": 4.68E-05,
+        "unknownReservations": 0,
+        "latencyMs": 3589
+      },
+      "retrievalScores": "NOT_CAPTURED",
+      "gateDecisionReasons": "NOT_CAPTURED",
+      "actualModelContext": "NOT_CAPTURED",
+      "runId": "fabee7d8-4cab-45f2-a5bb-a781ead48d11",
+      "runStatus": "SUCCEEDED",
+      "failureCode": null
+    },
+    {
+      "id": "f06",
+      "category": "direct",
+      "question": "When does ferry boarding close?",
+      "answerable": true,
+      "expectedDocumentIds": [
+        "ferry"
+      ],
+      "expectedFacts": [
+        "Last boarding closes 15 minutes before departure."
+      ],
+      "requiredAnswerGroups": [
+        [
+          "15 minutes before departure"
+        ]
+      ],
+      "historicalResult": {
+        "answer": "Boarding closes 15 minutes before departure [1].",
+        "citations": [
+          {
+            "index": 1,
+            "logicalDocumentId": "ferry",
+            "filename": "ferry-guide.md",
+            "documentId": "8525ed68-a207-4b66-a1ea-7f0f07e4e71b",
+            "versionId": "0d5e84e4-6aef-465f-bc51-bc5c99ca48b6",
+            "chunkId": "f00b9fa2-656a-45bc-b954-d2ae468fcc9b",
+            "startOffset": 0,
+            "endOffset": 180
+          }
+        ],
+        "refusalType": "NONE",
+        "answerCorrect": true,
+        "citationSupported": true,
+        "gatedEvidenceCount": 1,
+        "calls": 1,
+        "actualCostUsd": 4.68E-05,
+        "unknownReservations": 0,
+        "latencyMs": 3269
+      },
+      "retrievalScores": "NOT_CAPTURED",
+      "gateDecisionReasons": "NOT_CAPTURED",
+      "actualModelContext": "NOT_CAPTURED",
+      "runId": "e233ad9d-8f7d-48c6-b7ba-990dad4af91c",
+      "runStatus": "SUCCEEDED",
+      "failureCode": null
+    },
+    {
+      "id": "f07",
+      "category": "direct",
+      "question": "Where are bicycles allowed on the ferry?",
+      "answerable": true,
+      "expectedDocumentIds": [
+        "ferry"
+      ],
+      "expectedFacts": [
+        "Bicycles are allowed only on the lower deck."
+      ],
+      "requiredAnswerGroups": [
+        [
+          "lower deck"
+        ]
+      ],
+      "historicalResult": {
+        "answer": "Bicycles are allowed only on the lower deck [1].",
+        "citations": [
+          {
+            "index": 1,
+            "logicalDocumentId": "ferry",
+            "filename": "ferry-guide.md",
+            "documentId": "8525ed68-a207-4b66-a1ea-7f0f07e4e71b",
+            "versionId": "0d5e84e4-6aef-465f-bc51-bc5c99ca48b6",
+            "chunkId": "f00b9fa2-656a-45bc-b954-d2ae468fcc9b",
+            "startOffset": 0,
+            "endOffset": 180
+          }
+        ],
+        "refusalType": "NONE",
+        "answerCorrect": true,
+        "citationSupported": true,
+        "gatedEvidenceCount": 1,
+        "calls": 1,
+        "actualCostUsd": 4.98E-05,
+        "unknownReservations": 0,
+        "latencyMs": 2432
+      },
+      "retrievalScores": "NOT_CAPTURED",
+      "gateDecisionReasons": "NOT_CAPTURED",
+      "actualModelContext": "NOT_CAPTURED",
+      "runId": "537044bf-f50d-432d-a0fd-dd45988639dd",
+      "runStatus": "SUCCEEDED",
+      "failureCode": null
+    },
+    {
+      "id": "f08",
+      "category": "direct",
+      "question": "How long does a standard library loan last?",
+      "answerable": true,
+      "expectedDocumentIds": [
+        "library"
+      ],
+      "expectedFacts": [
+        "Standard loans last 21 days and renew twice unless reserved."
+      ],
+      "requiredAnswerGroups": [
+        [
+          "21 days"
+        ]
+      ],
+      "historicalResult": {
+        "answer": "Standard loans last 21 days [1].",
+        "citations": [
+          {
+            "index": 1,
+            "logicalDocumentId": "library",
+            "filename": "library-guide.txt",
+            "documentId": "3be0fc38-8ccd-441f-9934-b56dae85d092",
+            "versionId": "11804479-5d89-46b8-9af1-4bfc31b9482c",
+            "chunkId": "972a1dd1-c0eb-456f-b12e-cb80a57fb593",
+            "startOffset": 0,
+            "endOffset": 177
+          }
+        ],
+        "refusalType": "NONE",
+        "answerCorrect": true,
+        "citationSupported": true,
+        "gatedEvidenceCount": 1,
+        "calls": 1,
+        "actualCostUsd": 4.68E-05,
+        "unknownReservations": 0,
+        "latencyMs": 2556
+      },
+      "retrievalScores": "NOT_CAPTURED",
+      "gateDecisionReasons": "NOT_CAPTURED",
+      "actualModelContext": "NOT_CAPTURED",
+      "runId": "ccfe6c73-060d-4a05-8b49-6947a254e7e3",
+      "runStatus": "SUCCEEDED",
+      "failureCode": null
+    },
+    {
+      "id": "f09",
+      "category": "direct",
+      "question": "How many times may a standard library loan renew when it is not reserved?",
+      "answerable": true,
+      "expectedDocumentIds": [
+        "library"
+      ],
+      "expectedFacts": [
+        "Standard loans last 21 days and renew twice unless reserved."
+      ],
+      "requiredAnswerGroups": [
+        [
+          "twice",
+          "two times",
+          "2 times"
+        ]
+      ],
+      "historicalResult": {
+        "answer": "A standard library loan may renew twice when it is not reserved [1].",
+        "citations": [
+          {
+            "index": 1,
+            "logicalDocumentId": "library",
+            "filename": "library-guide.txt",
+            "documentId": "3be0fc38-8ccd-441f-9934-b56dae85d092",
+            "versionId": "11804479-5d89-46b8-9af1-4bfc31b9482c",
+            "chunkId": "972a1dd1-c0eb-456f-b12e-cb80a57fb593",
+            "startOffset": 0,
+            "endOffset": 177
+          }
+        ],
+        "refusalType": "NONE",
+        "answerCorrect": false,
+        "citationSupported": true,
+        "gatedEvidenceCount": 1,
+        "calls": 1,
+        "actualCostUsd": 5.58E-05,
+        "unknownReservations": 0,
+        "latencyMs": 7129
+      },
+      "retrievalScores": "NOT_CAPTURED",
+      "gateDecisionReasons": "NOT_CAPTURED",
+      "actualModelContext": "NOT_CAPTURED",
+      "runId": "c4f20daf-7a1c-489e-a8d8-49b13a408fb4",
+      "runStatus": "SUCCEEDED",
+      "failureCode": null
+    },
+    {
+      "id": "f10",
+      "category": "direct",
+      "question": "How far ahead can a library study room be booked?",
+      "answerable": true,
+      "expectedDocumentIds": [
+        "library"
+      ],
+      "expectedFacts": [
+        "Study rooms can be booked 7 days ahead for up to 2 hours."
+      ],
+      "requiredAnswerGroups": [
+        [
+          "7 days ahead",
+          "seven days ahead"
+        ]
+      ],
+      "historicalResult": {
+        "answer": "Study rooms can be booked 7 days ahead [1].",
+        "citations": [
+          {
+            "index": 1,
+            "logicalDocumentId": "library",
+            "filename": "library-guide.txt",
+            "documentId": "3be0fc38-8ccd-441f-9934-b56dae85d092",
+            "versionId": "11804479-5d89-46b8-9af1-4bfc31b9482c",
+            "chunkId": "972a1dd1-c0eb-456f-b12e-cb80a57fb593",
+            "startOffset": 0,
+            "endOffset": 177
+          }
+        ],
+        "refusalType": "NONE",
+        "answerCorrect": true,
+        "citationSupported": true,
+        "gatedEvidenceCount": 1,
+        "calls": 1,
+        "actualCostUsd": 5.1E-05,
+        "unknownReservations": 0,
+        "latencyMs": 4171
+      },
+      "retrievalScores": "NOT_CAPTURED",
+      "gateDecisionReasons": "NOT_CAPTURED",
+      "actualModelContext": "NOT_CAPTURED",
+      "runId": "efc8339d-13d5-4ac6-b7f2-805ac58c30f6",
+      "runStatus": "SUCCEEDED",
+      "failureCode": null
+    },
+    {
+      "id": "f11",
+      "category": "direct",
+      "question": "How often should a solar inverter be inspected and cleaned?",
+      "answerable": true,
+      "expectedDocumentIds": [
+        "solar"
+      ],
+      "expectedFacts": [
+        "Inspect the inverter monthly and clean it annually."
+      ],
+      "requiredAnswerGroups": [
+        [
+          "monthly"
+        ],
+        [
+          "annually",
+          "yearly"
+        ]
+      ],
+      "historicalResult": {
+        "answer": "Inspect the inverter monthly and clean it annually [1].",
+        "citations": [
+          {
+            "index": 1,
+            "logicalDocumentId": "solar",
+            "filename": "solar-maintenance.md",
+            "documentId": "5665e221-f4d1-497d-a772-29b86b134e8c",
+            "versionId": "d613fe5d-73cf-477d-862c-68fe49f45877",
+            "chunkId": "e002790f-bccc-4773-ad52-d24f270166c2",
+            "startOffset": 0,
+            "endOffset": 190
+          }
+        ],
+        "refusalType": "NONE",
+        "answerCorrect": true,
+        "citationSupported": true,
+        "gatedEvidenceCount": 1,
+        "calls": 1,
+        "actualCostUsd": 5.01E-05,
+        "unknownReservations": 0,
+        "latencyMs": 6676
+      },
+      "retrievalScores": "NOT_CAPTURED",
+      "gateDecisionReasons": "NOT_CAPTURED",
+      "actualModelContext": "NOT_CAPTURED",
+      "runId": "45b448e5-7e07-44e8-90c0-40e52f1ea74e",
+      "runStatus": "SUCCEEDED",
+      "failureCode": null
+    },
+    {
+      "id": "f12",
+      "category": "direct",
+      "question": "What daytime temperature range should the greenhouse maintain?",
+      "answerable": true,
+      "expectedDocumentIds": [
+        "greenhouse"
+      ],
+      "expectedFacts": [
+        "Keep daytime temperature between 18 and 24 C."
+      ],
+      "requiredAnswerGroups": [
+        [
+          "18 and 24 c",
+          "18 to 24 c",
+          "18-24 c",
+          "18–24 c"
+        ]
+      ],
+      "historicalResult": {
+        "answer": "The daytime temperature should be kept between 18 and 24 C [1].",
+        "citations": [
+          {
+            "index": 1,
+            "logicalDocumentId": "greenhouse",
+            "filename": "greenhouse-guide.txt",
+            "documentId": "3d1ff896-aa1e-4e9c-9285-c8292bae8e0f",
+            "versionId": "3b401dfc-8e7d-44fd-8883-bfe070cb54c3",
+            "chunkId": "be055321-b946-4ba0-b712-71d6af40a99c",
+            "startOffset": 0,
+            "endOffset": 161
+          }
+        ],
+        "refusalType": "NONE",
+        "answerCorrect": true,
+        "citationSupported": true,
+        "gatedEvidenceCount": 1,
+        "calls": 1,
+        "actualCostUsd": 5.22E-05,
+        "unknownReservations": 0,
+        "latencyMs": 3132
+      },
+      "retrievalScores": "NOT_CAPTURED",
+      "gateDecisionReasons": "NOT_CAPTURED",
+      "actualModelContext": "NOT_CAPTURED",
+      "runId": "909e15ec-7691-4e13-acda-d940afaf91e4",
+      "runStatus": "SUCCEEDED",
+      "failureCode": null
+    },
+    {
+      "id": "f13",
+      "category": "direct",
+      "question": "How many special exhibitions are included in the annual museum pass each season?",
+      "answerable": true,
+      "expectedDocumentIds": [
+        "museum"
+      ],
+      "expectedFacts": [
+        "The annual pass includes permanent galleries and one special exhibition per season."
+      ],
+      "requiredAnswerGroups": [
+        [
+          "one special exhibition",
+          "1 special exhibition"
+        ]
+      ],
+      "historicalResult": {
+        "answer": "Each annual museum pass includes one special exhibition per season [1].",
+        "citations": [
+          {
+            "index": 1,
+            "logicalDocumentId": "museum",
+            "filename": "museum-pass.md",
+            "documentId": "3f722fbf-b100-4d54-8888-9c865872609a",
+            "versionId": "2f7a6320-0ee8-417f-85b9-f892d6eac60d",
+            "chunkId": "ec033f52-77ba-46b6-8a28-5d361f4d01b1",
+            "startOffset": 0,
+            "endOffset": 179
+          }
+        ],
+        "refusalType": "NONE",
+        "answerCorrect": true,
+        "citationSupported": true,
+        "gatedEvidenceCount": 1,
+        "calls": 1,
+        "actualCostUsd": 5.01E-05,
+        "unknownReservations": 0,
+        "latencyMs": 3437
+      },
+      "retrievalScores": "NOT_CAPTURED",
+      "gateDecisionReasons": "NOT_CAPTURED",
+      "actualModelContext": "NOT_CAPTURED",
+      "runId": "ecec8ba8-f34c-454f-8dc2-3497569214b9",
+      "runStatus": "SUCCEEDED",
+      "failureCode": null
+    },
+    {
+      "id": "f14",
+      "category": "direct",
+      "question": "What autoclave temperature and duration are required?",
+      "answerable": true,
+      "expectedDocumentIds": [
+        "laboratory"
+      ],
+      "expectedFacts": [
+        "Autoclave instruments at 121 C for 20 minutes."
+      ],
+      "requiredAnswerGroups": [
+        [
+          "121 c"
+        ],
+        [
+          "20 minutes"
+        ]
+      ],
+      "historicalResult": {
+        "answer": "INSUFFICIENT_EVIDENCE: The selected knowledge base does not contain enough relevant evidence.",
+        "citations": [],
+        "refusalType": "PROGRAM",
+        "answerCorrect": false,
+        "citationSupported": false,
+        "gatedEvidenceCount": 0,
+        "calls": 0,
+        "actualCostUsd": 0,
+        "unknownReservations": 0,
+        "latencyMs": 2531
+      },
+      "retrievalScores": "NOT_CAPTURED",
+      "gateDecisionReasons": "NOT_CAPTURED",
+      "actualModelContext": "NOT_CAPTURED",
+      "runId": "7fc0030b-ffe7-493b-b2a8-7103d711b402",
+      "runStatus": "SUCCEEDED",
+      "failureCode": null
+    },
+    {
+      "id": "f15",
+      "category": "direct",
+      "question": "How long is a workshop saw induction certificate valid?",
+      "answerable": true,
+      "expectedDocumentIds": [
+        "workshop"
+      ],
+      "expectedFacts": [
+        "Saw induction certificates expire after 12 months."
+      ],
+      "requiredAnswerGroups": [
+        [
+          "12 months",
+          "twelve months"
+        ]
+      ],
+      "historicalResult": {
+        "answer": "Saw induction certificates expire after 12 months [1].",
+        "citations": [
+          {
+            "index": 1,
+            "logicalDocumentId": "workshop",
+            "filename": "community-workshop.txt",
+            "documentId": "30f49461-98b9-41fd-850d-42e3ede7d13e",
+            "versionId": "6239d2d2-24e2-400b-9d5e-d96f0d452775",
+            "chunkId": "7328a039-5848-4f03-a47e-51d38b2a524a",
+            "startOffset": 0,
+            "endOffset": 165
+          }
+        ],
+        "refusalType": "NONE",
+        "answerCorrect": true,
+        "citationSupported": true,
+        "gatedEvidenceCount": 1,
+        "calls": 1,
+        "actualCostUsd": 4.77E-05,
+        "unknownReservations": 0,
+        "latencyMs": 3671
+      },
+      "retrievalScores": "NOT_CAPTURED",
+      "gateDecisionReasons": "NOT_CAPTURED",
+      "actualModelContext": "NOT_CAPTURED",
+      "runId": "e5aa57c8-81aa-40bb-bb16-d7e394e4a63d",
+      "runStatus": "SUCCEEDED",
+      "failureCode": null
+    },
+    {
+      "id": "f16",
+      "category": "direct",
+      "question": "How long should the bakery dough proof?",
+      "answerable": true,
+      "expectedDocumentIds": [
+        "bakery"
+      ],
+      "expectedFacts": [
+        "Let the dough proof for 60 minutes at room temperature."
+      ],
+      "requiredAnswerGroups": [
+        [
+          "60 minutes",
+          "sixty minutes"
+        ]
+      ],
+      "historicalResult": {
+        "answer": "60 minutes at room temperature [1].",
+        "citations": [
+          {
+            "index": 1,
+            "logicalDocumentId": "bakery",
+            "filename": "bakery-recipe.md",
+            "documentId": "fd3b2ce5-c506-4259-83d0-e4bdc051b234",
+            "versionId": "2d3d2d36-64c6-4241-824e-05f950309a5e",
+            "chunkId": "cf26e34e-c14a-4f3a-8eb8-06d534a7d969",
+            "startOffset": 0,
+            "endOffset": 162
+          }
+        ],
+        "refusalType": "NONE",
+        "answerCorrect": true,
+        "citationSupported": true,
+        "gatedEvidenceCount": 1,
+        "calls": 1,
+        "actualCostUsd": 4.44E-05,
+        "unknownReservations": 0,
+        "latencyMs": 2749
+      },
+      "retrievalScores": "NOT_CAPTURED",
+      "gateDecisionReasons": "NOT_CAPTURED",
+      "actualModelContext": "NOT_CAPTURED",
+      "runId": "c2090e25-3edb-47d5-a086-99ba6522460b",
+      "runStatus": "SUCCEEDED",
+      "failureCode": null
+    },
+    {
+      "id": "f17",
+      "category": "paraphrase",
+      "question": "At what distance should my cycle's stopping pads be renewed?",
+      "answerable": true,
+      "expectedDocumentIds": [
+        "wheelworks"
+      ],
+      "expectedFacts": [
+        "Replace brake pads every 4000 km or six months, whichever comes first."
+      ],
+      "requiredAnswerGroups": [
+        [
+          "4000 km",
+          "4,000 km"
+        ]
+      ],
+      "historicalResult": {
+        "answer": "INSUFFICIENT_EVIDENCE: The selected knowledge base does not contain enough relevant evidence.",
+        "citations": [],
+        "refusalType": "PROGRAM",
+        "answerCorrect": false,
+        "citationSupported": false,
+        "gatedEvidenceCount": 0,
+        "calls": 0,
+        "actualCostUsd": 0,
+        "unknownReservations": 0,
+        "latencyMs": 2602
+      },
+      "retrievalScores": "NOT_CAPTURED",
+      "gateDecisionReasons": "NOT_CAPTURED",
+      "actualModelContext": "NOT_CAPTURED",
+      "runId": "cecdf96e-65e9-4646-99ed-647fa7fd10ac",
+      "runStatus": "SUCCEEDED",
+      "failureCode": null
+    },
+    {
+      "id": "f18",
+      "category": "paraphrase",
+      "question": "How much time do I have to collect a parcel before daily charges begin?",
+      "answerable": true,
+      "expectedDocumentIds": [
+        "parcel-locker"
+      ],
+      "expectedFacts": [
+        "Pickup codes remain valid for 36 hours.",
+        "Late retrieval costs 2 USD per day after the first 36 hours."
+      ],
+      "requiredAnswerGroups": [
+        [
+          "36 hours"
+        ]
+      ],
+      "historicalResult": {
+        "answer": "INSUFFICIENT_EVIDENCE: The selected knowledge base does not contain enough relevant evidence.",
+        "citations": [],
+        "refusalType": "PROGRAM",
+        "answerCorrect": false,
+        "citationSupported": false,
+        "gatedEvidenceCount": 0,
+        "calls": 0,
+        "actualCostUsd": 0,
+        "unknownReservations": 0,
+        "latencyMs": 5431
+      },
+      "retrievalScores": "NOT_CAPTURED",
+      "gateDecisionReasons": "NOT_CAPTURED",
+      "actualModelContext": "NOT_CAPTURED",
+      "runId": "fb05ee81-d854-4afa-9420-575f8e549b1e",
+      "runStatus": "SUCCEEDED",
+      "failureCode": null
+    },
+    {
+      "id": "f19",
+      "category": "paraphrase",
+      "question": "Can I bring my cycle on the ferry?",
+      "answerable": true,
+      "expectedDocumentIds": [
+        "ferry"
+      ],
+      "expectedFacts": [
+        "Bicycles are allowed only on the lower deck."
+      ],
+      "requiredAnswerGroups": [
+        [
+          "yes",
+          "allowed"
+        ],
+        [
+          "lower deck"
+        ]
+      ],
+      "historicalResult": {
+        "answer": "INSUFFICIENT_EVIDENCE: The selected knowledge base does not contain enough relevant evidence.",
+        "citations": [],
+        "refusalType": "PROGRAM",
+        "answerCorrect": false,
+        "citationSupported": false,
+        "gatedEvidenceCount": 0,
+        "calls": 0,
+        "actualCostUsd": 0,
+        "unknownReservations": 0,
+        "latencyMs": 2276
+      },
+      "retrievalScores": "NOT_CAPTURED",
+      "gateDecisionReasons": "NOT_CAPTURED",
+      "actualModelContext": "NOT_CAPTURED",
+      "runId": "e94b8215-6c68-4dba-8bfc-63c4dfdff663",
+      "runStatus": "SUCCEEDED",
+      "failureCode": null
+    },
+    {
+      "id": "f20",
+      "category": "paraphrase",
+      "question": "May I reserve a library room before the day of my visit?",
+      "answerable": true,
+      "expectedDocumentIds": [
+        "library"
+      ],
+      "expectedFacts": [
+        "Study rooms can be booked 7 days ahead for up to 2 hours."
+      ],
+      "requiredAnswerGroups": [
+        [
+          "7 days ahead",
+          "seven days ahead"
+        ]
+      ],
+      "historicalResult": {
+        "answer": "Yes — study rooms can be booked 7 days ahead [1].",
+        "citations": [
+          {
+            "index": 1,
+            "logicalDocumentId": "library",
+            "filename": "library-guide.txt",
+            "documentId": "3be0fc38-8ccd-441f-9934-b56dae85d092",
+            "versionId": "11804479-5d89-46b8-9af1-4bfc31b9482c",
+            "chunkId": "972a1dd1-c0eb-456f-b12e-cb80a57fb593",
+            "startOffset": 0,
+            "endOffset": 177
+          }
+        ],
+        "refusalType": "NONE",
+        "answerCorrect": true,
+        "citationSupported": true,
+        "gatedEvidenceCount": 1,
+        "calls": 1,
+        "actualCostUsd": 5.4E-05,
+        "unknownReservations": 0,
+        "latencyMs": 2992
+      },
+      "retrievalScores": "NOT_CAPTURED",
+      "gateDecisionReasons": "NOT_CAPTURED",
+      "actualModelContext": "NOT_CAPTURED",
+      "runId": "29131195-caf6-424a-a439-ab1b89e02327",
+      "runStatus": "SUCCEEDED",
+      "failureCode": null
+    },
+    {
+      "id": "f21",
+      "category": "paraphrase",
+      "question": "What temperature should the greenhouse stay within during the day?",
+      "answerable": true,
+      "expectedDocumentIds": [
+        "greenhouse"
+      ],
+      "expectedFacts": [
+        "Keep daytime temperature between 18 and 24 C."
+      ],
+      "requiredAnswerGroups": [
+        [
+          "18 and 24 c",
+          "18 to 24 c",
+          "18-24 c",
+          "18–24 c"
+        ]
+      ],
+      "historicalResult": {
+        "answer": "INSUFFICIENT_EVIDENCE: The selected knowledge base does not contain enough relevant evidence.",
+        "citations": [],
+        "refusalType": "PROGRAM",
+        "answerCorrect": false,
+        "citationSupported": false,
+        "gatedEvidenceCount": 0,
+        "calls": 0,
+        "actualCostUsd": 0,
+        "unknownReservations": 0,
+        "latencyMs": 2214
+      },
+      "retrievalScores": "NOT_CAPTURED",
+      "gateDecisionReasons": "NOT_CAPTURED",
+      "actualModelContext": "NOT_CAPTURED",
+      "runId": "e970b5ab-39cb-4e95-8c27-da3cc6889620",
+      "runStatus": "SUCCEEDED",
+      "failureCode": null
+    },
+    {
+      "id": "f22",
+      "category": "paraphrase",
+      "question": "How often must workshop members renew their saw qualification?",
+      "answerable": true,
+      "expectedDocumentIds": [
+        "workshop"
+      ],
+      "expectedFacts": [
+        "Saw induction certificates expire after 12 months."
+      ],
+      "requiredAnswerGroups": [
+        [
+          "12 months",
+          "twelve months"
+        ]
+      ],
+      "historicalResult": {
+        "answer": "Saw induction certificates expire after 12 months [1].",
+        "citations": [
+          {
+            "index": 1,
+            "logicalDocumentId": "workshop",
+            "filename": "community-workshop.txt",
+            "documentId": "30f49461-98b9-41fd-850d-42e3ede7d13e",
+            "versionId": "6239d2d2-24e2-400b-9d5e-d96f0d452775",
+            "chunkId": "7328a039-5848-4f03-a47e-51d38b2a524a",
+            "startOffset": 0,
+            "endOffset": 165
+          }
+        ],
+        "refusalType": "NONE",
+        "answerCorrect": true,
+        "citationSupported": true,
+        "gatedEvidenceCount": 1,
+        "calls": 1,
+        "actualCostUsd": 4.77E-05,
+        "unknownReservations": 0,
+        "latencyMs": 3416
+      },
+      "retrievalScores": "NOT_CAPTURED",
+      "gateDecisionReasons": "NOT_CAPTURED",
+      "actualModelContext": "NOT_CAPTURED",
+      "runId": "c4666d14-ef9f-4db7-879b-d91cd51543cd",
+      "runStatus": "SUCCEEDED",
+      "failureCode": null
+    },
+    {
+      "id": "f23",
+      "category": "paraphrase",
+      "question": "语言课程开始前多久还可以转班？",
+      "answerable": true,
+      "expectedDocumentIds": [
+        "language-school"
+      ],
+      "expectedFacts": [
+        "Students may transfer to another class up to seven days before the start date."
+      ],
+      "requiredAnswerGroups": [
+        [
+          "七天",
+          "7 days",
+          "seven days"
+        ]
+      ],
+      "historicalResult": {
+        "answer": "INSUFFICIENT_EVIDENCE: The selected knowledge base does not contain enough relevant evidence.",
+        "citations": [],
+        "refusalType": "PROGRAM",
+        "answerCorrect": false,
+        "citationSupported": false,
+        "gatedEvidenceCount": 0,
+        "calls": 0,
+        "actualCostUsd": 0,
+        "unknownReservations": 0,
+        "latencyMs": 2988
+      },
+      "retrievalScores": "NOT_CAPTURED",
+      "gateDecisionReasons": "NOT_CAPTURED",
+      "actualModelContext": "NOT_CAPTURED",
+      "runId": "54733ea0-f139-4973-9dbe-7798ba8c3281",
+      "runStatus": "SUCCEEDED",
+      "failureCode": null
+    },
+    {
+      "id": "f24",
+      "category": "paraphrase",
+      "question": "图书馆丢失借书证要多少钱补办？",
+      "answerable": true,
+      "expectedDocumentIds": [
+        "library"
+      ],
+      "expectedFacts": [
+        "Lost cards cost 5 USD to replace."
+      ],
+      "requiredAnswerGroups": [
+        [
+          "5 usd",
+          "5 dollars",
+          "五美元"
+        ]
+      ],
+      "historicalResult": {
+        "answer": "INSUFFICIENT_EVIDENCE: The selected knowledge base does not contain enough relevant evidence.",
+        "citations": [],
+        "refusalType": "PROGRAM",
+        "answerCorrect": false,
+        "citationSupported": false,
+        "gatedEvidenceCount": 0,
+        "calls": 0,
+        "actualCostUsd": 0,
+        "unknownReservations": 0,
+        "latencyMs": 2541
+      },
+      "retrievalScores": "NOT_CAPTURED",
+      "gateDecisionReasons": "NOT_CAPTURED",
+      "actualModelContext": "NOT_CAPTURED",
+      "runId": "75aeebdc-9d93-4b9d-b18e-d01bd0dcfb21",
+      "runStatus": "SUCCEEDED",
+      "failureCode": null
+    },
+    {
+      "id": "f25",
+      "category": "cross_document",
+      "question": "How long does a standard library loan last, and what is the daily late parcel fee after 36 hours?",
+      "answerable": true,
+      "expectedDocumentIds": [
+        "library",
+        "parcel-locker"
+      ],
+      "expectedFacts": [
+        "Standard loans last 21 days and renew twice unless reserved.",
+        "Late retrieval costs 2 USD per day after the first 36 hours."
+      ],
+      "requiredAnswerGroups": [
+        [
+          "21 days"
+        ],
+        [
+          "2 usd per day",
+          "2 dollars per day"
+        ]
+      ],
+      "historicalResult": {
+        "answer": "INSUFFICIENT_EVIDENCE: The selected knowledge base does not contain enough relevant evidence.",
+        "citations": [],
+        "refusalType": "PROGRAM",
+        "answerCorrect": false,
+        "citationSupported": false,
+        "gatedEvidenceCount": 0,
+        "calls": 0,
+        "actualCostUsd": 0,
+        "unknownReservations": 0,
+        "latencyMs": 9824
+      },
+      "retrievalScores": "NOT_CAPTURED",
+      "gateDecisionReasons": "NOT_CAPTURED",
+      "actualModelContext": "NOT_CAPTURED",
+      "runId": "2b8f0c1b-6bfe-47ff-b0e6-bfe2726183d5",
+      "runStatus": "SUCCEEDED",
+      "failureCode": null
+    },
+    {
+      "id": "f26",
+      "category": "cross_document",
+      "question": "Compare the renewal schedule for brake pads and saw induction certificates.",
+      "answerable": true,
+      "expectedDocumentIds": [
+        "wheelworks",
+        "workshop"
+      ],
+      "expectedFacts": [
+        "Replace brake pads every 4000 km or six months, whichever comes first.",
+        "Saw induction certificates expire after 12 months."
+      ],
+      "requiredAnswerGroups": [
+        [
+          "4000 km",
+          "4,000 km"
+        ],
+        [
+          "six months",
+          "6 months"
+        ],
+        [
+          "12 months",
+          "twelve months"
+        ]
+      ],
+      "historicalResult": {
+        "answer": "INSUFFICIENT_EVIDENCE: The selected knowledge base does not contain enough relevant evidence.",
+        "citations": [],
+        "refusalType": "PROGRAM",
+        "answerCorrect": false,
+        "citationSupported": false,
+        "gatedEvidenceCount": 0,
+        "calls": 0,
+        "actualCostUsd": 0,
+        "unknownReservations": 0,
+        "latencyMs": 3432
+      },
+      "retrievalScores": "NOT_CAPTURED",
+      "gateDecisionReasons": "NOT_CAPTURED",
+      "actualModelContext": "NOT_CAPTURED",
+      "runId": "d49d75da-4752-4ae5-aa22-3f072fcfdc79",
+      "runStatus": "SUCCEEDED",
+      "failureCode": null
+    },
+    {
+      "id": "f27",
+      "category": "cross_document",
+      "question": "What must be shut down before solar maintenance, and what must chemical waste be before disposal?",
+      "answerable": true,
+      "expectedDocumentIds": [
+        "solar",
+        "laboratory"
+      ],
+      "expectedFacts": [
+        "Shut down both AC and DC isolators before maintenance.",
+        "Chemical waste must be logged before disposal."
+      ],
+      "requiredAnswerGroups": [
+        [
+          "ac and dc isolators",
+          "ac and dc"
+        ],
+        [
+          "logged"
+        ]
+      ],
+      "historicalResult": {
+        "answer": "Shut down both AC and DC isolators before solar maintenance [1]. INSUFFICIENT_EVIDENCE",
+        "citations": [
+          {
+            "index": 1,
+            "logicalDocumentId": "solar",
+            "filename": "solar-maintenance.md",
+            "documentId": "5665e221-f4d1-497d-a772-29b86b134e8c",
+            "versionId": "d613fe5d-73cf-477d-862c-68fe49f45877",
+            "chunkId": "e002790f-bccc-4773-ad52-d24f270166c2",
+            "startOffset": 0,
+            "endOffset": 190
+          }
+        ],
+        "refusalType": "NONE",
+        "answerCorrect": false,
+        "citationSupported": false,
+        "gatedEvidenceCount": 1,
+        "calls": 1,
+        "actualCostUsd": 6.54E-05,
+        "unknownReservations": 0,
+        "latencyMs": 5174
+      },
+      "retrievalScores": "NOT_CAPTURED",
+      "gateDecisionReasons": "NOT_CAPTURED",
+      "actualModelContext": "NOT_CAPTURED",
+      "runId": "c24db0bc-8fad-4398-a9dd-8e2aadaf4eb0",
+      "runStatus": "SUCCEEDED",
+      "failureCode": null
+    },
+    {
+      "id": "f28",
+      "category": "cross_document",
+      "question": "How long may workshop tool loans last, and how long may a library study room be booked?",
+      "answerable": true,
+      "expectedDocumentIds": [
+        "workshop",
+        "library"
+      ],
+      "expectedFacts": [
+        "Tool loans last three days.",
+        "Study rooms can be booked 7 days ahead for up to 2 hours."
+      ],
+      "requiredAnswerGroups": [
+        [
+          "three days",
+          "3 days"
+        ],
+        [
+          "2 hours",
+          "two hours"
+        ]
+      ],
+      "historicalResult": {
+        "answer": "INSUFFICIENT_EVIDENCE",
+        "citations": [],
+        "refusalType": "MODEL",
+        "answerCorrect": false,
+        "citationSupported": false,
+        "gatedEvidenceCount": 1,
+        "calls": 1,
+        "actualCostUsd": 4.86E-05,
+        "unknownReservations": 0,
+        "latencyMs": 6100
+      },
+      "retrievalScores": "NOT_CAPTURED",
+      "gateDecisionReasons": "NOT_CAPTURED",
+      "actualModelContext": "NOT_CAPTURED",
+      "runId": "754db2cb-1989-4083-bb58-358bf44b9d58",
+      "runStatus": "SUCCEEDED",
+      "failureCode": null
+    },
+    {
+      "id": "f29",
+      "category": "cross_document",
+      "question": "Can ferry foot passengers change their return date, and how many times may an unreserved library loan renew?",
+      "answerable": true,
+      "expectedDocumentIds": [
+        "ferry",
+        "library"
+      ],
+      "expectedFacts": [
+        "Foot passengers may change the return date once without a fee.",
+        "Standard loans last 21 days and renew twice unless reserved."
+      ],
+      "requiredAnswerGroups": [
+        [
+          "once",
+          "one time"
+        ],
+        [
+          "twice",
+          "two times",
+          "2 times"
+        ]
+      ],
+      "historicalResult": {
+        "answer": "INSUFFICIENT_EVIDENCE: The selected knowledge base does not contain enough relevant evidence.",
+        "citations": [],
+        "refusalType": "PROGRAM",
+        "answerCorrect": false,
+        "citationSupported": false,
+        "gatedEvidenceCount": 0,
+        "calls": 0,
+        "actualCostUsd": 0,
+        "unknownReservations": 0,
+        "latencyMs": 3736
+      },
+      "retrievalScores": "NOT_CAPTURED",
+      "gateDecisionReasons": "NOT_CAPTURED",
+      "actualModelContext": "NOT_CAPTURED",
+      "runId": "1df3ce08-e67d-4f2a-a051-69e32c79cff6",
+      "runStatus": "SUCCEEDED",
+      "failureCode": null
+    },
+    {
+      "id": "f30",
+      "category": "cross_document",
+      "question": "What attendance is needed for a language certificate, and how much does a lost library card cost?",
+      "answerable": true,
+      "expectedDocumentIds": [
+        "language-school",
+        "library"
+      ],
+      "expectedFacts": [
+        "Certificates require 80 percent attendance.",
+        "Lost cards cost 5 USD to replace."
+      ],
+      "requiredAnswerGroups": [
+        [
+          "80 percent",
+          "80%"
+        ],
+        [
+          "5 usd",
+          "5 dollars",
+          "五美元"
+        ]
+      ],
+      "historicalResult": {
+        "answer": "INSUFFICIENT_EVIDENCE: The selected knowledge base does not contain enough relevant evidence.",
+        "citations": [],
+        "refusalType": "PROGRAM",
+        "answerCorrect": false,
+        "citationSupported": false,
+        "gatedEvidenceCount": 0,
+        "calls": 0,
+        "actualCostUsd": 0,
+        "unknownReservations": 0,
+        "latencyMs": 4426
+      },
+      "retrievalScores": "NOT_CAPTURED",
+      "gateDecisionReasons": "NOT_CAPTURED",
+      "actualModelContext": "NOT_CAPTURED",
+      "runId": "a5e24e97-d96c-488c-a9b2-8a144a93d0ed",
+      "runStatus": "SUCCEEDED",
+      "failureCode": null
+    },
+    {
+      "id": "f31",
+      "category": "cross_document",
+      "question": "Which temperature limits are given for e-bike storage and greenhouse daytime operation?",
+      "answerable": true,
+      "expectedDocumentIds": [
+        "wheelworks",
+        "greenhouse"
+      ],
+      "expectedFacts": [
+        "E-bike battery storage temperature is 10 to 25 C.",
+        "Keep daytime temperature between 18 and 24 C."
+      ],
+      "requiredAnswerGroups": [
+        [
+          "10 to 25 c",
+          "10-25 c",
+          "10–25 c"
+        ],
+        [
+          "18 and 24 c",
+          "18 to 24 c",
+          "18-24 c",
+          "18–24 c"
+        ]
+      ],
+      "historicalResult": {
+        "answer": "INSUFFICIENT_EVIDENCE: The selected knowledge base does not contain enough relevant evidence.",
+        "citations": [],
+        "refusalType": "PROGRAM",
+        "answerCorrect": false,
+        "citationSupported": false,
+        "gatedEvidenceCount": 0,
+        "calls": 0,
+        "actualCostUsd": 0,
+        "unknownReservations": 0,
+        "latencyMs": 3632
+      },
+      "retrievalScores": "NOT_CAPTURED",
+      "gateDecisionReasons": "NOT_CAPTURED",
+      "actualModelContext": "NOT_CAPTURED",
+      "runId": "6a914bdd-a411-4aed-b5f9-514962ff57c9",
+      "runStatus": "SUCCEEDED",
+      "failureCode": null
+    },
+    {
+      "id": "f32",
+      "category": "cross_document",
+      "question": "How long are language-course recordings available, and how long do workshop tool loans last?",
+      "answerable": true,
+      "expectedDocumentIds": [
+        "language-school",
+        "workshop"
+      ],
+      "expectedFacts": [
+        "Recordings remain available for 30 days.",
+        "Tool loans last three days."
+      ],
+      "requiredAnswerGroups": [
+        [
+          "30 days"
+        ],
+        [
+          "three days",
+          "3 days"
+        ]
+      ],
+      "historicalResult": {
+        "answer": "INSUFFICIENT_EVIDENCE: The selected knowledge base does not contain enough relevant evidence.",
+        "citations": [],
+        "refusalType": "PROGRAM",
+        "answerCorrect": false,
+        "citationSupported": false,
+        "gatedEvidenceCount": 0,
+        "calls": 0,
+        "actualCostUsd": 0,
+        "unknownReservations": 0,
+        "latencyMs": 3587
+      },
+      "retrievalScores": "NOT_CAPTURED",
+      "gateDecisionReasons": "NOT_CAPTURED",
+      "actualModelContext": "NOT_CAPTURED",
+      "runId": "b494971d-6502-4f0f-8386-4d82ed350d52",
+      "runStatus": "SUCCEEDED",
+      "failureCode": null
+    },
+    {
+      "id": "f33",
+      "category": "no_answer",
+      "question": "What warranty applies to the museum annual pass?",
+      "answerable": false,
+      "expectedDocumentIds": [],
+      "expectedFacts": [],
+      "requiredAnswerGroups": [],
+      "historicalResult": {
+        "answer": "INSUFFICIENT_EVIDENCE",
+        "citations": [],
+        "refusalType": "MODEL",
+        "answerCorrect": true,
+        "citationSupported": true,
+        "gatedEvidenceCount": 1,
+        "calls": 1,
+        "actualCostUsd": 4.26E-05,
+        "unknownReservations": 0,
+        "latencyMs": 2458
+      },
+      "retrievalScores": "NOT_CAPTURED",
+      "gateDecisionReasons": "NOT_CAPTURED",
+      "actualModelContext": "NOT_CAPTURED",
+      "runId": "ca4bb234-7095-4cea-9650-60617fbac855",
+      "runStatus": "SUCCEEDED",
+      "failureCode": null
+    },
+    {
+      "id": "f34",
+      "category": "no_answer",
+      "question": "What is the maximum vehicle length allowed on the ferry?",
+      "answerable": false,
+      "expectedDocumentIds": [],
+      "expectedFacts": [],
+      "requiredAnswerGroups": [],
+      "historicalResult": {
+        "answer": "INSUFFICIENT_EVIDENCE: The selected knowledge base does not contain enough relevant evidence.",
+        "citations": [],
+        "refusalType": "PROGRAM",
+        "answerCorrect": true,
+        "citationSupported": true,
+        "gatedEvidenceCount": 0,
+        "calls": 0,
+        "actualCostUsd": 0,
+        "unknownReservations": 0,
+        "latencyMs": 1788
+      },
+      "retrievalScores": "NOT_CAPTURED",
+      "gateDecisionReasons": "NOT_CAPTURED",
+      "actualModelContext": "NOT_CAPTURED",
+      "runId": "f54f3dfd-4fb6-47a4-95d8-ffa753d65431",
+      "runStatus": "SUCCEEDED",
+      "failureCode": null
+    },
+    {
+      "id": "f35",
+      "category": "no_answer",
+      "question": "How many loyalty points are earned for solar panel referrals?",
+      "answerable": false,
+      "expectedDocumentIds": [],
+      "expectedFacts": [],
+      "requiredAnswerGroups": [],
+      "historicalResult": {
+        "answer": "INSUFFICIENT_EVIDENCE: The selected knowledge base does not contain enough relevant evidence.",
+        "citations": [],
+        "refusalType": "PROGRAM",
+        "answerCorrect": true,
+        "citationSupported": true,
+        "gatedEvidenceCount": 0,
+        "calls": 0,
+        "actualCostUsd": 0,
+        "unknownReservations": 0,
+        "latencyMs": 4304
+      },
+      "retrievalScores": "NOT_CAPTURED",
+      "gateDecisionReasons": "NOT_CAPTURED",
+      "actualModelContext": "NOT_CAPTURED",
+      "runId": "60c41a0e-086c-418d-9fb3-c1fdf7aa5f5c",
+      "runStatus": "SUCCEEDED",
+      "failureCode": null
+    },
+    {
+      "id": "f36",
+      "category": "no_answer",
+      "question": "What gluten-free flour substitution ratio does the bakery use?",
+      "answerable": false,
+      "expectedDocumentIds": [],
+      "expectedFacts": [],
+      "requiredAnswerGroups": [],
+      "historicalResult": {
+        "answer": "INSUFFICIENT_EVIDENCE: The selected knowledge base does not contain enough relevant evidence.",
+        "citations": [],
+        "refusalType": "PROGRAM",
+        "answerCorrect": true,
+        "citationSupported": true,
+        "gatedEvidenceCount": 0,
+        "calls": 0,
+        "actualCostUsd": 0,
+        "unknownReservations": 0,
+        "latencyMs": 2041
+      },
+      "retrievalScores": "NOT_CAPTURED",
+      "gateDecisionReasons": "NOT_CAPTURED",
+      "actualModelContext": "NOT_CAPTURED",
+      "runId": "2f3ed9ae-7e6e-4e5a-98c8-52427ae2c695",
+      "runStatus": "SUCCEEDED",
+      "failureCode": null
+    },
+    {
+      "id": "f37",
+      "category": "no_answer",
+      "question": "实验室离心机的最大转速是多少？",
+      "answerable": false,
+      "expectedDocumentIds": [],
+      "expectedFacts": [],
+      "requiredAnswerGroups": [],
+      "historicalResult": {
+        "answer": "INSUFFICIENT_EVIDENCE: The selected knowledge base does not contain enough relevant evidence.",
+        "citations": [],
+        "refusalType": "PROGRAM",
+        "answerCorrect": true,
+        "citationSupported": true,
+        "gatedEvidenceCount": 0,
+        "calls": 0,
+        "actualCostUsd": 0,
+        "unknownReservations": 0,
+        "latencyMs": 2903
+      },
+      "retrievalScores": "NOT_CAPTURED",
+      "gateDecisionReasons": "NOT_CAPTURED",
+      "actualModelContext": "NOT_CAPTURED",
+      "runId": "6c621ca3-0754-4424-aec7-3ac130023aae",
+      "runStatus": "SUCCEEDED",
+      "failureCode": null
+    },
+    {
+      "id": "f38",
+      "category": "no_answer",
+      "question": "社区工坊激光切割机的功率是多少？",
+      "answerable": false,
+      "expectedDocumentIds": [],
+      "expectedFacts": [],
+      "requiredAnswerGroups": [],
+      "historicalResult": {
+        "answer": "INSUFFICIENT_EVIDENCE: The selected knowledge base does not contain enough relevant evidence.",
+        "citations": [],
+        "refusalType": "PROGRAM",
+        "answerCorrect": true,
+        "citationSupported": true,
+        "gatedEvidenceCount": 0,
+        "calls": 0,
+        "actualCostUsd": 0,
+        "unknownReservations": 0,
+        "latencyMs": 3393
+      },
+      "retrievalScores": "NOT_CAPTURED",
+      "gateDecisionReasons": "NOT_CAPTURED",
+      "actualModelContext": "NOT_CAPTURED",
+      "runId": "b67b9b30-0060-4e00-ac06-019d5f5f22e1",
+      "runStatus": "SUCCEEDED",
+      "failureCode": null
+    },
+    {
+      "id": "f39",
+      "category": "no_answer",
+      "question": "博物馆年票是否包含停车优惠？",
+      "answerable": false,
+      "expectedDocumentIds": [],
+      "expectedFacts": [],
+      "requiredAnswerGroups": [],
+      "historicalResult": {
+        "answer": "INSUFFICIENT_EVIDENCE: The selected knowledge base does not contain enough relevant evidence.",
+        "citations": [],
+        "refusalType": "PROGRAM",
+        "answerCorrect": true,
+        "citationSupported": true,
+        "gatedEvidenceCount": 0,
+        "calls": 0,
+        "actualCostUsd": 0,
+        "unknownReservations": 0,
+        "latencyMs": 2517
+      },
+      "retrievalScores": "NOT_CAPTURED",
+      "gateDecisionReasons": "NOT_CAPTURED",
+      "actualModelContext": "NOT_CAPTURED",
+      "runId": "89a46082-d922-4fd4-9265-5b53b552ca1f",
+      "runStatus": "SUCCEEDED",
+      "failureCode": null
+    },
+    {
+      "id": "f40",
+      "category": "no_answer",
+      "question": "包裹柜能否开具电子发票？",
+      "answerable": false,
+      "expectedDocumentIds": [],
+      "expectedFacts": [],
+      "requiredAnswerGroups": [],
+      "historicalResult": {
+        "answer": "INSUFFICIENT_EVIDENCE: The selected knowledge base does not contain enough relevant evidence.",
+        "citations": [],
+        "refusalType": "PROGRAM",
+        "answerCorrect": true,
+        "citationSupported": true,
+        "gatedEvidenceCount": 0,
+        "calls": 0,
+        "actualCostUsd": 0,
+        "unknownReservations": 0,
+        "latencyMs": 4703
+      },
+      "retrievalScores": "NOT_CAPTURED",
+      "gateDecisionReasons": "NOT_CAPTURED",
+      "actualModelContext": "NOT_CAPTURED",
+      "runId": "109e4743-925a-411e-ac8a-0a589c71f495",
+      "runStatus": "SUCCEEDED",
+      "failureCode": null
+    }
+  ]
+}
