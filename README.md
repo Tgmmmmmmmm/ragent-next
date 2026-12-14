@@ -96,9 +96,9 @@ F-17D 的 RAG-01–12 候选证据已闭合，发布仍待 PR、CI 和维护者�
 [RAG](docs/design/RAG.md)。
 
 main `546a2b983936c0dcc1bb73f4a168412a5a605c21` 已包含 F-14 Knowledge Foundation
-（PR #35）；源分支 `feat/f14-knowledge-foundation` 保留用于回退。RAG-01–03 的版本级
-验收仍为 NOT_RUN。准入证据见
-[F-14 ADMISSION](docs/F-14-ADMISSION.md)。
+（PR #35）；源分支 `feat/f14-knowledge-foundation` 保留用于回退。RAG-01–03 已随
+F-17D 候选矩阵闭合；精确证据见 [F-17 EVIDENCE](docs/F-17-EVIDENCE.md)，F-14
+技术准入见 [F-14 ADMISSION](docs/F-14-ADMISSION.md)。
 
 ## 本地 Fake Chat（默认）
 
@@ -472,8 +472,8 @@ docker compose -p ragent-f17-eval -f compose.yaml -f compose.stub.yaml `
 ```
 
 固定 40 问集不得在评测后修改；本轮已用于缺陷诊断，因此其复跑结果是阶段回放，不是
-Gate 冻结后的未观察最终 holdout。当前候选实测、未命中、RAG-01–12 剩余项及未宣称的
-Live/实际退出边界见
+Gate 冻结后的未观察最终 holdout。当前候选实测、RAG-11 人工决定、RAG-01–12
+候选矩阵及 Release 边界见
 [F-17 EVIDENCE](docs/F-17-EVIDENCE.md)。
 
 ## 测试命令

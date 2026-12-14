@@ -8,9 +8,10 @@ commit `1dcb177c488977fa447470f766e1250a9b26f946`, tree
 `ragent-next:dev` image manifest list
 `sha256:ad2ec3371589ddc305c4390ec5d2a3e151020338ae34d9e656db5a7407c53fdc`.
 The historical V2 evaluation report remains bound to candidate `aa6331e`,
-code candidate `905bd783`, and production algorithm `66bb82f`. The current
-commit changes evidence/docs only relative to `1dcb177`; it does not change the
-frozen RAG algorithm, Prompt, datasets, thresholds, or historical failures.
+code candidate `905bd783`, and production algorithm `66bb82f`. Relative to
+`1dcb177`, current commits add evidence/docs plus test and verification-script
+changes; production backend/frontend source, the frozen RAG algorithm, Prompt,
+datasets, thresholds, and historical failures are unchanged.
 
 ## Executed checks
 

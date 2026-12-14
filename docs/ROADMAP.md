@@ -53,8 +53,9 @@ v0.3.0 Basic RAG 第六轮最终设计审批稿 Rev.1 已获维护者整体批�
 `4c96f62ca457fb776d5d95148808dc426ee8160b` 并完成实际准入
 （见 [F-15-ADMISSION](F-15-ADMISSION.md)）。F-16 已通过 PR #39 squash merge 到 main
 `041e8584f237e4e80b5b8995a27efa1d161b21f2`，源分支保留供回退；F-17 已通过 Issue #41
-从 main `0c241b439281da7baebd38a2d05d4477733e2fd7` 启动，当前 `IN_PROGRESS`。实际任务
-状态以 Issue/PR 为准。详细合同见 [RAG](design/RAG.md)。
+从 main `0c241b439281da7baebd38a2d05d4477733e2fd7` 启动，当前
+`IN_PROGRESS / CANDIDATE READY`。实际任务状态以 Issue/PR 为准。详细合同见
+[RAG](design/RAG.md)。
 
 | ID | 状态 / 前置 | 任务与退出条件 |
 |---|---|---|
