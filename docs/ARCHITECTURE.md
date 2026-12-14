@@ -226,6 +226,35 @@ Security、同源 REST + POST SSE、Compose、本地 PostgreSQL 17 / JDBC / Flyw
   准入项、已实施参数与可用性目标见 [RAG](design/RAG.md)；F-16 继续复用该固定版本与
   digest 的本地 Embedding。
 
+## v0.4.0 已批准架构增量（第七轮 Rev.1 / 方案 B）
+
+保持模块化单体、单应用实例、单 Maven 后端与独立前端工程；Java 21 / Spring MVC /
+Security、同源 REST + POST SSE、Compose、本地 PostgreSQL 17+pgvector / JDBC / Flyway、
+CPU-only Ollama 固定 Embedding 全部延续。候选检索策略不新增常驻服务/进程、持久化
+词法索引、ANN 或 ES。详细行为合同见 [ADVANCED-RAG](design/ADVANCED-RAG.md)。
+
+- 检索边界不变：Knowledge 拥有检索算法，Chat 继续消费 `RagRetriever` / 原始 Evidence；
+  不建通用 Pipeline、SearchChannel 插件平台或新评测服务。T1→检索→实际 Prompt→T2→T3→
+  T4 流程不变，每轮独立检索、单次查询 Embedding、无额外模型。
+- 候选召回与融合（参数未核定）：Dense Top-10/20 + 简单词法或 BM25 Top-10/20（同一
+  合法 Chunk 集合、同一分词）→ Chunk 身份去重 → RRF → 最终 Top-5。EXP-07 精确 cosine
+  Top-5 为不变对照；零词法匹配时保持 Dense 原序，不把零分全文填满候选。优先
+  Java/JDBC 有界扫描，不引入持久化词法索引、异步索引同步或缓存；所有通道及统计在
+  SQL 层先限定启用账户、指定库、文档/版本 READY、活动版本及 Embedding 身份。
+- 证据组织（条件项）：优先保持 600/800/80 code points、连续原文、既有版本及 Embedding
+  输入策略；仅当错误归因为分块或上下文选择时评估 Markdown 标题/段落/FAQ、重叠证据
+  消减、文档名辅助及同源排序。跨文档/同文档互补证据和冲突不得因多样性或去重规则丢失；
+  保留原始 `documentId/versionId/chunkId/text/offset`，不生成虚拟合并 Chunk。无实证
+  不实施。
+- 查询理解与 Rerank：规则归一化、显式多问题拆分与非模型重排仅限隔离研究；生成前 LLM
+  改写、复杂指代消解、神经 Reranker 和自动意图路由不在本期批准建议内。RRF 与启发式
+  重排不是神经精排。
+- 资源与费用：PG17.12+pgvector 1.0.0、Ollama 0.40.22、`qwen3-embedding:0.6b` 固定
+  digest、1024 维、batch 4、单文档 256 Chunk、账户 2000 Chunk、单文件 64KiB 等 D10
+  配额不变；公开 limit 保持 1–5，扩大内部候选池不扩张公开 API。新增 SQL/词法评分受
+  剩余时限与取消约束，不重置时钟；无新增 endpoint、自动下载、云端 fallback 或私有
+  数据出站。
+
 ## 演进约束
 
 - 模块化单体，未来按需建立 identity、conversation、execution、model、chat、files、knowledge、rag、tools、memory、agent、evaluation；此表不是目录清单。禁止循环依赖、跨域写表、访问内部 Repository。实际出现边界再自动验证。
@@ -241,7 +270,10 @@ Security、同源 REST + POST SSE、Compose、本地 PostgreSQL 17 / JDBC / Flyw
   usage/费用未知不当零。
 - v0.3.0 Basic RAG 已批准设计（第六轮 Rev.1）：pgvector 与 CPU-only Ollama Qwen3-Embedding-0.6B 已分别随 F-14/F-15 完成实际准入并锁定版本与 digest；先建立精确检索基线，不引入 ANN。文件名不作路径，资源有界，授权过滤必须进入数据库检索条件，并在证据发送至外部模型前完成；版本激活原子；撤权按 D8 定义的派发准入与成功提交事务竞争语义生效；迟到摄取不得复活删除文档；来源可定位。F-16 已实现显式 RAG 会话、引用校验和删除感知历史；F-17 基于 EXP-07 采用全部合法 Top-K Evidence，不设词汇/固定相似度 Gate，仅空证据程序拒答。版本级 RAG-01–12 以实际验收证据为准。
 
-v0.4.0 根据实验结果评估混合检索、RRF、Rerank、ANN 等能力，不预先承诺全部纳入。详细合同见 [RAG](design/RAG.md)。
+v0.4.0 第七轮设计 Rev.1 已获维护者批准（`ROUND_7_DESIGN_APPROVED`，方案 B）：候选为
+有界 BM25 + Dense + RRF，按错误归因选用分块/轻量重排/证据组织；ANN、神经 Rerank、
+LLM Rewrite 等不预先承诺纳入，全部候选参数未核定。详细合同见
+[ADVANCED-RAG](design/ADVANCED-RAG.md)。
 
 - Agent 工具选择不等于授权；验证完整参数、作用域、次数、费用、时间。审批与完整参数和有效期绑定、一次性消费；未知副作用不重试；恢复重新授权。长期记忆支持隔离、删除和更正。
 

@@ -11,6 +11,9 @@ F-16 已通过 PR #39 合并并 DONE；F-17 已从 main
 F-17D 候选 RAG-01–12 已按精确证据闭合并随 `v0.3.0` 发布。F-17
 本地链路、固定 Eval、人工决定与候选矩阵见
 [F-17 EVIDENCE](../F-17-EVIDENCE.md)。
+v0.4.0 Advanced RAG 第七轮设计 Rev.1 已获维护者批准（`ROUND_7_DESIGN_APPROVED`，
+方案 B）；其增量合同、评估/晋级、候选参数、验收与非目标见
+[ADVANCED-RAG](ADVANCED-RAG.md)。本文件保留 v0.3.0 Basic RAG 合同原样，不重写。
 D10 中 F-14/F-15 已实施值是当前运行硬上限（与 [ROADMAP](../ROADMAP.md) 一致），不是
 长期容量承诺；不改变已批准的产品范围、验收或产品授权。RAG 复用 [CHAT](CHAT.md) 的会话、Run、Attempt、预算、生成与
 SSE/Stop 生命周期合同；用途 CHAT/RAG 与既有 FAKE/STUB/LIVE 运行模式正交。
