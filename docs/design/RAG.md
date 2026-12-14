@@ -8,7 +8,7 @@ v0.3.0 Basic RAG 的权威合同，记录已批准的产品范围、D1–D10、R
 [F-14-ADMISSION](../F-14-ADMISSION.md)、[F-15-ADMISSION](../F-15-ADMISSION.md)）。
 F-16 已通过 PR #39 合并并 DONE；F-17 已从 main
 `0c241b439281da7baebd38a2d05d4477733e2fd7` 启动，Issue #41 当前
-`IN_PROGRESS / CANDIDATE READY`，F-17D 候选 RAG-01–12 已按精确证据闭合。F-17
+`CANDIDATE READY / NOT_RELEASED`，F-17D 候选 RAG-01–12 已按精确证据闭合。F-17
 本地链路、固定 Eval、人工决定与候选矩阵见
 [F-17 EVIDENCE](../F-17-EVIDENCE.md)。
 D10 中 F-14/F-15 已实施值是当前运行硬上限（与 [ROADMAP](../ROADMAP.md) 一致），不是
@@ -280,7 +280,7 @@ Radeon R5 M330 2 GB / Intel HD 520、Windows 10 Pro 22H2 x64、无 NVIDIA/CUDA�
   生命周期、产品授权及前端体验已通过 PR #39 合并；先 Fake/Stub 完整证据问答，再补齐
   适用执行及授权合同，在单独授权下验证真实生成；交付完整证据问答。语义回答正确率属于
   F-17/RAG-11，不由 F-16 代替验收。
-- F-17 Basic RAG Release：`IN_PROGRESS`（Issue #41）。完整 RAG-01–12、固定 Eval、
+- F-17 Basic RAG Release：`CANDIDATE READY / NOT_RELEASED`（Issue #41）。完整 RAG-01–12、固定 Eval、
   适用历史回归、实际备份恢复、专项 Live、独立审查、精确候选及正式制品。达到已批准
   版本验收即停止扩展，非阻断优化延后，不机械增加重复验收轮次。本地链路、V8 备份恢复
   和与观察/校准集隔离的最终 40 问已执行一次且自动门禁 FAIL，失败和负结果保留且不
