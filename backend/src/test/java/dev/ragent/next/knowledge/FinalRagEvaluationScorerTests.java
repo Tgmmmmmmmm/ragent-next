@@ -50,7 +50,11 @@ class FinalRagEvaluationScorerTests {
 			.isTrue();
 		assertThat(FinalRagEvaluationScorer.answerCorrect(question(v2, "v2-q16"),
 				forbidden(scoringRules, "v2-q16"),
-				"A passenger may bring four pets."))
+				"Up to three pets may accompany one passenger; a passenger may not bring four pets."))
+			.isTrue();
+		assertThat(FinalRagEvaluationScorer.answerCorrect(question(v2, "v2-q16"),
+				forbidden(scoringRules, "v2-q16"),
+				"Up to three pets may accompany one passenger, but a passenger may bring four pets."))
 			.isFalse();
 		assertThat(FinalRagEvaluationScorer.answerCorrect(question(v2, "v2-q19"),
 				forbidden(scoringRules, "v2-q19"),

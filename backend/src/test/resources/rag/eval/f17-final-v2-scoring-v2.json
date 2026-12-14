@@ -10,7 +10,7 @@
     },
     "v2-q16": {
       "forbiddenAnswerGroups": [
-        ["four pets", "five pets"]
+        ["passenger may bring four pets", "passenger may bring five pets"]
       ]
     },
     "v2-q19": {
