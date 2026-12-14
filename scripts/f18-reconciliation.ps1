@@ -3,6 +3,7 @@ function Get-F18OllamaServerLogAudit {
     $audit = [ordered]@{
         embedRequests = 0
         embedRequestsFromLoopback = 0
+        embedNon2xxRequests = 0
         tagsRequestsApp = 0
         tagsRequestsHealthcheck = 0
         tagsRequestsOther = 0
@@ -21,6 +22,9 @@ function Get-F18OllamaServerLogAudit {
             $audit.embedRequests++
             if ($loopback) {
                 $audit.embedRequestsFromLoopback++
+            }
+            if ($status -lt 200 -or $status -ge 300) {
+                $audit.embedNon2xxRequests++
             }
             $key = [string]$status
             if (-not $audit.embedStatusCounts.ContainsKey($key)) {
@@ -51,19 +55,23 @@ function Get-F18ThreeWayReconciliation {
     $applicationEmbeds = [int]$EmbeddingReport.callAccounting.delegateEmbedCalls
     $proxyEmbedAttempts = [int]$EmbeddingReport.callAccounting.embedAttempts
     $serverEmbeds = [int]$ServerAudit.embedRequests
+    $serverEmbedNon2xx = [int]$ServerAudit.embedNon2xxRequests
     $proxyTags = [int]$EmbeddingReport.callAccounting.tagsAttempts
     $serverAppTags = [int]$ServerAudit.tagsRequestsApp
     $serverHealthTags = [int]$ServerAudit.tagsRequestsHealthcheck
     $embedMatch = ($applicationEmbeds -eq $proxyEmbedAttempts) -and
         ($proxyEmbedAttempts -eq $serverEmbeds)
     $tagsMatch = ($proxyTags -eq $serverAppTags)
-    $status = if ($embedMatch -and $tagsMatch) { 'PASS' } else { 'FAIL' }
+    $non2xxMatch = ($serverEmbedNon2xx -eq 0)
+    $status = if ($embedMatch -and $tagsMatch -and $non2xxMatch) { 'PASS' } else { 'FAIL' }
     return [ordered]@{
         status = $status
         applicationEmbedCalls = $applicationEmbeds
         proxyEmbedAttempts = $proxyEmbedAttempts
         serverEmbedRequests = $serverEmbeds
+        serverEmbedNon2xxRequests = $serverEmbedNon2xx
         embedMatch = $embedMatch
+        non2xxMatch = $non2xxMatch
         proxyApplicationTagsAttempts = $proxyTags
         serverApplicationTagsRequests = $serverAppTags
         serverHealthcheckTagsRequestsExcluded = $serverHealthTags

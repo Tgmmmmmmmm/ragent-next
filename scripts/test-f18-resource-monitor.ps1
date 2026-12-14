@@ -8,6 +8,7 @@ $thresholds = @{
     PagefileBaselineUsageMb = 1000.0
     PagefileSustainedDeltaMb = 512.0
     PagefileSustainedSeconds = 15.0
+    MaximumSampleIntervalSeconds = 12.0
 }
 
 function New-Sample {
@@ -57,4 +58,20 @@ $dockerStop = New-F18ResourceMonitorState
 $dockerStop = Update-F18ResourceMonitorState $dockerStop (New-Sample 0 1000 $false 4GB 128MB) $thresholds
 Assert-Equal $dockerStop.StopReason 'DOCKER_AVAILABLE_MEMORY_BELOW_256MIB' 'Docker available-memory breach must stop immediately'
 
-Write-Output 'F18_RESOURCE_MONITOR_TESTS=PASS (6 assertions)'
+$gap = New-F18ResourceMonitorState
+$gap = Update-F18ResourceMonitorState $gap (New-Sample 0 1600) $thresholds
+$gap = Update-F18ResourceMonitorState $gap (New-Sample 13 1600) $thresholds
+Assert-Equal $gap.StopReason 'MONITORING_GAP_EXCEEDED' 'Long sampling gap must stop'
+Assert-Equal $gap.PagefileOverSeconds 0 'Unobserved gap time must not accumulate into the pagefile threshold'
+
+$samplingFailure = New-F18ResourceMonitorState
+$samplingFailure = Update-F18ResourceMonitorState $samplingFailure $null $thresholds
+Assert-Equal $samplingFailure.StopReason 'MONITORING_GAP_EXCEEDED' 'Sampling failure must stop as a monitoring gap'
+Assert-Equal $samplingFailure.SamplingFailed $true 'Sampling failure must be recorded'
+
+$atLimit = New-F18ResourceMonitorState
+$atLimit = Update-F18ResourceMonitorState $atLimit (New-Sample 0 1000) $thresholds
+$atLimit = Update-F18ResourceMonitorState $atLimit (New-Sample 12 1000) $thresholds
+Assert-Equal $atLimit.StopReason $null 'Exactly 12 seconds must remain within the admitted sampling interval'
+
+Write-Output 'F18_RESOURCE_MONITOR_TESTS=PASS (10 assertions)'
