@@ -83,12 +83,16 @@
     "unresolved": 0
   },
   "rag09Recovery": {
-    "status": "EVIDENCE_REBIND_REQUIRED",
-    "sourceSha": "ba6ed114466a7d3cd9303cab115f4cce55d3dfd4",
+    "status": "PASS",
+    "sourceSha": "679b891ed2b4a24c683e92fe285da5e3bdeee719",
+    "checkoutClean": true,
+    "scriptSha256": "04baece9628ba884affc65564ddf3834d3be0dfe5424df75657fb476d432bc31",
+    "modelDigest": "ac6da0dfba84a81fdbfbaf330198c33cd77c4cdfc53e8bc50eb581914a15621d",
+    "appImageId": "sha256:ad2ec3371589ddc305c4390ec5d2a3e151020338ae34d9e656db5a7407c53fdc",
     "firstSearchStatus": 503,
-    "firstSearchElapsedMs": 1213.9,
+    "firstSearchElapsedMs": 1169.6498,
     "secondSearchStatus": 503,
-    "secondSearchElapsedMs": 80.0483,
+    "secondSearchElapsedMs": 41.8197,
     "ollamaEmbedRequestsBeforeFirst": 0,
     "ollamaEmbedRequestsAfterFirst": 1,
     "ollamaEmbedRequestsAfterSecond": 1,
@@ -97,7 +101,8 @@
     "oldProcessExitCode": 0,
     "oldProcessOomKilled": false,
     "postRestartSearchStatus": 200,
-    "postRestartSearchElapsedMs": 1013.0598
+    "postRestartSearchElapsedMs": 863.6814,
+    "cleanup": "PASS"
   },
   "scorerV2Offline": {
     "newAnswerCorrect": "32/32",
@@ -117,7 +122,7 @@
     "RAG-06": "PASS",
     "RAG-07": "PASS",
     "RAG-08": "PASS",
-    "RAG-09": "EVIDENCE_REBIND_REQUIRED",
+    "RAG-09": "PASS",
     "RAG-10": "PASS",
     "RAG-11": "BLOCKED_AUTOMATED_FAIL_HUMAN_REVIEW",
     "RAG-12": "PASS"

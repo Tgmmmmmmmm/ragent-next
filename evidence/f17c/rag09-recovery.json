@@ -1,0 +1,44 @@
+{
+  "status": "PASS",
+  "sourceSha": "679b891ed2b4a24c683e92fe285da5e3bdeee719",
+  "sourceTree": "93067e9b73482e194cfdc945831dd30a40f5ded9",
+  "checkoutClean": true,
+  "scriptSha256": "04baece9628ba884affc65564ddf3834d3be0dfe5424df75657fb476d432bc31",
+  "projectName": "ragent-f17c-rag09",
+  "ollamaVolume": "ragent-f17-eval_ollama-data",
+  "model": "qwen3-embedding:0.6b",
+  "expectedModelDigest": "ac6da0dfba84a81fdbfbaf330198c33cd77c4cdfc53e8bc50eb581914a15621d",
+  "ollamaContainerId": "7a5e7588c03d02ba2e197dafd155affc2817c74ca08c5efe64eb88ef6f709942",
+  "ollamaImage": "ollama/ollama:0.40.22@sha256:d7edb5650ebf7affccf385e66c64dd65c73bb4d49b8d56f9d1250f5873ffcc06",
+  "appImage": "ragent-next:dev",
+  "appImageId": "sha256:ad2ec3371589ddc305c4390ec5d2a3e151020338ae34d9e656db5a7407c53fdc",
+  "modelDigest": "ac6da0dfba84a81fdbfbaf330198c33cd77c4cdfc53e8bc50eb581914a15621d",
+  "uncertainty": {
+    "firstStatus": 503,
+    "firstElapsedMs": 1169.6498,
+    "firstBody": "{\"detail\":\"Knowledge inference stopped after an uncertain transport result; restart is required.\",\"status\":503,\"title\":\"Service Unavailable\",\"code\":\"inference_unavailable\"}",
+    "secondStatus": 503,
+    "secondElapsedMs": 41.8197,
+    "secondBody": "{\"detail\":\"Knowledge inference stopped after an uncertain transport result; restart is required.\",\"status\":503,\"title\":\"Service Unavailable\",\"code\":\"inference_unavailable\"}",
+    "ollamaEmbedRequestsBeforeFirst": 0,
+    "ollamaEmbedRequestsAfterFirst": 1,
+    "ollamaEmbedRequestsAfterSecond": 1
+  },
+  "oldProcessExit": {
+    "beforeStatus": "running",
+    "afterStatus": "exited",
+    "exitCode": 0,
+    "oomKilled": false,
+    "finishedAt": "2026-12-14T03:39:13.294123789Z"
+  },
+  "recovery": {
+    "status": 200,
+    "elapsedMs": 863.6814,
+    "body": "[]",
+    "restartedOllamaContainerId": "7a5e7588c03d02ba2e197dafd155affc2817c74ca08c5efe64eb88ef6f709942"
+  },
+  "contractInterpretation": "The client timeout entered an uncertain transport state. The Gate remained closed and rejected a second request before Ollama dispatch. Capacity was restored only after the old Ollama process exited and both Ollama and app were restarted.",
+  "verificationChecks": "PASS",
+  "cleanup": "PASS",
+  "completedAt": "2026-12-14T03:40:37.1483171+00:00"
+}
