@@ -6,10 +6,12 @@ $composePath = Join-Path $root 'compose.f18-c.yaml'
 $dockerfilePath = Join-Path $root 'Dockerfile.f18-c'
 $localTestPath = Join-Path $root 'backend/src/test/java/dev/ragent/next/knowledge/AdvancedRagSelectionLocalTests.java'
 $rulesPath = Join-Path $root 'backend/src/test/resources/rag/research/f18/selection-v1.1/selection-execution-rules-v1.1.json'
+$requestPath = Join-Path $root 'evidence/f18-checkpoint-c-offline/real-run-request.json'
 $runner = Get-Content -LiteralPath $runnerPath -Raw
 $compose = Get-Content -LiteralPath $composePath -Raw
 $localTest = Get-Content -LiteralPath $localTestPath -Raw
 $rules = Get-Content -LiteralPath $rulesPath -Raw | ConvertFrom-Json
+$request = Get-Content -LiteralPath $requestPath -Raw | ConvertFrom-Json
 
 $tokens = $null
 $parseErrors = $null
@@ -84,6 +86,28 @@ if ($rules.embedding.maximumEmbedRequests -ne 72 -or
         $rules.promotion.denseSaturatedAt -ne 32 -or
         $rules.promotion.alternativeRankingOrCharacterBenefitPath -ne 'NOT_ALLOWED') {
     throw 'Checkpoint C execution rules drifted from the approved budget or promotion boundary'
+}
+$resourceRoot = Join-Path $root 'backend/src/test/resources/rag/research/f18/selection-v1.1'
+$hashChecks = @(
+    @('datasetSha256', 'selection-dataset-v1.json'),
+    @('manifestSha256', 'selection-manifest.json'),
+    @('executionRulesSha256', 'selection-execution-rules-v1.1.json'),
+    @('candidateRulesSha256', 'selection-rules-candidate.md'),
+    @('staticValidationDetailsSha256', 'static-validation-details.json')
+)
+foreach ($check in $hashChecks) {
+    $hashPath = Join-Path $resourceRoot $check[1]
+    $actual = (Get-FileHash -Algorithm SHA256 -LiteralPath $hashPath).Hash.ToLowerInvariant()
+    if ($request.inputHashes.($check[0]) -ne $actual) {
+        throw "Real-run request hash drift: $($check[1])"
+    }
+}
+if ($request.maximumApplicationCalls.totalEmbedRequests -ne 72 -or
+        $request.maximumEmbeddingInput.codePoints -ne 31170 -or
+        $request.maximumEmbeddingInput.utf8Bytes -ne 44444 -or
+        $request.data.unanswerableQuestions -ne 8 -or
+        $request.promotion.denseSaturatedDecision -ne 'KEEP_DENSE') {
+    throw 'Real-run request drifted from the fixed Selection v1.1 boundaries'
 }
 
 Write-Output 'F18_CHECKPOINT_C_RUNNER_TESTS=PASS (syntax + fixed test + isolation + limits + reconciliation reuse)'
