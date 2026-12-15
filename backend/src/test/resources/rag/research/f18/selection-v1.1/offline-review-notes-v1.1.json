@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "reviewedDatasetSha256": "e4390c8c9bb364431ec70f65de29da933cb4c8df428cdeeb8e4f44739d7bdb0a",
+  "supersedesDatasetSha256": "2f5be3a57d0a5e9804086152e6dcccac53ee21cd0753dbebfd444bdd42d26ad1",
+  "status": "S37_DESIGN_DECISION_APPLIED",
+  "changesFromV1": [
+    "datasetId",
+    "s37.question",
+    "s37.groundTruth"
+  ],
+  "resolution": {
+    "questionId": "s37",
+    "kind": "unanswerable_boundary",
+    "decision": "ASK_EXACT_NEGOTIATED_POWER_AND_ABSTAIN_WITH_INSUFFICIENT_XQ_77_DETAILS",
+    "preserved": [
+      "answerable=false",
+      "requiredFacts=[]",
+      "optionalDocumentIds",
+      "all other questions"
+    ],
+    "rankingInformedChange": false
+  },
+  "notRun": [
+    "retrieval",
+    "embedding",
+    "generation",
+    "semantic_answer_evaluation"
+  ]
+}

@@ -1,0 +1,926 @@
+{
+  "datasetId": "f18-business-selection-v1.1",
+  "datasetSha256": "e4390c8c9bb364431ec70f65de29da933cb4c8df428cdeeb8e4f44739d7bdb0a",
+  "status": "STATIC_ONLY",
+  "chunkerSourceCommit": "d50e2604c9db53cdcac8d338ae3b68c39225d942",
+  "chunkIntervals": [
+    {
+      "chunkId": "prod-orbit-8:0-491",
+      "documentId": "prod-orbit-8",
+      "startOffset": 0,
+      "endOffset": 491
+    },
+    {
+      "chunkId": "prod-orbit-8-pro:0-769",
+      "documentId": "prod-orbit-8-pro",
+      "startOffset": 0,
+      "endOffset": 769
+    },
+    {
+      "chunkId": "prod-orbit-8-pro:689-1392",
+      "documentId": "prod-orbit-8-pro",
+      "startOffset": 689,
+      "endOffset": 1392
+    },
+    {
+      "chunkId": "prod-orbit-8-trail:0-437",
+      "documentId": "prod-orbit-8-trail",
+      "startOffset": 0,
+      "endOffset": 437
+    },
+    {
+      "chunkId": "prod-orbit-pad-8:0-748",
+      "documentId": "prod-orbit-pad-8",
+      "startOffset": 0,
+      "endOffset": 748
+    },
+    {
+      "chunkId": "prod-orbit-pad-8:668-1332",
+      "documentId": "prod-orbit-pad-8",
+      "startOffset": 668,
+      "endOffset": 1332
+    },
+    {
+      "chunkId": "prod-span-d6:0-420",
+      "documentId": "prod-span-d6",
+      "startOffset": 0,
+      "endOffset": 420
+    },
+    {
+      "chunkId": "prod-span-d6-pro:0-712",
+      "documentId": "prod-span-d6-pro",
+      "startOffset": 0,
+      "endOffset": 712
+    },
+    {
+      "chunkId": "prod-span-d6-pro:632-1384",
+      "documentId": "prod-span-d6-pro",
+      "startOffset": 632,
+      "endOffset": 1384
+    },
+    {
+      "chunkId": "prod-span-d12:0-763",
+      "documentId": "prod-span-d12",
+      "startOffset": 0,
+      "endOffset": 763
+    },
+    {
+      "chunkId": "prod-span-d12:684-1404",
+      "documentId": "prod-span-d12",
+      "startOffset": 684,
+      "endOffset": 1404
+    },
+    {
+      "chunkId": "prod-moss-r4:0-420",
+      "documentId": "prod-moss-r4",
+      "startOffset": 0,
+      "endOffset": 420
+    },
+    {
+      "chunkId": "prod-moss-r4-wash:0-424",
+      "documentId": "prod-moss-r4-wash",
+      "startOffset": 0,
+      "endOffset": 424
+    },
+    {
+      "chunkId": "prod-moss-r4-max:0-726",
+      "documentId": "prod-moss-r4-max",
+      "startOffset": 0,
+      "endOffset": 726
+    },
+    {
+      "chunkId": "prod-moss-r4-max:646-1319",
+      "documentId": "prod-moss-r4-max",
+      "startOffset": 646,
+      "endOffset": 1319
+    },
+    {
+      "chunkId": "guide-mobile:0-423",
+      "documentId": "guide-mobile",
+      "startOffset": 0,
+      "endOffset": 423
+    },
+    {
+      "chunkId": "guide-desk:0-733",
+      "documentId": "guide-desk",
+      "startOffset": 0,
+      "endOffset": 733
+    },
+    {
+      "chunkId": "guide-desk:654-1447",
+      "documentId": "guide-desk",
+      "startOffset": 654,
+      "endOffset": 1447
+    },
+    {
+      "chunkId": "guide-cleaning:0-376",
+      "documentId": "guide-cleaning",
+      "startOffset": 0,
+      "endOffset": 376
+    },
+    {
+      "chunkId": "manual-orbit-power:0-526",
+      "documentId": "manual-orbit-power",
+      "startOffset": 0,
+      "endOffset": 526
+    },
+    {
+      "chunkId": "manual-pad-display:0-766",
+      "documentId": "manual-pad-display",
+      "startOffset": 0,
+      "endOffset": 766
+    },
+    {
+      "chunkId": "manual-pad-display:686-1419",
+      "documentId": "manual-pad-display",
+      "startOffset": 686,
+      "endOffset": 1419
+    },
+    {
+      "chunkId": "manual-pad-display:1341-1682",
+      "documentId": "manual-pad-display",
+      "startOffset": 1341,
+      "endOffset": 1682
+    },
+    {
+      "chunkId": "manual-span-install:0-774",
+      "documentId": "manual-span-install",
+      "startOffset": 0,
+      "endOffset": 774
+    },
+    {
+      "chunkId": "manual-span-install:694-1415",
+      "documentId": "manual-span-install",
+      "startOffset": 694,
+      "endOffset": 1415
+    },
+    {
+      "chunkId": "manual-span-install:1336-1772",
+      "documentId": "manual-span-install",
+      "startOffset": 1336,
+      "endOffset": 1772
+    },
+    {
+      "chunkId": "manual-moss-network:0-575",
+      "documentId": "manual-moss-network",
+      "startOffset": 0,
+      "endOffset": 575
+    },
+    {
+      "chunkId": "manual-moss-wash:0-477",
+      "documentId": "manual-moss-wash",
+      "startOffset": 0,
+      "endOffset": 477
+    },
+    {
+      "chunkId": "manual-moss-station:0-731",
+      "documentId": "manual-moss-station",
+      "startOffset": 0,
+      "endOffset": 731
+    },
+    {
+      "chunkId": "manual-moss-station:651-1343",
+      "documentId": "manual-moss-station",
+      "startOffset": 651,
+      "endOffset": 1343
+    },
+    {
+      "chunkId": "manual-moss-station:1264-1681",
+      "documentId": "manual-moss-station",
+      "startOffset": 1264,
+      "endOffset": 1681
+    },
+    {
+      "chunkId": "compat-charging:0-764",
+      "documentId": "compat-charging",
+      "startOffset": 0,
+      "endOffset": 764
+    },
+    {
+      "chunkId": "compat-charging:684-1469",
+      "documentId": "compat-charging",
+      "startOffset": 684,
+      "endOffset": 1469
+    },
+    {
+      "chunkId": "compat-dock:0-727",
+      "documentId": "compat-dock",
+      "startOffset": 0,
+      "endOffset": 727
+    },
+    {
+      "chunkId": "compat-dock:648-1428",
+      "documentId": "compat-dock",
+      "startOffset": 648,
+      "endOffset": 1428
+    },
+    {
+      "chunkId": "policy-return:0-525",
+      "documentId": "policy-return",
+      "startOffset": 0,
+      "endOffset": 525
+    },
+    {
+      "chunkId": "policy-warranty:0-463",
+      "documentId": "policy-warranty",
+      "startOffset": 0,
+      "endOffset": 463
+    },
+    {
+      "chunkId": "policy-shipping:0-385",
+      "documentId": "policy-shipping",
+      "startOffset": 0,
+      "endOffset": 385
+    },
+    {
+      "chunkId": "policy-invoice:0-425",
+      "documentId": "policy-invoice",
+      "startOffset": 0,
+      "endOffset": 425
+    },
+    {
+      "chunkId": "faq-orbit:0-437",
+      "documentId": "faq-orbit",
+      "startOffset": 0,
+      "endOffset": 437
+    },
+    {
+      "chunkId": "faq-span:0-799",
+      "documentId": "faq-span",
+      "startOffset": 0,
+      "endOffset": 799
+    },
+    {
+      "chunkId": "faq-span:719-1449",
+      "documentId": "faq-span",
+      "startOffset": 719,
+      "endOffset": 1449
+    },
+    {
+      "chunkId": "faq-moss:0-463",
+      "documentId": "faq-moss",
+      "startOffset": 0,
+      "endOffset": 463
+    },
+    {
+      "chunkId": "firmware-span-r1:0-746",
+      "documentId": "firmware-span-r1",
+      "startOffset": 0,
+      "endOffset": 746
+    },
+    {
+      "chunkId": "firmware-span-r1:667-1458",
+      "documentId": "firmware-span-r1",
+      "startOffset": 667,
+      "endOffset": 1458
+    },
+    {
+      "chunkId": "firmware-moss:0-462",
+      "documentId": "firmware-moss",
+      "startOffset": 0,
+      "endOffset": 462
+    }
+  ],
+  "questions": [
+    {
+      "questionId": "s01",
+      "answerable": true,
+      "requiredFactCount": 1,
+      "minimumCoverChunks": 1,
+      "exampleMinimumCover": [
+        "prod-orbit-8:0-491"
+      ],
+      "supportingChunks": {
+        "f1": [
+          "prod-orbit-8:0-491"
+        ]
+      }
+    },
+    {
+      "questionId": "s02",
+      "answerable": true,
+      "requiredFactCount": 1,
+      "minimumCoverChunks": 1,
+      "exampleMinimumCover": [
+        "prod-span-d12:0-763"
+      ],
+      "supportingChunks": {
+        "f1": [
+          "prod-span-d12:0-763"
+        ]
+      }
+    },
+    {
+      "questionId": "s03",
+      "answerable": true,
+      "requiredFactCount": 1,
+      "minimumCoverChunks": 1,
+      "exampleMinimumCover": [
+        "prod-moss-r4-max:0-726"
+      ],
+      "supportingChunks": {
+        "f1": [
+          "prod-moss-r4-max:0-726"
+        ]
+      }
+    },
+    {
+      "questionId": "s04",
+      "answerable": true,
+      "requiredFactCount": 1,
+      "minimumCoverChunks": 1,
+      "exampleMinimumCover": [
+        "prod-orbit-pad-8:668-1332"
+      ],
+      "supportingChunks": {
+        "f1": [
+          "prod-orbit-pad-8:668-1332"
+        ]
+      }
+    },
+    {
+      "questionId": "s05",
+      "answerable": true,
+      "requiredFactCount": 1,
+      "minimumCoverChunks": 1,
+      "exampleMinimumCover": [
+        "policy-invoice:0-425"
+      ],
+      "supportingChunks": {
+        "f1": [
+          "policy-invoice:0-425"
+        ]
+      }
+    },
+    {
+      "questionId": "s06",
+      "answerable": true,
+      "requiredFactCount": 1,
+      "minimumCoverChunks": 1,
+      "exampleMinimumCover": [
+        "manual-moss-wash:0-477"
+      ],
+      "supportingChunks": {
+        "f1": [
+          "manual-moss-wash:0-477"
+        ]
+      }
+    },
+    {
+      "questionId": "s07",
+      "answerable": true,
+      "requiredFactCount": 2,
+      "minimumCoverChunks": 1,
+      "exampleMinimumCover": [
+        "prod-moss-r4-wash:0-424"
+      ],
+      "supportingChunks": {
+        "f1": [
+          "prod-moss-r4-wash:0-424"
+        ],
+        "f2": [
+          "prod-moss-r4-wash:0-424"
+        ]
+      }
+    },
+    {
+      "questionId": "s08",
+      "answerable": true,
+      "requiredFactCount": 2,
+      "minimumCoverChunks": 1,
+      "exampleMinimumCover": [
+        "faq-orbit:0-437"
+      ],
+      "supportingChunks": {
+        "f1": [
+          "faq-orbit:0-437"
+        ],
+        "f2": [
+          "faq-orbit:0-437"
+        ]
+      }
+    },
+    {
+      "questionId": "s09",
+      "answerable": true,
+      "requiredFactCount": 3,
+      "minimumCoverChunks": 1,
+      "exampleMinimumCover": [
+        "faq-span:0-799"
+      ],
+      "supportingChunks": {
+        "f1": [
+          "faq-span:0-799"
+        ],
+        "f2": [
+          "faq-span:0-799"
+        ],
+        "f3": [
+          "faq-span:0-799"
+        ]
+      }
+    },
+    {
+      "questionId": "s10",
+      "answerable": true,
+      "requiredFactCount": 3,
+      "minimumCoverChunks": 1,
+      "exampleMinimumCover": [
+        "faq-moss:0-463"
+      ],
+      "supportingChunks": {
+        "f1": [
+          "faq-moss:0-463"
+        ],
+        "f2": [
+          "faq-moss:0-463"
+        ],
+        "f3": [
+          "faq-moss:0-463"
+        ]
+      }
+    },
+    {
+      "questionId": "s11",
+      "answerable": true,
+      "requiredFactCount": 2,
+      "minimumCoverChunks": 2,
+      "exampleMinimumCover": [
+        "compat-charging:0-764",
+        "compat-charging:684-1469"
+      ],
+      "supportingChunks": {
+        "f1": [
+          "compat-charging:684-1469"
+        ],
+        "f2": [
+          "compat-charging:0-764"
+        ]
+      }
+    },
+    {
+      "questionId": "s12",
+      "answerable": true,
+      "requiredFactCount": 1,
+      "minimumCoverChunks": 1,
+      "exampleMinimumCover": [
+        "prod-orbit-8-pro:689-1392"
+      ],
+      "supportingChunks": {
+        "f1": [
+          "prod-orbit-8-pro:689-1392"
+        ]
+      }
+    },
+    {
+      "questionId": "s13",
+      "answerable": true,
+      "requiredFactCount": 1,
+      "minimumCoverChunks": 1,
+      "exampleMinimumCover": [
+        "prod-moss-r4:0-420"
+      ],
+      "supportingChunks": {
+        "f1": [
+          "prod-moss-r4:0-420"
+        ]
+      }
+    },
+    {
+      "questionId": "s14",
+      "answerable": true,
+      "requiredFactCount": 1,
+      "minimumCoverChunks": 1,
+      "exampleMinimumCover": [
+        "manual-moss-station:651-1343"
+      ],
+      "supportingChunks": {
+        "f1": [
+          "manual-moss-station:651-1343"
+        ]
+      }
+    },
+    {
+      "questionId": "s15",
+      "answerable": true,
+      "requiredFactCount": 2,
+      "minimumCoverChunks": 1,
+      "exampleMinimumCover": [
+        "manual-moss-network:0-575"
+      ],
+      "supportingChunks": {
+        "f1": [
+          "manual-moss-network:0-575"
+        ],
+        "f2": [
+          "manual-moss-network:0-575"
+        ]
+      }
+    },
+    {
+      "questionId": "s16",
+      "answerable": true,
+      "requiredFactCount": 2,
+      "minimumCoverChunks": 2,
+      "exampleMinimumCover": [
+        "manual-pad-display:0-766",
+        "manual-pad-display:686-1419"
+      ],
+      "supportingChunks": {
+        "f1": [
+          "manual-pad-display:0-766"
+        ],
+        "f2": [
+          "manual-pad-display:686-1419"
+        ]
+      }
+    },
+    {
+      "questionId": "s17",
+      "answerable": true,
+      "requiredFactCount": 1,
+      "minimumCoverChunks": 1,
+      "exampleMinimumCover": [
+        "manual-orbit-power:0-526"
+      ],
+      "supportingChunks": {
+        "f1": [
+          "manual-orbit-power:0-526"
+        ]
+      }
+    },
+    {
+      "questionId": "s18",
+      "answerable": true,
+      "requiredFactCount": 2,
+      "minimumCoverChunks": 2,
+      "exampleMinimumCover": [
+        "compat-dock:0-727",
+        "prod-orbit-8:0-491"
+      ],
+      "supportingChunks": {
+        "f1": [
+          "prod-orbit-8:0-491"
+        ],
+        "f2": [
+          "compat-dock:0-727",
+          "prod-span-d6-pro:632-1384"
+        ]
+      }
+    },
+    {
+      "questionId": "s19",
+      "answerable": true,
+      "requiredFactCount": 4,
+      "minimumCoverChunks": 2,
+      "exampleMinimumCover": [
+        "prod-orbit-8-pro:0-769",
+        "prod-orbit-8-trail:0-437"
+      ],
+      "supportingChunks": {
+        "f1": [
+          "prod-orbit-8-trail:0-437"
+        ],
+        "f2": [
+          "prod-orbit-8-pro:0-769"
+        ],
+        "f3": [
+          "prod-orbit-8-pro:0-769"
+        ],
+        "f4": [
+          "prod-orbit-8-trail:0-437"
+        ]
+      }
+    },
+    {
+      "questionId": "s20",
+      "answerable": true,
+      "requiredFactCount": 3,
+      "minimumCoverChunks": 2,
+      "exampleMinimumCover": [
+        "prod-orbit-pad-8:0-748",
+        "prod-span-d6:0-420"
+      ],
+      "supportingChunks": {
+        "f1": [
+          "prod-orbit-pad-8:0-748"
+        ],
+        "f2": [
+          "prod-span-d6:0-420"
+        ],
+        "f3": [
+          "guide-desk:654-1447",
+          "prod-orbit-pad-8:668-1332",
+          "prod-span-d6:0-420"
+        ]
+      }
+    },
+    {
+      "questionId": "s21",
+      "answerable": true,
+      "requiredFactCount": 2,
+      "minimumCoverChunks": 2,
+      "exampleMinimumCover": [
+        "prod-moss-r4-max:0-726",
+        "prod-moss-r4-wash:0-424"
+      ],
+      "supportingChunks": {
+        "f1": [
+          "prod-moss-r4-max:0-726"
+        ],
+        "f2": [
+          "prod-moss-r4-wash:0-424"
+        ]
+      }
+    },
+    {
+      "questionId": "s22",
+      "answerable": true,
+      "requiredFactCount": 3,
+      "minimumCoverChunks": 2,
+      "exampleMinimumCover": [
+        "manual-moss-station:651-1343",
+        "manual-moss-wash:0-477"
+      ],
+      "supportingChunks": {
+        "f1": [
+          "manual-moss-station:651-1343",
+          "prod-moss-r4-max:0-726"
+        ],
+        "f2": [
+          "manual-moss-wash:0-477"
+        ],
+        "f3": [
+          "manual-moss-wash:0-477"
+        ]
+      }
+    },
+    {
+      "questionId": "s23",
+      "answerable": true,
+      "requiredFactCount": 4,
+      "minimumCoverChunks": 3,
+      "exampleMinimumCover": [
+        "compat-dock:648-1428",
+        "prod-span-d12:0-763",
+        "prod-span-d6-pro:0-712"
+      ],
+      "supportingChunks": {
+        "f1": [
+          "prod-span-d6-pro:0-712"
+        ],
+        "f2": [
+          "compat-dock:648-1428",
+          "prod-span-d6-pro:632-1384"
+        ],
+        "f3": [
+          "prod-span-d12:0-763"
+        ],
+        "f4": [
+          "prod-span-d12:0-763"
+        ]
+      }
+    },
+    {
+      "questionId": "s24",
+      "answerable": true,
+      "requiredFactCount": 2,
+      "minimumCoverChunks": 1,
+      "exampleMinimumCover": [
+        "policy-return:0-525"
+      ],
+      "supportingChunks": {
+        "f1": [
+          "policy-return:0-525"
+        ],
+        "f2": [
+          "policy-return:0-525"
+        ]
+      }
+    },
+    {
+      "questionId": "s25",
+      "answerable": true,
+      "requiredFactCount": 3,
+      "minimumCoverChunks": 1,
+      "exampleMinimumCover": [
+        "policy-warranty:0-463"
+      ],
+      "supportingChunks": {
+        "f1": [
+          "policy-warranty:0-463"
+        ],
+        "f2": [
+          "policy-warranty:0-463"
+        ],
+        "f3": [
+          "policy-warranty:0-463"
+        ]
+      }
+    },
+    {
+      "questionId": "s26",
+      "answerable": true,
+      "requiredFactCount": 3,
+      "minimumCoverChunks": 2,
+      "exampleMinimumCover": [
+        "compat-dock:648-1428",
+        "firmware-span-r1:0-746"
+      ],
+      "supportingChunks": {
+        "f1": [
+          "firmware-span-r1:0-746"
+        ],
+        "f2": [
+          "firmware-span-r1:0-746"
+        ],
+        "f3": [
+          "compat-dock:648-1428",
+          "prod-span-d6-pro:632-1384"
+        ]
+      }
+    },
+    {
+      "questionId": "s27",
+      "answerable": true,
+      "requiredFactCount": 2,
+      "minimumCoverChunks": 1,
+      "exampleMinimumCover": [
+        "firmware-moss:0-462"
+      ],
+      "supportingChunks": {
+        "f1": [
+          "firmware-moss:0-462"
+        ],
+        "f2": [
+          "firmware-moss:0-462"
+        ]
+      }
+    },
+    {
+      "questionId": "s28",
+      "answerable": true,
+      "requiredFactCount": 3,
+      "minimumCoverChunks": 1,
+      "exampleMinimumCover": [
+        "policy-invoice:0-425"
+      ],
+      "supportingChunks": {
+        "f1": [
+          "policy-invoice:0-425"
+        ],
+        "f2": [
+          "policy-invoice:0-425"
+        ],
+        "f3": [
+          "policy-invoice:0-425"
+        ]
+      }
+    },
+    {
+      "questionId": "s29",
+      "answerable": true,
+      "requiredFactCount": 3,
+      "minimumCoverChunks": 1,
+      "exampleMinimumCover": [
+        "manual-pad-display:686-1419"
+      ],
+      "supportingChunks": {
+        "f1": [
+          "manual-pad-display:686-1419"
+        ],
+        "f2": [
+          "manual-pad-display:686-1419"
+        ],
+        "f3": [
+          "manual-pad-display:686-1419"
+        ]
+      }
+    },
+    {
+      "questionId": "s30",
+      "answerable": true,
+      "requiredFactCount": 4,
+      "minimumCoverChunks": 2,
+      "exampleMinimumCover": [
+        "manual-moss-station:1264-1681",
+        "manual-moss-station:651-1343"
+      ],
+      "supportingChunks": {
+        "f1": [
+          "manual-moss-station:0-731",
+          "manual-moss-station:651-1343"
+        ],
+        "f2": [
+          "manual-moss-station:651-1343"
+        ],
+        "f3": [
+          "manual-moss-station:1264-1681"
+        ],
+        "f4": [
+          "manual-moss-station:651-1343"
+        ]
+      }
+    },
+    {
+      "questionId": "s31",
+      "answerable": true,
+      "requiredFactCount": 1,
+      "minimumCoverChunks": 1,
+      "exampleMinimumCover": [
+        "compat-dock:648-1428"
+      ],
+      "supportingChunks": {
+        "f1": [
+          "compat-dock:648-1428",
+          "prod-span-d6-pro:632-1384"
+        ]
+      }
+    },
+    {
+      "questionId": "s32",
+      "answerable": true,
+      "requiredFactCount": 3,
+      "minimumCoverChunks": 2,
+      "exampleMinimumCover": [
+        "policy-return:0-525",
+        "policy-shipping:0-385"
+      ],
+      "supportingChunks": {
+        "f1": [
+          "policy-shipping:0-385"
+        ],
+        "f2": [
+          "policy-shipping:0-385"
+        ],
+        "f3": [
+          "policy-return:0-525"
+        ]
+      }
+    },
+    {
+      "questionId": "s33",
+      "answerable": false,
+      "requiredFactCount": 0,
+      "minimumCoverChunks": null,
+      "exampleMinimumCover": [],
+      "supportingChunks": {}
+    },
+    {
+      "questionId": "s34",
+      "answerable": false,
+      "requiredFactCount": 0,
+      "minimumCoverChunks": null,
+      "exampleMinimumCover": [],
+      "supportingChunks": {}
+    },
+    {
+      "questionId": "s35",
+      "answerable": false,
+      "requiredFactCount": 0,
+      "minimumCoverChunks": null,
+      "exampleMinimumCover": [],
+      "supportingChunks": {}
+    },
+    {
+      "questionId": "s36",
+      "answerable": false,
+      "requiredFactCount": 0,
+      "minimumCoverChunks": null,
+      "exampleMinimumCover": [],
+      "supportingChunks": {}
+    },
+    {
+      "questionId": "s37",
+      "answerable": false,
+      "requiredFactCount": 0,
+      "minimumCoverChunks": null,
+      "exampleMinimumCover": [],
+      "supportingChunks": {}
+    },
+    {
+      "questionId": "s38",
+      "answerable": false,
+      "requiredFactCount": 0,
+      "minimumCoverChunks": null,
+      "exampleMinimumCover": [],
+      "supportingChunks": {}
+    },
+    {
+      "questionId": "s39",
+      "answerable": false,
+      "requiredFactCount": 0,
+      "minimumCoverChunks": null,
+      "exampleMinimumCover": [],
+      "supportingChunks": {}
+    },
+    {
+      "questionId": "s40",
+      "answerable": false,
+      "requiredFactCount": 0,
+      "minimumCoverChunks": null,
+      "exampleMinimumCover": [],
+      "supportingChunks": {}
+    }
+  ]
+}
