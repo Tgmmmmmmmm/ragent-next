@@ -62,7 +62,9 @@ A、B、C 使用不同数据，不能横向计算“提升了多少个百分点�
 环境报告能独立证明输入 Hash、执行结果、预算计数和清理；不能反过来用一次成功执行冒充
 授权记录。后续分析没有第二次调用模型，也没有按结果调参。
 
-冻结运行的代码基线为 `e31867afce982be4575bca58967cd96faa98a6af`，父提交为
+冻结运行的代码基线为 `e31867afce982be4575bca58967cd96faa98a6af`，直接父提交为
+`4fe95a0e7d2a1bbdabc432458b6211e985c36bf1`（Selection executor implementation），
+其直接父提交（research base）为
 `4a5c9e2e5dbe8c986bbaf6adf1518a2b193778e6`，源码 tree 为
 `4955bbd94fa2d01488e991cd96454b53c87ab9f5`。模型固定为
 `qwen3-embedding:0.6b`，digest
