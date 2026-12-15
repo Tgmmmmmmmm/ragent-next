@@ -2,12 +2,15 @@
 
 状态：第七轮设计审批稿 Rev.1 已获维护者批准（`ROUND_7_DESIGN_APPROVED`，方案 B）。
 本文件是 v0.4.0 Advanced RAG 的权威设计合同，记录已批准的产品范围与取舍、AR-D1–D10
-增量合同、评估/晋级、候选参数、ARAG-01–10 验收与非目标。v0.3.0 保持
-`RELEASED / NOT_DEPLOYED`；v0.4.0 未开始实施，F-18–F-21 为候选任务 `NOT_STARTED`
-（未创建 Issue/PR/分支），ARAG-01–10 全部 `NOT_RUN`。全部新增算法、数值与参数均为
-候选，未核定不得冻结，也不构成实测 PASS。F-17 历史证据（Run2 原始自动 `FAIL`、
-Scorer V2 离线复核、维护者人工决定）原样保留，不继承为本期验收。本次文档同步不授权
-F-18 实施、Git 写入、Issue/PR、模型、Live、合并、发布或部署。
+增量合同、评估/晋级、候选参数、ARAG-01–10 验收与非目标。设计批准时 v0.4.0 尚未开始
+实施，F-18–F-21 为候选任务 `NOT_STARTED`（未创建 Issue/PR/分支），ARAG-01–10 全部
+`NOT_RUN`。2026-12-15 F-18 已完成（Issue #45）：维护者接受
+`KEEP_DENSE_NO_PROMOTION_GATE_PASSED` 及独立审查 PASS；BM25-only 与 Dense+BM25 RRF
+未晋级，参数仍未冻结，生产继续使用现有精确 Dense Top-5。F-19 延后并等待 Rev.2 设计，
+F-20–F-21 未启动，v0.4.0 尚未发布，其他 ARAG 项不因 F-18 自动记为 PASS。v0.3.0 保持
+`RELEASED / NOT_DEPLOYED`；F-17 历史证据（Run2 原始自动 `FAIL`、Scorer V2 离线复核、
+维护者人工决定）原样保留，不继承为本期验收。设计批准与文档同步本身不授权真实模型、
+Live、合并、发布或部署。
 
 ## 研究基线与决策依据
 
@@ -185,7 +188,8 @@ Reranker、复杂解析/PDF/Word/OCR、通用工作流/调度/评测平台、独
 | 公开搜索 limit | 1–5 不变 | 扩大内部候选池不扩张公开 API |
 
 参数均为候选，不是已准入算法；任何调整按 AR-D9 先锁定配置再一次性固定对照，不得
-反复调参直至通过。EXP-07 精确 cosine Top-5 为不变对照。
+反复调参直至通过。EXP-07 精确 cosine Top-5 为不变对照。F-18 接受负结果后，本表中的
+BM25/RRF 候选均未晋级，不得把研究实现或其测量值解释为已冻结的生产参数。
 
 ## 版本验收矩阵（设计批准时全部 NOT_RUN）
 
@@ -205,14 +209,14 @@ Reranker、复杂解析/PDF/Word/OCR、通用工作流/调度/评测平台、独
 未选中算法对应验收仅在维护者确认不适用后记 N/A，并说明原因；必需 NOT_RUN/FAIL/SKIPPED
 阻断发布。历史 PASS 不证明新 SHA；既有 RAG-11 的人工批准仅为历史事实。独立审查由新
 Codex B 会话只读执行，修复后按新 head 复审。所有状态以 Git/Issue/PR/CI 及实际证据
-为准。
+为准。F-18 的完成与负结果结论不自动把本矩阵中的版本级 ARAG 项改为 PASS。
 
-## 近期任务顺序（候选，未创建 Issue）
+## 近期任务与当前状态
 
 | ID | 任务 | 退出与决策 |
 |---|---|---|
-| F-18 | Advanced RAG Research & Eval | 基线与指标、最简/平衡算法对照、错误归因、资源成本；不接生产。真实本地 Embedding 另批；无授权不能声称质量研究完成。维护者选择 F-19 范围。 |
-| F-19 | Hybrid Retrieval | 仅实施被选中且批准的策略，最小产品切片、权限/版本/资源/预览和 RAG 一致性。若无净收益则暂停或调整任务。 |
+| F-18 | DONE — Advanced RAG Research & Eval | Issue #45 已完成并接受 `KEEP_DENSE_NO_PROMOTION_GATE_PASSED` 及独立审查 PASS；BM25-only 与 Dense+BM25 RRF 未晋级，未接生产，生产 Dense 不变。 |
+| F-19 | DEFERRED_PENDING_REV2_DESIGN — Hybrid Retrieval | F-18 没有可晋级策略，不启动；只有维护者提出并批准新的 Rev.2 设计后才重新确定范围。 |
 | F-20 | Evidence Quality Optimization | 条件任务，按错例仅优化必要的分块或证据选择/排序；无收益则取消，不预建模块。 |
 | F-21 | Advanced RAG Acceptance & Release | 最终候选、独立 holdout、单独授权的真实实验、适用回归、独立审查与正式制品；发布/部署独立审批。 |
 

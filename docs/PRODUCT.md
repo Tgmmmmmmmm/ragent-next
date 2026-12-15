@@ -99,10 +99,13 @@ TXT/Markdown 摄取 → READY → 显式选择单库问答 → SSE/Stop → 精�
 - 数据政策与授权边界不扩大：研发、CI、Fake、Stub 与专项 Live 仅用合成数据；明确授权的
   非敏感公开资料可本地真实检索，并仅在按新产品授权开启的 Live RAG 下出站。
 - 设计合同是 v0.3.0 RAG D1–D10 的增量（AR-D1–D10），不覆盖其安全、资源及可靠性要求；
-  ARAG-01–10 为候选验收（全部 `NOT_RUN`），F-18–F-21 为候选任务（`NOT_STARTED`，
-  未创建 Issue/PR）。
-- BM25/RRF/Top-K 等候选参数未核定不冻结；设计批准与文档同步不构成 F-18 实施、真实
-  模型、Live、合并、发布或部署授权。
+  设计批准时 ARAG-01–10 为候选验收（全部 `NOT_RUN`），F-18–F-21 为候选任务
+  （`NOT_STARTED`）。2026-12-15 F-18 已完成（Issue #45）：维护者接受
+  `KEEP_DENSE_NO_PROMOTION_GATE_PASSED`，BM25-only 与 Dense+BM25 RRF 未晋级，生产
+  Dense 不变；F-19 延后至 Rev.2 设计，F-20–F-21 未启动，其他 ARAG 项不因 F-18 自动
+  记为 PASS。
+- BM25/RRF/Top-K 等候选参数仍未核定、不冻结；F-18 未晋级任何词法或混合策略，设计
+  批准与文档同步也不构成真实模型、Live、合并、发布或部署授权。
 - 非目标：Agent/MCP、GraphRAG、Web Search、ES、ANN、自动多库路由、LLM Rewrite、神经
   Reranker、复杂解析/PDF/Word/OCR、通用工作流/调度/评测平台等。
 

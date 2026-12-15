@@ -64,6 +64,13 @@ v0.4.0 Advanced RAG（2026-12-14）：第七轮设计审批稿 Rev.1 已获维�
 与维护者人工决定）原样保留，不继承为本期 PASS。详细合同见
 [ADVANCED-RAG](design/ADVANCED-RAG.md)。
 
+2026-12-15 收束更新：F-18 Advanced RAG Research & Eval 已完成（Issue #45），维护者
+接受最终结论 `KEEP_DENSE_NO_PROMOTION_GATE_PASSED` 及独立审查 PASS。冻结校准结果中，
+BM25-only 与 Dense+BM25 RRF 均未通过既定晋级门禁，因此不晋级、不冻结参数；生产检索
+保持现有精确 Dense Top-5 不变。F-19 延后，等待维护者提出并批准 Rev.2 设计；F-20–F-21
+未启动，其他 ARAG 项不因 F-18 或本报告自动记为 PASS。详细证据见
+[F-18 最终研究报告](F-18-FINAL-RESEARCH-REPORT.md)。
+
 | ID | 状态 / 前置 | 任务与退出条件 |
 |---|---|---|
 | F-01 | DONE | 最小初始化：新独立仓库、固定工具链可构建、Wrapper/锁文件、基本测试与 CI 实际运行，README 记录命令。 |
@@ -83,8 +90,9 @@ v0.4.0 Advanced RAG（2026-12-14）：第七轮设计审批稿 Rev.1 已获维�
 | F-15 | DONE | Ingestion & Retrieval：PR #37 已合并到 main `4c96f62ca457fb776d5d95148808dc426ee8160b`；Ollama 准入、分块、Embedding、原子激活、更新删除、授权检索与恢复完成，源分支 `f-15/ingestion-retrieval` 保留。 |
 | F-16 | DONE | Grounded RAG Chat：Issue #38 已关闭；PR #39 已合并到 main `041e8584f237e4e80b5b8995a27efa1d161b21f2`。RAG 会话、固定 Workflow、引用格式与拒答、执行生命周期、产品授权、账户切换隔离、前端体验和独立增量审查完成；语义回答正确率留给 F-17/RAG-11；源分支 `f-16/grounded-rag-chat` 保留供回退。 |
 | F-17 | DONE / v0.3.0 RELEASED | Basic RAG Release：Issue #41；PR #42 squash merge 到 main `3930857bcae2bd3ab406df23a4cc4e2376f78c7e`，完整 CI `49212020892` 6/6 PASS。F-17D RAG-01–12 候选验收闭合；RAG-09 clean-SHA 退出恢复、RAG-12 备份/浏览器 `9/9`、RAG-10 egress 均有精确证据；RAG-11 保留原始 Run2 `FAIL` 与 V1/V2，并由独立维护者决定批准人工候选关闭。`v0.3.0` 已发布，未部署。 |
+| F-18 | DONE | Advanced RAG Research & Eval：Issue #45；完成冻结合成校准、最简/平衡算法对照、错误归因与负结果报告。维护者接受 `KEEP_DENSE_NO_PROMOTION_GATE_PASSED` 及独立审查 PASS；BM25-only 与 Dense+BM25 RRF 未晋级，生产 Dense 不变。F-19 延后至 Rev.2 设计。 |
 
-F-14–F-17 与 RAG-01–12 的状态随 Issue/PR 与验收证据更新；上表为最近一次文档同步时的
+F-14–F-18 与 RAG-01–12 的状态随 Issue/PR 与验收证据更新；上表为最近一次文档同步时的
 实际状态，不构成实施或操作授权。
 
 F-01 是短准备工作，不是 Bootstrap 版本。初始仓库尚未存在时允许经明确授权提交并推送基线；首个代码任务采用分支与 PR。没有远端/CI 时如实记录缺口并请求明确替代方案，不能以长期本地闭门开发代替计划。F-04 开工前已先合并 v0.0.2 文档交接；v0.1.0 文档交接合并只形成 F-07 进入门禁，不构成框架试验、代码实施、依赖引入、Live、验收、合并或发布授权。即使文档合同已同步，仍须维护者另行授权 F-07。
