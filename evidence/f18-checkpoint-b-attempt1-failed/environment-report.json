@@ -1,0 +1,54 @@
+{
+  "schemaVersion": 1,
+  "study": "F-18 checkpoint B environment",
+  "status": "FAILED",
+  "startedAt": "2026-12-14T16:21:27.6701969Z",
+  "endedAt": "2026-12-14T16:22:17.7062960Z",
+  "sourceSha": "14be12c9b997956a373d72860dae96b521a8172a",
+  "sourceTree": "6a21b68f9908d08453ff3fc58adebeeb6cfd26dd",
+  "projectName": "ragent-f18-b",
+  "preflight": {
+    "sourceSha": "14be12c9b997956a373d72860dae96b521a8172a",
+    "sourceTree": "6a21b68f9908d08453ff3fc58adebeeb6cfd26dd",
+    "hostTotalRamBytes": 17032978432,
+    "hostFreeRamBytes": 4895375360,
+    "hostMinimumRequiredBytes": 3221225472,
+    "pagefileCurrentUsageMb": 2249.0,
+    "dockerNcpu": 2,
+    "dockerMemTotalBytes": 4109369344,
+    "dockerUsedBytesBefore": 133840241,
+    "dockerAvailableBytesBefore": 3975529103,
+    "dockerMinimumCapacityBytes": 3758096384.0,
+    "preparedModelVolume": "ragent-f17-eval_ollama-data",
+    "preparedModelVolumeMountpoint": "/var/lib/docker/volumes/ragent-f17-eval_ollama-data/_data",
+    "imageIds": {
+      "pgvector/pgvector:pg17@sha256:5b07d56d9dff59b4dcfa6bb385f1870c9c4a2f30389bab4444e8d361e0739061": "sha256:5b07d56d9dff59b4dcfa6bb385f1870c9c4a2f30389bab4444e8d361e0739061",
+      "ollama/ollama:0.40.22@sha256:d7edb5650ebf7affccf385e66c64dd65c73bb4d49b8d56f9d1250f5873ffcc06": "sha256:d7edb5650ebf7affccf385e66c64dd65c73bb4d49b8d56f9d1250f5873ffcc06",
+      "busybox:1.37.0@sha256:a7dbc319b1438115a207e11930dc4bb3e643dcb3ec0bdd694bb36cd8fad289ec": "sha256:a7dbc319b1438115a207e11930dc4bb3e643dcb3ec0bdd694bb36cd8fad289ec",
+      "ragent-f17-eval-backend-test:latest": "sha256:82afbd81987f43b6689dce7a5a8f53384e5599b275de7013f496ae424fed579e"
+    }
+  },
+  "hostMayRun": true,
+  "buildCompleted": true,
+  "builtTestImageId": "sha256:02f5350f778a94f28125fb9bb997053d09facae5e7f97b4a77ecefedff8b0f96",
+  "sourceVolumeCopied": true,
+  "composeStarted": true,
+  "testExitCode": null,
+  "stopReason": null,
+  "failure": "程序“docker.exe”以非零退出代码结束: 1 (0x00000001)。",
+  "containerOomKilled": false,
+  "cleanup": "PASS",
+  "resourceSampling": {
+    "intervalsSeconds": 2,
+    "hostMinimumFreeRamBytes": 1073741824,
+    "dockerMinimumAvailableBytes": 268435456,
+    "pagefileSustainedDeltaMb": 512,
+    "pagefileSamplesRequired": 3
+  },
+  "observedContainerLimits": [],
+  "samples": [],
+  "testConsole": {
+    "stdout": "test-console.out.log",
+    "stderr": "test-console.err.log"
+  }
+}

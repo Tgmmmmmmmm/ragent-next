@@ -1,0 +1,421 @@
+{
+  "version": 1,
+  "datasetId": "f18-advanced-rag-calibration-v1",
+  "purpose": "F-18 checkpoint A synthetic calibration only; not an independent holdout",
+  "frozen": true,
+  "documents": [
+    {
+      "id": "lumen-dock-12-manual",
+      "filename": "lumen-dock-12-manual.md",
+      "textSha256": "1a280871ec4b50e265ca1ae3f70b70dac1ff3d0baa7da4f1b4d029a6c69ecf3e",
+      "text": "# Lumen Dock 12 synthetic manual 🧰\n\nThe Lumen Dock 12 delivers up to 65 W through its primary USB-C port. A second display is supported only when the dock is powered by the included 90 W adapter. The firmware reset code for the standard Lumen Dock 12 is LD12-RST-07.\n\nEach retail Lumen Dock 12 package includes one braided USB-C cable and a two-year limited dock warranty. The cable warranty is 90 days. Replacement requests must quote the serial label; photographs are not required.\n\nIf a Lumen Dock 12 shows error E-441, disconnect the upstream host for 30 seconds and reconnect it to a different USB-C port. Error E-441 is not caused by a firmware mismatch. The standard model supports at most two displays."
+    },
+    {
+      "id": "lumen-dock-12-pro-manual",
+      "filename": "lumen-dock-12-pro-manual.md",
+      "textSha256": "04cfd1882360ce107f8ebc967145fda3bd8fa1af2e691ba174f32a66f13aee0a",
+      "text": "# Lumen Dock 12 Pro synthetic manual\n\nThe Lumen Dock 12 Pro supports four independent displays and delivers up to 100 W to a connected notebook. Its firmware reset code is LD12P-RST-19. The Pro model requires a 140 W adapter for four-display operation; the 90 W adapter supplied with the standard Lumen Dock 12 is insufficient.\n\nUnlike the Lumen Dock 12, the Pro model does not include a cable in the retail box. A replacement Pro cable must be ordered using SKU LD12P-CBL-03. The Pro model has a three-year limited dock warranty, and wear on the detachable fan module is covered for six months only.\n\nFor an E-441 symptom on the Pro model, first update the firmware; the recovery sequence differs from the standard dock."
+    },
+    {
+      "id": "lumen-dock-faq",
+      "filename": "lumen-dock-faq.md",
+      "textSha256": "9d0c629ad7ca024107247aa025f19f1b6450dfc9f6c603bdc3d4db9bc44810dd",
+      "text": "# Lumen Dock synthetic FAQ\n\nDoes every Lumen Dock include a warranty? Yes. The standard Lumen Dock 12 has a two-year limited dock warranty and the Lumen Dock 12 Pro has a three-year limited dock warranty.\n\nWhat does E-441 mean? On the standard Lumen Dock 12, E-441 is a port negotiation fault, not a firmware mismatch. On the Lumen Dock 12 Pro, E-441 can indicate outdated firmware.\n\nThe Lumen Dock 12 package includes one braided cable. The Lumen Dock 12 Pro package includes no cable.\n\nSupport no longer accepts photographs for any dock replacement claim; the serial label text is required."
+    },
+    {
+      "id": "pilos-home-manual-en",
+      "filename": "pilos-home-manual-en.txt",
+      "textSha256": "b60a7c6c998c358cc1943824b7eb9d49f3bfcd059b44df1d9b24eace96dbc3ef",
+      "text": "# Pilos Home synthetic guide\n\nThe Pilos Home thermostat uses comfort schedule C-18. Away mode holds 16 C. A firmware rollback is allowed only within 48 hours of installation and uses package PHT-220.\n\nThe companion Pilos Mini thermostat uses schedule C-12 and holds 19 C in away mode. It cannot use package PHT-220.\n\nWhen a Pilos Home screen shows H3, remove the battery tray for 60 seconds, then insert fresh alkaline cells. H3 is a battery contact warning. A sensor fault is shown as S6 and requires a replacement floor probe."
+    },
+    {
+      "id": "pilos-home-manual-zh",
+      "filename": "pilos-home-manual-zh.txt",
+      "textSha256": "8a87a397236aa8fc4a45b40ad9f1f9ccf1399103b2e788cbf103d07c314b8095",
+      "text": "# Pilos Home 温控器合成说明 🌡️\n\nPilos Home 合成温控器在离家模式下保持 16 摄氏度，舒适程序名为 C-18。安装后的 48 小时内可以回滚固件，回滚包为 PHT-220。\n\n屏幕出现 H3 时，请取出电池仓 60 秒后装入新的碱性电池；H3 表示电池接触警告。S6 表示地暖探头故障，需要更换探头。\n\n标准版 Pilos Home 不支持远程热水控制。若需要热水控制，应查看 Pilos Home Plus 的说明。"
+    },
+    {
+      "id": "pilos-home-plus-manual",
+      "filename": "pilos-home-plus-manual.txt",
+      "textSha256": "4bf678ee87f20314bb3d423f12e9e4cd9c2ff4583354e47b53830289190488ef",
+      "text": "# Pilos Home Plus synthetic guide\n\nPilos Home Plus supports remote hot-water control and uses schedule C-22. Its away temperature is 14 C. Pilos Home Plus uses rollback package PHT-330, not PHT-220.\n\nThe Pilos Home Plus package includes two floor probes. A standard Pilos Home includes one floor probe. H3 on Pilos Home Plus is a humidity sensor warning rather than a battery warning."
+    },
+    {
+      "id": "kestrel-k4-handbook",
+      "filename": "kestrel-k4-handbook.md",
+      "textSha256": "9da78fe4b818f0aceccc17c060f576bf0ff71fae1a9609adcf92629ecdf47690",
+      "text": "# Kestrel K4 synthetic printer handbook\n\nPrinthead alignment on the Kestrel K4 uses alignment card KC-41 and takes four minutes after warm-up. Do not use the K4e alignment card KC-42. The K4 high-yield toner cartridge is K4-T420 and yields 4,800 synthetic pages. The standard K4-T210 yields 2,400 pages. The high-yield cartridge fits both the K4 and K4e, while the standard K4-T210 does not fit the K4e.\n\nFor jam code J-07, open the rear cover, remove the sheet, and wait 15 seconds before closing the cover. Jam code J-12 means the duplex unit is not latched. J-07 and J-12 are different faults.\n\nTo reset the K4 network settings, hold Wi-Fi and Cancel for 8 seconds. This erases every saved wireless network. The K4 firmware file must be named K4-FW-117.bin.\n\nThe default sleep delay is 20 minutes on the K4 and 10 minutes on the K4e. The K4 has an 18-month warranty; the K4e has a 24-month warranty. Printhead coverage is 12 months for both models."
+    },
+    {
+      "id": "kestrel-k4e-faq",
+      "filename": "kestrel-k4e-faq.md",
+      "textSha256": "1c76ab54bac5b198d1a14c4627cd3217cb6ff87f055c68df098b95a710bc3aa6",
+      "text": "# Kestrel K4e synthetic FAQ\n\nThe Kestrel K4e accepts the standard cartridge K4E-T110 and the high-yield cartridge K4-T420. The K4 standard K4-T210 is incompatible with the K4e.\n\nA K4e that shows J-07 should remove the sheet from the rear path and wait 15 seconds. If J-12 remains, inspect the duplex latch.\n\nHolding Wi-Fi and Cancel for 8 seconds erases saved wireless networks on the K4e. This K4e reset also clears saved scan shortcuts.\n\nThe K4e warranty is 24 months, and printhead coverage is 12 months."
+    }
+  ],
+  "questions": [
+    {
+      "id": "q01",
+      "category": "exact_entity",
+      "question": "How much power does the standard Lumen Dock 12 deliver through its primary USB-C port?",
+      "answerable": true,
+      "requiredFacts": [
+        {
+          "id": "f1",
+          "alternatives": [
+            {"documentId": "lumen-dock-12-manual", "startOffset": 54, "endOffset": 104, "quote": "delivers up to 65 W through its primary USB-C port"}
+          ]
+        }
+      ]
+    },
+    {
+      "id": "q02",
+      "category": "exact_entity",
+      "question": "How many independent displays does the Lumen Dock 12 Pro support?",
+      "answerable": true,
+      "requiredFacts": [
+        {
+          "id": "f1",
+          "alternatives": [
+            {"documentId": "lumen-dock-12-pro-manual", "startOffset": 60, "endOffset": 94, "quote": "supports four independent displays"}
+          ]
+        }
+      ]
+    },
+    {
+      "id": "q03",
+      "category": "exact_entity",
+      "question": "Which high-yield toner cartridge code is specified for the Kestrel K4?",
+      "answerable": true,
+      "requiredFacts": [
+        {
+          "id": "f1",
+          "alternatives": [
+            {"documentId": "kestrel-k4-handbook", "startOffset": 184, "endOffset": 262, "quote": "The K4 high-yield toner cartridge is K4-T420 and yields 4,800 synthetic pages."}
+          ]
+        }
+      ]
+    },
+    {
+      "id": "q04",
+      "category": "exact_entity",
+      "question": "Which firmware rollback package does the Pilos Home Plus use?",
+      "answerable": true,
+      "requiredFacts": [
+        {
+          "id": "f1",
+          "alternatives": [
+            {"documentId": "pilos-home-plus-manual", "startOffset": 139, "endOffset": 198, "quote": "Pilos Home Plus uses rollback package PHT-330, not PHT-220."}
+          ]
+        }
+      ]
+    },
+    {
+      "id": "q05",
+      "category": "paraphrase",
+      "question": "After an E-441 error on the standard Lumen Dock 12, how long should I leave the host disconnected and where should I reconnect it?",
+      "answerable": true,
+      "requiredFacts": [
+        {
+          "id": "f1",
+          "alternatives": [
+            {"documentId": "lumen-dock-12-manual", "startOffset": 523, "endOffset": 566, "quote": "disconnect the upstream host for 30 seconds"}
+          ]
+        },
+        {
+          "id": "f2",
+          "alternatives": [
+            {"documentId": "lumen-dock-12-manual", "startOffset": 571, "endOffset": 609, "quote": "reconnect it to a different USB-C port"}
+          ]
+        }
+      ]
+    },
+    {
+      "id": "q06",
+      "category": "paraphrase",
+      "question": "Pilos Home 离家时设定多少摄氏度？",
+      "answerable": true,
+      "requiredFacts": [
+        {
+          "id": "f1",
+          "alternatives": [
+            {"documentId": "pilos-home-manual-zh", "startOffset": 41, "endOffset": 56, "quote": "在离家模式下保持 16 摄氏度"},
+            {"documentId": "pilos-home-manual-en", "startOffset": 84, "endOffset": 104, "quote": "Away mode holds 16 C"}
+          ]
+        }
+      ]
+    },
+    {
+      "id": "q07",
+      "category": "paraphrase",
+      "question": "How long is the wear coverage for the detachable fan module on the Lumen Dock 12 Pro?",
+      "answerable": true,
+      "requiredFacts": [
+        {
+          "id": "f1",
+          "alternatives": [
+            {"documentId": "lumen-dock-12-pro-manual", "startOffset": 535, "endOffset": 599, "quote": "wear on the detachable fan module is covered for six months only"}
+          ]
+        }
+      ]
+    },
+    {
+      "id": "q08",
+      "category": "paraphrase",
+      "question": "What is the default sleep delay for the Kestrel K4?",
+      "answerable": true,
+      "requiredFacts": [
+        {
+          "id": "f1",
+          "alternatives": [
+            {"documentId": "kestrel-k4-handbook", "startOffset": 762, "endOffset": 809, "quote": "The default sleep delay is 20 minutes on the K4"}
+          ]
+        }
+      ]
+    },
+    {
+      "id": "q09",
+      "category": "cross_document",
+      "question": "What are the limited dock warranty durations for the standard Lumen Dock 12 and the Lumen Dock 12 Pro?",
+      "answerable": true,
+      "requiredFacts": [
+        {
+          "id": "f1",
+          "alternatives": [
+            {"documentId": "lumen-dock-12-manual", "startOffset": 341, "endOffset": 371, "quote": "two-year limited dock warranty"},
+            {"documentId": "lumen-dock-faq", "startOffset": 75, "endOffset": 138, "quote": "The standard Lumen Dock 12 has a two-year limited dock warranty"}
+          ]
+        },
+        {
+          "id": "f2",
+          "alternatives": [
+            {"documentId": "lumen-dock-12-pro-manual", "startOffset": 497, "endOffset": 529, "quote": "three-year limited dock warranty"},
+            {"documentId": "lumen-dock-faq", "startOffset": 143, "endOffset": 203, "quote": "the Lumen Dock 12 Pro has a three-year limited dock warranty"}
+          ]
+        }
+      ]
+    },
+    {
+      "id": "q10",
+      "category": "cross_document",
+      "question": "Which standard cartridge is used by the Kestrel K4e, does the K4-T210 fit, and does the high-yield cartridge fit both models?",
+      "answerable": true,
+      "requiredFacts": [
+        {
+          "id": "f1",
+          "alternatives": [
+            {"documentId": "kestrel-k4e-faq", "startOffset": 29, "endOffset": 84, "quote": "The Kestrel K4e accepts the standard cartridge K4E-T110"}
+          ]
+        },
+        {
+          "id": "f2",
+          "alternatives": [
+            {"documentId": "kestrel-k4e-faq", "startOffset": 123, "endOffset": 176, "quote": "The K4 standard K4-T210 is incompatible with the K4e."},
+            {"documentId": "kestrel-k4-handbook", "startOffset": 361, "endOffset": 402, "quote": "the standard K4-T210 does not fit the K4e"}
+          ]
+        },
+        {
+          "id": "f3",
+          "alternatives": [
+            {"documentId": "kestrel-k4-handbook", "startOffset": 304, "endOffset": 353, "quote": "The high-yield cartridge fits both the K4 and K4e"}
+          ]
+        }
+      ]
+    },
+    {
+      "id": "q11",
+      "category": "cross_document",
+      "question": "How does remote hot-water support differ between the standard Pilos Home and Pilos Home Plus?",
+      "answerable": true,
+      "requiredFacts": [
+        {
+          "id": "f1",
+          "alternatives": [
+            {"documentId": "pilos-home-manual-zh", "startOffset": 166, "endOffset": 190, "quote": "标准版 Pilos Home 不支持远程热水控制"}
+          ]
+        },
+        {
+          "id": "f2",
+          "alternatives": [
+            {"documentId": "pilos-home-plus-manual", "startOffset": 35, "endOffset": 84, "quote": "Pilos Home Plus supports remote hot-water control"}
+          ]
+        }
+      ]
+    },
+    {
+      "id": "q12",
+      "category": "cross_document",
+      "question": "Does the Lumen Dock 12 Pro retail box include a cable, and which replacement cable SKU is specified?",
+      "answerable": true,
+      "requiredFacts": [
+        {
+          "id": "f1",
+          "alternatives": [
+            {"documentId": "lumen-dock-12-pro-manual", "startOffset": 355, "endOffset": 411, "quote": "the Pro model does not include a cable in the retail box"},
+            {"documentId": "lumen-dock-faq", "startOffset": 438, "endOffset": 486, "quote": "The Lumen Dock 12 Pro package includes no cable."}
+          ]
+        },
+        {
+          "id": "f2",
+          "alternatives": [
+            {"documentId": "lumen-dock-12-pro-manual", "startOffset": 437, "endOffset": 475, "quote": "must be ordered using SKU LD12P-CBL-03"}
+          ]
+        }
+      ]
+    },
+    {
+      "id": "q13",
+      "category": "same_document_complementary",
+      "question": "Which alignment card and printhead coverage length are specified for the Kestrel K4?",
+      "answerable": true,
+      "requiredFacts": [
+        {
+          "id": "f1",
+          "alternatives": [
+            {"documentId": "kestrel-k4-handbook", "startOffset": 41, "endOffset": 104, "quote": "Printhead alignment on the Kestrel K4 uses alignment card KC-41"}
+          ]
+        },
+        {
+          "id": "f2",
+          "alternatives": [
+            {"documentId": "kestrel-k4-handbook", "startOffset": 903, "endOffset": 950, "quote": "Printhead coverage is 12 months for both models"}
+          ]
+        }
+      ]
+    },
+    {
+      "id": "q14",
+      "category": "same_document_complementary",
+      "question": "What does the K4 Wi-Fi and Cancel reset erase, and what is the K4 default sleep delay?",
+      "answerable": true,
+      "requiredFacts": [
+        {
+          "id": "f1",
+          "alternatives": [
+            {"documentId": "kestrel-k4-handbook", "startOffset": 669, "endOffset": 709, "quote": "This erases every saved wireless network"}
+          ]
+        },
+        {
+          "id": "f2",
+          "alternatives": [
+            {"documentId": "kestrel-k4-handbook", "startOffset": 762, "endOffset": 809, "quote": "The default sleep delay is 20 minutes on the K4"}
+          ]
+        }
+      ]
+    },
+    {
+      "id": "q15",
+      "category": "long_clause",
+      "question": "For a Kestrel K4 showing J-07, what should be opened and how long should the user wait before closing the cover?",
+      "answerable": true,
+      "requiredFacts": [
+        {
+          "id": "f1",
+          "alternatives": [
+            {"documentId": "kestrel-k4-handbook", "startOffset": 424, "endOffset": 461, "quote": "open the rear cover, remove the sheet"}
+          ]
+        },
+        {
+          "id": "f2",
+          "alternatives": [
+            {"documentId": "kestrel-k4-handbook", "startOffset": 467, "endOffset": 507, "quote": "wait 15 seconds before closing the cover"}
+          ]
+        }
+      ]
+    },
+    {
+      "id": "q16",
+      "category": "conflict",
+      "question": "Which Lumen Dock model can show E-441 because of outdated firmware?",
+      "answerable": true,
+      "requiredFacts": [
+        {
+          "id": "f1",
+          "alternatives": [
+            {"documentId": "lumen-dock-faq", "startOffset": 319, "endOffset": 382, "quote": "On the Lumen Dock 12 Pro, E-441 can indicate outdated firmware."},
+            {"documentId": "lumen-dock-12-pro-manual", "startOffset": 602, "endOffset": 666, "quote": "For an E-441 symptom on the Pro model, first update the firmware"}
+          ]
+        }
+      ]
+    },
+    {
+      "id": "q17",
+      "category": "conflict",
+      "question": "For a Pilos Home showing H3, is this a battery warning or a humidity warning, and what action is specified?",
+      "answerable": true,
+      "requiredFacts": [
+        {
+          "id": "f1",
+          "alternatives": [
+            {"documentId": "pilos-home-manual-en", "startOffset": 426, "endOffset": 458, "quote": "H3 is a battery contact warning."},
+            {"documentId": "pilos-home-manual-zh", "startOffset": 133, "endOffset": 144, "quote": "H3 表示电池接触警告"}
+          ]
+        },
+        {
+          "id": "f2",
+          "alternatives": [
+            {"documentId": "pilos-home-manual-en", "startOffset": 352, "endOffset": 390, "quote": "remove the battery tray for 60 seconds"},
+            {"documentId": "pilos-home-manual-zh", "startOffset": 112, "endOffset": 123, "quote": "请取出电池仓 60 秒"}
+          ]
+        }
+      ]
+    },
+    {
+      "id": "q18",
+      "category": "conflict",
+      "question": "What does jam code J-12 mean on a Kestrel printer?",
+      "answerable": true,
+      "requiredFacts": [
+        {
+          "id": "f1",
+          "alternatives": [
+            {"documentId": "kestrel-k4-handbook", "startOffset": 509, "endOffset": 560, "quote": "Jam code J-12 means the duplex unit is not latched."},
+            {"documentId": "kestrel-k4e-faq", "startOffset": 264, "endOffset": 306, "quote": "If J-12 remains, inspect the duplex latch."}
+          ]
+        }
+      ]
+    },
+    {
+      "id": "q19",
+      "category": "no_answer",
+      "question": "What IP water-resistance rating applies to the Lumen Dock 12?",
+      "answerable": false,
+      "requiredFacts": []
+    },
+    {
+      "id": "q20",
+      "category": "no_answer",
+      "question": "Which wireless charging standard does the Lumen Dock 12 Pro support?",
+      "answerable": false,
+      "requiredFacts": []
+    },
+    {
+      "id": "q21",
+      "category": "no_answer",
+      "question": "Pilos Home Plus 支持哪些语音助手？",
+      "answerable": false,
+      "requiredFacts": []
+    },
+    {
+      "id": "q22",
+      "category": "no_answer",
+      "question": "What paper GSM range is supported by the Kestrel K4e?",
+      "answerable": false,
+      "requiredFacts": []
+    },
+    {
+      "id": "q23",
+      "category": "no_answer",
+      "question": "How often must the Kestrel K4 printhead be oiled?",
+      "answerable": false,
+      "requiredFacts": []
+    },
+    {
+      "id": "q24",
+      "category": "no_answer",
+      "question": "Pilos Home 的延长保修价格是多少？",
+      "answerable": false,
+      "requiredFacts": []
+    }
+  ]
+}

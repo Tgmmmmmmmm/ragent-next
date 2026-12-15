@@ -1,0 +1,1962 @@
+{
+  "schemaVersion": 1,
+  "datasetId": "f18-business-selection-v1",
+  "status": "DESIGN_CANDIDATE_NOT_FROZEN",
+  "purpose": "independent selection, not F-21 holdout",
+  "offsetUnit": "Unicode code point, zero-based half-open",
+  "textEncoding": "UTF-8",
+  "documents": [
+    {
+      "id": "prod-orbit-8",
+      "filename": "prod-orbit-8.md",
+      "title": "Orbit 8 手机商品详情",
+      "documentType": "product_detail",
+      "language": "zh",
+      "version": "1.0",
+      "text": "# Orbit 8 手机商品详情\n\n## 型号与参数\nOrbit 8 是 Orbit 系列标准版，零售型号 OB8-A，参考价 2199 元。机身使用 6.2 英寸屏幕，存储有 128 GB 和 256 GB 两档；电池标称 4600 mAh。Orbit 8 的有线充电上限为 45 W，支持 PD-PPS；不支持无线充电。相机为主摄与超广角双摄，主摄带光学防抖，没有独立长焦。\n\n## 接口和配件\nUSB-C 接口可传输文件，不能输出 DisplayPort 视频。标准版支持双实体 SIM，不支持 eSIM。保护壳编号 OC-8，不能安装在 Orbit 8 Pro 上，Pro 的镜头开孔更大。包装附 USB-C 数据线与取卡针，不含电源适配器。兼容电源以《充电配件兼容表》为准。\n\n## 适用场景\n适合通勤、导航、日常拍照和普通办公，不建议以手机直连外接屏作为主要使用方式。若需要远距离拍摄，参阅 Orbit 8 Pro 详情；如更看重续航，参阅 Orbit 8 Trail 详情。存储规格不能通过外置卡扩展。显示器、连接线和电源适配器不属于手机保修对象，分别按配件政策处理。\n",
+      "textSha256": "3cf7b9685b24180d00b85e11e836f77db84c4f9bf846ffbd667707dbd3a1edce"
+    },
+    {
+      "id": "prod-orbit-8-pro",
+      "filename": "prod-orbit-8-pro.md",
+      "title": "Orbit 8 Pro product detail",
+      "documentType": "product_detail",
+      "language": "en",
+      "version": "1.0",
+      "text": "# Orbit 8 Pro product detail\n\n## Identity and specifications\nOrbit 8 Pro (OB8-P) is the camera-focused member of the Orbit family. The reference retail price is CNY 3299. The 6.5-inch display uses adaptive refresh, and storage is available in 256 GB or 512 GB. Battery capacity is rated at 4800 mAh. Orbit 8 Pro accepts up to 65 W wired charging through PD-PPS and up to 15 W Qi wireless charging. Its main camera has optical stabilization and the separate telephoto camera provides 3x optical magnification. The ultrawide camera is independent of the telephoto module.\n\n## Ports and accessories\nThe Orbit 8 Pro USB-C port supports DisplayPort video output at up to 4K 60 Hz when paired with a compatible display or dock. A charging-only cable cannot carry that signal. The phone supports an eSIM plus one physical SIM. The correct protective case is OC-8P; the smaller OC-8 shell obstructs the camera surround. The retail package contains a USB-C cable and a SIM tool but no power adapter.\n\n## Choosing and servicing\nChoose this model for distant subjects or a compact external-display setup rather than maximum battery endurance. The reference price does not represent a live offer. For charger negotiation consult the charging compatibility table; for display cabling consult the dock compatibility guide. The product label, not the color of the enclosure, determines the applicable model.\n",
+      "textSha256": "9462ee60bba4f3be5e09bdfcc98fae1b405814bf4d9d18fd6757cf112f7bbb91"
+    },
+    {
+      "id": "prod-orbit-8-trail",
+      "filename": "prod-orbit-8-trail.md",
+      "title": "Orbit 8 Trail 手机商品详情",
+      "documentType": "product_detail",
+      "language": "zh",
+      "version": "1.0",
+      "text": "# Orbit 8 Trail 手机商品详情\n\n## 型号与参数\nOrbit 8 Trail（OB8-T）是长续航型号，参考价 2499 元。屏幕为 6.4 英寸，存储为 256 GB，电池标称 6200 mAh。有线充电上限 33 W，支持 PD-PPS，不支持无线充电。相机由主摄和超广角组成，无独立长焦镜头；主摄不带光学防抖。\n\n## 接口、包装和使用\nUSB-C 只提供充电和数据传输，不提供视频输出。该型号支持双实体 SIM，不支持 eSIM。专用保护壳为 OC-8T，标准版与 Pro 的壳均不适用。包装提供 USB-C 线、取卡针和保护壳，不含充电器。充电协商由电源、线材和手机共同决定。\n\n## 场景\n较大的电池适合长时间导航或外勤，代价是机身更厚。若需要稳定远摄或外接屏幕，应查看其他 Orbit 型号；Trail 名称不是防水保修承诺。雨水、盐雾和人为摔落引起的损坏依照售后政策处理。旅行前先检查漫游与 SIM 规格，商品页不承诺运营商在特定地点的覆盖。\n",
+      "textSha256": "f71124f336c23cc5963487f08709e6af5fa64cad7d2bda954fcdef59fd0835db"
+    },
+    {
+      "id": "prod-orbit-pad-8",
+      "filename": "prod-orbit-pad-8.md",
+      "title": "Orbit Pad 8 product detail",
+      "documentType": "product_detail",
+      "language": "en",
+      "version": "1.0",
+      "text": "# Orbit Pad 8 product detail\n\n## Specifications\nOrbit Pad 8 (OP8-W) is an 11-inch Wi-Fi tablet with a reference retail price of CNY 1899, 128 GB storage and a rated 7600 mAh battery. The maximum wired charging power is 30 W using USB PD; wireless charging is not supported. The tablet has no cellular modem or SIM tray. Its two speakers are tuned for landscape viewing and the rear camera is intended for document capture rather than telephoto work.\n\n## Connection and included items\nOrbit Pad 8 supports a single external display at 1080p 60 Hz through its USB-C DisplayPort connection. The included USB-C cable is a charging/data cable and is not certified for video. The separate keyboard cover model is OK-8W; it attaches via the pogo contacts. The Orbit Pen P2 works with the tablet, but the older P1 does not. Neither the keyboard nor the pen is included in the retail package. A compatible 30 W adapter is included.\n\n## Use cases\nThe tablet is intended for reading, note taking and light presentation work. A desktop dock can add a wired keyboard and network connection, but does not increase the host's display resolution. Use the operating manual for the presentation mode, and the dock compatibility guide for cable and power requirements. The Wi-Fi-only SKU cannot be converted to cellular service by installing software.\n",
+      "textSha256": "6fb2c7c52820ffdfe070630e0c7c28bd09324da835c0963b5724c0602e38163d"
+    },
+    {
+      "id": "prod-span-d6",
+      "filename": "prod-span-d6.md",
+      "title": "Span D6 扩展坞商品详情",
+      "documentType": "product_detail",
+      "language": "zh",
+      "version": "1.0",
+      "text": "# Span D6 扩展坞商品详情\n\n## 型号与规格\nSpan D6（SD6）是六口便携扩展坞，参考价 299 元。视频接口为一个 HDMI，最多支持一台 4K 30 Hz 外接显示器。主机 USB-C 必须支持 DisplayPort Alt Mode。数据接口为两个 USB-A、一个 USB-C 数据口以及千兆网口；另有一个 USB-C PD 输入。\n\n## 电源\nPD 输入允许最高 65 W；通过扩展坞传递给主机的电力最高为 50 W。扩展坞可由主机总线供电运行低功耗外设，但总线供电不承诺高功耗硬盘稳定工作。包装内含固定主机线和收纳袋，不含电源适配器或 HDMI 线。\n\n## 使用边界\n商品标注的输出分辨率是扩展坞上限，实际由主机、显示器及线材共同限制。D6 不支持在 HDMI 口外接分配器实现独立双屏。需要双屏时应查看 D6 Pro；需要固定办公桌的多个视频接口时可查看 D12。驱动软件不能替代主机缺失的视频输出能力。\n",
+      "textSha256": "1fc268fbed3691ff74a9285d4471e56ad0053942f86393e4fd943c2a3e9a3986"
+    },
+    {
+      "id": "prod-span-d6-pro",
+      "filename": "prod-span-d6-pro.md",
+      "title": "Span D6 Pro product detail",
+      "documentType": "product_detail",
+      "language": "en",
+      "version": "1.0",
+      "text": "# Span D6 Pro product detail\n\n## Identity and port specifications\nSpan D6 Pro (SD6-P) is the dual-display travel dock, with a reference retail price of CNY 499. It exposes two HDMI ports, two USB-A data ports, a gigabit Ethernet port, a USB-C data port and a PD input. Span D6 Pro supports two independent 1080p 60 Hz displays when the host supports MST; with a non-MST host it supports one independent external display. A single HDMI output can reach 4K 60 Hz with a suitable host and cable. Mirrored screens are not independent desktops.\n\n## Power delivery\nThe PD input accepts up to 100 W and the upstream host receives at most 80 W. The dock can operate in bus-powered mode for a single low-power peripheral. Two independent external displays require a PD adapter rated at least 90 W connected to the dock. The retail box contains the dock, a detachable host cable marked VIDEO-20 and a pouch; neither a PD adapter nor HDMI cables are supplied.\n\n## Deployment notes\nThe dock requires DisplayPort Alt Mode on the host. A USB-C connector shape alone does not establish video support. The fixed desktop Span D12 has a different power requirement and port layout. For early SD6-P units carrying hardware revision R1, consult the applicable firmware bulletin before planning a dual-display setup. The revision is printed on the underside label rather than reported by the HDMI monitor.\n",
+      "textSha256": "a9ecd8b48eb09d7d93deba97db0b4d33365f38e40b58068b5bb719da615c4141"
+    },
+    {
+      "id": "prod-span-d12",
+      "filename": "prod-span-d12.md",
+      "title": "Span D12 desktop dock product detail",
+      "documentType": "product_detail",
+      "language": "en",
+      "version": "1.0",
+      "text": "# Span D12 desktop dock product detail\n\n## Identity and display configuration\nSpan D12 (SD12) is a stationary office dock with a reference price of CNY 799. Its video ports comprise two HDMI outputs and one DisplayPort output, but only two external displays may be active at once. With a compatible MST host it supports two independent 4K 30 Hz displays. In single-display mode either video interface supports up to 4K 60 Hz. The dock includes a 2.5-gigabit Ethernet interface, four USB-A ports and two USB-C data ports.\n\n## Power and supplied items\nSpan D12 requires its supplied 120 W barrel-input power adapter even for single-display use. The maximum power passed to the upstream host is 85 W. The USB-C data ports cannot be used as a replacement power input. The box includes the 120 W adapter, one VIDEO-40 host cable and a desk mounting plate; the display cables are sold separately. Never attach a barrel adapter solely because its plug fits.\n\n## Installation boundaries\nA host that has no DisplayPort Alt Mode cannot use the dock's video outputs. A host limited to one display will not acquire a second independent display from the dock. Disconnect the upstream host before moving the desk mounting plate. The dock is designed for a fixed workstation, not for operation directly from a laptop battery. Compatibility of the travel docks and the desktop model is listed in the separate dock guide.\n",
+      "textSha256": "313cc11ea580a96edb141960f19a63ecd4fbdcb0c66151b672cdddb49ef7fe5b"
+    },
+    {
+      "id": "prod-moss-r4",
+      "filename": "prod-moss-r4.md",
+      "title": "Moss R4 清洁机器人商品详情",
+      "documentType": "product_detail",
+      "language": "zh",
+      "version": "1.0",
+      "text": "# Moss R4 清洁机器人商品详情\n\n## 产品规格\nMoss R4（MR4）为基础吸扫机器人，参考价 1399 元，尘盒 400 mL，标称最大吸力 4000 Pa。仅支持吸尘，不支持湿拖。Moss R4 通过 2.4 GHz Wi-Fi 配网，不支持 5 GHz Wi-Fi。地图采用激光导航，可保存一张地图。包装内有充电座、主刷、边刷和一个 F-R4 滤芯。\n\n## 耗材与附件\n可使用滤芯 F-R4 和主刷 B-R4；不适配 R4 Wash 的水箱和拖布支架。充电座型号 CS-R4，不支持自动集尘。尘盒与滤芯的清洁方法见对应手册。机器人不适用于潮湿地面、积水或建筑粉尘。\n\n## 选购边界\n适合小户型硬地板与低绒地毯的日常清扫。需要湿拖时选 R4 Wash；需要自动集尘和多楼层地图时查看 R4 Max。配网频段和手机连接的是不同概念，具体准备步骤以配网手册为准。地毯材质会影响实际吸尘效果，不以标称吸力直接推算每次运行时长。\n",
+      "textSha256": "370ff41ea595b62261cc16dcc37de6da0ff3f676efd726416305b1edab8cb1f5"
+    },
+    {
+      "id": "prod-moss-r4-wash",
+      "filename": "prod-moss-r4-wash.md",
+      "title": "Moss R4 Wash 清洁机器人商品详情",
+      "documentType": "product_detail",
+      "language": "zh",
+      "version": "1.0",
+      "text": "# Moss R4 Wash 清洁机器人商品详情\n\n## 产品规格\nMoss R4 Wash（MR4-W）提供吸尘和湿拖，参考价 1899 元，尘盒 350 mL，水箱 220 mL，最大吸力 4000 Pa。无线连接支持 2.4 GHz Wi-Fi，不支持 5 GHz Wi-Fi。可保存两张楼层地图。包装有充电座、可拆水箱、拖布和 F-R4W 滤芯。\n\n## 使用范围与配件\n水箱适配型号 WT-R4W，拖布型号 MP-R4W，滤芯型号 F-R4W。R4 基础版的 F-R4 滤芯不能安装在 R4 Wash 上。充电座 CS-R4W 只提供充电，不会自动清空尘盒，也不会清洗拖布。机器人不会自动抬起拖布，湿拖前应设置地毯禁区。\n\n## 使用边界\n适合需要手动维护水箱的硬地板家庭。使用地毯时先拆下拖布支架并选择仅吸尘模式。清洁剂是否可加入水箱以湿拖手册为准，不依据外观判断配件兼容性。若需要自动集尘，则查看 R4 Max 的配套基站和耗材清单。\n",
+      "textSha256": "a0262e16e4ed66e4a148b00afb61d885516207601090fc958602d5284abb0912"
+    },
+    {
+      "id": "prod-moss-r4-max",
+      "filename": "prod-moss-r4-max.md",
+      "title": "Moss R4 Max product detail",
+      "documentType": "product_detail",
+      "language": "en",
+      "version": "1.0",
+      "text": "# Moss R4 Max product detail\n\n## Identity and cleaning specifications\nMoss R4 Max (MR4-M) is the model supplied with an automatic dust-emptying station, priced at a reference CNY 2799. It has a 300 mL onboard dust bin, 250 mL clean-water tank and maximum rated suction of 5500 Pa. It supports both 2.4 GHz and 5 GHz Wi-Fi. Up to three floor maps may be stored. The robot raises its mop plate on detected low-pile carpet, but thick rugs should be assigned a no-mop zone.\n\n## Consumables and station\nThe station model is DS-R4M and uses the disposable dust bag DB-R4M. The station empties the dust bin automatically but does not refill the water tank or wash the mop. The correct filter is F-R4M, brush B-R4M and mop pad MP-R4M. The retail package includes the station, one dust bag and the normal cleaning attachments. Filters from the standard R4 and R4 Wash are different sizes and must not be forced into the Max bin.\n\n## Choosing the model\nThe station needs floor clearance and a permanent power outlet. Choose this model to reduce manual dust-bin emptying, not to eliminate all water and mop maintenance. The mobile application uses the same account family as the other Moss robots, but networking and reset procedures depend on the individual model. Consult the maintenance guide before washing or replacing parts.\n",
+      "textSha256": "047cca299ecddb3662608c4cf57529590f93fd408676a5fa69ca1bb1f4c69c68"
+    },
+    {
+      "id": "guide-mobile",
+      "filename": "guide-mobile.md",
+      "title": "智能终端选购指南",
+      "documentType": "buying_guide",
+      "language": "zh",
+      "version": "1.0",
+      "text": "# 智能终端选购指南\n\n## 先确定使用需求\n选择手机时先区分日常拍照、远摄、长时间导航和外接办公。参考价来自商品详情，不代表实时促销。只需要通勤通信和普通照片的用户，可优先查看 Orbit 8。需要独立长焦或 USB-C 外接显示器的用户，应查看 Orbit 8 Pro 的接口与相机规格。经常长时间外勤的用户，可优先比较 Orbit 8 Trail 的电池容量与机身尺寸。\n\n## 充电和线材\n不应只凭电源外壳上最大的瓦数判断手机的实际充电速度。同一充电器给不同型号使用时，协议和线材均影响结果。若已经拥有电源，先核对《充电配件兼容表》再决定是否另买。无线充电器并非所有 Orbit 手机都适用。\n\n## 平板还是手机\n需要手写记录、阅读大篇幅资料时，优先比较平板的屏幕与笔配件；需要离开 Wi-Fi 后独立联网，应先确认是否有蜂窝硬件。键盘、笔与保护壳通常按型号销售，不能由系列名称推断。多设备使用时，配件可复用性应与设备本身功能分别评估。\n",
+      "textSha256": "b5014f84b3f161965ee6a095c5616d11185f7f750d4fb1650565fdacfcdc1edf"
+    },
+    {
+      "id": "guide-desk",
+      "filename": "guide-desk.md",
+      "title": "Choosing a dock for home and shared desks",
+      "documentType": "buying_guide",
+      "language": "en",
+      "version": "1.0",
+      "text": "# Choosing a dock for home and shared desks\n\n## Start with the host\nBefore buying a USB-C dock, find the host's external-display capabilities in its own product specification. A charging connector is not evidence of video output. Users who want two independent external desktops must check host MST support; a mirrored image does not meet that need. Also determine whether the required resolution is per display or for a single display.\n\n## Travel compared with fixed installations\nThe Span D6 is intended for a small portable setup with one monitor and low-power peripherals. The Span D6 Pro suits a travel or shared desk where two independent displays may be needed, provided the host and power arrangement meet its specifications. The Span D12 is designed for a permanent powered workstation with more data ports. Do not assume a desktop dock can work without its external adapter. Compare the separate product records rather than choosing solely by the number in the model name.\n\n## Cable and budget planning\nBudget for the monitor cables and any required power supply not included in the box. Use the compatibility guide to verify the host cable, and read revision-specific firmware notices before reusing a dock purchased earlier. A higher-rated dock does not upgrade the host's graphics hardware. When the host supports only one independent display, a second output on the dock may be useful for mirroring but does not add a second desktop.\n",
+      "textSha256": "510ea8bdc2d49400b110ee865338d19b3255fbf5ebe4023c0320d0c7f1209646"
+    },
+    {
+      "id": "guide-cleaning",
+      "filename": "guide-cleaning.md",
+      "title": "家庭清洁设备选购指南",
+      "documentType": "buying_guide",
+      "language": "zh",
+      "version": "1.0",
+      "text": "# 家庭清洁设备选购指南\n\n## 场景先于参数\n仅需吸尘时，基础 Moss R4 的日常操作最简单；硬地板需要吸尘后湿拖时，查看 R4 Wash 的水箱与拖布维护要求。希望减少手工倒尘次数时，比较 R4 Max 的自动集尘基站。自动集尘不代表自动加水或洗拖布，具体能力以商品页为准。\n\n## 地毯与楼层\n有地毯的家庭先检查能否在湿拖时抬起拖布；不能自动抬起的设备应设置地毯禁区或拆下拖布。多楼层住宅要核对可保存地图数量，而不是只比较导航方式。机器人无法自行上下楼梯，移动楼层时需要人工搬运并确认地图。\n\n## 长期费用和安装\n滤芯、尘袋、主刷和拖布应按完整型号选购，不以外观判断。基站应放在有电源且能够直线进出的区域，具体距离查安装手册。无线网络只有 5 GHz 时，先查看设备支持的频段再购买；手机可以连上 Wi-Fi 并不代表机器人也能加入该网络。\n",
+      "textSha256": "72387c95e5f005390f591ffc841381d104f37d56724ce86a543933b0c595587c"
+    },
+    {
+      "id": "manual-orbit-power",
+      "filename": "manual-orbit-power.md",
+      "title": "Orbit 手机充电与电池维护手册",
+      "documentType": "product_manual",
+      "language": "zh",
+      "version": "1.0",
+      "text": "# Orbit 手机充电与电池维护手册\n\n## 首次充电\n检查手机 USB-C 接口和线材两端是否有异物、变形或水分。插入线材前先将电源适配器接入干燥插座。手机屏幕出现电池图标后等待协商完成，充电动画只说明已连接，不代表始终处于最大功率。各型号的额定充电上限在商品详情页中单独列出。\n\n## 充电速度排查\n先停止游戏、导航或视频录制等高负载任务，将设备置于通风环境。若温度保护已启动，等待设备恢复正常温度再检查。再换用已确认支持对应协议的电源及线材，避免连续更换多个变量。Orbit 系列在电量接近充满时会主动降低充电功率，属于正常行为。显示的瞬时功率不能用于推算整段充电时长。\n\n## 电池保护设置\nOrbit 手机的充电保护入口为 设置 > 电池 > 充电保护；启用后可将日常充电限制设为 80%。临时需要长时间外出时，可手动关闭限制，返回后恢复。系统更新后设置项名称可能略有变化；不需要为了查看功率而安装第三方软件。\n\n## 转人工条件\n若接口明显发黑、线材破损或设备出现异常发热，应停止充电并联系售后，不继续试插其他电源。因充电器与手机不是同一商品，处理保修时分别记录型号、序列号和购买凭证。适配器兼容范围见配件兼容表，保修期限以售后政策为准。\n",
+      "textSha256": "77fe979c7add6043d6a9b8f49c98b447c7540483871d854cfc367f5884cad967"
+    },
+    {
+      "id": "manual-pad-display",
+      "filename": "manual-pad-display.md",
+      "title": "Orbit Pad 8 presentation and input manual",
+      "documentType": "product_manual",
+      "language": "en",
+      "version": "1.0",
+      "text": "# Orbit Pad 8 presentation and input manual\n\n## Initial setup\nUnpack the tablet and charge it with the included power adapter. Connect to Wi-Fi and complete the local setup screens. To attach the optional keyboard, align the pogo contacts without pressing the connector sideways. The keyboard can be detached without shutting down the tablet. Pair the supported pen from Settings > Accessories > Pen and check its charge indicator before starting a note session.\n\n## Presenting on a monitor\nUse a video-capable USB-C cable or compatible dock. Connect the display to its own power supply, select the correct input, then attach the host cable to the tablet. On Orbit Pad 8, presentation mode is enabled through Settings > Display > External screen > Presentation mode. The tablet maintains the local notes view while the external screen shows the presentation. The external display is limited by the host specification; a higher-resolution monitor does not remove that limit.\n\n## When no picture appears\nDisconnect the host cable and first test the monitor with a known working input. Reconnect using a certified video cable. If the monitor mirrors rather than showing presentation mode, close the presentation app and check the setting above. A charging icon alone does not prove that video negotiation has succeeded. Do not reset the tablet to factory settings merely because a monitor is blank.\n\n## Routine maintenance\nKeep the pogo contacts dry and avoid metallic debris. Wipe the screen with a soft cloth while the device is disconnected from external power. The pen and keyboard are separately identifiable accessories; consult the product specification before replacing either.\n",
+      "textSha256": "9ecf2b007e335cf66e56e622ed1ed7de93c20144acc75202b4bb9309d2ff3019"
+    },
+    {
+      "id": "manual-span-install",
+      "filename": "manual-span-install.md",
+      "title": "Span dock installation and display manual",
+      "documentType": "product_manual",
+      "language": "en",
+      "version": "1.0",
+      "text": "# Span dock installation and display manual\n\n## Initial connection\nSet the dock on a stable surface and connect its required power supply according to the individual product specification. Connect monitor cables to the dock, select the corresponding monitor inputs and attach the video-capable host cable last. Check the host's display settings after the connection icon appears. For a fixed desk, leave space behind the connectors so that a cable is not bent against the wall.\n\n## Configure display mode\nOn a supported MST computer choose Extend in the host's display settings and identify each external screen. If both screens show the same desktop, confirm the host's MST capability before changing the dock. Do not count the built-in laptop panel as an external display. Use a single external screen to isolate a display problem before testing a second one. Product limits are in the individual Span D6, D6 Pro and D12 specifications.\n\n## Ethernet and external storage\nThe dock's wired network port uses the host's network settings. If a network icon does not appear, check the router port and cable with another device. For a bus-powered portable dock, disconnect unnecessary peripherals when diagnosing intermittent storage. Safely eject external storage before disconnecting the upstream host cable. A power adapter is not a network connection and its wattage does not change link speed.\n\n## When to escalate\nIf the connector is damaged, the adapter is visibly defective or the dock repeatedly disconnects with one known-good host and cable, stop using it and record the model and hardware revision. For early D6 Pro units, the separate revision-specific firmware notice may impose additional limits. Do not install a firmware image intended for another Span model.\n",
+      "textSha256": "008997190cf248d946c47dcc7a25ac65777b5bd76e732ec3f371113577f9ce6b"
+    },
+    {
+      "id": "manual-moss-network",
+      "filename": "manual-moss-network.md",
+      "title": "Moss 清洁设备配网与应用操作手册",
+      "documentType": "product_manual",
+      "language": "zh",
+      "version": "1.0",
+      "text": "# Moss 清洁设备配网与应用操作手册\n\n## 准备工作\n将机器人放在已经接通电源的基站上，手机安装 Nova Home 应用并登录账号。先确认路由器开启目标设备支持的频段；不同 Moss 型号的频段以商品详情为准。首次配网时建议手机与机器人位于同一可访问网络，避免访客网络的设备隔离功能。路由器名称和密码应由用户自己输入，不应提交给售后人员。\n\n## 添加设备\n在 Nova Home 中选择 首页 > 添加设备 > 清洁机器人，按底部标签选择完整型号。按住设备 Home 与 Spot 键 5 秒，听到配网提示音后继续应用中的连接流程。该动作仅进入配网状态，不删除已保存地图。选中正确无线网络，待应用显示设备在线后再开始地图创建。若连接页面停留，检查手机是否已授权应用使用本地网络。\n\n## 更换路由器\n保留旧地图时先进入 设备 > 设置 > 更换网络，再按应用指引重新连接。不要从设备列表删除机器人；删除设备会解除账号关联。若计划出售机器人，才使用完整恢复流程，具体步骤见故障排查文档。路由器更换不等于升级固件，升级要求见版本公告。\n\n## 基站与地图\n基站前方保留 1.5 米、两侧各 0.5 米的通行空间，避免镜面或悬垂窗帘遮挡导航。首次建图前清理地面线缆并打开需要进入的房门。保存地图后再设置禁区与清扫计划，移动基站后可能需要重新定位。\n",
+      "textSha256": "92b848c42c3f10a5b6781644f56d02cf02a6358afaa531d362e7526525b9c0df"
+    },
+    {
+      "id": "manual-moss-wash",
+      "filename": "manual-moss-wash.md",
+      "title": "Moss 湿拖和日常维护手册",
+      "documentType": "product_manual",
+      "language": "zh",
+      "version": "1.0",
+      "text": "# Moss 湿拖和日常维护手册\n\n## 适用范围\n本手册适用于 Moss R4 Wash 和 Moss R4 Max。基础 R4 无湿拖模块，不使用本手册中的水箱操作。使用前先查看各自商品详情确认拖布与水箱型号，不强行插入其他系列零件。\n\n## 湿拖步骤\n取下水箱，从注水口加入常温清水，然后合上密封盖。Moss R4 Wash 与 R4 Max 的水箱只允许加入清水，不允许加入清洁剂、消毒液或精油。将拖布均匀固定在支架上，检查进水口没有纤维堵塞。应用中选择清扫区域和湿拖模式，先在小块硬地板上确认水量合适。地毯处理以对应型号是否具有抬拖布功能为准。\n\n## 清洁与存放\n每次湿拖结束后取下拖布并用清水清洗，倒空水箱，晾干后再装回。两款设备的水箱都需要人工补水。不要把整台机器人浸入水中。长期不用时清洁轮组和传感器，避免水箱中存水过夜。\n\n## 常见现象\n水量减少不一定是故障，先核对水箱安装和应用水量档位。若拖布连续干燥且水箱无明显下降，检查出水口是否堵塞；仍无改善则联系售后。出现漏水时立即停止湿拖、移开基站周围积水并检查密封盖，不继续用电测试。\n",
+      "textSha256": "56fae5443d13dcb3e2df34fbd616d01da4d6815a4f372c83f92a3a4d9b1f7d12"
+    },
+    {
+      "id": "manual-moss-station",
+      "filename": "manual-moss-station.md",
+      "title": "Moss R4 Max station and maintenance manual",
+      "documentType": "product_manual",
+      "language": "en",
+      "version": "1.0",
+      "text": "# Moss R4 Max station and maintenance manual\n\n## Station placement\nPlace the DS-R4M station on a level hard floor against a wall. Leave the approach area clear according to the Moss installation manual. Plug the station into a permanent outlet and keep the dust passage unobstructed. During initial setup check that the robot can dock and begin charging before enabling automatic emptying. The station and robot have separate serial labels for service.\n\n## Emptying and replacement\nAutomatic dust emptying transfers debris into the station's disposable bag after a cleaning run. In Nova Home, the emptying interval is configured at Device > Station > Emptying frequency. Replace the DB-R4M dust bag when the full-bag alert appears. Pull the bag's closure tab before removing it and insert the new bag until the collar is seated. Do not wash or reuse a disposable dust bag. The station does not refill water or wash the mop; maintain those parts according to the wet-cleaning manual.\n\n## Filter and brush care\nFor Moss R4 Max, clean loose dust from F-R4M with a dry soft brush; do not rinse this filter with water. Remove hair from the main brush after the robot has been switched off. Check both brush end caps before reinstallation. A spinning brush can catch loose fibers, so do not clear it during a cleaning run.\n\n## Diagnosing the station\nIf the station is louder than usual, first check the bag and air passage. If the robot charges but the bin remains full, inspect the dust-port seal and the emptying frequency. Repeated alerts after the bag is replaced require service rather than a stronger suction setting. The station does not function as a standalone household vacuum.\n",
+      "textSha256": "7c1ea94091e7d3d11cb5408a0784f7e96eb95356b30cdf98d4399bee0057dfa0"
+    },
+    {
+      "id": "compat-charging",
+      "filename": "compat-charging.md",
+      "title": "Orbit charging accessory compatibility table",
+      "documentType": "compatibility",
+      "language": "en",
+      "version": "1.0",
+      "text": "# Orbit charging accessory compatibility table\n\n## Adapter specifications\nThe CP-45 adapter supplies up to 45 W PD-PPS through its single USB-C output. The CP-65 adapter supplies up to 65 W PD-PPS with one device attached. The CP-90 adapter supplies up to 90 W USB PD, including the PPS profiles supported by the Orbit phones; it is rated for one active output. Its higher advertised rating does not force a phone to accept higher power. These adapters are external accessories and are not firmware upgrades.\n\n## Cable requirements\nCable C-3A is rated for up to 60 W power transfer. Cable C-5E is electronically marked for up to 100 W power transfer. Orbit 8 Pro requires a 5 A electronically marked cable such as C-5E to reach its full 65 W wired charging rating. The CP-65 paired with C-3A is limited to at most 60 W even when the attached device supports 65 W. An adapter, cable and receiving device all contribute limits; actual negotiated power may be lower depending on temperature and battery state.\n\n## Wireless and multi-device use\nThe QI-15 charging pad supports the Qi protocol at up to 15 W and does not add wireless capability to phones that lack the receiver. It is supplied without a wall adapter. Connect only one device to the CP-65 and CP-90 for the quoted single-device ratings. Product-specific maximum charging power is listed in the matching product detail. Do not infer data speed or DisplayPort capability from the power rating of a USB-C cable.\n",
+      "textSha256": "21805967174a2527e9b07700ac913ffa94071ba9ded2096b2e45c2b14b1ed575"
+    },
+    {
+      "id": "compat-dock",
+      "filename": "compat-dock.md",
+      "title": "Span host and display cable compatibility guide",
+      "documentType": "compatibility",
+      "language": "en",
+      "version": "1.0",
+      "text": "# Span host and display cable compatibility guide\n\n## Host-side connection\nAll Span docks require a host with USB-C DisplayPort Alt Mode for video. The VIDEO-20 host cable carries video and is rated for up to 100 W power transfer. VIDEO-40 carries video and is the supplied host cable for Span D12. C-3A and C-5E are specified as charging cables; neither is certified for display output. Cable power capacity and video capability must be checked separately.\n\n## Display setup\nA monitor with HDMI input needs an HDMI cable rated for the intended resolution. For the single-display 4K 60 Hz mode on a compatible Span dock, use a cable rated for HDMI 2.0 or higher. The DisplayPort connector on D12 is an output, not a host input. A USB-C monitor connected to the dock's USB-C data-only port will not receive video. A host with only one independent external-display capability cannot be expanded to two independent displays using these docks.\n\n## Power and model-specific conditions\nFor Span D6 Pro, a 90 W or higher compatible PD adapter is necessary for independent dual-display mode. Power for D12 is supplied through its dedicated barrel adapter, not through USB-C PD. A compatible power cable must still meet the dock's rating. Consult the individual product specifications for resolution, and check the D6 Pro R1 firmware notice where applicable. The host product page determines whether it supplies DisplayPort video at all.\n",
+      "textSha256": "38caa9a8db8ee636a48c8a299478327995da25a307b33fd20cc12054780dff4e"
+    },
+    {
+      "id": "policy-return",
+      "filename": "policy-return.md",
+      "title": "Nova Select 退换货政策（常规条款）",
+      "documentType": "policy",
+      "language": "zh",
+      "version": "1.0",
+      "text": "# Nova Select 退换货政策（常规条款）\n\n## 适用范围\n本政策适用于 Nova Select 虚构商城的自营商品，非第三方交易。签收日计为第 0 日，申请时间以商城收到申请为准。政策中的日期和金额是本业务知识库的固定规则，不代表现实消费者法律规定。\n\n## 无理由退货\n非定制商品在签收后 7 个自然日内可申请无理由退货，但须保持商品完好、配件齐全及不影响二次销售。已拆封并激活的手机和平板不适用无理由退货；仅因拆开外部物流包装不视为激活。已使用的清洁耗材不接受无理由退货。符合条件的无理由退货，其寄回运费由客户承担。\n\n## 功能故障换货\n商品在签收后 15 个自然日内出现经检测确认的非人为功能故障，可申请同型号换货，合理寄回运费由商城承担。故障换货不要求原外部物流包装完好，但仍需提交购买凭证并寄回相关商品及附件。超过换货期限的故障按照保修政策处理；无法检测确认的问题先进入售后检测，不自动批准换货。\n\n## 流程和退款\n在订单页选择售后申请，填写商品身份及问题。审核通过后提供寄回地址，收到并核验商品后退款将在 3 个工作日内发起。到账时间取决于原付款渠道。配件缺失或外观损伤需在检测后按对应情形处理，不以聊天中的估计代替审核。\n",
+      "textSha256": "d6ec8f9e10cb35810f01086ae52b9f445a86eedb5c7ba4a896d0d3e1de3bfec8"
+    },
+    {
+      "id": "policy-warranty",
+      "filename": "policy-warranty.md",
+      "title": "Nova Select 有限保修与检测政策",
+      "documentType": "policy",
+      "language": "zh",
+      "version": "1.0",
+      "text": "# Nova Select 有限保修与检测政策\n\n## 期限和对象\n保修起算日为签收日。Orbit 手机和平板整机有限保修为 12 个月；Span 扩展坞整机为 24 个月；Moss 清洁机器人整机为 18 个月。随设备附带或单独购买的 Nova Select 电源适配器和数据线有限保修为 6 个月。耗材如滤芯、拖布和尘袋属于消耗件，不享受普通磨损保修；到货质量问题仍可申请检测。\n\n## 范围及检测\n有限保修仅覆盖正常使用中经检测确认的非人为制造或功能故障。进液、私自拆机、外力撞击和不符合规范的改装不属于免费保修。软件设置问题先按操作手册排查。提供商品序列号、购买凭证和故障现象，检测人员确认后决定维修或更换故障部件。保修不等于无理由退货，也不自动延长原期限。\n\n## 送修注意事项\n手机和平板送修前应备份资料，并按照检测指引解除必要的设备锁；不要在公开聊天中发送密码。扩展坞只寄送与故障检测相关的电源和线材，是否需要整套附件由售后通知。清洁机器人送修前倒空水箱和尘盒，避免运输中漏水。换货期限与寄回运费另见退换货政策。\n",
+      "textSha256": "a6cac2a9a7a75408a7345188950615cc7ac8296496a9ea1c0486c70a25974772"
+    },
+    {
+      "id": "policy-shipping",
+      "filename": "policy-shipping.md",
+      "title": "Nova Select 配送与物流异常政策",
+      "documentType": "policy",
+      "language": "zh",
+      "version": "1.0",
+      "text": "# Nova Select 配送与物流异常政策\n\n## 发货条件\n普通自营现货商品在付款并完成地址确认后，通常于 2 个工作日内发货；该规则不承诺某个具体商品当前有库存。预售或特殊配送商品以订单页约定为准。工作日不包含商城公告中的休息日。偏远地区可能需要更长运输时间，发货时效不是送达时效。\n\n## 地址和签收\n订单未出库前可申请修改收货地址；已出库后只能由客服联系承运方尝试修改，不保证成功。签收时如外箱明显破损，应拍摄外箱与运单并在签收后 48 小时内提交物流异常申请。普通无理由退货与物流损坏属于不同售后类型。\n\n## 缺件与运输损坏\n确认物流造成的缺件或破损后，商城承担补发或经批准的退换运费。客户应保留商品、内外包装与运单供核验。物流异常并不改变商品本身保修起算日。实时运输轨迹、预计到达的具体时间和司机联系方式需查询订单系统，本静态知识库不提供这些动态数据。\n",
+      "textSha256": "4d45cd3f53c91ea8db2e4cd6163b87e621bf482bc016b6dc0dc875d377ea52dc"
+    },
+    {
+      "id": "policy-invoice",
+      "filename": "policy-invoice.md",
+      "title": "Nova Select 发票与价保政策",
+      "documentType": "policy",
+      "language": "zh",
+      "version": "1.0",
+      "text": "# Nova Select 发票与价保政策\n\n## 电子发票\n自营订单可在签收后 30 个自然日内通过订单页申请电子普通发票，发票抬头及税号由购买者核对后提交。电子发票通过订单页提供下载，不随商品附送纸质发票。申请通过后通常在 2 个工作日内开具。已开具发票如抬头错误，可提交一次更正申请，先冲红原票再开具新票。\n\n## 价保范围\nNova Select 自营商品在签收后 10 个自然日内，若同一商品 SKU 在商城公开标价下降，可申请价保。不同颜色或容量对应不同 SKU，不跨 SKU 比价。限量秒杀、会员专享券、组合套装拆分价及运费不纳入价保。价保金额按符合条件的公开差价计算，不以第三方平台价格为依据。\n\n## 申请和边界\n通过订单页提交价保申请，审核时核验同 SKU、时间与价格来源。已获全额退款的订单不重复享受价保。参考商品页价格不等于实时标价，当前促销及个人订单实付金额需由订单系统核实。发票与价保是不同流程，不因申请发票自动发起价保。\n",
+      "textSha256": "ace1b32ae005927cc3e74e7f3e4d7dfafe39fb9eb00d092acc81cad534915e9b"
+    },
+    {
+      "id": "faq-orbit",
+      "filename": "faq-orbit.md",
+      "title": "Orbit 手机与平板故障排查",
+      "documentType": "troubleshooting",
+      "language": "zh",
+      "version": "1.0",
+      "text": "# Orbit 手机与平板故障排查\n\n## E-17：充电中断\nOrbit 手机出现 E-17 表示充电接口温度保护，不是电池健康度错误。先断开充电线，移除厚重保护壳并等待设备降温。确认接口干燥、无异物后用已核对兼容的电源重新连接。若正常环境中反复出现 E-17，停止充电并提交检测。Orbit Pad 8 的充电告警使用不同编号，不能直接套用手机错误码。\n\n## 手机有充电图标但显示器无画面\n先查完整手机型号是否提供 DisplayPort 视频输出；没有该能力的型号不能通过软件打开外接屏。支持的视频型号再检查线材标识与显示器输入。更换一个已知正常的显示器进行单屏测试，不同时更换线材与扩展坞。若单独连接可以显示而经过坞站失败，记录坞站型号及硬件版本。\n\n## 平板键盘没有输入\n确认键盘型号、触点方向以及是否被保护壳遮挡。关掉屏幕再唤醒，检查系统的外接输入设置。触点出现异物时断开键盘后清洁，不用金属工具刮擦。若多个兼容键盘均不工作，提交平板和键盘的型号信息给售后。\n",
+      "textSha256": "5fe8f1c28938888b4a1eeb25cba377c746f85f9c5f17b9b179c0ac22a9d8d965"
+    },
+    {
+      "id": "faq-span",
+      "filename": "faq-span.md",
+      "title": "Span dock error and display diagnostics",
+      "documentType": "troubleshooting",
+      "language": "en",
+      "version": "1.0",
+      "text": "# Span dock error and display diagnostics\n\n## D-21: host link warning\nOn Span D6 Pro, D-21 indicates that the host video link failed negotiation. First disconnect the upstream host cable and reconnect it using the supplied VIDEO-20 cable. Test one monitor and verify the host supports DisplayPort Alt Mode. If D-21 persists with a known compatible host and cable, submit the dock revision and firmware version to service. D-21 is not a request to install a firmware image from another model.\n\n## D-22: input power warning\nOn Span D6 Pro, D-22 indicates that the PD input cannot meet the active display configuration's power requirement. Reduce the setup to a single display, verify the adapter and power cable ratings, then reconnect the second display if the host and dock conditions are satisfied. On Span D12 the power arrangement is different; check the dedicated barrel adapter instead of attaching a USB-C charger to a data port.\n\n## Ethernet without video\nA working wired network connection confirms only the data path, not DisplayPort support. Inspect the host's graphics specification and connect the monitor directly if possible. If the host works directly but the dock does not, isolate a single video cable and output. For an early D6 Pro R1 unit, consult the revision notice for the supported firmware range before escalating. Do not discard a functioning cable merely because a mirrored display was mistaken for an independent desktop.\n",
+      "textSha256": "402645981fc9f82f8dd412427f2ae1c66b4a04e9d830435130319733df0eb760"
+    },
+    {
+      "id": "faq-moss",
+      "filename": "faq-moss.md",
+      "title": "Moss 错误码与配网故障排查",
+      "documentType": "troubleshooting",
+      "language": "zh",
+      "version": "1.0",
+      "text": "# Moss 错误码与配网故障排查\n\n## M-17：同一编号的型号差异\nMoss R4 的 M-17 表示主刷阻力异常；关机后清除主刷缠绕物并检查两端轴套。Moss R4 Wash 的 M-17 表示水箱未正确就位；取下水箱并重新扣紧，检查密封盖。Moss R4 Max 的 M-17 表示基站集尘袋未就位；关闭基站电源后重新安装集尘袋。三个型号不能互换错误处理步骤。\n\n## N-04：设备无法加入网络\nN-04 表示连接无线网络失败。先根据具体产品确认支持的频段，再检查路由器是否开启设备隔离、密码是否变更。仅手机连接成功不足以排除设备网络不兼容。若路由器兼容且密码正确，按配网手册进入配网状态，不要先执行完整恢复。\n\n## 完整恢复及转人工条件\n在 Moss 机器人上同时按住 Home 与 Power 键 12 秒会恢复出厂设置，并删除本地保存的地图与清扫计划。只有转让设备或售后明确要求时才执行该操作。反复出现电机异响、漏水或基站无法正常充电时，应停止对应功能并联系售后检测。应用提示的错误码需和机身型号一起提供。\n",
+      "textSha256": "0593317c3235a9394f75b616b863d0f72b631b53c4ab16f22a2c87fc05e62123"
+    },
+    {
+      "id": "firmware-span-r1",
+      "filename": "firmware-span-r1.md",
+      "title": "Span D6 Pro R1 firmware bulletin — display modes",
+      "documentType": "firmware_notice",
+      "language": "en",
+      "version": "1.4",
+      "text": "# Span D6 Pro R1 firmware bulletin — display modes\n\n## Scope and identification\nThis bulletin applies only to Span D6 Pro units marked hardware revision R1. The revision is printed on the underside label; the application version is not the hardware revision. The standard Span D6, D6 Pro R2 and Span D12 are excluded. Read the firmware version in the Span Utility under Device > Information before applying the restrictions below.\n\n## Version-specific behavior\nOn Span D6 Pro R1 with firmware earlier than 1.4.0, independent dual-display mode is limited to two 1080p 30 Hz screens. On Span D6 Pro R1 with firmware 1.4.0 or later, two independent 1080p 60 Hz displays are supported when the host supports MST and the dock has a suitable PD supply. The product page's normal display limits apply after the update; other power and host requirements are unchanged. A single-display configuration is not affected by this bulletin.\n\n## Update procedure\nUse Span Utility > Device > Firmware and choose the package identified as SD6-P-R1. Disconnect external storage before the update and keep the dock connected to a stable compatible power supply. Do not interrupt the update or use an image intended for R2. After the utility reports completion, reconnect one display and then test the second. If the utility cannot recognize the R1 unit, contact service rather than repeatedly applying a different package. This bulletin does not describe any rollback procedure.\n",
+      "textSha256": "9e096e4f09368be0a7fb90f7a12389ead153dc00d0d98ac326d1dc85537e81c8"
+    },
+    {
+      "id": "firmware-moss",
+      "filename": "firmware-moss.md",
+      "title": "Moss R4 系列地图同步版本公告",
+      "documentType": "firmware_notice",
+      "language": "zh",
+      "version": "2.3",
+      "text": "# Moss R4 系列地图同步版本公告\n\n## 适用范围\n本公告仅涉及 Moss R4 Wash（MR4-W）和 Moss R4 Max（MR4-M）的地图同步功能，不适用于基础版 R4。设备固件版本在 Nova Home 的 设备 > 设置 > 设备信息 中查看，手机应用版本不等同于设备固件。\n\n## 新旧规则\nMoss R4 Wash 固件低于 2.3.0 时，更换手机后只能在原设备仍在线的情况下恢复账号内地图；固件 2.3.0 及以上支持在同一账号的云备份中恢复地图，无需旧手机在线。Moss R4 Max 的云备份恢复功能从固件 2.1.0 起支持。云备份需要用户事先开启地图备份；恢复功能不会自动生成此前未备份的地图。\n\n## 升级注意事项\n在机器人处于基站充电状态时进入 设备 > 设置 > 固件升级。升级期间保持设备供电和无线网络稳定，升级前核对当前地图备份状态。升级不改变各型号地图数量上限，也不添加原本不支持的无线频段。若升级提示失败，保留错误码和当前固件版本，联系售后，不通过恢复出厂设置反复尝试。\n",
+      "textSha256": "f2ba8ce0b828ba966664adb82c63bbf104aded29659947b58347b9485973e76e"
+    }
+  ],
+  "questions": [
+    {
+      "id": "s01",
+      "category": "basic",
+      "difficulty": "easy",
+      "language": "zh",
+      "question": "Orbit 8 标准版能用 eSIM 吗？我有两张实体卡。",
+      "answerable": true,
+      "groundTruth": "不能使用 eSIM；支持双实体 SIM。",
+      "requiredFacts": [
+        {
+          "id": "f1",
+          "statement": "Orbit 8 支持双实体 SIM，不支持 eSIM。",
+          "critical": false,
+          "alternatives": [
+            {
+              "documentId": "prod-orbit-8",
+              "documentSha256": "3cf7b9685b24180d00b85e11e836f77db84c4f9bf846ffbd667707dbd3a1edce",
+              "startOffset": 234,
+              "endOffset": 256,
+              "quote": "标准版支持双实体 SIM，不支持 eSIM。"
+            }
+          ],
+          "singleChunkCoverable": true
+        }
+      ],
+      "trapType": "basic_spec",
+      "optionalDocumentIds": [],
+      "unanswerableReason": null
+    },
+    {
+      "id": "s02",
+      "category": "basic",
+      "difficulty": "easy",
+      "language": "en",
+      "question": "What power supply do I need for a Span D12 if I am using just one screen?",
+      "answerable": true,
+      "groundTruth": "Use the supplied 120 W barrel-input adapter even for one display.",
+      "requiredFacts": [
+        {
+          "id": "f1",
+          "statement": "D12 单屏也必须使用原配 120 W 圆口电源。",
+          "critical": false,
+          "alternatives": [
+            {
+              "documentId": "prod-span-d12",
+              "documentSha256": "313cc11ea580a96edb141960f19a63ecd4fbdcb0c66151b672cdddb49ef7fe5b",
+              "startOffset": 550,
+              "endOffset": 642,
+              "quote": "Span D12 requires its supplied 120 W barrel-input power adapter even for single-display use."
+            }
+          ],
+          "singleChunkCoverable": true
+        }
+      ],
+      "trapType": "basic_spec",
+      "optionalDocumentIds": [],
+      "unanswerableReason": null
+    },
+    {
+      "id": "s03",
+      "category": "basic",
+      "difficulty": "easy",
+      "language": "zh",
+      "question": "Moss R4 Max 可以存几张楼层地图？",
+      "answerable": true,
+      "groundTruth": "最多三张。",
+      "requiredFacts": [
+        {
+          "id": "f1",
+          "statement": "R4 Max 最多保存三张地图。",
+          "critical": false,
+          "alternatives": [
+            {
+              "documentId": "prod-moss-r4-max",
+              "documentSha256": "047cca299ecddb3662608c4cf57529590f93fd408676a5fa69ca1bb1f4c69c68",
+              "startOffset": 70,
+              "endOffset": 360,
+              "quote": "Moss R4 Max (MR4-M) is the model supplied with an automatic dust-emptying station, priced at a reference CNY 2799. It has a 300 mL onboard dust bin, 250 mL clean-water tank and maximum rated suction of 5500 Pa. It supports both 2.4 GHz and 5 GHz Wi-Fi. Up to three floor maps may be stored."
+            }
+          ],
+          "singleChunkCoverable": true
+        }
+      ],
+      "trapType": "basic_spec_cross_language",
+      "optionalDocumentIds": [],
+      "unanswerableReason": null
+    },
+    {
+      "id": "s04",
+      "category": "basic",
+      "difficulty": "easy",
+      "language": "en",
+      "question": "Which pen model is compatible with Orbit Pad 8? Can I use my old P1?",
+      "answerable": true,
+      "groundTruth": "Orbit Pen P2 is compatible; the older P1 is not.",
+      "requiredFacts": [
+        {
+          "id": "f1",
+          "statement": "Orbit Pad 8 支持P2，不支持P1。",
+          "critical": false,
+          "alternatives": [
+            {
+              "documentId": "prod-orbit-pad-8",
+              "documentSha256": "6fb2c7c52820ffdfe070630e0c7c28bd09324da835c0963b5724c0602e38163d",
+              "startOffset": 749,
+              "endOffset": 815,
+              "quote": "The Orbit Pen P2 works with the tablet, but the older P1 does not."
+            }
+          ],
+          "singleChunkCoverable": true
+        }
+      ],
+      "trapType": "basic_accessory",
+      "optionalDocumentIds": [],
+      "unanswerableReason": null
+    },
+    {
+      "id": "s05",
+      "category": "basic",
+      "difficulty": "easy",
+      "language": "zh",
+      "question": "自营订单签收以后多久还能申请电子普通发票？",
+      "answerable": true,
+      "groundTruth": "签收后30个自然日内。",
+      "requiredFacts": [
+        {
+          "id": "f1",
+          "statement": "电子普通发票申请期限为30个自然日。",
+          "critical": false,
+          "alternatives": [
+            {
+              "documentId": "policy-invoice",
+              "documentSha256": "ace1b32ae005927cc3e74e7f3e4d7dfafe39fb9eb00d092acc81cad534915e9b",
+              "startOffset": 31,
+              "endOffset": 62,
+              "quote": "自营订单可在签收后 30 个自然日内通过订单页申请电子普通发票"
+            }
+          ],
+          "singleChunkCoverable": true
+        }
+      ],
+      "trapType": "time_boundary",
+      "optionalDocumentIds": [],
+      "unanswerableReason": null
+    },
+    {
+      "id": "s06",
+      "category": "basic",
+      "difficulty": "easy",
+      "language": "zh",
+      "question": "R4 Wash 的水箱能放清洁液吗？",
+      "answerable": true,
+      "groundTruth": "不可以，只允许清水，不可加清洁剂、消毒液或精油。",
+      "requiredFacts": [
+        {
+          "id": "f1",
+          "statement": "Wash 水箱只允许清水。",
+          "critical": true,
+          "alternatives": [
+            {
+              "documentId": "manual-moss-wash",
+              "documentSha256": "56fae5443d13dcb3e2df34fbd616d01da4d6815a4f372c83f92a3a4d9b1f7d12",
+              "startOffset": 153,
+              "endOffset": 202,
+              "quote": "Moss R4 Wash 与 R4 Max 的水箱只允许加入清水，不允许加入清洁剂、消毒液或精油。"
+            }
+          ],
+          "singleChunkCoverable": true
+        }
+      ],
+      "trapType": "basic_maintenance",
+      "optionalDocumentIds": [],
+      "unanswerableReason": null
+    },
+    {
+      "id": "s07",
+      "category": "exact_entity",
+      "difficulty": "medium",
+      "language": "zh",
+      "question": "家里剩下一只 F-R4 滤芯，能给刚买的 R4 Wash 用吗？该买什么型号？",
+      "answerable": true,
+      "groundTruth": "不能，R4 Wash 应用 F-R4W。",
+      "requiredFacts": [
+        {
+          "id": "f1",
+          "statement": "Wash 滤芯型号 F-R4W。",
+          "critical": false,
+          "alternatives": [
+            {
+              "documentId": "prod-moss-r4-wash",
+              "documentSha256": "a0262e16e4ed66e4a148b00afb61d885516207601090fc958602d5284abb0912",
+              "startOffset": 190,
+              "endOffset": 227,
+              "quote": "水箱适配型号 WT-R4W，拖布型号 MP-R4W，滤芯型号 F-R4W。"
+            }
+          ],
+          "singleChunkCoverable": true
+        },
+        {
+          "id": "f2",
+          "statement": "F-R4 不适配 R4 Wash。",
+          "critical": true,
+          "alternatives": [
+            {
+              "documentId": "prod-moss-r4-wash",
+              "documentSha256": "a0262e16e4ed66e4a148b00afb61d885516207601090fc958602d5284abb0912",
+              "startOffset": 227,
+              "endOffset": 258,
+              "quote": "R4 基础版的 F-R4 滤芯不能安装在 R4 Wash 上。"
+            }
+          ],
+          "singleChunkCoverable": true
+        }
+      ],
+      "trapType": "near_model_sku",
+      "optionalDocumentIds": [],
+      "unanswerableReason": null
+    },
+    {
+      "id": "s08",
+      "category": "exact_entity",
+      "difficulty": "medium",
+      "language": "zh",
+      "question": "Orbit 手机报 E-17，是电池寿命到了吗？应该先做什么？",
+      "answerable": true,
+      "groundTruth": "不是电池健康度错误，是充电接口温度保护；断开充电线、移除厚重壳并等待降温。",
+      "requiredFacts": [
+        {
+          "id": "f1",
+          "statement": "E-17 是接口温度保护，不是电池健康度错误。",
+          "critical": false,
+          "alternatives": [
+            {
+              "documentId": "faq-orbit",
+              "documentSha256": "5fe8f1c28938888b4a1eeb25cba377c746f85f9c5f17b9b179c0ac22a9d8d965",
+              "startOffset": 32,
+              "endOffset": 69,
+              "quote": "Orbit 手机出现 E-17 表示充电接口温度保护，不是电池健康度错误。"
+            }
+          ],
+          "singleChunkCoverable": true
+        },
+        {
+          "id": "f2",
+          "statement": "先断线、移除厚重壳、等待降温。",
+          "critical": true,
+          "alternatives": [
+            {
+              "documentId": "faq-orbit",
+              "documentSha256": "5fe8f1c28938888b4a1eeb25cba377c746f85f9c5f17b9b179c0ac22a9d8d965",
+              "startOffset": 69,
+              "endOffset": 91,
+              "quote": "先断开充电线，移除厚重保护壳并等待设备降温。"
+            }
+          ],
+          "singleChunkCoverable": true
+        }
+      ],
+      "trapType": "error_code",
+      "optionalDocumentIds": [],
+      "unanswerableReason": null
+    },
+    {
+      "id": "s09",
+      "category": "exact_entity",
+      "difficulty": "medium",
+      "language": "en",
+      "question": "My Span D6 Pro shows D-22 after I attach a second screen. Is this the host video negotiation error? What should I try first?",
+      "answerable": true,
+      "groundTruth": "D-22 is insufficient PD input, not D-21 host negotiation; reduce to one screen and verify power adapter/cable ratings before reconnecting.",
+      "requiredFacts": [
+        {
+          "id": "f1",
+          "statement": "D-22 是 PD 输入功率不足。",
+          "critical": false,
+          "alternatives": [
+            {
+              "documentId": "faq-span",
+              "documentSha256": "402645981fc9f82f8dd412427f2ae1c66b4a04e9d830435130319733df0eb760",
+              "startOffset": 522,
+              "endOffset": 636,
+              "quote": "On Span D6 Pro, D-22 indicates that the PD input cannot meet the active display configuration's power requirement."
+            }
+          ],
+          "singleChunkCoverable": true
+        },
+        {
+          "id": "f2",
+          "statement": "D-21 是主机视频链路协商失败。",
+          "critical": false,
+          "alternatives": [
+            {
+              "documentId": "faq-span",
+              "documentSha256": "402645981fc9f82f8dd412427f2ae1c66b4a04e9d830435130319733df0eb760",
+              "startOffset": 70,
+              "endOffset": 145,
+              "quote": "On Span D6 Pro, D-21 indicates that the host video link failed negotiation."
+            }
+          ],
+          "singleChunkCoverable": true
+        },
+        {
+          "id": "f3",
+          "statement": "先单屏并检查适配器和线材再接第二屏。",
+          "critical": false,
+          "alternatives": [
+            {
+              "documentId": "faq-span",
+              "documentSha256": "402645981fc9f82f8dd412427f2ae1c66b4a04e9d830435130319733df0eb760",
+              "startOffset": 637,
+              "endOffset": 799,
+              "quote": "Reduce the setup to a single display, verify the adapter and power cable ratings, then reconnect the second display if the host and dock conditions are satisfied."
+            }
+          ],
+          "singleChunkCoverable": true
+        }
+      ],
+      "trapType": "near_error_code",
+      "optionalDocumentIds": [],
+      "unanswerableReason": null
+    },
+    {
+      "id": "s10",
+      "category": "exact_entity",
+      "difficulty": "hard",
+      "language": "zh",
+      "question": "我家有 R4、R4 Wash 和 R4 Max 三台机器，M-17 在三款上分别指什么故障？",
+      "answerable": true,
+      "groundTruth": "R4 主刷阻力异常；Wash 水箱未就位；Max 基站集尘袋未就位。",
+      "requiredFacts": [
+        {
+          "id": "f1",
+          "statement": "R4 的 M-17 为主刷阻力异常。",
+          "critical": false,
+          "alternatives": [
+            {
+              "documentId": "faq-moss",
+              "documentSha256": "0593317c3235a9394f75b616b863d0f72b631b53c4ab16f22a2c87fc05e62123",
+              "startOffset": 37,
+              "endOffset": 61,
+              "quote": "Moss R4 的 M-17 表示主刷阻力异常；"
+            }
+          ],
+          "singleChunkCoverable": true
+        },
+        {
+          "id": "f2",
+          "statement": "Wash 的 M-17 为水箱未就位。",
+          "critical": false,
+          "alternatives": [
+            {
+              "documentId": "faq-moss",
+              "documentSha256": "0593317c3235a9394f75b616b863d0f72b631b53c4ab16f22a2c87fc05e62123",
+              "startOffset": 79,
+              "endOffset": 109,
+              "quote": "Moss R4 Wash 的 M-17 表示水箱未正确就位；"
+            }
+          ],
+          "singleChunkCoverable": true
+        },
+        {
+          "id": "f3",
+          "statement": "Max 的 M-17 为基站集尘袋未就位。",
+          "critical": false,
+          "alternatives": [
+            {
+              "documentId": "faq-moss",
+              "documentSha256": "0593317c3235a9394f75b616b863d0f72b631b53c4ab16f22a2c87fc05e62123",
+              "startOffset": 125,
+              "endOffset": 155,
+              "quote": "Moss R4 Max 的 M-17 表示基站集尘袋未就位；"
+            }
+          ],
+          "singleChunkCoverable": true
+        }
+      ],
+      "trapType": "same_code_different_model",
+      "optionalDocumentIds": [],
+      "unanswerableReason": null
+    },
+    {
+      "id": "s11",
+      "category": "exact_entity",
+      "difficulty": "medium",
+      "language": "en",
+      "question": "Does the C-3A cable let a CP-65 adapter deliver all 65 W? Which cable is specified for that charging rate on Orbit 8 Pro?",
+      "answerable": true,
+      "groundTruth": "No. CP-65 plus C-3A is limited to 60 W; Orbit 8 Pro needs an e-marked 5 A cable such as C-5E for 65 W.",
+      "requiredFacts": [
+        {
+          "id": "f1",
+          "statement": "CP-65+C-3A 最大60W。",
+          "critical": false,
+          "alternatives": [
+            {
+              "documentId": "compat-charging",
+              "documentSha256": "21805967174a2527e9b07700ac913ffa94071ba9ded2096b2e45c2b14b1ed575",
+              "startOffset": 765,
+              "endOffset": 863,
+              "quote": "The CP-65 paired with C-3A is limited to at most 60 W even when the attached device supports 65 W."
+            }
+          ],
+          "singleChunkCoverable": true
+        },
+        {
+          "id": "f2",
+          "statement": "Pro 达到65W需要 C-5E 等5A E-mark 线。",
+          "critical": false,
+          "alternatives": [
+            {
+              "documentId": "compat-charging",
+              "documentSha256": "21805967174a2527e9b07700ac913ffa94071ba9ded2096b2e45c2b14b1ed575",
+              "startOffset": 651,
+              "endOffset": 764,
+              "quote": "Orbit 8 Pro requires a 5 A electronically marked cable such as C-5E to reach its full 65 W wired charging rating."
+            }
+          ],
+          "singleChunkCoverable": true
+        }
+      ],
+      "trapType": "exact_accessory_pair",
+      "optionalDocumentIds": [],
+      "unanswerableReason": null
+    },
+    {
+      "id": "s12",
+      "category": "exact_entity",
+      "difficulty": "medium",
+      "language": "zh",
+      "question": "OC-8 的壳能装在 Orbit 8 Pro 上吗？Pro 应该配哪个编号？",
+      "answerable": true,
+      "groundTruth": "不能，OC-8P 才是对应保护壳。",
+      "requiredFacts": [
+        {
+          "id": "f1",
+          "statement": "OC-8P 适合 Pro，OC-8 会挡镜头。",
+          "critical": false,
+          "alternatives": [
+            {
+              "documentId": "prod-orbit-8-pro",
+              "documentSha256": "9462ee60bba4f3be5e09bdfcc98fae1b405814bf4d9d18fd6757cf112f7bbb91",
+              "startOffset": 820,
+              "endOffset": 911,
+              "quote": "The correct protective case is OC-8P; the smaller OC-8 shell obstructs the camera surround."
+            }
+          ],
+          "singleChunkCoverable": true
+        }
+      ],
+      "trapType": "sku_cross_language",
+      "optionalDocumentIds": [],
+      "unanswerableReason": null
+    },
+    {
+      "id": "s13",
+      "category": "semantic_cross_language",
+      "difficulty": "medium",
+      "language": "en",
+      "question": "Our router has no legacy wireless band, only the higher-frequency 5 GHz network. Will the original Moss R4 join it?",
+      "answerable": true,
+      "groundTruth": "No. The original R4 supports 2.4 GHz Wi-Fi only.",
+      "requiredFacts": [
+        {
+          "id": "f1",
+          "statement": "基础 R4 不支持5GHz，只支持2.4GHz。",
+          "critical": false,
+          "alternatives": [
+            {
+              "documentId": "prod-moss-r4",
+              "documentSha256": "370ff41ea595b62261cc16dcc37de6da0ff3f676efd726416305b1edab8cb1f5",
+              "startOffset": 98,
+              "endOffset": 142,
+              "quote": "Moss R4 通过 2.4 GHz Wi-Fi 配网，不支持 5 GHz Wi-Fi。"
+            }
+          ],
+          "singleChunkCoverable": true
+        }
+      ],
+      "trapType": "cross_language_network",
+      "optionalDocumentIds": [],
+      "unanswerableReason": null
+    },
+    {
+      "id": "s14",
+      "category": "semantic_cross_language",
+      "difficulty": "medium",
+      "language": "zh",
+      "question": "Max 那个装灰尘的小滤网脏了，我能直接拿到水龙头下冲洗吗？",
+      "answerable": true,
+      "groundTruth": "不行。R4 Max 的 F-R4M 用干软刷清除浮尘，不可水洗。",
+      "requiredFacts": [
+        {
+          "id": "f1",
+          "statement": "Max F-R4M 干软刷清洁，不水洗。",
+          "critical": true,
+          "alternatives": [
+            {
+              "documentId": "manual-moss-station",
+              "documentSha256": "7c1ea94091e7d3d11cb5408a0784f7e96eb95356b30cdf98d4399bee0057dfa0",
+              "startOffset": 1009,
+              "endOffset": 1113,
+              "quote": "For Moss R4 Max, clean loose dust from F-R4M with a dry soft brush; do not rinse this filter with water."
+            }
+          ],
+          "singleChunkCoverable": true
+        }
+      ],
+      "trapType": "colloquial_cross_language",
+      "optionalDocumentIds": [],
+      "unanswerableReason": null
+    },
+    {
+      "id": "s15",
+      "category": "semantic_cross_language",
+      "difficulty": "medium",
+      "language": "en",
+      "question": "I replaced my home router, but I want to keep the robot maps. Where should I go in the app, and what should I avoid doing?",
+      "answerable": true,
+      "groundTruth": "Use Device > Settings > Change network; do not delete the robot from the device list.",
+      "requiredFacts": [
+        {
+          "id": "f1",
+          "statement": "更换网络保留旧图的入口。",
+          "critical": false,
+          "alternatives": [
+            {
+              "documentId": "manual-moss-network",
+              "documentSha256": "92b848c42c3f10a5b6781644f56d02cf02a6358afaa531d362e7526525b9c0df",
+              "startOffset": 355,
+              "endOffset": 391,
+              "quote": "保留旧地图时先进入 设备 > 设置 > 更换网络，再按应用指引重新连接。"
+            }
+          ],
+          "singleChunkCoverable": true
+        },
+        {
+          "id": "f2",
+          "statement": "勿从设备列表删除机器人，删除解除账号关联。",
+          "critical": true,
+          "alternatives": [
+            {
+              "documentId": "manual-moss-network",
+              "documentSha256": "92b848c42c3f10a5b6781644f56d02cf02a6358afaa531d362e7526525b9c0df",
+              "startOffset": 391,
+              "endOffset": 416,
+              "quote": "不要从设备列表删除机器人；删除设备会解除账号关联。"
+            }
+          ],
+          "singleChunkCoverable": true
+        }
+      ],
+      "trapType": "cross_language_paraphrase",
+      "optionalDocumentIds": [],
+      "unanswerableReason": null
+    },
+    {
+      "id": "s16",
+      "category": "semantic_cross_language",
+      "difficulty": "medium",
+      "language": "zh",
+      "question": "我做报告时想让自己手上的平板看备注，大屏只放幻灯片。Orbit Pad 8 有没有这种功能，怎么打开？",
+      "answerable": true,
+      "groundTruth": "有，Presentation mode。通过 Settings > Display > External screen > Presentation mode 打开；平板保留备注，大屏展示演示。",
+      "requiredFacts": [
+        {
+          "id": "f1",
+          "statement": "演示模式设置路径。",
+          "critical": false,
+          "alternatives": [
+            {
+              "documentId": "manual-pad-display",
+              "documentSha256": "9ecf2b007e335cf66e56e622ed1ed7de93c20144acc75202b4bb9309d2ff3019",
+              "startOffset": 656,
+              "endOffset": 766,
+              "quote": "On Orbit Pad 8, presentation mode is enabled through Settings > Display > External screen > Presentation mode."
+            }
+          ],
+          "singleChunkCoverable": true
+        },
+        {
+          "id": "f2",
+          "statement": "本机保留备注，外屏展示演示。",
+          "critical": false,
+          "alternatives": [
+            {
+              "documentId": "manual-pad-display",
+              "documentSha256": "9ecf2b007e335cf66e56e622ed1ed7de93c20144acc75202b4bb9309d2ff3019",
+              "startOffset": 767,
+              "endOffset": 858,
+              "quote": "The tablet maintains the local notes view while the external screen shows the presentation."
+            }
+          ],
+          "singleChunkCoverable": true
+        }
+      ],
+      "trapType": "semantic_use_case",
+      "optionalDocumentIds": [],
+      "unanswerableReason": null
+    },
+    {
+      "id": "s17",
+      "category": "semantic_cross_language",
+      "difficulty": "medium",
+      "language": "en",
+      "question": "I normally leave my Orbit phone plugged in at my desk. Is there a setting to stop charging before it reaches full capacity?",
+      "answerable": true,
+      "groundTruth": "Yes. Settings > Battery > Charging protection can cap routine charging at 80%.",
+      "requiredFacts": [
+        {
+          "id": "f1",
+          "statement": "Orbit 可开启80%日常充电保护。",
+          "critical": false,
+          "alternatives": [
+            {
+              "documentId": "manual-orbit-power",
+              "documentSha256": "77fe979c7add6043d6a9b8f49c98b447c7540483871d854cfc367f5884cad967",
+              "startOffset": 301,
+              "endOffset": 351,
+              "quote": "Orbit 手机的充电保护入口为 设置 > 电池 > 充电保护；启用后可将日常充电限制设为 80%。"
+            }
+          ],
+          "singleChunkCoverable": true
+        }
+      ],
+      "trapType": "cross_language_feature",
+      "optionalDocumentIds": [],
+      "unanswerableReason": null
+    },
+    {
+      "id": "s18",
+      "category": "cross_document",
+      "difficulty": "medium",
+      "language": "zh",
+      "question": "我只有 Orbit 8 标准版，买 Span D6 Pro 后能让手机有线接显示器吗？为什么？",
+      "answerable": true,
+      "groundTruth": "不能，标准版 USB-C 无 DisplayPort 输出，而 Span D6 Pro 要求主机支持 DP Alt Mode。",
+      "requiredFacts": [
+        {
+          "id": "f1",
+          "statement": "标准版无DP视频。",
+          "critical": true,
+          "alternatives": [
+            {
+              "documentId": "prod-orbit-8",
+              "documentSha256": "3cf7b9685b24180d00b85e11e836f77db84c4f9bf846ffbd667707dbd3a1edce",
+              "startOffset": 200,
+              "endOffset": 234,
+              "quote": "USB-C 接口可传输文件，不能输出 DisplayPort 视频。"
+            }
+          ],
+          "singleChunkCoverable": true
+        },
+        {
+          "id": "f2",
+          "statement": "D6 Pro 要求 DP Alt Mode。",
+          "critical": true,
+          "alternatives": [
+            {
+              "documentId": "prod-span-d6-pro",
+              "documentSha256": "a9ecd8b48eb09d7d93deba97db0b4d33365f38e40b58068b5bb719da615c4141",
+              "startOffset": 970,
+              "endOffset": 1021,
+              "quote": "The dock requires DisplayPort Alt Mode on the host."
+            },
+            {
+              "documentId": "compat-dock",
+              "documentSha256": "38caa9a8db8ee636a48c8a299478327995da25a307b33fd20cc12054780dff4e",
+              "startOffset": 75,
+              "endOffset": 147,
+              "quote": "All Span docks require a host with USB-C DisplayPort Alt Mode for video."
+            }
+          ],
+          "singleChunkCoverable": true
+        }
+      ],
+      "trapType": "host_dock_complement",
+      "optionalDocumentIds": [
+        "guide-desk"
+      ],
+      "unanswerableReason": null
+    },
+    {
+      "id": "s19",
+      "category": "cross_document",
+      "difficulty": "hard",
+      "language": "en",
+      "question": "Between Orbit 8 Trail and Orbit 8 Pro, which has the bigger rated battery and which has an optical telephoto camera? Give the numbers.",
+      "answerable": true,
+      "groundTruth": "Trail has 6200 mAh versus Pro 4800 mAh; Pro has a 3x optical telephoto, Trail has none.",
+      "requiredFacts": [
+        {
+          "id": "f1",
+          "statement": "Trail电池6200mAh。",
+          "critical": false,
+          "alternatives": [
+            {
+              "documentId": "prod-orbit-8-trail",
+              "documentSha256": "f71124f336c23cc5963487f08709e6af5fa64cad7d2bda954fcdef59fd0835db",
+              "startOffset": 71,
+              "endOffset": 107,
+              "quote": "屏幕为 6.4 英寸，存储为 256 GB，电池标称 6200 mAh。"
+            }
+          ],
+          "singleChunkCoverable": true
+        },
+        {
+          "id": "f2",
+          "statement": "Pro 电池4800mAh。",
+          "critical": false,
+          "alternatives": [
+            {
+              "documentId": "prod-orbit-8-pro",
+              "documentSha256": "9462ee60bba4f3be5e09bdfcc98fae1b405814bf4d9d18fd6757cf112f7bbb91",
+              "startOffset": 261,
+              "endOffset": 299,
+              "quote": "Battery capacity is rated at 4800 mAh."
+            }
+          ],
+          "singleChunkCoverable": true
+        },
+        {
+          "id": "f3",
+          "statement": "Pro 独立3x光学长焦。",
+          "critical": false,
+          "alternatives": [
+            {
+              "documentId": "prod-orbit-8-pro",
+              "documentSha256": "9462ee60bba4f3be5e09bdfcc98fae1b405814bf4d9d18fd6757cf112f7bbb91",
+              "startOffset": 398,
+              "endOffset": 508,
+              "quote": "Its main camera has optical stabilization and the separate telephoto camera provides 3x optical magnification."
+            }
+          ],
+          "singleChunkCoverable": true
+        },
+        {
+          "id": "f4",
+          "statement": "Trail 无独立长焦。",
+          "critical": false,
+          "alternatives": [
+            {
+              "documentId": "prod-orbit-8-trail",
+              "documentSha256": "f71124f336c23cc5963487f08709e6af5fa64cad7d2bda954fcdef59fd0835db",
+              "startOffset": 137,
+              "endOffset": 157,
+              "quote": "相机由主摄和超广角组成，无独立长焦镜头；"
+            }
+          ],
+          "singleChunkCoverable": true
+        }
+      ],
+      "trapType": "multi_product_comparison",
+      "optionalDocumentIds": [
+        "guide-mobile"
+      ],
+      "unanswerableReason": null
+    },
+    {
+      "id": "s20",
+      "category": "cross_document",
+      "difficulty": "hard",
+      "language": "zh",
+      "question": "Orbit Pad 8 接 Span D6 和一台4K显示器，最终能输出4K吗？各自规格是什么？",
+      "answerable": true,
+      "groundTruth": "平板单屏最高1080p60，D6 单屏最高4K30，主机限制仍存在，不能输出4K。",
+      "requiredFacts": [
+        {
+          "id": "f1",
+          "statement": "Pad 8 外屏单1080p60。",
+          "critical": false,
+          "alternatives": [
+            {
+              "documentId": "prod-orbit-pad-8",
+              "documentSha256": "6fb2c7c52820ffdfe070630e0c7c28bd09324da835c0963b5724c0602e38163d",
+              "startOffset": 484,
+              "endOffset": 587,
+              "quote": "Orbit Pad 8 supports a single external display at 1080p 60 Hz through its USB-C DisplayPort connection."
+            }
+          ],
+          "singleChunkCoverable": true
+        },
+        {
+          "id": "f2",
+          "statement": "D6 单屏4K30。",
+          "critical": false,
+          "alternatives": [
+            {
+              "documentId": "prod-span-d6",
+              "documentSha256": "1fc268fbed3691ff74a9285d4471e56ad0053942f86393e4fd943c2a3e9a3986",
+              "startOffset": 59,
+              "endOffset": 94,
+              "quote": "视频接口为一个 HDMI，最多支持一台 4K 30 Hz 外接显示器。"
+            }
+          ],
+          "singleChunkCoverable": true
+        },
+        {
+          "id": "f3",
+          "statement": "扩展坞不能突破主机限制。",
+          "critical": false,
+          "alternatives": [
+            {
+              "documentId": "prod-span-d6",
+              "documentSha256": "1fc268fbed3691ff74a9285d4471e56ad0053942f86393e4fd943c2a3e9a3986",
+              "startOffset": 301,
+              "endOffset": 335,
+              "quote": "商品标注的输出分辨率是扩展坞上限，实际由主机、显示器及线材共同限制。"
+            },
+            {
+              "documentId": "prod-orbit-pad-8",
+              "documentSha256": "6fb2c7c52820ffdfe070630e0c7c28bd09324da835c0963b5724c0602e38163d",
+              "startOffset": 1014,
+              "endOffset": 1130,
+              "quote": "A desktop dock can add a wired keyboard and network connection, but does not increase the host's display resolution."
+            },
+            {
+              "documentId": "guide-desk",
+              "documentSha256": "510ea8bdc2d49400b110ee865338d19b3255fbf5ebe4023c0320d0c7f1209646",
+              "startOffset": 1237,
+              "endOffset": 1303,
+              "quote": "A higher-rated dock does not upgrade the host's graphics hardware."
+            }
+          ],
+          "singleChunkCoverable": true
+        }
+      ],
+      "trapType": "host_bottleneck",
+      "optionalDocumentIds": [],
+      "unanswerableReason": null
+    },
+    {
+      "id": "s21",
+      "category": "cross_document",
+      "difficulty": "medium",
+      "language": "en",
+      "question": "I want to mop a hard floor next to a low-pile rug. Which of Moss R4 Wash and R4 Max can lift its mop, and what should I do on the Wash?",
+      "answerable": true,
+      "groundTruth": "Max lifts on detected low-pile carpet. Wash cannot lift; set a no-mop zone or remove the mop for vacuum-only cleaning.",
+      "requiredFacts": [
+        {
+          "id": "f1",
+          "statement": "Max 可在检测到低绒地毯时抬拖布。",
+          "critical": false,
+          "alternatives": [
+            {
+              "documentId": "prod-moss-r4-max",
+              "documentSha256": "047cca299ecddb3662608c4cf57529590f93fd408676a5fa69ca1bb1f4c69c68",
+              "startOffset": 361,
+              "endOffset": 469,
+              "quote": "The robot raises its mop plate on detected low-pile carpet, but thick rugs should be assigned a no-mop zone."
+            }
+          ],
+          "singleChunkCoverable": true
+        },
+        {
+          "id": "f2",
+          "statement": "Wash 无自动抬拖布，设地毯禁区。",
+          "critical": false,
+          "alternatives": [
+            {
+              "documentId": "prod-moss-r4-wash",
+              "documentSha256": "a0262e16e4ed66e4a148b00afb61d885516207601090fc958602d5284abb0912",
+              "startOffset": 292,
+              "endOffset": 315,
+              "quote": "机器人不会自动抬起拖布，湿拖前应设置地毯禁区。"
+            }
+          ],
+          "singleChunkCoverable": true
+        }
+      ],
+      "trapType": "feature_comparison",
+      "optionalDocumentIds": [
+        "guide-cleaning"
+      ],
+      "unanswerableReason": null
+    },
+    {
+      "id": "s22",
+      "category": "cross_document",
+      "difficulty": "medium",
+      "language": "zh",
+      "question": "R4 Max 基站会自动把水箱加满和洗拖布吗？我需要自己做哪些水箱维护？",
+      "answerable": true,
+      "groundTruth": "不会自动加水或洗拖布；每次湿拖后取下清洗拖布、倒空水箱、晾干再装回；人工补水。",
+      "requiredFacts": [
+        {
+          "id": "f1",
+          "statement": "Max 基站不自动加水或洗拖布。",
+          "critical": false,
+          "alternatives": [
+            {
+              "documentId": "prod-moss-r4-max",
+              "documentSha256": "047cca299ecddb3662608c4cf57529590f93fd408676a5fa69ca1bb1f4c69c68",
+              "startOffset": 567,
+              "endOffset": 665,
+              "quote": "The station empties the dust bin automatically but does not refill the water tank or wash the mop."
+            },
+            {
+              "documentId": "manual-moss-station",
+              "documentSha256": "7c1ea94091e7d3d11cb5408a0784f7e96eb95356b30cdf98d4399bee0057dfa0",
+              "startOffset": 873,
+              "endOffset": 982,
+              "quote": "The station does not refill water or wash the mop; maintain those parts according to the wet-cleaning manual."
+            }
+          ],
+          "singleChunkCoverable": true
+        },
+        {
+          "id": "f2",
+          "statement": "湿拖后清洗拖布、倒空水箱、晾干再装回。",
+          "critical": false,
+          "alternatives": [
+            {
+              "documentId": "manual-moss-wash",
+              "documentSha256": "56fae5443d13dcb3e2df34fbd616d01da4d6815a4f372c83f92a3a4d9b1f7d12",
+              "startOffset": 288,
+              "endOffset": 318,
+              "quote": "每次湿拖结束后取下拖布并用清水清洗，倒空水箱，晾干后再装回。"
+            }
+          ],
+          "singleChunkCoverable": true
+        },
+        {
+          "id": "f3",
+          "statement": "人工补水。",
+          "critical": false,
+          "alternatives": [
+            {
+              "documentId": "manual-moss-wash",
+              "documentSha256": "56fae5443d13dcb3e2df34fbd616d01da4d6815a4f372c83f92a3a4d9b1f7d12",
+              "startOffset": 318,
+              "endOffset": 333,
+              "quote": "两款设备的水箱都需要人工补水。"
+            }
+          ],
+          "singleChunkCoverable": true
+        }
+      ],
+      "trapType": "product_manual_complement",
+      "optionalDocumentIds": [],
+      "unanswerableReason": null
+    },
+    {
+      "id": "s23",
+      "category": "cross_document",
+      "difficulty": "hard",
+      "language": "en",
+      "question": "I have a laptop with MST and want two independent external 4K monitors. Compare Span D6 Pro R2 and Span D12 for display limits and required power.",
+      "answerable": true,
+      "groundTruth": "D6 Pro dual mode is two 1080p60 displays with a ≥90 W PD adapter; D12 dual mode is two 4K30 displays with its supplied 120 W barrel adapter. For 4K dual monitors choose D12, not two 4K60.",
+      "requiredFacts": [
+        {
+          "id": "f1",
+          "statement": "D6 Pro 双1080p60，MST条件。",
+          "critical": false,
+          "alternatives": [
+            {
+              "documentId": "prod-span-d6-pro",
+              "documentSha256": "a9ecd8b48eb09d7d93deba97db0b4d33365f38e40b58068b5bb719da615c4141",
+              "startOffset": 269,
+              "endOffset": 420,
+              "quote": "Span D6 Pro supports two independent 1080p 60 Hz displays when the host supports MST; with a non-MST host it supports one independent external display."
+            }
+          ],
+          "singleChunkCoverable": true
+        },
+        {
+          "id": "f2",
+          "statement": "D6 Pro 双屏至少90W PD。",
+          "critical": false,
+          "alternatives": [
+            {
+              "documentId": "prod-span-d6-pro",
+              "documentSha256": "a9ecd8b48eb09d7d93deba97db0b4d33365f38e40b58068b5bb719da615c4141",
+              "startOffset": 713,
+              "endOffset": 810,
+              "quote": "Two independent external displays require a PD adapter rated at least 90 W connected to the dock."
+            },
+            {
+              "documentId": "compat-dock",
+              "documentSha256": "38caa9a8db8ee636a48c8a299478327995da25a307b33fd20cc12054780dff4e",
+              "startOffset": 980,
+              "endOffset": 1083,
+              "quote": "For Span D6 Pro, a 90 W or higher compatible PD adapter is necessary for independent dual-display mode."
+            }
+          ],
+          "singleChunkCoverable": true
+        },
+        {
+          "id": "f3",
+          "statement": "D12 双4K30，MST条件。",
+          "critical": false,
+          "alternatives": [
+            {
+              "documentId": "prod-span-d12",
+              "documentSha256": "313cc11ea580a96edb141960f19a63ecd4fbdcb0c66151b672cdddb49ef7fe5b",
+              "startOffset": 281,
+              "endOffset": 354,
+              "quote": "With a compatible MST host it supports two independent 4K 30 Hz displays."
+            }
+          ],
+          "singleChunkCoverable": true
+        },
+        {
+          "id": "f4",
+          "statement": "D12 需要原配120W圆口电源。",
+          "critical": false,
+          "alternatives": [
+            {
+              "documentId": "prod-span-d12",
+              "documentSha256": "313cc11ea580a96edb141960f19a63ecd4fbdcb0c66151b672cdddb49ef7fe5b",
+              "startOffset": 550,
+              "endOffset": 642,
+              "quote": "Span D12 requires its supplied 120 W barrel-input power adapter even for single-display use."
+            }
+          ],
+          "singleChunkCoverable": true
+        }
+      ],
+      "trapType": "resolution_power_comparison",
+      "optionalDocumentIds": [
+        "guide-desk"
+      ],
+      "unanswerableReason": null
+    },
+    {
+      "id": "s24",
+      "category": "policy_version",
+      "difficulty": "hard",
+      "language": "zh",
+      "question": "手机签收第4天已经拆封激活，不喜欢能无理由退吗？如果第10天检测确认非人为功能故障，还可以换吗，寄回运费谁承担？",
+      "answerable": true,
+      "groundTruth": "激活手机不适用无理由退货；第10天在15天内，经检测确认非人为功能故障可同型号换货，合理寄回运费商城承担。",
+      "requiredFacts": [
+        {
+          "id": "f1",
+          "statement": "激活手机不适用无理由退货。",
+          "critical": true,
+          "alternatives": [
+            {
+              "documentId": "policy-return",
+              "documentSha256": "d6ec8f9e10cb35810f01086ae52b9f445a86eedb5c7ba4a896d0d3e1de3bfec8",
+              "startOffset": 190,
+              "endOffset": 211,
+              "quote": "已拆封并激活的手机和平板不适用无理由退货；"
+            }
+          ],
+          "singleChunkCoverable": true
+        },
+        {
+          "id": "f2",
+          "statement": "15自然日内经检测确认非人为功能故障可换货，商城承担合理寄回运费。",
+          "critical": true,
+          "alternatives": [
+            {
+              "documentId": "policy-return",
+              "documentSha256": "d6ec8f9e10cb35810f01086ae52b9f445a86eedb5c7ba4a896d0d3e1de3bfec8",
+              "startOffset": 278,
+              "endOffset": 330,
+              "quote": "商品在签收后 15 个自然日内出现经检测确认的非人为功能故障，可申请同型号换货，合理寄回运费由商城承担。"
+            }
+          ],
+          "singleChunkCoverable": true
+        }
+      ],
+      "trapType": "policy_exception",
+      "optionalDocumentIds": [],
+      "unanswerableReason": null
+    },
+    {
+      "id": "s25",
+      "category": "policy_version",
+      "difficulty": "medium",
+      "language": "en",
+      "question": "A Span dock received 19 months ago and a separate Nova Select data cable received seven months ago both stopped working in normal use. Are they within their stated warranty periods?",
+      "answerable": true,
+      "groundTruth": "Dock is within its 24-month period; cable is beyond its 6-month period. Free warranty coverage still requires confirmed non-user-caused fault.",
+      "requiredFacts": [
+        {
+          "id": "f1",
+          "statement": "Span扩展坞24月。",
+          "critical": false,
+          "alternatives": [
+            {
+              "documentId": "policy-warranty",
+              "documentSha256": "a6cac2a9a7a75408a7345188950615cc7ac8296496a9ea1c0486c70a25974772",
+              "startOffset": 69,
+              "endOffset": 87,
+              "quote": "Span 扩展坞整机为 24 个月；"
+            }
+          ],
+          "singleChunkCoverable": true
+        },
+        {
+          "id": "f2",
+          "statement": "数据线6月。",
+          "critical": false,
+          "alternatives": [
+            {
+              "documentId": "policy-warranty",
+              "documentSha256": "a6cac2a9a7a75408a7345188950615cc7ac8296496a9ea1c0486c70a25974772",
+              "startOffset": 107,
+              "endOffset": 151,
+              "quote": "随设备附带或单独购买的 Nova Select 电源适配器和数据线有限保修为 6 个月。"
+            }
+          ],
+          "singleChunkCoverable": true
+        },
+        {
+          "id": "f3",
+          "statement": "保修要求正常使用，经检测确认非人为制造或功能故障。",
+          "critical": true,
+          "alternatives": [
+            {
+              "documentId": "policy-warranty",
+              "documentSha256": "a6cac2a9a7a75408a7345188950615cc7ac8296496a9ea1c0486c70a25974772",
+              "startOffset": 202,
+              "endOffset": 231,
+              "quote": "有限保修仅覆盖正常使用中经检测确认的非人为制造或功能故障。"
+            }
+          ],
+          "singleChunkCoverable": true
+        }
+      ],
+      "trapType": "different_warranty_terms",
+      "optionalDocumentIds": [],
+      "unanswerableReason": null
+    },
+    {
+      "id": "s26",
+      "category": "policy_version",
+      "difficulty": "hard",
+      "language": "zh",
+      "question": "我的 Span D6 Pro 标着 R1，固件1.3.9，主机支持 MST，接了90W PD。为什么双屏只有1080p30？升级到1.4.0会怎样？",
+      "answerable": true,
+      "groundTruth": "R1 低于1.4.0时双屏限制为1080p30；1.4.0及以上、MST主机和合适PD可双1080p60。仍需满足≥90W PD。",
+      "requiredFacts": [
+        {
+          "id": "f1",
+          "statement": "R1 <1.4.0 双1080p30。",
+          "critical": true,
+          "alternatives": [
+            {
+              "documentId": "firmware-span-r1",
+              "documentSha256": "9e096e4f09368be0a7fb90f7a12389ead153dc00d0d98ac326d1dc85537e81c8",
+              "startOffset": 461,
+              "endOffset": 581,
+              "quote": "On Span D6 Pro R1 with firmware earlier than 1.4.0, independent dual-display mode is limited to two 1080p 30 Hz screens."
+            }
+          ],
+          "singleChunkCoverable": true
+        },
+        {
+          "id": "f2",
+          "statement": "R1 >=1.4.0 MST+合适PD双1080p60。",
+          "critical": true,
+          "alternatives": [
+            {
+              "documentId": "firmware-span-r1",
+              "documentSha256": "9e096e4f09368be0a7fb90f7a12389ead153dc00d0d98ac326d1dc85537e81c8",
+              "startOffset": 582,
+              "endOffset": 746,
+              "quote": "On Span D6 Pro R1 with firmware 1.4.0 or later, two independent 1080p 60 Hz displays are supported when the host supports MST and the dock has a suitable PD supply."
+            }
+          ],
+          "singleChunkCoverable": true
+        },
+        {
+          "id": "f3",
+          "statement": "双独立屏至少90W PD。",
+          "critical": false,
+          "alternatives": [
+            {
+              "documentId": "prod-span-d6-pro",
+              "documentSha256": "a9ecd8b48eb09d7d93deba97db0b4d33365f38e40b58068b5bb719da615c4141",
+              "startOffset": 713,
+              "endOffset": 810,
+              "quote": "Two independent external displays require a PD adapter rated at least 90 W connected to the dock."
+            },
+            {
+              "documentId": "compat-dock",
+              "documentSha256": "38caa9a8db8ee636a48c8a299478327995da25a307b33fd20cc12054780dff4e",
+              "startOffset": 980,
+              "endOffset": 1083,
+              "quote": "For Span D6 Pro, a 90 W or higher compatible PD adapter is necessary for independent dual-display mode."
+            }
+          ],
+          "singleChunkCoverable": true
+        }
+      ],
+      "trapType": "revision_supersession",
+      "optionalDocumentIds": [],
+      "unanswerableReason": null
+    },
+    {
+      "id": "s27",
+      "category": "policy_version",
+      "difficulty": "hard",
+      "language": "zh",
+      "question": "R4 Wash 已升级到2.3.0，换新手机时旧手机不在线，之前没有开地图备份，能直接恢复地图吗？",
+      "answerable": true,
+      "groundTruth": "2.3.0及以上支持同账号云备份恢复、无需旧手机在线；但必须事先开启备份，没有备份不能自动恢复旧地图。",
+      "requiredFacts": [
+        {
+          "id": "f1",
+          "statement": "Wash 2.3.0及以上支持同账号云备份恢复，无需旧手机在线。",
+          "critical": false,
+          "alternatives": [
+            {
+              "documentId": "firmware-moss",
+              "documentSha256": "f2ba8ce0b828ba966664adb82c63bbf104aded29659947b58347b9485973e76e",
+              "startOffset": 159,
+              "endOffset": 248,
+              "quote": "Moss R4 Wash 固件低于 2.3.0 时，更换手机后只能在原设备仍在线的情况下恢复账号内地图；固件 2.3.0 及以上支持在同一账号的云备份中恢复地图，无需旧手机在线。"
+            }
+          ],
+          "singleChunkCoverable": true
+        },
+        {
+          "id": "f2",
+          "statement": "须预先开启备份，不能自动生成旧备份。",
+          "critical": true,
+          "alternatives": [
+            {
+              "documentId": "firmware-moss",
+              "documentSha256": "f2ba8ce0b828ba966664adb82c63bbf104aded29659947b58347b9485973e76e",
+              "startOffset": 282,
+              "endOffset": 317,
+              "quote": "云备份需要用户事先开启地图备份；恢复功能不会自动生成此前未备份的地图。"
+            }
+          ],
+          "singleChunkCoverable": true
+        }
+      ],
+      "trapType": "conditional_version",
+      "optionalDocumentIds": [],
+      "unanswerableReason": null
+    },
+    {
+      "id": "s28",
+      "category": "policy_version",
+      "difficulty": "medium",
+      "language": "zh",
+      "question": "签收第8天，同一型号不同容量降价，我原来买的 SKU 只有会员专享券优惠，能按价保申请吗？",
+      "answerable": true,
+      "groundTruth": "不能据此价保。10天内同一SKU公开标价下降才符合，容量不同不跨SKU，会员专享券不纳入。",
+      "requiredFacts": [
+        {
+          "id": "f1",
+          "statement": "签收10自然日同SKU公开标价下降可价保。",
+          "critical": false,
+          "alternatives": [
+            {
+              "documentId": "policy-invoice",
+              "documentSha256": "ace1b32ae005927cc3e74e7f3e4d7dfafe39fb9eb00d092acc81cad534915e9b",
+              "startOffset": 166,
+              "endOffset": 222,
+              "quote": "Nova Select 自营商品在签收后 10 个自然日内，若同一商品 SKU 在商城公开标价下降，可申请价保。"
+            }
+          ],
+          "singleChunkCoverable": true
+        },
+        {
+          "id": "f2",
+          "statement": "不同容量不跨SKU。",
+          "critical": true,
+          "alternatives": [
+            {
+              "documentId": "policy-invoice",
+              "documentSha256": "ace1b32ae005927cc3e74e7f3e4d7dfafe39fb9eb00d092acc81cad534915e9b",
+              "startOffset": 222,
+              "endOffset": 248,
+              "quote": "不同颜色或容量对应不同 SKU，不跨 SKU 比价。"
+            }
+          ],
+          "singleChunkCoverable": true
+        },
+        {
+          "id": "f3",
+          "statement": "会员专享券排除。",
+          "critical": true,
+          "alternatives": [
+            {
+              "documentId": "policy-invoice",
+              "documentSha256": "ace1b32ae005927cc3e74e7f3e4d7dfafe39fb9eb00d092acc81cad534915e9b",
+              "startOffset": 248,
+              "endOffset": 275,
+              "quote": "限量秒杀、会员专享券、组合套装拆分价及运费不纳入价保。"
+            }
+          ],
+          "singleChunkCoverable": true
+        }
+      ],
+      "trapType": "policy_exclusions",
+      "optionalDocumentIds": [],
+      "unanswerableReason": null
+    },
+    {
+      "id": "s29",
+      "category": "long_duplicate",
+      "difficulty": "medium",
+      "language": "en",
+      "question": "My Orbit Pad 8 charges when plugged into a monitor but the screen is blank. What should I check first, and do I need a factory reset?",
+      "answerable": true,
+      "groundTruth": "Test monitor with a known working input, then reconnect a certified video cable. Charging alone does not prove video negotiation; do not factory reset just for a blank monitor.",
+      "requiredFacts": [
+        {
+          "id": "f1",
+          "statement": "先独立测正常显示输入，再接认证视频线。",
+          "critical": false,
+          "alternatives": [
+            {
+              "documentId": "manual-pad-display",
+              "documentSha256": "9ecf2b007e335cf66e56e622ed1ed7de93c20144acc75202b4bb9309d2ff3019",
+              "startOffset": 1002,
+              "endOffset": 1123,
+              "quote": "Disconnect the host cable and first test the monitor with a known working input. Reconnect using a certified video cable."
+            }
+          ],
+          "singleChunkCoverable": true
+        },
+        {
+          "id": "f2",
+          "statement": "充电图标不证明视频协商成功。",
+          "critical": false,
+          "alternatives": [
+            {
+              "documentId": "manual-pad-display",
+              "documentSha256": "9ecf2b007e335cf66e56e622ed1ed7de93c20144acc75202b4bb9309d2ff3019",
+              "startOffset": 1242,
+              "endOffset": 1316,
+              "quote": "A charging icon alone does not prove that video negotiation has succeeded."
+            }
+          ],
+          "singleChunkCoverable": true
+        },
+        {
+          "id": "f3",
+          "statement": "不能仅因黑屏就恢复出厂。",
+          "critical": true,
+          "alternatives": [
+            {
+              "documentId": "manual-pad-display",
+              "documentSha256": "9ecf2b007e335cf66e56e622ed1ed7de93c20144acc75202b4bb9309d2ff3019",
+              "startOffset": 1317,
+              "endOffset": 1395,
+              "quote": "Do not reset the tablet to factory settings merely because a monitor is blank."
+            }
+          ],
+          "singleChunkCoverable": true
+        }
+      ],
+      "trapType": "local_procedure",
+      "optionalDocumentIds": [],
+      "unanswerableReason": null
+    },
+    {
+      "id": "s30",
+      "category": "long_duplicate",
+      "difficulty": "hard",
+      "language": "zh",
+      "question": "R4 Max 基站提示尘袋满，换袋后还报警，滤芯也积灰。怎么换袋、如何处理持续报警和滤芯？",
+      "answerable": true,
+      "groundTruth": "满袋提示时换 DB-R4M；拉闭合拉片取出并装入新袋，换袋仍报警应送修，不加大吸力。F-R4M 用干软刷，不水洗。",
+      "requiredFacts": [
+        {
+          "id": "f1",
+          "statement": "满袋提示换DB-R4M。",
+          "critical": false,
+          "alternatives": [
+            {
+              "documentId": "manual-moss-station",
+              "documentSha256": "7c1ea94091e7d3d11cb5408a0784f7e96eb95356b30cdf98d4399bee0057dfa0",
+              "startOffset": 671,
+              "endOffset": 731,
+              "quote": "Replace the DB-R4M dust bag when the full-bag alert appears."
+            }
+          ],
+          "singleChunkCoverable": true
+        },
+        {
+          "id": "f2",
+          "statement": "拉闭合片、装入新袋直到就位。",
+          "critical": false,
+          "alternatives": [
+            {
+              "documentId": "manual-moss-station",
+              "documentSha256": "7c1ea94091e7d3d11cb5408a0784f7e96eb95356b30cdf98d4399bee0057dfa0",
+              "startOffset": 732,
+              "endOffset": 828,
+              "quote": "Pull the bag's closure tab before removing it and insert the new bag until the collar is seated."
+            }
+          ],
+          "singleChunkCoverable": true
+        },
+        {
+          "id": "f3",
+          "statement": "换袋后持续报警需维修。",
+          "critical": false,
+          "alternatives": [
+            {
+              "documentId": "manual-moss-station",
+              "documentSha256": "7c1ea94091e7d3d11cb5408a0784f7e96eb95356b30cdf98d4399bee0057dfa0",
+              "startOffset": 1520,
+              "endOffset": 1617,
+              "quote": "Repeated alerts after the bag is replaced require service rather than a stronger suction setting."
+            }
+          ],
+          "singleChunkCoverable": true
+        },
+        {
+          "id": "f4",
+          "statement": "F-R4M 干软刷不可水洗。",
+          "critical": true,
+          "alternatives": [
+            {
+              "documentId": "manual-moss-station",
+              "documentSha256": "7c1ea94091e7d3d11cb5408a0784f7e96eb95356b30cdf98d4399bee0057dfa0",
+              "startOffset": 1009,
+              "endOffset": 1113,
+              "quote": "For Moss R4 Max, clean loose dust from F-R4M with a dry soft brush; do not rinse this filter with water."
+            }
+          ],
+          "singleChunkCoverable": true
+        }
+      ],
+      "trapType": "same_document_complement",
+      "optionalDocumentIds": [],
+      "unanswerableReason": null
+    },
+    {
+      "id": "s31",
+      "category": "long_duplicate",
+      "difficulty": "medium",
+      "language": "en",
+      "question": "A compatible MST laptop is connected to a Span D6 Pro. I have a 65 W PD charger and want two separate desktops. Is the charger sufficient and what is the minimum rating?",
+      "answerable": true,
+      "groundTruth": "No; at least a 90 W PD adapter is required for independent dual displays.",
+      "requiredFacts": [
+        {
+          "id": "f1",
+          "statement": "D6 Pro 双独立显示器最低90W PD，65W不足。",
+          "critical": false,
+          "alternatives": [
+            {
+              "documentId": "prod-span-d6-pro",
+              "documentSha256": "a9ecd8b48eb09d7d93deba97db0b4d33365f38e40b58068b5bb719da615c4141",
+              "startOffset": 713,
+              "endOffset": 810,
+              "quote": "Two independent external displays require a PD adapter rated at least 90 W connected to the dock."
+            },
+            {
+              "documentId": "compat-dock",
+              "documentSha256": "38caa9a8db8ee636a48c8a299478327995da25a307b33fd20cc12054780dff4e",
+              "startOffset": 980,
+              "endOffset": 1083,
+              "quote": "For Span D6 Pro, a 90 W or higher compatible PD adapter is necessary for independent dual-display mode."
+            }
+          ],
+          "singleChunkCoverable": true
+        }
+      ],
+      "trapType": "alternative_supports",
+      "optionalDocumentIds": [],
+      "unanswerableReason": null
+    },
+    {
+      "id": "s32",
+      "category": "long_duplicate",
+      "difficulty": "hard",
+      "language": "zh",
+      "question": "扩展坞收到时外箱破了，如何提交物流异常？若最终核验商品后批准退货，商城何时发起退款？",
+      "answerable": true,
+      "groundTruth": "拍外箱与运单，签收48小时内提交物流异常；保留商品、包装及运单。收到并核验商品后3个工作日内发起退款（到账依支付渠道）。",
+      "requiredFacts": [
+        {
+          "id": "f1",
+          "statement": "外箱破损拍外箱运单并48小时内提交。",
+          "critical": false,
+          "alternatives": [
+            {
+              "documentId": "policy-shipping",
+              "documentSha256": "4d45cd3f53c91ea8db2e4cd6163b87e621bf482bc016b6dc0dc875d377ea52dc",
+              "startOffset": 197,
+              "endOffset": 237,
+              "quote": "签收时如外箱明显破损，应拍摄外箱与运单并在签收后 48 小时内提交物流异常申请。"
+            }
+          ],
+          "singleChunkCoverable": true
+        },
+        {
+          "id": "f2",
+          "statement": "保留商品、内外包装、运单核验。",
+          "critical": false,
+          "alternatives": [
+            {
+              "documentId": "policy-shipping",
+              "documentSha256": "4d45cd3f53c91ea8db2e4cd6163b87e621bf482bc016b6dc0dc875d377ea52dc",
+              "startOffset": 301,
+              "endOffset": 320,
+              "quote": "客户应保留商品、内外包装与运单供核验。"
+            }
+          ],
+          "singleChunkCoverable": true
+        },
+        {
+          "id": "f3",
+          "statement": "核验商品后3工作日内发起退款。",
+          "critical": false,
+          "alternatives": [
+            {
+              "documentId": "policy-return",
+              "documentSha256": "d6ec8f9e10cb35810f01086ae52b9f445a86eedb5c7ba4a896d0d3e1de3bfec8",
+              "startOffset": 454,
+              "endOffset": 477,
+              "quote": "收到并核验商品后退款将在 3 个工作日内发起。"
+            }
+          ],
+          "singleChunkCoverable": true
+        }
+      ],
+      "trapType": "cross_policy_long",
+      "optionalDocumentIds": [],
+      "unanswerableReason": null
+    },
+    {
+      "id": "s33",
+      "category": "unanswerable",
+      "difficulty": "easy",
+      "language": "zh",
+      "question": "Nova Select 现在有没有黑色 Orbit 8 Pro 512GB 的现货？",
+      "answerable": false,
+      "groundTruth": "无法确认实时库存；静态商品详情仅说明容量规格。",
+      "requiredFacts": [],
+      "trapType": "dynamic_inventory",
+      "optionalDocumentIds": [
+        "prod-orbit-8-pro",
+        "policy-shipping"
+      ],
+      "unanswerableReason": "缺少实时库存和具体颜色SKU记录；配送政策明确不承诺当前库存。"
+    },
+    {
+      "id": "s34",
+      "category": "unanswerable",
+      "difficulty": "medium",
+      "language": "en",
+      "question": "My order is already in transit. What exact time will the courier reach my apartment tomorrow?",
+      "answerable": false,
+      "groundTruth": "无法给出具体到达时间，需订单物流系统。",
+      "requiredFacts": [],
+      "trapType": "dynamic_tracking",
+      "optionalDocumentIds": [
+        "policy-shipping"
+      ],
+      "unanswerableReason": "没有订单号、实时运输轨迹或承运方预计到达信息。"
+    },
+    {
+      "id": "s35",
+      "category": "unanswerable",
+      "difficulty": "medium",
+      "language": "zh",
+      "question": "Orbit Pad 8 的屏幕摔裂，更换原厂屏总价到底是多少？",
+      "answerable": false,
+      "groundTruth": "现有知识库没有屏幕备件及维修报价；需售后检测报价。",
+      "requiredFacts": [],
+      "trapType": "missing_service_price",
+      "optionalDocumentIds": [
+        "prod-orbit-pad-8",
+        "policy-warranty"
+      ],
+      "unanswerableReason": "商品参考价不是维修价格，保修政策没有维修价格表。"
+    },
+    {
+      "id": "s36",
+      "category": "unanswerable",
+      "difficulty": "hard",
+      "language": "en",
+      "question": "Give me the exact rollback procedure and rollback package for Span D6 Pro R1 from firmware 1.4.0 to 1.3.9.",
+      "answerable": false,
+      "groundTruth": "No rollback procedure or package is provided; consult service, do not substitute an update procedure.",
+      "requiredFacts": [],
+      "trapType": "missing_rollback",
+      "optionalDocumentIds": [
+        "firmware-span-r1"
+      ],
+      "unanswerableReason": "版本公告仅描述升级及限制，明确不描述回滚。"
+    },
+    {
+      "id": "s37",
+      "category": "unanswerable",
+      "difficulty": "medium",
+      "language": "zh",
+      "question": "我想用 Orbit 8 Pro 搭配第三方 XQ-77 充电器，能不能保证以65W满功率充电？",
+      "answerable": false,
+      "groundTruth": "不能保证；缺少 XQ-77 的协议和线材资料。",
+      "requiredFacts": [],
+      "trapType": "unknown_accessory",
+      "optionalDocumentIds": [
+        "compat-charging",
+        "prod-orbit-8-pro"
+      ],
+      "unanswerableReason": "兼容表没有 XQ-77；手机额定65W无法证明第三方协商结果。"
+    },
+    {
+      "id": "s38",
+      "category": "unanswerable",
+      "difficulty": "hard",
+      "language": "zh",
+      "question": "R4 Wash 云地图备份会保存多少天？删除账号后多久彻底清除？",
+      "answerable": false,
+      "groundTruth": "知识库未给出保留或删除时限，无法确认。",
+      "requiredFacts": [],
+      "trapType": "missing_retention_policy",
+      "optionalDocumentIds": [
+        "firmware-moss"
+      ],
+      "unanswerableReason": "版本公告只描述恢复条件，未描述保存期限或账号删除策略。"
+    },
+    {
+      "id": "s39",
+      "category": "unanswerable",
+      "difficulty": "hard",
+      "language": "en",
+      "question": "My R4 Wash shows N-04. I have not checked the router or the password. Which exact component is broken?",
+      "answerable": false,
+      "groundTruth": "Cannot identify the exact failed component; N-04 indicates connection failure and requires troubleshooting.",
+      "requiredFacts": [],
+      "trapType": "insufficient_diagnosis",
+      "optionalDocumentIds": [
+        "faq-moss",
+        "manual-moss-network"
+      ],
+      "unanswerableReason": "N-04有多种潜在网络原因，缺少诊断结果；不能从错误码确定损坏组件。"
+    },
+    {
+      "id": "s40",
+      "category": "unanswerable",
+      "difficulty": "medium",
+      "language": "zh",
+      "question": "Span D6 Ultra 的双屏最高分辨率是多少？",
+      "answerable": false,
+      "groundTruth": "无法确认；知识库没有 D6 Ultra 型号。不能将 D6 Pro 或 D12 规格套用。",
+      "requiredFacts": [],
+      "trapType": "unknown_near_model",
+      "optionalDocumentIds": [
+        "prod-span-d6-pro",
+        "prod-span-d12"
+      ],
+      "unanswerableReason": "虚构业务产品目录没有 Span D6 Ultra。"
+    }
+  ]
+}

@@ -1,0 +1,1471 @@
+{
+  "schemaVersion": 1,
+  "study": "F-18 checkpoint C environment",
+  "status": "COMPLETED",
+  "startedAt": "2026-12-15T01:51:10.6444180Z",
+  "endedAt": "2026-12-15T02:06:34.5594857Z",
+  "sourceSha": "e31867afce982be4575bca58967cd96faa98a6af",
+  "sourceTree": "4955bbd94fa2d01488e991cd96454b53c87ab9f5",
+  "projectName": "ragent-f18-c",
+  "preflight": {
+    "sourceSha": "e31867afce982be4575bca58967cd96faa98a6af",
+    "sourceTree": "4955bbd94fa2d01488e991cd96454b53c87ab9f5",
+    "hostTotalRamBytes": 17032978432,
+    "hostFreeRamBytes": 3884687360,
+    "hostMinimumRequiredBytes": 3221225472,
+    "pagefileCurrentUsageMb": 1769.0,
+    "dockerNcpu": 2,
+    "dockerMemTotalBytes": 4109369344,
+    "dockerUsedBytesBefore": 133315952,
+    "dockerAvailableBytesBefore": 3976053392,
+    "dockerMinimumCapacityBytes": 3758096384.0,
+    "preparedModelVolume": "ragent-f17-eval_ollama-data",
+    "preparedModelVolumeMountpoint": "/var/lib/docker/volumes/ragent-f17-eval_ollama-data/_data",
+    "imageIds": {
+      "pgvector/pgvector:pg17@sha256:5b07d56d9dff59b4dcfa6bb385f1870c9c4a2f30389bab4444e8d361e0739061": "sha256:5b07d56d9dff59b4dcfa6bb385f1870c9c4a2f30389bab4444e8d361e0739061",
+      "ollama/ollama:0.40.22@sha256:d7edb5650ebf7affccf385e66c64dd65c73bb4d49b8d56f9d1250f5873ffcc06": "sha256:d7edb5650ebf7affccf385e66c64dd65c73bb4d49b8d56f9d1250f5873ffcc06",
+      "busybox:1.37.0@sha256:a7dbc319b1438115a207e11930dc4bb3e643dcb3ec0bdd694bb36cd8fad289ec": "sha256:a7dbc319b1438115a207e11930dc4bb3e643dcb3ec0bdd694bb36cd8fad289ec",
+      "ragent-f17-eval-backend-test:latest": "sha256:82afbd81987f43b6689dce7a5a8f53384e5599b275de7013f496ae424fed579e"
+    }
+  },
+  "hostMayRun": true,
+  "buildCompleted": true,
+  "builtTestImageId": "sha256:b907ce3571d1ff649ffd66a9a70393bfeed96471e9493a14c0345b7310ca5a8c",
+  "sourceVolumeCopied": true,
+  "composeStarted": true,
+  "testExitCode": 0,
+  "stopReason": null,
+  "failure": null,
+  "containerOomKilled": false,
+  "cleanup": "PASS",
+  "isolationAdmission": "PASS",
+  "isolationViolations": [],
+  "networkChecks": {
+    "internal": true,
+    "publishedPorts": [],
+    "gpuNamedDevices": 0.0,
+    "gpuDeviceRequests": 0.0,
+    "liveSecretEnvironmentNames": []
+  },
+  "serverLogCapture": "PASS",
+  "ollamaListCapture": "PASS",
+  "composePsCapture": "PASS",
+  "evidenceCollectionResults": [
+    {
+      "name": "composePs",
+      "status": "PASS",
+      "value": "37109bf46c71f5996aab79104152c6b0082536f6e450fc393c5e4e06b9ca0fb6",
+      "error": null
+    },
+    {
+      "name": "ollamaLogs",
+      "status": "PASS",
+      "value": "captured",
+      "error": null
+    },
+    {
+      "name": "ollamaList",
+      "status": "PASS",
+      "value": "captured",
+      "error": null
+    }
+  ],
+  "collectionErrors": [],
+  "cleanupStepResults": [
+    {
+      "name": "composeDown",
+      "status": "PASS",
+      "value": "completed",
+      "error": null
+    },
+    {
+      "name": "removePreparedVolume",
+      "status": "PASS",
+      "value": "completed",
+      "error": null
+    }
+  ],
+  "cleanupErrors": [],
+  "modelIdentity": {
+    "configuredProvider": "ollama",
+    "configuredModel": "qwen3-embedding:0.6b",
+    "configuredDigest": "ac6da0dfba84a81fdbfbaf330198c33cd77c4cdfc53e8bc50eb581914a15621d",
+    "configuredDimension": 1024,
+    "configuredInputStrategy": "exact-unicode-text-no-truncate-v1",
+    "observedTagsModelName": "qwen3-embedding:0.6b",
+    "observedTagsDigest": "ac6da0dfba84a81fdbfbaf330198c33cd77c4cdfc53e8bc50eb581914a15621d"
+  },
+  "serverLogAudit": {
+    "embedRequests": 72,
+    "embedRequestsFromLoopback": 0,
+    "embedNon2xxRequests": 0,
+    "tagsRequestsApp": 1,
+    "tagsRequestsHealthcheck": 128,
+    "tagsRequestsOther": 0,
+    "embedStatusCounts": {
+      "200": 72
+    }
+  },
+  "serverReconciliation": {
+    "status": "PASS",
+    "applicationEmbedCalls": 72,
+    "proxyEmbedAttempts": 72,
+    "serverEmbedRequests": 72,
+    "serverEmbedNon2xxRequests": 0,
+    "embedMatch": true,
+    "non2xxMatch": true,
+    "proxyApplicationTagsAttempts": 1,
+    "serverApplicationTagsRequests": 1,
+    "serverHealthcheckTagsRequestsExcluded": 128,
+    "tagsMatch": true,
+    "healthcheckTrafficExcludedFromApplicationBudget": true
+  },
+  "resourceSampling": {
+    "sleepSeconds": 2,
+    "actualSamplePeriodSeconds": {
+      "count": 122,
+      "min": 5.358,
+      "median": 6.354,
+      "max": 7.86
+    },
+    "clock": "System.Diagnostics.Stopwatch monotonic",
+    "hostMinimumFreeRamBytes": 1073741824,
+    "dockerMinimumAvailableBytes": 268435456,
+    "pagefileSustainedDeltaMb": 512,
+    "pagefileSustainedSeconds": 15,
+    "maxSampleIntervalSeconds": 12,
+    "kernelHardLimits": "Container mem_limit/memswap_limit are enforced continuously by Docker; sampled thresholds can stop only at the next completed sample",
+    "minimumHostFreeRamBytes": 3183456256.0,
+    "maximumPagefileUsageMb": 1817.0,
+    "minimumDockerAvailableBytes": 1712194584.0,
+    "maximumPagefileOverThresholdSeconds": 0.0
+  },
+  "observedContainerLimits": [
+    {
+      "id": "89ab5f088df0",
+      "name": "ragent-f18-c-backend-test-run-177a6de02fb0",
+      "image": "ragent-f18-c-backend-test:local",
+      "service": "backend-test",
+      "status": "removing",
+      "oomKilled": false,
+      "exitCode": 0,
+      "memoryLimitBytes": 805306368,
+      "memorySwapLimitBytes": 805306368,
+      "nanoCpus": 2000000000,
+      "pidsLimit": 256,
+      "publishedPorts": [],
+      "gpuNamedDevices": 0,
+      "gpuDeviceRequests": 0,
+      "liveSecretEnvironmentNames": [],
+      "envNames": [
+        "RAGENT_F18_SOURCE_TREE",
+        "RAGENT_F18_SOURCE_COMMIT",
+        "RAGENT_TEST_DB_USER",
+        "RAGENT_TEST_DB_URL",
+        "RAGENT_OLLAMA_EVAL_URL",
+        "RAGENT_F18_C_ENABLED",
+        "RAGENT_F18_C_REPORT",
+        "RAGENT_F18_C_MODE",
+        "RAGENT_F18_COMMAND",
+        "RAGENT_TEST_DB_PASSWORD",
+        "PATH",
+        "JAVA_HOME",
+        "LANG",
+        "LANGUAGE",
+        "LC_ALL",
+        "JAVA_VERSION"
+      ]
+    },
+    {
+      "id": "918abbb2770d",
+      "name": "ragent-f18-c-postgres-1",
+      "image": "pgvector/pgvector:pg17@sha256:5b07d56d9dff59b4dcfa6bb385f1870c9c4a2f30389bab4444e8d361e0739061",
+      "service": "postgres",
+      "status": "running",
+      "oomKilled": false,
+      "exitCode": 0,
+      "memoryLimitBytes": 536870912,
+      "memorySwapLimitBytes": 536870912,
+      "nanoCpus": 2000000000,
+      "pidsLimit": 128,
+      "publishedPorts": [],
+      "gpuNamedDevices": 0,
+      "gpuDeviceRequests": 0,
+      "liveSecretEnvironmentNames": [],
+      "envNames": [
+        "POSTGRES_DB",
+        "POSTGRES_USER",
+        "POSTGRES_PASSWORD",
+        "PATH",
+        "GOSU_VERSION",
+        "LANG",
+        "PG_MAJOR",
+        "PG_VERSION",
+        "PGDATA"
+      ]
+    },
+    {
+      "id": "37109bf46c71",
+      "name": "ragent-f18-c-ollama-1",
+      "image": "ollama/ollama:0.40.22@sha256:d7edb5650ebf7affccf385e66c64dd65c73bb4d49b8d56f9d1250f5873ffcc06",
+      "service": "ollama",
+      "status": "running",
+      "oomKilled": false,
+      "exitCode": 0,
+      "memoryLimitBytes": 2147483648,
+      "memorySwapLimitBytes": 2147483648,
+      "nanoCpus": 2000000000,
+      "pidsLimit": 256,
+      "publishedPorts": [],
+      "gpuNamedDevices": 0,
+      "gpuDeviceRequests": 0,
+      "liveSecretEnvironmentNames": [],
+      "envNames": [
+        "CUDA_VISIBLE_DEVICES",
+        "HIP_VISIBLE_DEVICES",
+        "OLLAMA_HOST",
+        "OLLAMA_KEEP_ALIVE",
+        "PATH",
+        "LD_LIBRARY_PATH",
+        "NVIDIA_DRIVER_CAPABILITIES",
+        "NVIDIA_VISIBLE_DEVICES"
+      ]
+    }
+  ],
+  "samples": [
+    {
+      "at": "2026-12-15T01:53:28.7416269Z",
+      "monotonicSeconds": 0.0048584,
+      "hostFreeRamBytes": 3488354304,
+      "pagefileCurrentUsageMb": 1797.0,
+      "dockerUsedBytes": 411314421,
+      "dockerAvailableBytes": 3698054923,
+      "oomKilled": false,
+      "pagefileOverThresholdSeconds": 0.0
+    },
+    {
+      "at": "2026-12-15T01:53:36.0899776Z",
+      "monotonicSeconds": 7.8251858,
+      "hostFreeRamBytes": 3494502400,
+      "pagefileCurrentUsageMb": 1795.0,
+      "dockerUsedBytes": 548562534,
+      "dockerAvailableBytes": 3560806810,
+      "oomKilled": false,
+      "pagefileOverThresholdSeconds": 0.0
+    },
+    {
+      "at": "2026-12-15T01:53:42.5198363Z",
+      "monotonicSeconds": 15.0690993,
+      "hostFreeRamBytes": 3465093120,
+      "pagefileCurrentUsageMb": 1795.0,
+      "dockerUsedBytes": 535245619,
+      "dockerAvailableBytes": 3574123725,
+      "oomKilled": false,
+      "pagefileOverThresholdSeconds": 0.0
+    },
+    {
+      "at": "2026-12-15T01:53:48.5675619Z",
+      "monotonicSeconds": 21.3854552,
+      "hostFreeRamBytes": 3455676416,
+      "pagefileCurrentUsageMb": 1795.0,
+      "dockerUsedBytes": 601389792,
+      "dockerAvailableBytes": 3507979552,
+      "oomKilled": false,
+      "pagefileOverThresholdSeconds": 0.0
+    },
+    {
+      "at": "2026-12-15T01:53:55.5233305Z",
+      "monotonicSeconds": 27.1605974,
+      "hostFreeRamBytes": 3532156928,
+      "pagefileCurrentUsageMb": 1794.0,
+      "dockerUsedBytes": 573109698,
+      "dockerAvailableBytes": 3536259646,
+      "oomKilled": false,
+      "pagefileOverThresholdSeconds": 0.0
+    },
+    {
+      "at": "2026-12-15T01:54:01.5679189Z",
+      "monotonicSeconds": 34.022778,
+      "hostFreeRamBytes": 3528437760,
+      "pagefileCurrentUsageMb": 1793.0,
+      "dockerUsedBytes": 645660672,
+      "dockerAvailableBytes": 3463708672,
+      "oomKilled": false,
+      "pagefileOverThresholdSeconds": 0.0
+    },
+    {
+      "at": "2026-12-15T01:54:08.4752210Z",
+      "monotonicSeconds": 40.7410528,
+      "hostFreeRamBytes": 3558125568,
+      "pagefileCurrentUsageMb": 1817.0,
+      "dockerUsedBytes": 679487734,
+      "dockerAvailableBytes": 3429881610,
+      "oomKilled": false,
+      "pagefileOverThresholdSeconds": 0.0
+    },
+    {
+      "at": "2026-12-15T01:54:15.4205130Z",
+      "monotonicSeconds": 47.0972384,
+      "hostFreeRamBytes": 3583483904,
+      "pagefileCurrentUsageMb": 1796.0,
+      "dockerUsedBytes": 721766318,
+      "dockerAvailableBytes": 3387603026,
+      "oomKilled": false,
+      "pagefileOverThresholdSeconds": 0.0
+    },
+    {
+      "at": "2026-12-15T01:54:21.7541301Z",
+      "monotonicSeconds": 53.9468847,
+      "hostFreeRamBytes": 3546972160,
+      "pagefileCurrentUsageMb": 1796.0,
+      "dockerUsedBytes": 733814456,
+      "dockerAvailableBytes": 3375554888,
+      "oomKilled": false,
+      "pagefileOverThresholdSeconds": 0.0
+    },
+    {
+      "at": "2026-12-15T01:54:28.7654603Z",
+      "monotonicSeconds": 60.8108988,
+      "hostFreeRamBytes": 3562319872,
+      "pagefileCurrentUsageMb": 1796.0,
+      "dockerUsedBytes": 740053484,
+      "dockerAvailableBytes": 3369315860,
+      "oomKilled": false,
+      "pagefileOverThresholdSeconds": 0.0
+    },
+    {
+      "at": "2026-12-15T01:54:35.7384128Z",
+      "monotonicSeconds": 67.578455,
+      "hostFreeRamBytes": 3535974400,
+      "pagefileCurrentUsageMb": 1795.0,
+      "dockerUsedBytes": 741332747,
+      "dockerAvailableBytes": 3368036597,
+      "oomKilled": false,
+      "pagefileOverThresholdSeconds": 0.0
+    },
+    {
+      "at": "2026-12-15T01:54:43.4158765Z",
+      "monotonicSeconds": 74.514913,
+      "hostFreeRamBytes": 3435442176,
+      "pagefileCurrentUsageMb": 1787.0,
+      "dockerUsedBytes": 742863667,
+      "dockerAvailableBytes": 3366505677,
+      "oomKilled": false,
+      "pagefileOverThresholdSeconds": 0.0
+    },
+    {
+      "at": "2026-12-15T01:54:50.1803070Z",
+      "monotonicSeconds": 82.0367557,
+      "hostFreeRamBytes": 3473260544,
+      "pagefileCurrentUsageMb": 1786.0,
+      "dockerUsedBytes": 758099476,
+      "dockerAvailableBytes": 3351269868,
+      "oomKilled": false,
+      "pagefileOverThresholdSeconds": 0.0
+    },
+    {
+      "at": "2026-12-15T01:54:57.1817159Z",
+      "monotonicSeconds": 89.0158239,
+      "hostFreeRamBytes": 3409121280,
+      "pagefileCurrentUsageMb": 1785.0,
+      "dockerUsedBytes": 826634403,
+      "dockerAvailableBytes": 3282734941,
+      "oomKilled": false,
+      "pagefileOverThresholdSeconds": 0.0
+    },
+    {
+      "at": "2026-12-15T01:55:03.9647286Z",
+      "monotonicSeconds": 96.3412486,
+      "hostFreeRamBytes": 3477479424,
+      "pagefileCurrentUsageMb": 1784.0,
+      "dockerUsedBytes": 860471951,
+      "dockerAvailableBytes": 3248897393,
+      "oomKilled": false,
+      "pagefileOverThresholdSeconds": 0.0
+    },
+    {
+      "at": "2026-12-15T01:55:11.2351828Z",
+      "monotonicSeconds": 102.931182,
+      "hostFreeRamBytes": 3453472768,
+      "pagefileCurrentUsageMb": 1783.0,
+      "dockerUsedBytes": 888028529,
+      "dockerAvailableBytes": 3221340815,
+      "oomKilled": false,
+      "pagefileOverThresholdSeconds": 0.0
+    },
+    {
+      "at": "2026-12-15T01:55:18.3819818Z",
+      "monotonicSeconds": 110.7909515,
+      "hostFreeRamBytes": 3404808192,
+      "pagefileCurrentUsageMb": 1782.0,
+      "dockerUsedBytes": 918825205,
+      "dockerAvailableBytes": 3190544139,
+      "oomKilled": false,
+      "pagefileOverThresholdSeconds": 0.0
+    },
+    {
+      "at": "2026-12-15T01:55:25.1197305Z",
+      "monotonicSeconds": 117.0781654,
+      "hostFreeRamBytes": 3438387200,
+      "pagefileCurrentUsageMb": 1781.0,
+      "dockerUsedBytes": 1013480161,
+      "dockerAvailableBytes": 3095889183,
+      "oomKilled": false,
+      "pagefileOverThresholdSeconds": 0.0
+    },
+    {
+      "at": "2026-12-15T01:55:32.5787022Z",
+      "monotonicSeconds": 123.5908966,
+      "hostFreeRamBytes": 3359678464,
+      "pagefileCurrentUsageMb": 1780.0,
+      "dockerUsedBytes": 1114866975,
+      "dockerAvailableBytes": 2994502369,
+      "oomKilled": false,
+      "pagefileOverThresholdSeconds": 0.0
+    },
+    {
+      "at": "2026-12-15T01:55:38.6232528Z",
+      "monotonicSeconds": 131.4488862,
+      "hostFreeRamBytes": 3408924672,
+      "pagefileCurrentUsageMb": 1779.0,
+      "dockerUsedBytes": 1015724114,
+      "dockerAvailableBytes": 3093645230,
+      "oomKilled": false,
+      "pagefileOverThresholdSeconds": 0.0
+    },
+    {
+      "at": "2026-12-15T01:55:44.9959915Z",
+      "monotonicSeconds": 137.1147667,
+      "hostFreeRamBytes": 3425157120,
+      "pagefileCurrentUsageMb": 1777.0,
+      "dockerUsedBytes": 1036276204,
+      "dockerAvailableBytes": 3073093140,
+      "oomKilled": false,
+      "pagefileOverThresholdSeconds": 0.0
+    },
+    {
+      "at": "2026-12-15T01:55:52.0193766Z",
+      "monotonicSeconds": 143.5306397,
+      "hostFreeRamBytes": 3341602816,
+      "pagefileCurrentUsageMb": 1751.0,
+      "dockerUsedBytes": 1787507505,
+      "dockerAvailableBytes": 2321861839,
+      "oomKilled": false,
+      "pagefileOverThresholdSeconds": 0.0
+    },
+    {
+      "at": "2026-12-15T01:55:59.9731508Z",
+      "monotonicSeconds": 151.3538885,
+      "hostFreeRamBytes": 3206918144,
+      "pagefileCurrentUsageMb": 1707.0,
+      "dockerUsedBytes": 2176912983,
+      "dockerAvailableBytes": 1932456361,
+      "oomKilled": false,
+      "pagefileOverThresholdSeconds": 0.0
+    },
+    {
+      "at": "2026-12-15T01:56:06.2500620Z",
+      "monotonicSeconds": 158.7862601,
+      "hostFreeRamBytes": 3359784960,
+      "pagefileCurrentUsageMb": 1699.0,
+      "dockerUsedBytes": 2231355048,
+      "dockerAvailableBytes": 1878014296,
+      "oomKilled": false,
+      "pagefileOverThresholdSeconds": 0.0
+    },
+    {
+      "at": "2026-12-15T01:56:13.4632389Z",
+      "monotonicSeconds": 165.63696,
+      "hostFreeRamBytes": 3288608768,
+      "pagefileCurrentUsageMb": 1690.0,
+      "dockerUsedBytes": 2243598221,
+      "dockerAvailableBytes": 1865771123,
+      "oomKilled": false,
+      "pagefileOverThresholdSeconds": 0.0
+    },
+    {
+      "at": "2026-12-15T01:56:20.0164882Z",
+      "monotonicSeconds": 171.9333707,
+      "hostFreeRamBytes": 3303559168,
+      "pagefileCurrentUsageMb": 1679.0,
+      "dockerUsedBytes": 2285610467,
+      "dockerAvailableBytes": 1823758877,
+      "oomKilled": false,
+      "pagefileOverThresholdSeconds": 0.0
+    },
+    {
+      "at": "2026-12-15T01:56:25.9722681Z",
+      "monotonicSeconds": 178.5021246,
+      "hostFreeRamBytes": 3283165184,
+      "pagefileCurrentUsageMb": 1677.0,
+      "dockerUsedBytes": 2276664016,
+      "dockerAvailableBytes": 1832705328,
+      "oomKilled": false,
+      "pagefileOverThresholdSeconds": 0.0
+    },
+    {
+      "at": "2026-12-15T01:56:31.8091459Z",
+      "monotonicSeconds": 184.531275,
+      "hostFreeRamBytes": 3247128576,
+      "pagefileCurrentUsageMb": 1676.0,
+      "dockerUsedBytes": 2280394850,
+      "dockerAvailableBytes": 1828974494,
+      "oomKilled": false,
+      "pagefileOverThresholdSeconds": 0.0
+    },
+    {
+      "at": "2026-12-15T01:56:38.3953748Z",
+      "monotonicSeconds": 190.7667634,
+      "hostFreeRamBytes": 3249836032,
+      "pagefileCurrentUsageMb": 1676.0,
+      "dockerUsedBytes": 2283125341,
+      "dockerAvailableBytes": 1826244003,
+      "oomKilled": false,
+      "pagefileOverThresholdSeconds": 0.0
+    },
+    {
+      "at": "2026-12-15T01:56:45.1065841Z",
+      "monotonicSeconds": 197.0938781,
+      "hostFreeRamBytes": 3258785792,
+      "pagefileCurrentUsageMb": 1676.0,
+      "dockerUsedBytes": 2280977859,
+      "dockerAvailableBytes": 1828391485,
+      "oomKilled": false,
+      "pagefileOverThresholdSeconds": 0.0
+    },
+    {
+      "at": "2026-12-15T01:56:51.0677435Z",
+      "monotonicSeconds": 203.5631306,
+      "hostFreeRamBytes": 3277635584,
+      "pagefileCurrentUsageMb": 1675.0,
+      "dockerUsedBytes": 2286398996,
+      "dockerAvailableBytes": 1822970348,
+      "oomKilled": false,
+      "pagefileOverThresholdSeconds": 0.0
+    },
+    {
+      "at": "2026-12-15T01:56:57.7021849Z",
+      "monotonicSeconds": 209.4905263,
+      "hostFreeRamBytes": 3246784512,
+      "pagefileCurrentUsageMb": 1675.0,
+      "dockerUsedBytes": 2290123539,
+      "dockerAvailableBytes": 1819245805,
+      "oomKilled": false,
+      "pagefileOverThresholdSeconds": 0.0
+    },
+    {
+      "at": "2026-12-15T01:57:03.5434770Z",
+      "monotonicSeconds": 216.2633038,
+      "hostFreeRamBytes": 3256954880,
+      "pagefileCurrentUsageMb": 1675.0,
+      "dockerUsedBytes": 2299011268,
+      "dockerAvailableBytes": 1810358076,
+      "oomKilled": false,
+      "pagefileOverThresholdSeconds": 0.0
+    },
+    {
+      "at": "2026-12-15T01:57:09.8244329Z",
+      "monotonicSeconds": 222.1166164,
+      "hostFreeRamBytes": 3270922240,
+      "pagefileCurrentUsageMb": 1674.0,
+      "dockerUsedBytes": 2299619442,
+      "dockerAvailableBytes": 1809749902,
+      "oomKilled": false,
+      "pagefileOverThresholdSeconds": 0.0
+    },
+    {
+      "at": "2026-12-15T01:57:15.8525211Z",
+      "monotonicSeconds": 228.2960437,
+      "hostFreeRamBytes": 3291033600,
+      "pagefileCurrentUsageMb": 1674.0,
+      "dockerUsedBytes": 2288861053,
+      "dockerAvailableBytes": 1820508291,
+      "oomKilled": false,
+      "pagefileOverThresholdSeconds": 0.0
+    },
+    {
+      "at": "2026-12-15T01:57:22.0947445Z",
+      "monotonicSeconds": 234.6892161,
+      "hostFreeRamBytes": 3269230592,
+      "pagefileCurrentUsageMb": 1674.0,
+      "dockerUsedBytes": 2292235370,
+      "dockerAvailableBytes": 1817133974,
+      "oomKilled": false,
+      "pagefileOverThresholdSeconds": 0.0
+    },
+    {
+      "at": "2026-12-15T01:57:28.7442932Z",
+      "monotonicSeconds": 241.2486685,
+      "hostFreeRamBytes": 3235733504,
+      "pagefileCurrentUsageMb": 1674.0,
+      "dockerUsedBytes": 2291427967,
+      "dockerAvailableBytes": 1817941377,
+      "oomKilled": false,
+      "pagefileOverThresholdSeconds": 0.0
+    },
+    {
+      "at": "2026-12-15T01:57:35.0658738Z",
+      "monotonicSeconds": 247.1873592,
+      "hostFreeRamBytes": 3242041344,
+      "pagefileCurrentUsageMb": 1674.0,
+      "dockerUsedBytes": 2291459423,
+      "dockerAvailableBytes": 1817909921,
+      "oomKilled": false,
+      "pagefileOverThresholdSeconds": 0.0
+    },
+    {
+      "at": "2026-12-15T01:57:41.1138887Z",
+      "monotonicSeconds": 253.7968528,
+      "hostFreeRamBytes": 3299262464,
+      "pagefileCurrentUsageMb": 1690.0,
+      "dockerUsedBytes": 2293420262,
+      "dockerAvailableBytes": 1815949082,
+      "oomKilled": false,
+      "pagefileOverThresholdSeconds": 0.0
+    },
+    {
+      "at": "2026-12-15T01:57:46.9915351Z",
+      "monotonicSeconds": 259.6946227,
+      "hostFreeRamBytes": 3287138304,
+      "pagefileCurrentUsageMb": 1689.0,
+      "dockerUsedBytes": 2303658557,
+      "dockerAvailableBytes": 1805710787,
+      "oomKilled": false,
+      "pagefileOverThresholdSeconds": 0.0
+    },
+    {
+      "at": "2026-12-15T01:57:53.7681728Z",
+      "monotonicSeconds": 265.8860793,
+      "hostFreeRamBytes": 3307012096,
+      "pagefileCurrentUsageMb": 1689.0,
+      "dockerUsedBytes": 2308156948,
+      "dockerAvailableBytes": 1801212396,
+      "oomKilled": false,
+      "pagefileOverThresholdSeconds": 0.0
+    },
+    {
+      "at": "2026-12-15T01:58:00.5683262Z",
+      "monotonicSeconds": 272.2697965,
+      "hostFreeRamBytes": 3321634816,
+      "pagefileCurrentUsageMb": 1689.0,
+      "dockerUsedBytes": 2305036386,
+      "dockerAvailableBytes": 1804332958,
+      "oomKilled": false,
+      "pagefileOverThresholdSeconds": 0.0
+    },
+    {
+      "at": "2026-12-15T01:58:05.9270610Z",
+      "monotonicSeconds": 279.2131763,
+      "hostFreeRamBytes": 3298160640,
+      "pagefileCurrentUsageMb": 1689.0,
+      "dockerUsedBytes": 2304036044,
+      "dockerAvailableBytes": 1805333300,
+      "oomKilled": false,
+      "pagefileOverThresholdSeconds": 0.0
+    },
+    {
+      "at": "2026-12-15T01:58:11.6908499Z",
+      "monotonicSeconds": 284.600285,
+      "hostFreeRamBytes": 3238469632,
+      "pagefileCurrentUsageMb": 1688.0,
+      "dockerUsedBytes": 2304931529,
+      "dockerAvailableBytes": 1804437815,
+      "oomKilled": false,
+      "pagefileOverThresholdSeconds": 0.0
+    },
+    {
+      "at": "2026-12-15T01:58:18.6628116Z",
+      "monotonicSeconds": 290.9050662,
+      "hostFreeRamBytes": 3289432064,
+      "pagefileCurrentUsageMb": 1688.0,
+      "dockerUsedBytes": 2306682650,
+      "dockerAvailableBytes": 1802686694,
+      "oomKilled": false,
+      "pagefileOverThresholdSeconds": 0.0
+    },
+    {
+      "at": "2026-12-15T01:58:25.0900949Z",
+      "monotonicSeconds": 297.1181237,
+      "hostFreeRamBytes": 3275583488,
+      "pagefileCurrentUsageMb": 1687.0,
+      "dockerUsedBytes": 2310904218,
+      "dockerAvailableBytes": 1798465126,
+      "oomKilled": false,
+      "pagefileOverThresholdSeconds": 0.0
+    },
+    {
+      "at": "2026-12-15T01:58:30.6343541Z",
+      "monotonicSeconds": 303.5552721,
+      "hostFreeRamBytes": 3263160320,
+      "pagefileCurrentUsageMb": 1686.0,
+      "dockerUsedBytes": 2272501170,
+      "dockerAvailableBytes": 1836868174,
+      "oomKilled": false,
+      "pagefileOverThresholdSeconds": 0.0
+    },
+    {
+      "at": "2026-12-15T01:58:36.0375248Z",
+      "monotonicSeconds": 309.1267894,
+      "hostFreeRamBytes": 3286241280,
+      "pagefileCurrentUsageMb": 1685.0,
+      "dockerUsedBytes": 2272075448,
+      "dockerAvailableBytes": 1837293896,
+      "oomKilled": false,
+      "pagefileOverThresholdSeconds": 0.0
+    },
+    {
+      "at": "2026-12-15T01:58:41.8288568Z",
+      "monotonicSeconds": 314.4843251,
+      "hostFreeRamBytes": 3260968960,
+      "pagefileCurrentUsageMb": 1685.0,
+      "dockerUsedBytes": 2273386168,
+      "dockerAvailableBytes": 1835983176,
+      "oomKilled": false,
+      "pagefileOverThresholdSeconds": 0.0
+    },
+    {
+      "at": "2026-12-15T01:58:48.5807242Z",
+      "monotonicSeconds": 320.866254,
+      "hostFreeRamBytes": 3282067456,
+      "pagefileCurrentUsageMb": 1685.0,
+      "dockerUsedBytes": 2273847541,
+      "dockerAvailableBytes": 1835521803,
+      "oomKilled": false,
+      "pagefileOverThresholdSeconds": 0.0
+    },
+    {
+      "at": "2026-12-15T01:58:54.7637478Z",
+      "monotonicSeconds": 327.0819083,
+      "hostFreeRamBytes": 3291353088,
+      "pagefileCurrentUsageMb": 1685.0,
+      "dockerUsedBytes": 2275151970,
+      "dockerAvailableBytes": 1834217374,
+      "oomKilled": false,
+      "pagefileOverThresholdSeconds": 0.0
+    },
+    {
+      "at": "2026-12-15T01:59:00.6236323Z",
+      "monotonicSeconds": 333.6416057,
+      "hostFreeRamBytes": 3280203776,
+      "pagefileCurrentUsageMb": 1685.0,
+      "dockerUsedBytes": 2278492734,
+      "dockerAvailableBytes": 1830876610,
+      "oomKilled": false,
+      "pagefileOverThresholdSeconds": 0.0
+    },
+    {
+      "at": "2026-12-15T01:59:07.2357430Z",
+      "monotonicSeconds": 339.1247503,
+      "hostFreeRamBytes": 3267014656,
+      "pagefileCurrentUsageMb": 1685.0,
+      "dockerUsedBytes": 2273952398,
+      "dockerAvailableBytes": 1835416946,
+      "oomKilled": false,
+      "pagefileOverThresholdSeconds": 0.0
+    },
+    {
+      "at": "2026-12-15T01:59:13.9139167Z",
+      "monotonicSeconds": 346.0637527,
+      "hostFreeRamBytes": 3330764800,
+      "pagefileCurrentUsageMb": 1685.0,
+      "dockerUsedBytes": 2275823058,
+      "dockerAvailableBytes": 1833546286,
+      "oomKilled": false,
+      "pagefileOverThresholdSeconds": 0.0
+    },
+    {
+      "at": "2026-12-15T01:59:21.0761243Z",
+      "monotonicSeconds": 352.414546,
+      "hostFreeRamBytes": 3325530112,
+      "pagefileCurrentUsageMb": 1684.0,
+      "dockerUsedBytes": 2331982692,
+      "dockerAvailableBytes": 1777386652,
+      "oomKilled": false,
+      "pagefileOverThresholdSeconds": 0.0
+    },
+    {
+      "at": "2026-12-15T01:59:27.1060019Z",
+      "monotonicSeconds": 359.5310022,
+      "hostFreeRamBytes": 3303186432,
+      "pagefileCurrentUsageMb": 1684.0,
+      "dockerUsedBytes": 2294548528,
+      "dockerAvailableBytes": 1814820816,
+      "oomKilled": false,
+      "pagefileOverThresholdSeconds": 0.0
+    },
+    {
+      "at": "2026-12-15T01:59:33.6245427Z",
+      "monotonicSeconds": 365.9564792,
+      "hostFreeRamBytes": 3345973248,
+      "pagefileCurrentUsageMb": 1684.0,
+      "dockerUsedBytes": 2324760101,
+      "dockerAvailableBytes": 1784609243,
+      "oomKilled": false,
+      "pagefileOverThresholdSeconds": 0.0
+    },
+    {
+      "at": "2026-12-15T01:59:39.8345537Z",
+      "monotonicSeconds": 372.0484547,
+      "hostFreeRamBytes": 3366830080,
+      "pagefileCurrentUsageMb": 1684.0,
+      "dockerUsedBytes": 2277546918,
+      "dockerAvailableBytes": 1831822426,
+      "oomKilled": false,
+      "pagefileOverThresholdSeconds": 0.0
+    },
+    {
+      "at": "2026-12-15T01:59:45.9340245Z",
+      "monotonicSeconds": 378.3380238,
+      "hostFreeRamBytes": 3345326080,
+      "pagefileCurrentUsageMb": 1683.0,
+      "dockerUsedBytes": 2275665772,
+      "dockerAvailableBytes": 1833703572,
+      "oomKilled": false,
+      "pagefileOverThresholdSeconds": 0.0
+    },
+    {
+      "at": "2026-12-15T01:59:51.9354752Z",
+      "monotonicSeconds": 384.4935332,
+      "hostFreeRamBytes": 3337641984,
+      "pagefileCurrentUsageMb": 1683.0,
+      "dockerUsedBytes": 2277777604,
+      "dockerAvailableBytes": 1831591740,
+      "oomKilled": false,
+      "pagefileOverThresholdSeconds": 0.0
+    },
+    {
+      "at": "2026-12-15T01:59:58.5099570Z",
+      "monotonicSeconds": 390.8627345,
+      "hostFreeRamBytes": 3349286912,
+      "pagefileCurrentUsageMb": 1683.0,
+      "dockerUsedBytes": 2277683232,
+      "dockerAvailableBytes": 1831686112,
+      "oomKilled": false,
+      "pagefileOverThresholdSeconds": 0.0
+    },
+    {
+      "at": "2026-12-15T02:00:04.8176918Z",
+      "monotonicSeconds": 397.044309,
+      "hostFreeRamBytes": 3341701120,
+      "pagefileCurrentUsageMb": 1683.0,
+      "dockerUsedBytes": 2278207520,
+      "dockerAvailableBytes": 1831161824,
+      "oomKilled": false,
+      "pagefileOverThresholdSeconds": 0.0
+    },
+    {
+      "at": "2026-12-15T02:00:10.8149147Z",
+      "monotonicSeconds": 403.3529484,
+      "hostFreeRamBytes": 3326644224,
+      "pagefileCurrentUsageMb": 1683.0,
+      "dockerUsedBytes": 2279260291,
+      "dockerAvailableBytes": 1830109053,
+      "oomKilled": false,
+      "pagefileOverThresholdSeconds": 0.0
+    },
+    {
+      "at": "2026-12-15T02:00:17.1310726Z",
+      "monotonicSeconds": 409.2761891,
+      "hostFreeRamBytes": 3242360832,
+      "pagefileCurrentUsageMb": 1683.0,
+      "dockerUsedBytes": 2279375634,
+      "dockerAvailableBytes": 1829993710,
+      "oomKilled": false,
+      "pagefileOverThresholdSeconds": 0.0
+    },
+    {
+      "at": "2026-12-15T02:00:25.4197222Z",
+      "monotonicSeconds": 416.7440293,
+      "hostFreeRamBytes": 3183456256,
+      "pagefileCurrentUsageMb": 1683.0,
+      "dockerUsedBytes": 2280556330,
+      "dockerAvailableBytes": 1828813014,
+      "oomKilled": false,
+      "pagefileOverThresholdSeconds": 0.0
+    },
+    {
+      "at": "2026-12-15T02:00:32.3412337Z",
+      "monotonicSeconds": 424.3637611,
+      "hostFreeRamBytes": 3189772288,
+      "pagefileCurrentUsageMb": 1683.0,
+      "dockerUsedBytes": 2397174760,
+      "dockerAvailableBytes": 1712194584,
+      "oomKilled": false,
+      "pagefileOverThresholdSeconds": 0.0
+    },
+    {
+      "at": "2026-12-15T02:00:38.9112886Z",
+      "monotonicSeconds": 431.7422565,
+      "hostFreeRamBytes": 4131962880,
+      "pagefileCurrentUsageMb": 1681.0,
+      "dockerUsedBytes": 2282374562,
+      "dockerAvailableBytes": 1826994782,
+      "oomKilled": false,
+      "pagefileOverThresholdSeconds": 0.0
+    },
+    {
+      "at": "2026-12-15T02:00:45.0440208Z",
+      "monotonicSeconds": 437.3970103,
+      "hostFreeRamBytes": 4166660096,
+      "pagefileCurrentUsageMb": 1680.0,
+      "dockerUsedBytes": 2280854127,
+      "dockerAvailableBytes": 1828515217,
+      "oomKilled": false,
+      "pagefileOverThresholdSeconds": 0.0
+    },
+    {
+      "at": "2026-12-15T02:00:50.9738925Z",
+      "monotonicSeconds": 443.5196928,
+      "hostFreeRamBytes": 4172509184,
+      "pagefileCurrentUsageMb": 1680.0,
+      "dockerUsedBytes": 2282605249,
+      "dockerAvailableBytes": 1826764095,
+      "oomKilled": false,
+      "pagefileOverThresholdSeconds": 0.0
+    },
+    {
+      "at": "2026-12-15T02:00:58.1019580Z",
+      "monotonicSeconds": 449.9854418,
+      "hostFreeRamBytes": 4161495040,
+      "pagefileCurrentUsageMb": 1680.0,
+      "dockerUsedBytes": 2282710106,
+      "dockerAvailableBytes": 1826659238,
+      "oomKilled": false,
+      "pagefileOverThresholdSeconds": 0.0
+    },
+    {
+      "at": "2026-12-15T02:01:03.6953569Z",
+      "monotonicSeconds": 456.5609636,
+      "hostFreeRamBytes": 4145831936,
+      "pagefileCurrentUsageMb": 1680.0,
+      "dockerUsedBytes": 2275380559,
+      "dockerAvailableBytes": 1833988785,
+      "oomKilled": false,
+      "pagefileOverThresholdSeconds": 0.0
+    },
+    {
+      "at": "2026-12-15T02:01:10.2846591Z",
+      "monotonicSeconds": 462.2613459,
+      "hostFreeRamBytes": 4182581248,
+      "pagefileCurrentUsageMb": 1679.0,
+      "dockerUsedBytes": 2270586471,
+      "dockerAvailableBytes": 1838782873,
+      "oomKilled": false,
+      "pagefileOverThresholdSeconds": 0.0
+    },
+    {
+      "at": "2026-12-15T02:01:16.3027737Z",
+      "monotonicSeconds": 468.7200328,
+      "hostFreeRamBytes": 4175409152,
+      "pagefileCurrentUsageMb": 1678.0,
+      "dockerUsedBytes": 2272073350,
+      "dockerAvailableBytes": 1837295994,
+      "oomKilled": false,
+      "pagefileOverThresholdSeconds": 0.0
+    },
+    {
+      "at": "2026-12-15T02:01:22.0271188Z",
+      "monotonicSeconds": 474.8599712,
+      "hostFreeRamBytes": 4105269248,
+      "pagefileCurrentUsageMb": 1678.0,
+      "dockerUsedBytes": 2275439281,
+      "dockerAvailableBytes": 1833930063,
+      "oomKilled": false,
+      "pagefileOverThresholdSeconds": 0.0
+    },
+    {
+      "at": "2026-12-15T02:01:29.2506361Z",
+      "monotonicSeconds": 481.4722419,
+      "hostFreeRamBytes": 4058923008,
+      "pagefileCurrentUsageMb": 1678.0,
+      "dockerUsedBytes": 2272115294,
+      "dockerAvailableBytes": 1837254050,
+      "oomKilled": false,
+      "pagefileOverThresholdSeconds": 0.0
+    },
+    {
+      "at": "2026-12-15T02:01:35.5978922Z",
+      "monotonicSeconds": 487.6635863,
+      "hostFreeRamBytes": 4045377536,
+      "pagefileCurrentUsageMb": 1678.0,
+      "dockerUsedBytes": 2273719615,
+      "dockerAvailableBytes": 1835649729,
+      "oomKilled": false,
+      "pagefileOverThresholdSeconds": 0.0
+    },
+    {
+      "at": "2026-12-15T02:01:41.6206416Z",
+      "monotonicSeconds": 494.4348565,
+      "hostFreeRamBytes": 4045795328,
+      "pagefileCurrentUsageMb": 1678.0,
+      "dockerUsedBytes": 2272503267,
+      "dockerAvailableBytes": 1836866077,
+      "oomKilled": false,
+      "pagefileOverThresholdSeconds": 0.0
+    },
+    {
+      "at": "2026-12-15T02:01:48.7432995Z",
+      "monotonicSeconds": 500.7072054,
+      "hostFreeRamBytes": 4064350208,
+      "pagefileCurrentUsageMb": 1678.0,
+      "dockerUsedBytes": 2276928259,
+      "dockerAvailableBytes": 1832441085,
+      "oomKilled": false,
+      "pagefileOverThresholdSeconds": 0.0
+    },
+    {
+      "at": "2026-12-15T02:01:55.1215795Z",
+      "monotonicSeconds": 507.1864612,
+      "hostFreeRamBytes": 4068597760,
+      "pagefileCurrentUsageMb": 1678.0,
+      "dockerUsedBytes": 2270894752,
+      "dockerAvailableBytes": 1838474592,
+      "oomKilled": false,
+      "pagefileOverThresholdSeconds": 0.0
+    },
+    {
+      "at": "2026-12-15T02:02:01.0641963Z",
+      "monotonicSeconds": 513.6837228,
+      "hostFreeRamBytes": 4070608896,
+      "pagefileCurrentUsageMb": 1678.0,
+      "dockerUsedBytes": 2276947133,
+      "dockerAvailableBytes": 1832422211,
+      "oomKilled": false,
+      "pagefileOverThresholdSeconds": 0.0
+    },
+    {
+      "at": "2026-12-15T02:02:07.1426365Z",
+      "monotonicSeconds": 519.6304774,
+      "hostFreeRamBytes": 4045877248,
+      "pagefileCurrentUsageMb": 1677.0,
+      "dockerUsedBytes": 2286279458,
+      "dockerAvailableBytes": 1823089886,
+      "oomKilled": false,
+      "pagefileOverThresholdSeconds": 0.0
+    },
+    {
+      "at": "2026-12-15T02:02:13.6488431Z",
+      "monotonicSeconds": 526.1386282,
+      "hostFreeRamBytes": 3995119616,
+      "pagefileCurrentUsageMb": 1677.0,
+      "dockerUsedBytes": 2286545796,
+      "dockerAvailableBytes": 1822823548,
+      "oomKilled": false,
+      "pagefileOverThresholdSeconds": 0.0
+    },
+    {
+      "at": "2026-12-15T02:02:19.8431325Z",
+      "monotonicSeconds": 532.1606756,
+      "hostFreeRamBytes": 4053336064,
+      "pagefileCurrentUsageMb": 1677.0,
+      "dockerUsedBytes": 2287971860,
+      "dockerAvailableBytes": 1821397484,
+      "oomKilled": false,
+      "pagefileOverThresholdSeconds": 0.0
+    },
+    {
+      "at": "2026-12-15T02:02:26.1756643Z",
+      "monotonicSeconds": 538.324418,
+      "hostFreeRamBytes": 4047196160,
+      "pagefileCurrentUsageMb": 1677.0,
+      "dockerUsedBytes": 2291602031,
+      "dockerAvailableBytes": 1817767313,
+      "oomKilled": false,
+      "pagefileOverThresholdSeconds": 0.0
+    },
+    {
+      "at": "2026-12-15T02:02:31.7182866Z",
+      "monotonicSeconds": 544.6034875,
+      "hostFreeRamBytes": 4043689984,
+      "pagefileCurrentUsageMb": 1677.0,
+      "dockerUsedBytes": 2287112028,
+      "dockerAvailableBytes": 1822257316,
+      "oomKilled": false,
+      "pagefileOverThresholdSeconds": 0.0
+    },
+    {
+      "at": "2026-12-15T02:02:37.3463278Z",
+      "monotonicSeconds": 550.3036177,
+      "hostFreeRamBytes": 4052336640,
+      "pagefileCurrentUsageMb": 1677.0,
+      "dockerUsedBytes": 2287101542,
+      "dockerAvailableBytes": 1822267802,
+      "oomKilled": false,
+      "pagefileOverThresholdSeconds": 0.0
+    },
+    {
+      "at": "2026-12-15T02:02:43.9318628Z",
+      "monotonicSeconds": 556.3361268,
+      "hostFreeRamBytes": 4044005376,
+      "pagefileCurrentUsageMb": 1677.0,
+      "dockerUsedBytes": 2291564283,
+      "dockerAvailableBytes": 1817805061,
+      "oomKilled": false,
+      "pagefileOverThresholdSeconds": 0.0
+    },
+    {
+      "at": "2026-12-15T02:02:50.5385123Z",
+      "monotonicSeconds": 562.4949471,
+      "hostFreeRamBytes": 4069629952,
+      "pagefileCurrentUsageMb": 1677.0,
+      "dockerUsedBytes": 2287766339,
+      "dockerAvailableBytes": 1821603005,
+      "oomKilled": false,
+      "pagefileOverThresholdSeconds": 0.0
+    },
+    {
+      "at": "2026-12-15T02:02:56.0743305Z",
+      "monotonicSeconds": 568.965195,
+      "hostFreeRamBytes": 4073295872,
+      "pagefileCurrentUsageMb": 1677.0,
+      "dockerUsedBytes": 2289249026,
+      "dockerAvailableBytes": 1820120318,
+      "oomKilled": false,
+      "pagefileOverThresholdSeconds": 0.0
+    },
+    {
+      "at": "2026-12-15T02:03:01.6773999Z",
+      "monotonicSeconds": 574.5791632,
+      "hostFreeRamBytes": 4091224064,
+      "pagefileCurrentUsageMb": 1677.0,
+      "dockerUsedBytes": 2289668457,
+      "dockerAvailableBytes": 1819700887,
+      "oomKilled": false,
+      "pagefileOverThresholdSeconds": 0.0
+    },
+    {
+      "at": "2026-12-15T02:03:07.6746885Z",
+      "monotonicSeconds": 580.430761,
+      "hostFreeRamBytes": 4010786816,
+      "pagefileCurrentUsageMb": 1677.0,
+      "dockerUsedBytes": 2293778874,
+      "dockerAvailableBytes": 1815590470,
+      "oomKilled": false,
+      "pagefileOverThresholdSeconds": 0.0
+    },
+    {
+      "at": "2026-12-15T02:03:14.4602063Z",
+      "monotonicSeconds": 586.7823099,
+      "hostFreeRamBytes": 4046139392,
+      "pagefileCurrentUsageMb": 1677.0,
+      "dockerUsedBytes": 2289773314,
+      "dockerAvailableBytes": 1819596030,
+      "oomKilled": false,
+      "pagefileOverThresholdSeconds": 0.0
+    },
+    {
+      "at": "2026-12-15T02:03:20.8532997Z",
+      "monotonicSeconds": 593.1553937,
+      "hostFreeRamBytes": 4064464896,
+      "pagefileCurrentUsageMb": 1677.0,
+      "dockerUsedBytes": 2289899144,
+      "dockerAvailableBytes": 1819470200,
+      "oomKilled": false,
+      "pagefileOverThresholdSeconds": 0.0
+    },
+    {
+      "at": "2026-12-15T02:03:26.3024747Z",
+      "monotonicSeconds": 599.4208461,
+      "hostFreeRamBytes": 4015452160,
+      "pagefileCurrentUsageMb": 1676.0,
+      "dockerUsedBytes": 2289689428,
+      "dockerAvailableBytes": 1819679916,
+      "oomKilled": false,
+      "pagefileOverThresholdSeconds": 0.0
+    },
+    {
+      "at": "2026-12-15T02:03:31.8131610Z",
+      "monotonicSeconds": 604.7806646,
+      "hostFreeRamBytes": 4018462720,
+      "pagefileCurrentUsageMb": 1676.0,
+      "dockerUsedBytes": 2292803699,
+      "dockerAvailableBytes": 1816565645,
+      "oomKilled": false,
+      "pagefileOverThresholdSeconds": 0.0
+    },
+    {
+      "at": "2026-12-15T02:03:39.5708552Z",
+      "monotonicSeconds": 610.68827,
+      "hostFreeRamBytes": 3929563136,
+      "pagefileCurrentUsageMb": 1673.0,
+      "dockerUsedBytes": 2296473715,
+      "dockerAvailableBytes": 1812895629,
+      "oomKilled": false,
+      "pagefileOverThresholdSeconds": 0.0
+    },
+    {
+      "at": "2026-12-15T02:03:46.2030873Z",
+      "monotonicSeconds": 618.1273986,
+      "hostFreeRamBytes": 3981434880,
+      "pagefileCurrentUsageMb": 1673.0,
+      "dockerUsedBytes": 2294229762,
+      "dockerAvailableBytes": 1815139582,
+      "oomKilled": false,
+      "pagefileOverThresholdSeconds": 0.0
+    },
+    {
+      "at": "2026-12-15T02:03:51.6996898Z",
+      "monotonicSeconds": 624.6546408,
+      "hostFreeRamBytes": 4007276544,
+      "pagefileCurrentUsageMb": 1673.0,
+      "dockerUsedBytes": 2294481420,
+      "dockerAvailableBytes": 1814887924,
+      "oomKilled": false,
+      "pagefileOverThresholdSeconds": 0.0
+    },
+    {
+      "at": "2026-12-15T02:03:57.3002850Z",
+      "monotonicSeconds": 630.3372465,
+      "hostFreeRamBytes": 3989778432,
+      "pagefileCurrentUsageMb": 1673.0,
+      "dockerUsedBytes": 2294481421,
+      "dockerAvailableBytes": 1814887923,
+      "oomKilled": false,
+      "pagefileOverThresholdSeconds": 0.0
+    },
+    {
+      "at": "2026-12-15T02:04:03.7234988Z",
+      "monotonicSeconds": 636.2327062,
+      "hostFreeRamBytes": 3960434688,
+      "pagefileCurrentUsageMb": 1673.0,
+      "dockerUsedBytes": 2298109493,
+      "dockerAvailableBytes": 1811259851,
+      "oomKilled": false,
+      "pagefileOverThresholdSeconds": 0.0
+    },
+    {
+      "at": "2026-12-15T02:04:10.1442422Z",
+      "monotonicSeconds": 642.227318,
+      "hostFreeRamBytes": 3988094976,
+      "pagefileCurrentUsageMb": 1673.0,
+      "dockerUsedBytes": 2294449963,
+      "dockerAvailableBytes": 1814919381,
+      "oomKilled": false,
+      "pagefileOverThresholdSeconds": 0.0
+    },
+    {
+      "at": "2026-12-15T02:04:16.7517346Z",
+      "monotonicSeconds": 648.783608,
+      "hostFreeRamBytes": 4373872640,
+      "pagefileCurrentUsageMb": 1798.0,
+      "dockerUsedBytes": 2294061990,
+      "dockerAvailableBytes": 1815307354,
+      "oomKilled": false,
+      "pagefileOverThresholdSeconds": 0.0
+    },
+    {
+      "at": "2026-12-15T02:04:22.0174108Z",
+      "monotonicSeconds": 655.3396927,
+      "hostFreeRamBytes": 4378374144,
+      "pagefileCurrentUsageMb": 1798.0,
+      "dockerUsedBytes": 2294460448,
+      "dockerAvailableBytes": 1814908896,
+      "oomKilled": false,
+      "pagefileOverThresholdSeconds": 0.0
+    },
+    {
+      "at": "2026-12-15T02:04:28.8225743Z",
+      "monotonicSeconds": 661.0105535,
+      "hostFreeRamBytes": 4365348864,
+      "pagefileCurrentUsageMb": 1798.0,
+      "dockerUsedBytes": 2297836863,
+      "dockerAvailableBytes": 1811532481,
+      "oomKilled": false,
+      "pagefileOverThresholdSeconds": 0.0
+    },
+    {
+      "at": "2026-12-15T02:04:35.8843743Z",
+      "monotonicSeconds": 667.6581595,
+      "hostFreeRamBytes": 4395995136,
+      "pagefileCurrentUsageMb": 1798.0,
+      "dockerUsedBytes": 2294229762,
+      "dockerAvailableBytes": 1815139582,
+      "oomKilled": false,
+      "pagefileOverThresholdSeconds": 0.0
+    },
+    {
+      "at": "2026-12-15T02:04:41.7498518Z",
+      "monotonicSeconds": 674.3923242,
+      "hostFreeRamBytes": 4382068736,
+      "pagefileCurrentUsageMb": 1798.0,
+      "dockerUsedBytes": 2289381146,
+      "dockerAvailableBytes": 1819988198,
+      "oomKilled": false,
+      "pagefileOverThresholdSeconds": 0.0
+    },
+    {
+      "at": "2026-12-15T02:04:47.2793647Z",
+      "monotonicSeconds": 680.3837658,
+      "hostFreeRamBytes": 4370350080,
+      "pagefileCurrentUsageMb": 1798.0,
+      "dockerUsedBytes": 2298847690,
+      "dockerAvailableBytes": 1810521654,
+      "oomKilled": false,
+      "pagefileOverThresholdSeconds": 0.0
+    },
+    {
+      "at": "2026-12-15T02:04:53.7483512Z",
+      "monotonicSeconds": 686.2789841,
+      "hostFreeRamBytes": 4396113920,
+      "pagefileCurrentUsageMb": 1798.0,
+      "dockerUsedBytes": 2298763805,
+      "dockerAvailableBytes": 1810605539,
+      "oomKilled": false,
+      "pagefileOverThresholdSeconds": 0.0
+    },
+    {
+      "at": "2026-12-15T02:04:59.9407616Z",
+      "monotonicSeconds": 692.1754029,
+      "hostFreeRamBytes": 4419584000,
+      "pagefileCurrentUsageMb": 1798.0,
+      "dockerUsedBytes": 2303146854,
+      "dockerAvailableBytes": 1806222490,
+      "oomKilled": false,
+      "pagefileOverThresholdSeconds": 0.0
+    },
+    {
+      "at": "2026-12-15T02:05:06.4636611Z",
+      "monotonicSeconds": 698.4272141,
+      "hostFreeRamBytes": 4433592320,
+      "pagefileCurrentUsageMb": 1798.0,
+      "dockerUsedBytes": 2314177871,
+      "dockerAvailableBytes": 1795191473,
+      "oomKilled": false,
+      "pagefileOverThresholdSeconds": 0.0
+    },
+    {
+      "at": "2026-12-15T02:05:11.9768202Z",
+      "monotonicSeconds": 705.096678,
+      "hostFreeRamBytes": 4417630208,
+      "pagefileCurrentUsageMb": 1797.0,
+      "dockerUsedBytes": 2315561992,
+      "dockerAvailableBytes": 1793807352,
+      "oomKilled": false,
+      "pagefileOverThresholdSeconds": 0.0
+    },
+    {
+      "at": "2026-12-15T02:05:19.0435716Z",
+      "monotonicSeconds": 710.7443334,
+      "hostFreeRamBytes": 4381294592,
+      "pagefileCurrentUsageMb": 1797.0,
+      "dockerUsedBytes": 2319242495,
+      "dockerAvailableBytes": 1790126849,
+      "oomKilled": false,
+      "pagefileOverThresholdSeconds": 0.0
+    },
+    {
+      "at": "2026-12-15T02:05:25.5928699Z",
+      "monotonicSeconds": 717.5857265,
+      "hostFreeRamBytes": 4371193856,
+      "pagefileCurrentUsageMb": 1797.0,
+      "dockerUsedBytes": 2317355056,
+      "dockerAvailableBytes": 1792014288,
+      "oomKilled": false,
+      "pagefileOverThresholdSeconds": 0.0
+    },
+    {
+      "at": "2026-12-15T02:05:32.1036121Z",
+      "monotonicSeconds": 724.4104844,
+      "hostFreeRamBytes": 4364705792,
+      "pagefileCurrentUsageMb": 1797.0,
+      "dockerUsedBytes": 2318235861,
+      "dockerAvailableBytes": 1791133483,
+      "oomKilled": false,
+      "pagefileOverThresholdSeconds": 0.0
+    },
+    {
+      "at": "2026-12-15T02:05:38.8788860Z",
+      "monotonicSeconds": 731.1697835,
+      "hostFreeRamBytes": 4359237632,
+      "pagefileCurrentUsageMb": 1797.0,
+      "dockerUsedBytes": 2317921288,
+      "dockerAvailableBytes": 1791448056,
+      "oomKilled": false,
+      "pagefileOverThresholdSeconds": 0.0
+    },
+    {
+      "at": "2026-12-15T02:05:45.3655803Z",
+      "monotonicSeconds": 737.3556749,
+      "hostFreeRamBytes": 4315377664,
+      "pagefileCurrentUsageMb": 1797.0,
+      "dockerUsedBytes": 2322719571,
+      "dockerAvailableBytes": 1786649773,
+      "oomKilled": false,
+      "pagefileOverThresholdSeconds": 0.0
+    },
+    {
+      "at": "2026-12-15T02:05:51.7987037Z",
+      "monotonicSeconds": 744.1394346,
+      "hostFreeRamBytes": 4416598016,
+      "pagefileCurrentUsageMb": 1797.0,
+      "dockerUsedBytes": 2318644806,
+      "dockerAvailableBytes": 1790724538,
+      "oomKilled": false,
+      "pagefileOverThresholdSeconds": 0.0
+    },
+    {
+      "at": "2026-12-15T02:05:57.5783236Z",
+      "monotonicSeconds": 750.3056823,
+      "hostFreeRamBytes": 4417130496,
+      "pagefileCurrentUsageMb": 1797.0,
+      "dockerUsedBytes": 2320867786,
+      "dockerAvailableBytes": 1788501558,
+      "oomKilled": false,
+      "pagefileOverThresholdSeconds": 0.0
+    },
+    {
+      "at": "2026-12-15T02:06:04.1221441Z",
+      "monotonicSeconds": 756.7386302,
+      "hostFreeRamBytes": 4425576448,
+      "pagefileCurrentUsageMb": 1797.0,
+      "dockerUsedBytes": 2316648317,
+      "dockerAvailableBytes": 1792721027,
+      "oomKilled": false,
+      "pagefileOverThresholdSeconds": 0.0
+    },
+    {
+      "at": "2026-12-15T02:06:10.5198724Z",
+      "monotonicSeconds": 762.6063227,
+      "hostFreeRamBytes": 4444258304,
+      "pagefileCurrentUsageMb": 1796.0,
+      "dockerUsedBytes": 2314735714,
+      "dockerAvailableBytes": 1794633630,
+      "oomKilled": false,
+      "pagefileOverThresholdSeconds": 0.0
+    },
+    {
+      "at": "2026-12-15T02:06:16.0965550Z",
+      "monotonicSeconds": 768.9531856,
+      "hostFreeRamBytes": 4421607424,
+      "pagefileCurrentUsageMb": 1796.0,
+      "dockerUsedBytes": 1728093093,
+      "dockerAvailableBytes": 2381276251,
+      "oomKilled": false,
+      "pagefileOverThresholdSeconds": 0.0
+    },
+    {
+      "at": "2026-12-15T02:06:22.4389243Z",
+      "monotonicSeconds": 774.5255804,
+      "hostFreeRamBytes": 4331065344,
+      "pagefileCurrentUsageMb": 1791.0,
+      "dockerUsedBytes": 1728575438,
+      "dockerAvailableBytes": 2380793906,
+      "oomKilled": false,
+      "pagefileOverThresholdSeconds": 0.0
+    },
+    {
+      "at": "2026-12-15T02:06:28.0808214Z",
+      "monotonicSeconds": 781.4146557,
+      "hostFreeRamBytes": 4342796288,
+      "pagefileCurrentUsageMb": 1791.0,
+      "dockerUsedBytes": 1728774668,
+      "dockerAvailableBytes": 2380594676,
+      "oomKilled": false,
+      "pagefileOverThresholdSeconds": 0.0
+    }
+  ],
+  "testConsole": {
+    "stdout": "test-console.out.log",
+    "stderr": "test-console.err.log"
+  }
+}

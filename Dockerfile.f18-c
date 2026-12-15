@@ -1,0 +1,5 @@
+FROM ragent-f17-eval-backend-test:latest
+
+WORKDIR /workspace/backend
+COPY --chown=app:app backend/src ./src
+RUN ./mvnw --offline --batch-mode --no-transfer-progress -DskipTests test

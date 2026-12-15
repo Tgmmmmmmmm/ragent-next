@@ -1,0 +1,136 @@
+{
+  "schemaVersion": 1,
+  "study": "F-18 checkpoint C Selection v1.1",
+  "authorizationStatus": "NOT_GRANTED",
+  "candidateStatus": "DESIGN_CANDIDATE_NOT_FROZEN",
+  "reviewStatus": "READY_FOR_CODEX_B_INDEPENDENT_REVIEW",
+  "baseCommit": "4a5c9e2e5dbe8c986bbaf6adf1518a2b193778e6",
+  "implementationCommit": "4fe95a0e7d2a1bbdabc432458b6211e985c36bf1",
+  "implementationTree": "e4a93f1dd391e827566c42238d69d46d6af72b54",
+  "inputHashes": {
+    "datasetSha256": "e4390c8c9bb364431ec70f65de29da933cb4c8df428cdeeb8e4f44739d7bdb0a",
+    "manifestSha256": "6e1c774d2f430cbe2aec6e65d2427ee6ba29f5d291960e831ffb2315dfaf6e4c",
+    "executionRulesSha256": "89a478cc30fa153f65e047ee526219cd92dffcc1a773849d725fb42b15a928b3",
+    "candidateRulesSha256": "5b965bf80aab8312c39aae3cd76547ab48112c45db1039cd7aea1776b7854c64",
+    "staticValidationDetailsSha256": "085ce4bb98afaaf70d9fbb37c428e2068aa8d50e891875ff3c179e82c53609f7"
+  },
+  "data": {
+    "datasetId": "f18-business-selection-v1.1",
+    "documents": 30,
+    "chunks": 46,
+    "questions": 40,
+    "answerableQuestions": 32,
+    "unanswerableQuestions": 8,
+    "requiredFacts": 68,
+    "criticalFacts": 17,
+    "supportIntervals": 75,
+    "knowledgeInputs": "documents/*.md only",
+    "excludedFromKnowledgeUpload": [
+      "selection-dataset-v1.json",
+      "selection-manifest.json",
+      "selection-execution-rules-v1.1.json",
+      "selection-rules-candidate.md",
+      "static-validation-details.json",
+      "offline-review-notes-v1.1.json"
+    ]
+  },
+  "model": {
+    "name": "qwen3-embedding:0.6b",
+    "digest": "ac6da0dfba84a81fdbfbaf330198c33cd77c4cdfc53e8bc50eb581914a15621d",
+    "dimensions": 1024,
+    "batchSize": 4,
+    "inferenceSlots": 1,
+    "modelPreparedBeforeRun": true,
+    "downloadAllowed": false
+  },
+  "maximumApplicationCalls": {
+    "tagsIdentityRequests": 1,
+    "documentIngestionRequests": 30,
+    "uniqueProductionSearchRequests": 40,
+    "coldHotProbeEmbeddings": 2,
+    "totalEmbedRequests": 72,
+    "generationRequests": 0,
+    "retries": 0
+  },
+  "maximumEmbeddingInput": {
+    "codePoints": 31170,
+    "utf8Bytes": 44444,
+    "maximumChunkCodePoints": 799,
+    "maximumQueryCodePoints": 181,
+    "excludesProtocolOverhead": true
+  },
+  "queryReuse": {
+    "embedEachUniqueQueryOnce": true,
+    "productionSearchEmbeddingReusedByAllConfigs": true,
+    "configurations": [
+      "C-00",
+      "C-01a",
+      "C-01b",
+      "C-02",
+      "C-03"
+    ]
+  },
+  "measurement": {
+    "firstUncachedProductionSearch": {
+      "queryCount": 40,
+      "recordCompleteElapsedTime": true
+    },
+    "bm25ExtraCompute": "record separately per query",
+    "rrfExtraCompute": "record separately per query",
+    "offlineCandidateCostIsNotProductionLatency": true
+  },
+  "promotion": {
+    "baseline": "C-00",
+    "independentCandidates": [
+      "C-02",
+      "C-03"
+    ],
+    "minimumRestoredIncompleteQuestions": 2,
+    "allEvidenceCannotDecrease": true,
+    "coveredFactsCannotDecrease": true,
+    "newBasicFailuresAllowed": 0,
+    "basicQuestions": 6,
+    "newCriticalFactLossesAllowed": 0,
+    "criticalFacts": 17,
+    "preferBm25WhenHybridHasNoExtraCoverage": true,
+    "denseSaturatedQuestionCount": 32,
+    "denseSaturatedDecision": "KEEP_DENSE",
+    "rankingOrCharacterBenefitAlternative": "NOT_ALLOWED"
+  },
+  "deadlines": {
+    "queryTimeoutSeconds": 30,
+    "documentIngestionSeconds": 120,
+    "totalRunSeconds": 1800,
+    "retry": false
+  },
+  "isolation": {
+    "composeProject": "ragent-f18-c",
+    "composeFile": "compose.f18-c.yaml",
+    "runner": "scripts/run-f18-checkpoint-c.ps1",
+    "independentSyntheticDatabase": true,
+    "internalNetwork": true,
+    "hostPorts": false,
+    "hostGpu": false,
+    "liveGrant": "ABSENT",
+    "externalModelEgress": "DENIED",
+    "restartPolicy": "no",
+    "memoryLimitsMiB": {
+      "postgres": 512,
+      "ollama": 2048,
+      "backendTest": 768
+    },
+    "threeWayReconciliation": "application + pre-send proxy + Ollama server logs",
+    "cleanupRequiredBeforeSuccess": true
+  },
+  "boundaries": {
+    "formalF21Holdout": "SEALED_NOT_READ",
+    "generation": "NOT_RUN",
+    "f19": "NOT_STARTED",
+    "productionCodeChanges": false
+  },
+  "approvalPreconditions": [
+    "Codex B independent read-only review of the final complete PR/HEAD",
+    "maintainer acceptance and freeze of dataset, rules and exact execution HEAD",
+    "separate explicit authorization for the one bounded real run"
+  ]
+}

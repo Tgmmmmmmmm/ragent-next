@@ -1,0 +1,95 @@
+{
+  "authorizationStatus" : "NOT_GRANTED_THIS_CHECKPOINT",
+  "datasetSha256" : "1294a28927454bbaa681153e27adf3ef7e477143562dd9d3d3f5fb7e7f6cc4d5",
+  "model" : "qwen3-embedding:0.6b",
+  "modelDigest" : "ac6da0dfba84a81fdbfbaf330198c33cd77c4cdfc53e8bc50eb581914a15621d",
+  "dimensions" : 1024,
+  "batchSize" : 4,
+  "documentCount" : 8,
+  "chunkCount" : 10,
+  "documents" : [ {
+    "documentId" : "lumen-dock-12-manual",
+    "chunkCount" : 1,
+    "embeddingBatches" : 1,
+    "chunkContentCodePoints" : 710,
+    "chunkContentUtf8Bytes" : 713
+  }, {
+    "documentId" : "lumen-dock-12-pro-manual",
+    "chunkCount" : 2,
+    "embeddingBatches" : 1,
+    "chunkContentCodePoints" : 799,
+    "chunkContentUtf8Bytes" : 799
+  }, {
+    "documentId" : "lumen-dock-faq",
+    "chunkCount" : 1,
+    "embeddingBatches" : 1,
+    "chunkContentCodePoints" : 592,
+    "chunkContentUtf8Bytes" : 592
+  }, {
+    "documentId" : "pilos-home-manual-en",
+    "chunkCount" : 1,
+    "embeddingBatches" : 1,
+    "chunkContentCodePoints" : 528,
+    "chunkContentUtf8Bytes" : 528
+  }, {
+    "documentId" : "pilos-home-manual-zh",
+    "chunkCount" : 1,
+    "embeddingBatches" : 1,
+    "chunkContentCodePoints" : 223,
+    "chunkContentUtf8Bytes" : 480
+  }, {
+    "documentId" : "pilos-home-plus-manual",
+    "chunkCount" : 1,
+    "embeddingBatches" : 1,
+    "chunkContentCodePoints" : 384,
+    "chunkContentUtf8Bytes" : 384
+  }, {
+    "documentId" : "kestrel-k4-handbook",
+    "chunkCount" : 2,
+    "embeddingBatches" : 1,
+    "chunkContentCodePoints" : 1029,
+    "chunkContentUtf8Bytes" : 1029
+  }, {
+    "documentId" : "kestrel-k4e-faq",
+    "chunkCount" : 1,
+    "embeddingBatches" : 1,
+    "chunkContentCodePoints" : 507,
+    "chunkContentUtf8Bytes" : 507
+  } ],
+  "maxPhysicalApiEmbedCalls" : {
+    "documentIngestion" : 8,
+    "calibrationQueries" : 24,
+    "coldHotVerification" : 2,
+    "total" : 34
+  },
+  "queryEmbeddingReuse" : "Each unique calibration query is embedded once and reused across all offline strategy replays",
+  "maxInputContent" : {
+    "totalCodePoints" : 6718,
+    "totalUtf8Bytes" : 7040,
+    "maxChunkCodePoints" : 760,
+    "maxQueryCodePoints" : 130
+  },
+  "coldHotVerification" : {
+    "queryId" : "q01",
+    "calls" : 2,
+    "purpose" : "One cold-model query probe and one immediate hot-model query probe; no extra parameter grid queries"
+  },
+  "deadlines" : {
+    "queryTimeoutSeconds" : 30,
+    "documentIngestionSeconds" : 120,
+    "totalRunSeconds" : 1200,
+    "noRetry" : true
+  },
+  "isolationPlan" : {
+    "composeProject" : "isolated synthetic calibration only",
+    "modelPreparedBeforeRun" : true,
+    "downloadsAllowed" : false,
+    "liveKeyOrGrant" : "ABSENT",
+    "generationModel" : "NOT_STARTED",
+    "externalModelEgress" : "DENIED",
+    "hostGpu" : false,
+    "singleInferenceSlot" : true,
+    "stopCondition" : "STOP on missing model, isolation failure, identity mismatch, or uncertain request"
+  },
+  "finalTopK" : 5
+}

@@ -1,0 +1,112 @@
+{
+  "schemaVersion": 1,
+  "study": "F-18 checkpoint C selection v1.1",
+  "status": "DESIGN_CANDIDATE_NOT_FROZEN",
+  "authorization": "NOT_GRANTED",
+  "datasetId": "f18-business-selection-v1.1",
+  "datasetSha256": "e4390c8c9bb364431ec70f65de29da933cb4c8df428cdeeb8e4f44739d7bdb0a",
+  "model": {
+    "name": "qwen3-embedding:0.6b",
+    "digest": "ac6da0dfba84a81fdbfbaf330198c33cd77c4cdfc53e8bc50eb581914a15621d",
+    "dimensions": 1024,
+    "batchSize": 4,
+    "inferenceSlots": 1
+  },
+  "embedding": {
+    "ingestionDocuments": 30,
+    "maximumIngestionRequests": 30,
+    "uniqueQueries": 40,
+    "queryPhysicalEmbeds": 40,
+    "queryCacheReuseAcrossConfigs": true,
+    "extraColdHotProbes": 2,
+    "maximumEmbedRequests": 72
+  },
+  "scoring": {
+    "bm25": {
+      "idf": "ln(1+(N-df+0.5)/(df+0.5))",
+      "k1": 1.2,
+      "b": 0.75,
+      "positiveCandidatesOnly": true
+    },
+    "rrf": {
+      "k": 20,
+      "denseWeight": 1.0,
+      "bm25Weight": 1.0,
+      "rankStart": 1,
+      "dedupeByChunkIdentity": true,
+      "ties": "documentId asc, startOffset asc, endOffset asc"
+    }
+  },
+  "configs": [
+    {
+      "id": "C-00",
+      "kind": "dense",
+      "candidateDepth": 5,
+      "finalTopK": 5,
+      "purpose": "EXP-07 production exact Dense cosine baseline"
+    },
+    {
+      "id": "C-01a",
+      "kind": "dense",
+      "candidateDepth": 10,
+      "finalTopK": 5,
+      "diagnosticOnly": true,
+      "purpose": "Dense candidate-to-context loss at pool 10"
+    },
+    {
+      "id": "C-01b",
+      "kind": "dense",
+      "candidateDepth": 20,
+      "finalTopK": 5,
+      "diagnosticOnly": true,
+      "purpose": "Dense candidate-to-context loss at pool 20"
+    },
+    {
+      "id": "C-02",
+      "kind": "bm25",
+      "candidateDepth": 5,
+      "finalTopK": 5,
+      "purpose": "BM25-only minimum lexical control"
+    },
+    {
+      "id": "C-03",
+      "kind": "hybrid",
+      "denseCandidateDepth": 20,
+      "bm25CandidateDepth": 20,
+      "finalTopK": 5,
+      "purpose": "BM25 and Dense reciprocal-rank fusion"
+    }
+  ],
+  "measurement": {
+    "productionSearch": "one uncached production search per unique query; record complete elapsed time",
+    "bm25ExtraCompute": "separately record per-query BM25 scoring elapsed time",
+    "rrfExtraCompute": "separately record per-query RRF elapsed time after channel scoring",
+    "noSyntheticQueryEmbedding": true,
+    "noProductionChanges": true
+  },
+  "promotion": {
+    "comparisonBaseline": "C-00",
+    "candidates": [
+      "C-02",
+      "C-03"
+    ],
+    "minimumRestoredIncompleteAnswerableQuestions": 2,
+    "allEvidenceTotalMustNotDecrease": true,
+    "factCoverageTotalMustNotDecrease": true,
+    "newBasicFailureAllowed": false,
+    "basicQuestionCount": 6,
+    "newCriticalFactLossAllowed": false,
+    "criticalFactCount": 17,
+    "evaluateCandidatesIndependently": true,
+    "preferBm25WhenCoverageEquivalent": true,
+    "denseSaturatedAt": 32,
+    "whenDenseSaturated": "KEEP_DENSE",
+    "alternativeRankingOrCharacterBenefitPath": "NOT_ALLOWED"
+  },
+  "boundaries": {
+    "holdout": "SEALED_NOT_READ",
+    "generation": "NOT_RUN",
+    "f19": "NOT_STARTED",
+    "productionChanges": "NOT_AUTHORIZED"
+  }
+}
