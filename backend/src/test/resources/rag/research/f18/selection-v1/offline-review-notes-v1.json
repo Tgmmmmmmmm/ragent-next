@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "reviewedDatasetSha256": "2f5be3a57d0a5e9804086152e6dcccac53ee21cd0753dbebfd444bdd42d26ad1",
+  "status": "SEMANTIC_REVIEW_REQUIRED_BEFORE_FREEZE",
+  "changesToDataset": false,
+  "findings": [
+    {
+      "questionId": "s37",
+      "kind": "unanswerable_boundary",
+      "question": "我想用 Orbit 8 Pro 搭配第三方 XQ-77 充电器，能不能保证以65W满功率充电？",
+      "observed": "兼容表没有 XQ-77；同一篇兼容表又明确说明适配器、线材和接收设备共同限制功率，实际协商功率可能因温度和电池状态降低。",
+      "reviewIssue": "原文足以否定“保证达到65W”，但无法给出 XQ-77 的具体结果。应在冻结前确认这题按“信息不足”保留为无答案，还是按可给出否定结论重标为可答题；本次不修改题目、参考答案或 Gold。",
+      "disposition": "KEEP_OR_REVIEW_BEFORE_FREEZE_NO_RANKING_BASED_CHANGE"
+    }
+  ],
+  "notRun": [
+    "retrieval",
+    "embedding",
+    "generation",
+    "semantic_answer_evaluation"
+  ]
+}

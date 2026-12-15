@@ -1,0 +1,323 @@
+{
+  "schemaVersion": 1,
+  "status": "DESIGN_CANDIDATE_NOT_FROZEN",
+  "datasetId": "f18-business-selection-v1",
+  "datasetSha256": "2f5be3a57d0a5e9804086152e6dcccac53ee21cd0753dbebfd444bdd42d26ad1",
+  "documentCount": 30,
+  "documentTypeCounts": {
+    "product_detail": 10,
+    "buying_guide": 3,
+    "product_manual": 6,
+    "compatibility": 2,
+    "policy": 4,
+    "troubleshooting": 3,
+    "firmware_notice": 2
+  },
+  "documentLanguageCounts": {
+    "zh": 17,
+    "en": 13
+  },
+  "sourceDocumentCodePoints": 26976,
+  "sourceDocumentUtf8Bytes": 38958,
+  "questionCount": 40,
+  "answerableCount": 32,
+  "unanswerableCount": 8,
+  "questionCategoryCounts": {
+    "basic": 6,
+    "exact_entity": 6,
+    "semantic_cross_language": 5,
+    "cross_document": 6,
+    "policy_version": 5,
+    "long_duplicate": 4,
+    "unanswerable": 8
+  },
+  "questionDifficultyCounts": {
+    "easy": 7,
+    "medium": 21,
+    "hard": 12
+  },
+  "questionLanguageCounts": {
+    "zh": 24,
+    "en": 16
+  },
+  "requiredFactCount": 68,
+  "criticalFactCount": 17,
+  "alternativeSupportIntervalCount": 75,
+  "chunker": {
+    "sourceCommit": "d50e2604c9db53cdcac8d338ae3b68c39225d942",
+    "sourceFileSha256": "cf4c3671a85790830e43b36589ab708acf73c4f0cb0d36f4dca707c30a1aae53",
+    "target": 600,
+    "max": 800,
+    "overlap": 80,
+    "execution": "Actual Java 21 javac/java; supplied historical v0.3.0 code; current HEAD not accessible",
+    "chunkCount": 46,
+    "perDocument": [
+      {
+        "id": "prod-orbit-8",
+        "textSha256": "3cf7b9685b24180d00b85e11e836f77db84c4f9bf846ffbd667707dbd3a1edce",
+        "codePoints": 492,
+        "utf8Bytes": 1094,
+        "chunks": 1,
+        "batches": 1
+      },
+      {
+        "id": "prod-orbit-8-pro",
+        "textSha256": "9462ee60bba4f3be5e09bdfcc98fae1b405814bf4d9d18fd6757cf112f7bbb91",
+        "codePoints": 1393,
+        "utf8Bytes": 1393,
+        "chunks": 2,
+        "batches": 1
+      },
+      {
+        "id": "prod-orbit-8-trail",
+        "textSha256": "f71124f336c23cc5963487f08709e6af5fa64cad7d2bda954fcdef59fd0835db",
+        "codePoints": 438,
+        "utf8Bytes": 1028,
+        "chunks": 1,
+        "batches": 1
+      },
+      {
+        "id": "prod-orbit-pad-8",
+        "textSha256": "6fb2c7c52820ffdfe070630e0c7c28bd09324da835c0963b5724c0602e38163d",
+        "codePoints": 1333,
+        "utf8Bytes": 1333,
+        "chunks": 2,
+        "batches": 1
+      },
+      {
+        "id": "prod-span-d6",
+        "textSha256": "1fc268fbed3691ff74a9285d4471e56ad0053942f86393e4fd943c2a3e9a3986",
+        "codePoints": 421,
+        "utf8Bytes": 965,
+        "chunks": 1,
+        "batches": 1
+      },
+      {
+        "id": "prod-span-d6-pro",
+        "textSha256": "a9ecd8b48eb09d7d93deba97db0b4d33365f38e40b58068b5bb719da615c4141",
+        "codePoints": 1385,
+        "utf8Bytes": 1385,
+        "chunks": 2,
+        "batches": 1
+      },
+      {
+        "id": "prod-span-d12",
+        "textSha256": "313cc11ea580a96edb141960f19a63ecd4fbdcb0c66151b672cdddb49ef7fe5b",
+        "codePoints": 1405,
+        "utf8Bytes": 1405,
+        "chunks": 2,
+        "batches": 1
+      },
+      {
+        "id": "prod-moss-r4",
+        "textSha256": "370ff41ea595b62261cc16dcc37de6da0ff3f676efd726416305b1edab8cb1f5",
+        "codePoints": 421,
+        "utf8Bytes": 979,
+        "chunks": 1,
+        "batches": 1
+      },
+      {
+        "id": "prod-moss-r4-wash",
+        "textSha256": "a0262e16e4ed66e4a148b00afb61d885516207601090fc958602d5284abb0912",
+        "codePoints": 425,
+        "utf8Bytes": 943,
+        "chunks": 1,
+        "batches": 1
+      },
+      {
+        "id": "prod-moss-r4-max",
+        "textSha256": "047cca299ecddb3662608c4cf57529590f93fd408676a5fa69ca1bb1f4c69c68",
+        "codePoints": 1320,
+        "utf8Bytes": 1320,
+        "chunks": 2,
+        "batches": 1
+      },
+      {
+        "id": "guide-mobile",
+        "textSha256": "b5014f84b3f161965ee6a095c5616d11185f7f750d4fb1650565fdacfcdc1edf",
+        "codePoints": 424,
+        "utf8Bytes": 1116,
+        "chunks": 1,
+        "batches": 1
+      },
+      {
+        "id": "guide-desk",
+        "textSha256": "510ea8bdc2d49400b110ee865338d19b3255fbf5ebe4023c0320d0c7f1209646",
+        "codePoints": 1448,
+        "utf8Bytes": 1448,
+        "chunks": 2,
+        "batches": 1
+      },
+      {
+        "id": "guide-cleaning",
+        "textSha256": "72387c95e5f005390f591ffc841381d104f37d56724ce86a543933b0c595587c",
+        "codePoints": 377,
+        "utf8Bytes": 1009,
+        "chunks": 1,
+        "batches": 1
+      },
+      {
+        "id": "manual-orbit-power",
+        "textSha256": "77fe979c7add6043d6a9b8f49c98b447c7540483871d854cfc367f5884cad967",
+        "codePoints": 527,
+        "utf8Bytes": 1455,
+        "chunks": 1,
+        "batches": 1
+      },
+      {
+        "id": "manual-pad-display",
+        "textSha256": "9ecf2b007e335cf66e56e622ed1ed7de93c20144acc75202b4bb9309d2ff3019",
+        "codePoints": 1683,
+        "utf8Bytes": 1683,
+        "chunks": 3,
+        "batches": 1
+      },
+      {
+        "id": "manual-span-install",
+        "textSha256": "008997190cf248d946c47dcc7a25ac65777b5bd76e732ec3f371113577f9ce6b",
+        "codePoints": 1773,
+        "utf8Bytes": 1773,
+        "chunks": 3,
+        "batches": 1
+      },
+      {
+        "id": "manual-moss-network",
+        "textSha256": "92b848c42c3f10a5b6781644f56d02cf02a6358afaa531d362e7526525b9c0df",
+        "codePoints": 576,
+        "utf8Bytes": 1530,
+        "chunks": 1,
+        "batches": 1
+      },
+      {
+        "id": "manual-moss-wash",
+        "textSha256": "56fae5443d13dcb3e2df34fbd616d01da4d6815a4f372c83f92a3a4d9b1f7d12",
+        "codePoints": 478,
+        "utf8Bytes": 1268,
+        "chunks": 1,
+        "batches": 1
+      },
+      {
+        "id": "manual-moss-station",
+        "textSha256": "7c1ea94091e7d3d11cb5408a0784f7e96eb95356b30cdf98d4399bee0057dfa0",
+        "codePoints": 1682,
+        "utf8Bytes": 1682,
+        "chunks": 3,
+        "batches": 1
+      },
+      {
+        "id": "compat-charging",
+        "textSha256": "21805967174a2527e9b07700ac913ffa94071ba9ded2096b2e45c2b14b1ed575",
+        "codePoints": 1470,
+        "utf8Bytes": 1470,
+        "chunks": 2,
+        "batches": 1
+      },
+      {
+        "id": "compat-dock",
+        "textSha256": "38caa9a8db8ee636a48c8a299478327995da25a307b33fd20cc12054780dff4e",
+        "codePoints": 1429,
+        "utf8Bytes": 1429,
+        "chunks": 2,
+        "batches": 1
+      },
+      {
+        "id": "policy-return",
+        "textSha256": "d6ec8f9e10cb35810f01086ae52b9f445a86eedb5c7ba4a896d0d3e1de3bfec8",
+        "codePoints": 526,
+        "utf8Bytes": 1448,
+        "chunks": 1,
+        "batches": 1
+      },
+      {
+        "id": "policy-warranty",
+        "textSha256": "a6cac2a9a7a75408a7345188950615cc7ac8296496a9ea1c0486c70a25974772",
+        "codePoints": 464,
+        "utf8Bytes": 1238,
+        "chunks": 1,
+        "batches": 1
+      },
+      {
+        "id": "policy-shipping",
+        "textSha256": "4d45cd3f53c91ea8db2e4cd6163b87e621bf482bc016b6dc0dc875d377ea52dc",
+        "codePoints": 386,
+        "utf8Bytes": 1078,
+        "chunks": 1,
+        "batches": 1
+      },
+      {
+        "id": "policy-invoice",
+        "textSha256": "ace1b32ae005927cc3e74e7f3e4d7dfafe39fb9eb00d092acc81cad534915e9b",
+        "codePoints": 426,
+        "utf8Bytes": 1130,
+        "chunks": 1,
+        "batches": 1
+      },
+      {
+        "id": "faq-orbit",
+        "textSha256": "5fe8f1c28938888b4a1eeb25cba377c746f85f9c5f17b9b179c0ac22a9d8d965",
+        "codePoints": 438,
+        "utf8Bytes": 1168,
+        "chunks": 1,
+        "batches": 1
+      },
+      {
+        "id": "faq-span",
+        "textSha256": "402645981fc9f82f8dd412427f2ae1c66b4a04e9d830435130319733df0eb760",
+        "codePoints": 1450,
+        "utf8Bytes": 1450,
+        "chunks": 2,
+        "batches": 1
+      },
+      {
+        "id": "faq-moss",
+        "textSha256": "0593317c3235a9394f75b616b863d0f72b631b53c4ab16f22a2c87fc05e62123",
+        "codePoints": 464,
+        "utf8Bytes": 1166,
+        "chunks": 1,
+        "batches": 1
+      },
+      {
+        "id": "firmware-span-r1",
+        "textSha256": "9e096e4f09368be0a7fb90f7a12389ead153dc00d0d98ac326d1dc85537e81c8",
+        "codePoints": 1459,
+        "utf8Bytes": 1461,
+        "chunks": 2,
+        "batches": 1
+      },
+      {
+        "id": "firmware-moss",
+        "textSha256": "f2ba8ce0b828ba966664adb82c63bbf104aded29659947b58347b9485973e76e",
+        "codePoints": 463,
+        "utf8Bytes": 1111,
+        "chunks": 1,
+        "batches": 1
+      }
+    ]
+  },
+  "staticValidation": {
+    "status": "PASS_FOR_STRUCTURE",
+    "top5CoverableAnswerable": 32,
+    "minimumCoverDistribution": {
+      "1": 21,
+      "2": 10,
+      "3": 1
+    },
+    "review": "Author self-check, not independent semantic review"
+  },
+  "candidateBudget": {
+    "authorization": "NOT_GRANTED",
+    "batchSize": 4,
+    "ingestionBatches": 30,
+    "uniqueQueryEmbeds": 40,
+    "extraProbes": 2,
+    "probeQuestionId": "s01",
+    "maxEmbedRequests": 72,
+    "maxTextCodePoints": 31166,
+    "maxTextUtf8Bytes": 44426,
+    "maxChunkCodePoints": 799,
+    "maxQueryCodePoints": 181,
+    "excludes": "HTTP protocol overhead; assumes production embedding uses exact raw text and query; verify current source before authorization"
+  },
+  "candidateRulesSha256": "7c0e0766302a70bd04e9cb4f09285db629afd9c440b4e6d3944e8d3e3d4d67de",
+  "staticValidationDetailsSha256": "0404b38393e09d8744f0020dbb6a2fe842b380c41b4e2d4bd99be220cd8d146d"
+}
